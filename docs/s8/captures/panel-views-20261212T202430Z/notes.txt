@@ -1,0 +1,61 @@
+Panel views (#27). Host: /Users/prime/Working/kontrol-s8/S4MK3-HID-MIDI-BRIDGE/macos/.build/out/Products/Debug/S8Host, bridge: target/release/s4mk3-hid-midi-bridge.
+Before the stop: what do the two S8 panels show?: the regular default displays from the controller editor
+  utc=2026-12-12T20:26:21Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=no
+In djay: sidebar open on Library, a track loaded on deck 1. Click a row of the main track table so that no sidebar row is selected. Done?: yes
+  utc=2026-12-12T20:26:58Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=yes
+Library views are running.
+1. Both panels: do they match 01-library (list without highlight; 'No track selected')? y/n, or describe: y
+  utc=2026-12-12T20:27:43Z stream=library elapsed_s=43.462 layout="Two Decks" visible_space=yes
+2. Turn left screen encoder 1 until a sidebar track is selected, then two rows further. Do the highlight and the right panel follow each row (as 02-library-selected)? y/n, or describe: y
+  utc=2026-12-12T20:28:28Z stream=library elapsed_s=88.796 layout="Two Decks" visible_space=yes
+3. Turn left screen encoder 1 past the last visible row. Does the list scroll and keep the highlight visible (as 03-library-scrolled)? y/n, or describe: y
+  utc=2026-12-12T20:28:49Z stream=library elapsed_s=110.089 layout="Two Decks" visible_space=yes
+4. If necessary, select a sidebar track with the left screen encoder. Is 'n of m' on the right panel the position of the row among the sidebar's tracks? y/n, or describe: y
+  utc=2026-12-12T20:29:04Z stream=library elapsed_s=124.420 layout="Two Decks" visible_space=yes
+5. Press left button 3. Do the panels show Queue (as 04-queue, or your queue)? y/n, or describe: y
+  utc=2026-12-12T20:29:16Z stream=library elapsed_s=136.787 layout="Two Decks" visible_space=yes
+6. Press left button 5. Match (as 05-match)? y/n, or describe: y
+  utc=2026-12-12T20:29:28Z stream=library elapsed_s=148.585 layout="Two Decks" visible_space=yes
+7. Press left button 6. History (as 06-history, with your sessions)? y/n, or describe: y
+  utc=2026-12-12T20:29:35Z stream=library elapsed_s=155.163 layout="Two Decks" visible_space=yes
+8. Press left button 7. Info, and Info/Related labels on right buttons 2 and 3 (as 07-info)? y/n, or describe: yes and Related is selected
+  utc=2026-12-12T20:30:06Z stream=library elapsed_s=186.708 layout="Two Decks" visible_space=yes
+9. Switch to Info with left button 7 if needed. Press right button 3. Related (as 08-related)? Then right button 2: Info again? y/n, or describe: y
+  utc=2026-12-12T20:30:47Z stream=library elapsed_s=228.039 layout="Two Decks" visible_space=yes
+10. Press left button 2. Library again? y/n, or describe: y
+  utc=2026-12-12T20:31:38Z stream=library elapsed_s=279.020 layout="Two Decks" visible_space=yes
+11. If needed, switch to Library with left button 2. With the mouse, select another sidebar row in djay. How long until the panels follow? (expected: about 1 s): about 1s
+  utc=2026-12-12T20:31:59Z stream=library elapsed_s=299.845 layout="Two Decks" visible_space=yes
+12. Close djay's sidebar. Does the left panel say 'Open the djay sidebar' (as 09-sidebar-closed)? Open it again: does the list return? y/n, or describe: y
+  utc=2026-12-12T20:32:10Z stream=library elapsed_s=310.302 layout="Two Decks" visible_space=yes
+13. From an encoder turn to the panel change: instant, a short lag, or seconds? Describe.: seems like it's a little more than a second, the lag is noticeable
+  utc=2026-12-12T20:33:15Z stream=library elapsed_s=375.546 layout="Two Decks" visible_space=yes
+14. Spin an encoder fast through a long list. Do the panels end on the row djay selected? y/n, or describe: in the main library view, no.  only works in the sidebar library
+  utc=2026-12-12T20:34:29Z stream=library elapsed_s=449.724 layout="Two Decks" visible_space=yes
+library: S8Host exit status 0 (expected 0).
+library: status lines: S8_SCREEN_STATUS pending;S8_SCREEN_STATUS active;S8_SCREEN_STATUS inactive;
+library: bridge processes left: 
+17. After Ctrl-C, agent still stopped: what do the panels show? (expected: both black): black
+  utc=2026-12-12T20:34:37Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=yes
+Deck page is running.
+18. Right panel: deck 1 page with your track's title, time, BPM, key and waveform (layout as 10-deck)? Left panel: the library list? y/n, or describe: y
+  utc=2026-12-12T20:35:07Z stream=deck elapsed_s=30.276 layout="Two Decks" visible_space=yes
+18 start: deck reads 88, longest gap 1.164 s, gaps over 0.45 s 30, longest read 1.164 s
+20. Start deck 1 if it isn't playing. Turn a left screen encoder through at least twenty rows. Does the left panel follow the selection while the deck page keeps moving on the right? y/n, or describe: yes but only the sidebar library, not the main library
+  utc=2026-12-12T20:35:57Z stream=deck elapsed_s=80.031 layout="Two Decks" visible_space=yes
+20 scrolling: deck reads 146, longest gap 0.858 s, gaps over 0.45 s 50, longest read 0.857 s
+21. Start deck 1 if it isn't playing. Press left button 3, then 6, then 2. Does the left panel show Queue, History and Library in turn while the deck page keeps moving? y/n, or describe: yes but the right panel doesn't show the track playback progress
+  utc=2026-12-12T20:37:01Z stream=deck elapsed_s=143.883 layout="Two Decks" visible_space=yes
+21 tab switching: deck reads 209, longest gap 0.865 s, gaps over 0.45 s 46, longest read 0.865 s
+deck: S8Host exit status 0 (expected 0).
+deck: status lines: S8_SCREEN_STATUS pending;S8_SCREEN_STATUS active;S8_SCREEN_STATUS inactive;
+deck: bridge processes left: 
+22. After S8Host's stdin closed: what do the panels show? (expected: both black): black
+  utc=2026-12-12T20:37:05Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=yes
+23. After recovery: what do the panels show (Controller Editor labels again)?: controller editor labels
+  utc=2026-12-12T20:37:16Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=yes
+24. Press left PLAY once. Did djay react? y/n: y
+  utc=2026-12-12T20:37:21Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=yes
+25. Press display button 1 or 4. Does the NI action work again? y/n: y
+  utc=2026-12-12T20:37:32Z stream=none elapsed_s=n/a layout="Two Decks" visible_space=yes
+Recorded in docs/s8/captures/panel-views-20261212T202430Z
