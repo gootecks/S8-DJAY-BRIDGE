@@ -71,7 +71,7 @@ enum RowReader {
                 bpm = value
             } else if matchesTime(fragment.text) {
                 time = fragment.text
-            } else {
+            } else if fragment.text != "--" {
                 key = fragment.text
             }
         }
@@ -95,9 +95,7 @@ enum RowReader {
             let parts = row.descendants(depth: 3)
             guard let labelIndex = parts.firstIndex(where: { $0.role == "AXStaticText" }) else { continue }
             let name = parts[labelIndex].text
-            let others = parts.indices.filter { $0 != labelIndex }.map { parts[$0].text }
-            let direct = others.first.flatMap { $0.isEmpty ? nil : $0 }
-            let value = direct ?? others.first { !$0.isEmpty && $0 != "0" } ?? ""
+            let value = parts[(labelIndex + 1)...].lazy.map(\.text).first { !$0.isEmpty } ?? ""
             if !name.isEmpty, !value.isEmpty {
                 fields.append((name: name, value: value))
             }

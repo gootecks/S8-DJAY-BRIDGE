@@ -1,0 +1,157 @@
+{
+  "snapshot": {"heading":"Info","rows":[{"artist":"Skrillex, Chris Lake, Anita B Queen","bpm":"127","key":"5B","kind":"track","selected":true,"time":"02:25","title":"La Noche 2"},{"kind":"header","text":"TITLE: La Noche 2"},{"kind":"header","text":"ARTIST: Skrillex, Chris Lake, Anita B Queen"},{"kind":"header","text":"GENRE: Electronic"},{"kind":"header","text":"ALBUM: SOMA"},{"kind":"header","text":"TIME: 02:25"},{"kind":"header","text":"BPM: 127"},{"kind":"header","text":"KEY: 5B"},{"kind":"header","text":"RATING: 0"},{"kind":"header","text":"YEAR: 2026"},{"kind":"header","text":"ALBUM TRACK #: 10"},{"kind":"header","text":"BIT RATE: 266 kbps"},{"kind":"header","text":"SAMPLE RATE: 44.100 kHz"}],"schema":1,"sidebarOpen":true,"subtabs":[{"id":"info","label":"Info","selected":true},{"id":"related","label":"Related","selected":false}],"tabs":[{"id":"library","label":"Library","selected":false},{"id":"queue","label":"Queue","selected":false},{"id":"match","label":"Match","selected":false},{"id":"session","label":"History","selected":false},{"id":"info","label":"Info","selected":true}]},
+  "tree": {"frame":[0,52,2560,1388],"role":"AXWindow","strings":{"AXSubrole":"AXStandardWindow","AXTitle":"djay Pro"},"children":[
+  {"frame":[0,52,2560,2844],"role":"AXGroup","strings":{"AXDescription":"Decks"}},
+  {"frame":[61,1100,2499,300],"role":"AXSplitGroup","children":[
+    {"frame":[61,1100,2026,300],"role":"AXSplitGroup"},
+    {"frame":[2087,1100,1,300],"role":"AXSplitter","strings":{"AXValue":"2026"}},
+    {"frame":[2085,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Library","AXHelp":"Library"}},
+    {"frame":[2180,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Queue","AXHelp":"Queue"}},
+    {"frame":[2276,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Match","AXHelp":"Match"}},
+    {"frame":[2371,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Session","AXHelp":"History"}},
+    {"frame":[2466,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Info","AXHelp":"Info"}},
+    {"frame":[2088,1135,472,265],"role":"AXScrollArea","strings":{"AXTitle":"Info"},"children":[
+      {"frame":[2097,1143,26,18],"role":"AXStaticText","strings":{"AXValue":"Info"}},
+      {"frame":[2129,1143,74,18],"role":"AXPopUpButton","strings":{"AXTitle":"Selected"}},
+      {"frame":[2517,1135,34,34],"role":"AXMenuButton"},
+      {"frame":[2097,1168,50,50],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+      {"frame":[2097,1168,50,50],"role":"AXImage"},
+      {"frame":[2155,1168,396,18],"role":"AXStaticText","strings":{"AXValue":"La Noche 2"}},
+      {"frame":[2155,1199,55,18],"role":"AXStaticText","strings":{"AXValue":"127 BPM"}},
+      {"frame":[2223,1199,22,18],"role":"AXStaticText","strings":{"AXValue":"5B"}},
+      {"frame":[2258,1199,39,18],"role":"AXStaticText","strings":{"AXValue":"02:25"}},
+      {"frame":[2094,1227,460,34],"role":"AXButton","strings":{"AXTitle":"Play preview"}},
+      {"frame":[2085,1269,239,32],"role":"AXButton","strings":{"AXTitle":"Info"}},
+      {"frame":[2323,1269,239,32],"role":"AXButton","strings":{"AXTitle":"Related"}},
+      {"frame":[2087,1308,474,583],"role":"AXOutline","strings":{"AXTitle":"Info"},"children":[
+        {"frame":[2088,1309,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1309,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1322,82,13],"role":"AXStaticText","strings":{"AXValue":"TITLE"}},
+            {"frame":[2186,1315,363,26],"role":"AXTextField","strings":{"AXValue":"La Noche 2"}}
+          ]}
+        ]},
+        {"frame":[2088,1347,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1347,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1360,82,13],"role":"AXStaticText","strings":{"AXValue":"ARTIST"}},
+            {"frame":[2186,1353,363,26],"role":"AXTextField","strings":{"AXValue":"Skrillex, Chris Lake, Anita B Queen"}}
+          ]}
+        ]},
+        {"frame":[2088,1385,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1385,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1398,82,13],"role":"AXStaticText","strings":{"AXValue":"GENRE"}},
+            {"frame":[2186,1391,363,26],"role":"AXTextField","strings":{"AXValue":"Electronic"}}
+          ]}
+        ]},
+        {"frame":[2088,1423,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1423,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1436,82,13],"role":"AXStaticText","strings":{"AXValue":"COMMENTS"}},
+            {"frame":[2186,1429,363,26],"role":"AXTextField"}
+          ]}
+        ]},
+        {"frame":[2088,1461,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1461,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1474,82,13],"role":"AXStaticText","strings":{"AXValue":"ALBUM"}},
+            {"frame":[2186,1467,363,26],"role":"AXTextField","strings":{"AXValue":"SOMA"}}
+          ]}
+        ]},
+        {"frame":[2088,1499,472,31],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1499,472,31],"role":"AXCell","children":[
+            {"frame":[2098,1508,82,13],"role":"AXStaticText","strings":{"AXValue":"TIME"}},
+            {"frame":[2186,1505,363,18],"role":"AXStaticText","strings":{"AXValue":"02:25"}}
+          ]}
+        ]},
+        {"frame":[2088,1530,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1530,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1543,82,13],"role":"AXStaticText","strings":{"AXValue":"BPM"}},
+            {"frame":[2186,1536,363,26],"role":"AXTextField","strings":{"AXValue":"127"}}
+          ]}
+        ]},
+        {"frame":[2088,1568,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1568,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1581,82,13],"role":"AXStaticText","strings":{"AXValue":"KEY"}},
+            {"frame":[2186,1574,363,26],"role":"AXPopUpButton","strings":{"AXValue":"5B"}}
+          ]}
+        ]},
+        {"frame":[2088,1606,472,32],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1606,472,32],"role":"AXCell","children":[
+            {"frame":[2098,1615,82,13],"role":"AXStaticText","strings":{"AXValue":"COLOR"}},
+            {"frame":[2187,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Red"}},
+            {"frame":[2211,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Orange"}},
+            {"frame":[2235,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Blue"}},
+            {"frame":[2259,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Yellow"}},
+            {"frame":[2283,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Green"}},
+            {"frame":[2307,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Pink"}},
+            {"frame":[2331,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Cyan"}},
+            {"frame":[2355,1613,18,18],"role":"AXButton","strings":{"AXHelp":"Violet"}}
+          ]}
+        ]},
+        {"frame":[2088,1638,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1638,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1651,82,13],"role":"AXStaticText","strings":{"AXValue":"RATING"}},
+            {"frame":[2186,1644,92,26],"role":"AXLevelIndicator","strings":{"AXValue":"0"}}
+          ]}
+        ]},
+        {"frame":[2088,1676,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1676,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1689,82,13],"role":"AXStaticText","strings":{"AXValue":"YEAR"}},
+            {"frame":[2186,1682,363,26],"role":"AXTextField","strings":{"AXValue":"2026"}}
+          ]}
+        ]},
+        {"frame":[2088,1714,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1714,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1727,82,13],"role":"AXStaticText","strings":{"AXValue":"GROUPING"}},
+            {"frame":[2186,1720,363,26],"role":"AXTextField"}
+          ]}
+        ]},
+        {"frame":[2088,1752,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1752,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1765,82,13],"role":"AXStaticText","strings":{"AXValue":"RELEASED"}},
+            {"frame":[2186,1758,363,26],"role":"AXTextField"}
+          ]}
+        ]},
+        {"frame":[2088,1790,472,38],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1790,472,38],"role":"AXCell","children":[
+            {"frame":[2098,1803,82,13],"role":"AXStaticText","strings":{"AXValue":"ALBUM TRACK #"}},
+            {"frame":[2186,1796,363,26],"role":"AXTextField","strings":{"AXValue":"10"}}
+          ]}
+        ]},
+        {"frame":[2088,1828,472,31],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1828,472,31],"role":"AXCell","children":[
+            {"frame":[2098,1837,82,13],"role":"AXStaticText","strings":{"AXValue":"BIT RATE"}},
+            {"frame":[2186,1835,363,18],"role":"AXStaticText","strings":{"AXValue":"266 kbps"}}
+          ]}
+        ]},
+        {"frame":[2088,1859,472,31],"role":"AXRow","strings":{"AXSubrole":"AXOutlineRow"},"children":[
+          {"frame":[2088,1859,472,31],"role":"AXCell","children":[
+            {"frame":[2098,1868,82,13],"role":"AXStaticText","strings":{"AXValue":"SAMPLE RATE"}},
+            {"frame":[2186,1865,363,18],"role":"AXStaticText","strings":{"AXValue":"44.100 kHz"}}
+          ]}
+        ]},
+        {"frame":[2088,1309,472,581],"role":"AXColumn"}
+      ]}
+    ]}
+  ]},
+  {"frame":[-1,1113,62,36],"role":"AXButton","strings":{"AXHelp":"My Collection","AXTitle":"My Collection"}},
+  {"frame":[-1,1163,62,25],"role":"AXButton","strings":{"AXDescription":"Split library","AXHelp":"Split library"}},
+  {"frame":[0,1197,60,203],"role":"AXScrollArea"},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Automix"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Show sidebar"}},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Expand Library","AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide Bookmarks","AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Show Automix panel","AXHelp":"Automix","AXValue":"Automix disabled"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide library inspector","AXHelp":"Show sidebar"}},
+  {"frame":[153,1068,18,18],"role":"AXImage"},
+  {"frame":[472,1068,18,18],"role":"AXImage"},
+  {"frame":[792,1068,18,18],"role":"AXImage"},
+  {"frame":[1111,1068,18,18],"role":"AXImage"},
+  {"frame":[1431,1068,18,18],"role":"AXImage"},
+  {"frame":[1750,1068,18,18],"role":"AXImage"},
+  {"frame":[2070,1068,18,18],"role":"AXImage"},
+  {"frame":[2389,1068,18,18],"role":"AXImage"},
+  {"frame":[0,0,2560,52],"role":"AXGroup"}
+]}
+}

@@ -63,9 +63,7 @@ public final class DjaySidebar {
 
     @discardableResult
     public func moveSelection(by delta: Int) -> Bool {
-        guard delta != 0, let found = elements(),
-              let table = found.scroll.children.first(where: { $0.role == "AXTable" })
-        else { return false }
+        guard delta != 0, let table = elements()?.table else { return false }
         let rows = RowReader.tableRows(table, limit: DjaySidebar.rowLimit).filter(\.row.isSelectable)
         let current = rows.firstIndex { $0.row.selected }
         guard let target = Self.targetIndex(count: rows.count, current: current, delta: delta)

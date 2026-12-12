@@ -32,10 +32,11 @@ public struct LiveNode: AXNode {
     }
 
     public func string(_ attribute: String) -> String {
-        if let text = value(attribute) as? String {
+        let raw = value(attribute)
+        if let text = raw as? String {
             return text
         }
-        if let number = value(attribute) as? NSNumber {
+        if let number = raw as? NSNumber {
             return number.stringValue
         }
         return ""

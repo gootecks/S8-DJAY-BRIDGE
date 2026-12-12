@@ -21,10 +21,6 @@ extension AXNode {
         return children.flatMap { [$0] + $0.descendants(depth: depth - 1) }
     }
 
-    func firstChild(role wanted: String) -> AXNode? {
-        children.first { $0.role == wanted }
-    }
-
     var title: String {
         string("AXTitle")
     }

@@ -1,0 +1,173 @@
+{
+  "snapshot": {"heading":"Match","rows":[{"kind":"header","text":"9 Recommended Songs"},{"artist":"Skrillex, ROM","bpm":"140","key":"1A","kind":"track","time":"02:58","title":"Scut 2"},{"artist":"Skrillex, Dismantle, MC Dricka","bpm":"134","key":"4A","kind":"track","time":"03:39","title":"Pente Rala"},{"artist":"Skrillex, Nitepunk","bpm":"140","key":"12A","kind":"track","time":"03:25","title":"Soma"},{"artist":"Skrillex, ISOxo, Cristale, TeeZandos","bpm":"145","key":"11A","kind":"track","time":"02:31","title":"Smoke"},{"artist":"Skrillex, Randomer, Blawan, MC Dricka","bpm":"145","key":"11A","kind":"track","time":"03:55","title":"Thistle"},{"artist":"Skrillex, Chris Lake, RHR","bpm":"130","key":"5A","kind":"track","time":"04:42","title":"É o Bonde"},{"artist":"Skrillex, Feid","bpm":"140","key":"6A","kind":"track","time":"03:24","title":"Noche Without You"},{"artist":"Skrillex, Naisha","bpm":"140","key":"7B","kind":"track","time":"03:06","title":"Cheeni"},{"artist":"Skrillex, Chris Lake, Anita B Queen","bpm":"127","key":"5B","kind":"track","time":"02:25","title":"La Noche 2"}],"schema":1,"sidebarOpen":true,"subtabs":[],"tabs":[{"id":"library","label":"Library","selected":false},{"id":"queue","label":"Queue","selected":false},{"id":"match","label":"Match","selected":true},{"id":"session","label":"History","selected":false},{"id":"info","label":"Info","selected":false}]},
+  "tree": {"frame":[0,52,2560,1388],"role":"AXWindow","strings":{"AXSubrole":"AXStandardWindow","AXTitle":"djay Pro"},"children":[
+  {"frame":[0,52,2560,2844],"role":"AXGroup","strings":{"AXDescription":"Decks"}},
+  {"frame":[61,1100,2499,300],"role":"AXSplitGroup","children":[
+    {"frame":[61,1100,2026,300],"role":"AXSplitGroup"},
+    {"frame":[2087,1100,1,300],"role":"AXSplitter","strings":{"AXValue":"2026"}},
+    {"frame":[2085,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Library","AXHelp":"Library"}},
+    {"frame":[2180,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Queue","AXHelp":"Queue"}},
+    {"frame":[2276,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Match","AXHelp":"Match"}},
+    {"frame":[2371,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Session","AXHelp":"History"}},
+    {"frame":[2466,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Info","AXHelp":"Info"}},
+    {"frame":[2088,1135,472,265],"role":"AXScrollArea","strings":{"AXTitle":"Match"},"children":[
+      {"frame":[2097,1143,41,18],"role":"AXStaticText","strings":{"AXValue":"Match"}},
+      {"frame":[2144,1143,92,18],"role":"AXPopUpButton","strings":{"AXTitle":"Active Deck"}},
+      {"frame":[2519,1143,34,18],"role":"AXPopUpButton","strings":{"AXDescription":"Source","AXTitle":"My Collection"}},
+      {"frame":[2097,1172,34,34],"role":"AXImage","strings":{"AXDescription":"icon drop placeholder"}},
+      {"frame":[2139,1180,412,18],"role":"AXStaticText","strings":{"AXValue":"Drop song here to match"}},
+      {"frame":[2097,1168,34,34],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+      {"frame":[2097,1168,34,34],"role":"AXImage"},
+      {"frame":[2139,1168,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+      {"frame":[2161,1168,326,18],"role":"AXStaticText","strings":{"AXValue":"Diwali"}},
+      {"frame":[2139,1184,348,18],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Naisha, BEAM"}},
+      {"frame":[2495,1168,56,18],"role":"AXStaticText","strings":{"AXValue":"135 BPM"}},
+      {"frame":[2532,1184,18,18],"role":"AXStaticText","strings":{"AXValue":"2A"}},
+      {"frame":[2096,1215,131,16],"role":"AXStaticText","strings":{"AXValue":"9 Recommended Songs"}},
+      {"frame":[2533,1214,18,18],"role":"AXButton","strings":{"AXHelp":"Refresh"}},
+      {"frame":[2087,1236,474,353],"role":"AXTable","strings":{"AXTitle":"Match"},"children":[
+        {"frame":[2088,1237,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1237,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1247,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1236,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1236,40,40],"role":"AXImage"},
+            {"frame":[2163,1241,38,17],"role":"AXStaticText","strings":{"AXValue":"Scut 2"}},
+            {"frame":[2163,1254,77,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, ROM"}},
+            {"frame":[2162,1240,20,20],"role":"AXImage"},
+            {"frame":[2515,1254,36,17],"role":"AXStaticText","strings":{"AXValue":"02:58"}},
+            {"frame":[2498,1254,16,17],"role":"AXStaticText","strings":{"AXValue":"1A"}},
+            {"frame":[2498,1241,53,17],"role":"AXStaticText","strings":{"AXValue":"140 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1276,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1276,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1286,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1275,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1275,40,40],"role":"AXImage"},
+            {"frame":[2163,1280,62,17],"role":"AXStaticText","strings":{"AXValue":"Pente Rala"}},
+            {"frame":[2163,1293,171,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Dismantle, MC Dricka"}},
+            {"frame":[2162,1279,20,20],"role":"AXImage"},
+            {"frame":[2515,1293,36,17],"role":"AXStaticText","strings":{"AXValue":"03:39"}},
+            {"frame":[2496,1293,18,17],"role":"AXStaticText","strings":{"AXValue":"4A"}},
+            {"frame":[2496,1280,55,17],"role":"AXStaticText","strings":{"AXValue":"134 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1315,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1315,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1325,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1314,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1314,40,40],"role":"AXImage"},
+            {"frame":[2163,1319,34,17],"role":"AXStaticText","strings":{"AXValue":"Soma"}},
+            {"frame":[2163,1332,100,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Nitepunk"}},
+            {"frame":[2162,1318,20,20],"role":"AXImage"},
+            {"frame":[2515,1332,35,17],"role":"AXStaticText","strings":{"AXValue":"03:25"}},
+            {"frame":[2491,1332,23,17],"role":"AXStaticText","strings":{"AXValue":"12A"}},
+            {"frame":[2491,1319,59,17],"role":"AXStaticText","strings":{"AXValue":"140 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1354,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1354,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1364,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1353,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1353,40,40],"role":"AXImage"},
+            {"frame":[2163,1358,40,17],"role":"AXStaticText","strings":{"AXValue":"Smoke"}},
+            {"frame":[2163,1371,202,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, ISOxo, Cristale, TeeZandos"}},
+            {"frame":[2162,1357,20,20],"role":"AXImage"},
+            {"frame":[2517,1371,33,17],"role":"AXStaticText","strings":{"AXValue":"02:31"}},
+            {"frame":[2495,1371,21,17],"role":"AXStaticText","strings":{"AXValue":"11A"}},
+            {"frame":[2495,1358,56,17],"role":"AXStaticText","strings":{"AXValue":"145 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1393,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1393,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1403,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1392,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1392,40,40],"role":"AXImage"},
+            {"frame":[2163,1397,40,17],"role":"AXStaticText","strings":{"AXValue":"Thistle"}},
+            {"frame":[2163,1410,219,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Randomer, Blawan, MC Dricka"}},
+            {"frame":[2162,1396,20,20],"role":"AXImage"},
+            {"frame":[2515,1410,36,17],"role":"AXStaticText","strings":{"AXValue":"03:55"}},
+            {"frame":[2492,1410,21,17],"role":"AXStaticText","strings":{"AXValue":"11A"}},
+            {"frame":[2492,1397,58,17],"role":"AXStaticText","strings":{"AXValue":"145 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1432,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1432,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1442,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1431,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1431,40,40],"role":"AXImage"},
+            {"frame":[2163,1436,59,17],"role":"AXStaticText","strings":{"AXValue":"É o Bonde"}},
+            {"frame":[2163,1449,140,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Chris Lake, RHR"}},
+            {"frame":[2162,1435,20,20],"role":"AXImage"},
+            {"frame":[2515,1449,36,17],"role":"AXStaticText","strings":{"AXValue":"04:42"}},
+            {"frame":[2496,1449,18,17],"role":"AXStaticText","strings":{"AXValue":"5A"}},
+            {"frame":[2496,1436,55,17],"role":"AXStaticText","strings":{"AXValue":"130 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1471,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1471,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1481,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1470,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1470,40,40],"role":"AXImage"},
+            {"frame":[2163,1475,111,17],"role":"AXStaticText","strings":{"AXValue":"Noche Without You"}},
+            {"frame":[2163,1488,74,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Feid"}},
+            {"frame":[2162,1474,20,20],"role":"AXImage"},
+            {"frame":[2515,1488,35,17],"role":"AXStaticText","strings":{"AXValue":"03:24"}},
+            {"frame":[2496,1488,18,17],"role":"AXStaticText","strings":{"AXValue":"6A"}},
+            {"frame":[2496,1475,54,17],"role":"AXStaticText","strings":{"AXValue":"140 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1510,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1510,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1520,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1509,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1509,40,40],"role":"AXImage"},
+            {"frame":[2163,1514,41,17],"role":"AXStaticText","strings":{"AXValue":"Cheeni"}},
+            {"frame":[2163,1527,88,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Naisha"}},
+            {"frame":[2162,1513,20,20],"role":"AXImage"},
+            {"frame":[2515,1527,36,17],"role":"AXStaticText","strings":{"AXValue":"03:06"}},
+            {"frame":[2497,1527,17,17],"role":"AXStaticText","strings":{"AXValue":"7B"}},
+            {"frame":[2497,1514,54,17],"role":"AXStaticText","strings":{"AXValue":"140 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1549,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1549,472,38],"role":"AXCell","children":[
+            {"frame":[2095,1559,18,18],"role":"AXImage","strings":{"AXDescription":"icon origin local"}},
+            {"frame":[2115,1548,40,40],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+            {"frame":[2115,1548,40,40],"role":"AXImage"},
+            {"frame":[2163,1553,66,17],"role":"AXStaticText","strings":{"AXValue":"La Noche 2"}},
+            {"frame":[2163,1566,197,17],"role":"AXStaticText","strings":{"AXValue":"Skrillex, Chris Lake, Anita B Queen"}},
+            {"frame":[2162,1552,20,20],"role":"AXImage"},
+            {"frame":[2515,1566,35,17],"role":"AXStaticText","strings":{"AXValue":"02:25"}},
+            {"frame":[2497,1566,17,17],"role":"AXStaticText","strings":{"AXValue":"5B"}},
+            {"frame":[2497,1553,54,17],"role":"AXStaticText","strings":{"AXValue":"127 BPM"}}
+          ]}
+        ]},
+        {"frame":[2088,1237,472,351],"role":"AXColumn"}
+      ]}
+    ]}
+  ]},
+  {"frame":[-1,1113,62,36],"role":"AXButton","strings":{"AXHelp":"My Collection","AXTitle":"My Collection"}},
+  {"frame":[-1,1163,62,25],"role":"AXButton","strings":{"AXDescription":"Split library","AXHelp":"Split library"}},
+  {"frame":[0,1197,60,203],"role":"AXScrollArea"},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Automix"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Show sidebar"}},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Expand Library","AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide Bookmarks","AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Show Automix panel","AXHelp":"Automix","AXValue":"Automix disabled"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide library inspector","AXHelp":"Show sidebar"}},
+  {"frame":[153,1068,18,18],"role":"AXImage"},
+  {"frame":[472,1068,18,18],"role":"AXImage"},
+  {"frame":[792,1068,18,18],"role":"AXImage"},
+  {"frame":[1111,1068,18,18],"role":"AXImage"},
+  {"frame":[1431,1068,18,18],"role":"AXImage"},
+  {"frame":[1750,1068,18,18],"role":"AXImage"},
+  {"frame":[2070,1068,18,18],"role":"AXImage"},
+  {"frame":[2389,1068,18,18],"role":"AXImage"},
+  {"frame":[0,0,2560,52],"role":"AXGroup"}
+]}
+}
