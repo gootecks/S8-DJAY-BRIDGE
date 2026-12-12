@@ -153,12 +153,12 @@ arg "[mode]" help="check to compare instead of writing"
 run = 'bash docs/s8/panel-views-images.sh ${usage_mode:-}'
 
 [tasks."s8:panel-views"]
-description = "Attended S8 panel views check: stop NIHardwareAgent, run S8Host --screens against Djay, restore (#27); sends screen frames to the S8"
+description = "Panel views [only] ROW...: stops NIHardwareAgent and sends frames to the S8; plan [ROW...] uses no hardware"
 run = "bash docs/s8/panel-views-check.sh"
 raw = true
 
 [tasks."s8:deck-data"]
-description = "Attended S8 deck data check: stop NIHardwareAgent, show the live djay decks on the panels through S8Preview --stream and S8Host, restore (#45); sends screen frames to the S8"
+description = "Deck data [only] ROW...: stops NIHardwareAgent and sends frames to the S8; plan [ROW...] uses no hardware"
 run = "bash docs/s8/deck-data-check.sh"
 raw = true
 
