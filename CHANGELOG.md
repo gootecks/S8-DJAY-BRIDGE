@@ -16,6 +16,14 @@ their detailed notes stay in `docs/release-*.md`.
   ran, and reports the deck's play state
   ([#96](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/96)).
 
+- `Kontrol S8 Bridge.app`, a menu-bar app for the S8 that `mise run s8:app` builds and
+  signs. It checks the setup, installs both mappings without overwriting, stops
+  NIHardwareAgent, runs `S8Host` with the bridge, deck LEDs and panels, and restarts the
+  agent on Stop, Quit or the next launch after a crash. A separate bundle from the S4 MK3
+  app ([app.md](docs/s8/app.md), [user guide](docs/s8/user-guide.md),
+  [#16](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/16)). Used for a set on
+  the DJ MacBook, transferred as the zip; the user reported that it worked.
+
 - An opt-in Kontrol S8 layout follows Evan's controls. Select `--s8-layout evan` when
   generating the mapping or running the bridge, or choose Evan in the kit. The default
   mapping is unchanged. After the S8 runs, Shift + FREEZE toggles Hotcues and Slicer, FX
