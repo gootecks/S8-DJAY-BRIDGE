@@ -1,0 +1,60 @@
+{
+  "snapshot": {"heading":"Related","rows":[{"bpm":"127","key":"5B","kind":"track","selected":true,"time":"02:25","title":"La Noche 2"},{"kind":"header","text":"Drop song here to link songs"}],"schema":1,"sidebarOpen":true,"subtabs":[{"id":"info","label":"Info","selected":false},{"id":"related","label":"Related","selected":true}],"tabs":[{"id":"library","label":"Library","selected":false},{"id":"queue","label":"Queue","selected":false},{"id":"match","label":"Match","selected":false},{"id":"session","label":"History","selected":false},{"id":"info","label":"Info","selected":true}]},
+  "tree": {"frame":[0,52,2560,1388],"role":"AXWindow","strings":{"AXSubrole":"AXStandardWindow","AXTitle":"djay Pro"},"children":[
+  {"frame":[0,52,2560,2844],"role":"AXGroup","strings":{"AXDescription":"Decks"}},
+  {"frame":[61,1100,2499,300],"role":"AXSplitGroup","children":[
+    {"frame":[61,1100,2026,300],"role":"AXSplitGroup"},
+    {"frame":[2087,1100,1,300],"role":"AXSplitter","strings":{"AXValue":"2026"}},
+    {"frame":[2085,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Library","AXHelp":"Library"}},
+    {"frame":[2180,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Queue","AXHelp":"Queue"}},
+    {"frame":[2276,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Match","AXHelp":"Match"}},
+    {"frame":[2371,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Session","AXHelp":"History"}},
+    {"frame":[2466,1097,96,40],"role":"AXButton","strings":{"AXDescription":"Info","AXHelp":"Info"}},
+    {"frame":[2088,1135,472,265],"role":"AXScrollArea","children":[
+      {"frame":[2097,1143,26,18],"role":"AXStaticText","strings":{"AXValue":"Info"}},
+      {"frame":[2129,1143,74,18],"role":"AXPopUpButton","strings":{"AXTitle":"Selected"}},
+      {"frame":[2517,1135,34,34],"role":"AXMenuButton"},
+      {"frame":[2097,1168,50,50],"role":"AXImage","strings":{"AXDescription":"default artwork song"}},
+      {"frame":[2097,1168,50,50],"role":"AXImage"},
+      {"frame":[2155,1168,396,18],"role":"AXStaticText","strings":{"AXValue":"La Noche 2"}},
+      {"frame":[2155,1199,55,18],"role":"AXStaticText","strings":{"AXValue":"127 BPM"}},
+      {"frame":[2223,1199,22,18],"role":"AXStaticText","strings":{"AXValue":"5B"}},
+      {"frame":[2258,1199,39,18],"role":"AXStaticText","strings":{"AXValue":"02:25"}},
+      {"frame":[2094,1227,460,34],"role":"AXButton","strings":{"AXTitle":"Play preview"}},
+      {"frame":[2085,1269,239,32],"role":"AXButton","strings":{"AXTitle":"Info"}},
+      {"frame":[2323,1269,239,32],"role":"AXButton","strings":{"AXTitle":"Related"}},
+      {"frame":[2087,1308,474,93],"role":"AXTable","children":[
+        {"frame":[2088,1309,472,39],"role":"AXRow","strings":{"AXSubrole":"AXTableRow"},"children":[
+          {"frame":[2088,1309,472,38],"role":"AXCell","children":[
+            {"frame":[2115,1308,40,40],"role":"AXImage","strings":{"AXDescription":"icon drop placeholder"}},
+            {"frame":[2163,1320,398,17],"role":"AXStaticText","strings":{"AXValue":"Drop song here to link songs"}}
+          ]}
+        ]},
+        {"frame":[2088,1309,472,91],"role":"AXColumn"}
+      ]}
+    ]}
+  ]},
+  {"frame":[-1,1113,62,36],"role":"AXButton","strings":{"AXHelp":"My Collection","AXTitle":"My Collection"}},
+  {"frame":[-1,1163,62,25],"role":"AXButton","strings":{"AXDescription":"Split library","AXHelp":"Split library"}},
+  {"frame":[0,1197,60,203],"role":"AXScrollArea"},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Automix"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Show sidebar"}},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Expand Library","AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide Bookmarks","AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Show Automix panel","AXHelp":"Automix","AXValue":"Automix disabled"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide library inspector","AXHelp":"Show sidebar"}},
+  {"frame":[153,1068,18,18],"role":"AXImage"},
+  {"frame":[472,1068,18,18],"role":"AXImage"},
+  {"frame":[792,1068,18,18],"role":"AXImage"},
+  {"frame":[1111,1068,18,18],"role":"AXImage"},
+  {"frame":[1431,1068,18,18],"role":"AXImage"},
+  {"frame":[1750,1068,18,18],"role":"AXImage"},
+  {"frame":[2070,1068,18,18],"role":"AXImage"},
+  {"frame":[2389,1068,18,18],"role":"AXImage"},
+  {"frame":[0,0,2560,52],"role":"AXGroup"}
+]}
+}

@@ -1,3 +1,5 @@
+// Historical standalone probe for the djay 5 AX layout; the bridge's djay 6 reader lives in macos/DjaySidebar.
+
 import ApplicationServices
 import AppKit
 import Foundation

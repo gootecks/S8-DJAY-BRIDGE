@@ -257,6 +257,11 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- The S8 panels and screen encoders work with djay 6's sidebar again. djay 6.0.2 had left
+  the panels on "Open the djay sidebar"; its tabs, Info sub-tabs, rows and selection are now
+  read ([#143](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/143)). Checked
+  against djay on this Mac; not yet on the S8.
+
 - The deck page of a deck that djay's current view does not show says "Deck
   n is not shown in djay" instead of "No track on deck n", keeps its track
   and returns when djay shows the deck again. djay's One Deck view does not

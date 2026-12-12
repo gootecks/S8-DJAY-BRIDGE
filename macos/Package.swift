@@ -41,7 +41,8 @@ let package = Package(
         .testTarget(
             name: "DjaySidebarTests",
             dependencies: ["DjaySidebar"],
-            path: "DjaySidebarTests"
+            path: "DjaySidebarTests",
+            resources: [.copy("Fixtures")]
         ),
         .target(name: "S8Control", dependencies: ["S8Views"], path: "S8Control"),
         .testTarget(name: "S8ControlTests", dependencies: ["S8Control"], path: "S8ControlTests"),

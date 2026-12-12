@@ -63,14 +63,20 @@ public final class DjaySidebar {
 
     @discardableResult
     public func moveSelection(by delta: Int) -> Bool {
-        guard delta != 0, let found = elements(),
-              let table = found.scroll.children.first(where: { $0.role == "AXTable" })
-        else { return false }
-        let rows = RowReader.tableRows(table, limit: DjaySidebar.rowLimit).filter(\.row.isSelectable)
+        guard delta != 0, let found = elements(), let table = found.table else { return false }
+        // The wrapped Library table contains only tracks. Use its row handles directly
+        // instead of reading and formatting every track's metadata for each encoder step.
+        let liveLibraryTable = found.libraryPane == nil ? nil : table as? LiveNode
+        if let selection = liveLibraryTable?.navigationRows(limit: Self.rowLimit) {
+            guard let target = Self.targetIndex(count: selection.nodes.count, current: selection.current, delta: delta)
+            else { return false }
+            return target == selection.current || table.selectRows([selection.nodes[target]])
+        }
+        let rows = RowReader.tableRows(table, limit: Self.rowLimit).filter(\.row.isSelectable)
         let current = rows.firstIndex { $0.row.selected }
         guard let target = Self.targetIndex(count: rows.count, current: current, delta: delta)
         else { return false }
-        return table.selectRows([rows[target].node])
+        return target == current || table.selectRows([rows[target].node])
     }
 
     public static func targetIndex(count: Int, current: Int?, delta: Int) -> Int? {

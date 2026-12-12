@@ -1,0 +1,29 @@
+{
+  "snapshot": {"rows":[],"schema":1,"sidebarOpen":false,"subtabs":[],"tabs":[]},
+  "tree": {"frame":[0,52,2560,1388],"role":"AXWindow","strings":{"AXSubrole":"AXStandardWindow","AXTitle":"djay Pro"},"children":[
+  {"frame":[0,52,2560,2844],"role":"AXGroup","strings":{"AXDescription":"Decks"}},
+  {"frame":[61,1100,2499,300],"role":"AXSplitGroup"},
+  {"frame":[-1,1113,62,36],"role":"AXButton","strings":{"AXHelp":"My Collection","AXTitle":"My Collection"}},
+  {"frame":[-1,1163,62,25],"role":"AXButton","strings":{"AXDescription":"Split library","AXHelp":"Split library"}},
+  {"frame":[0,1197,60,203],"role":"AXScrollArea"},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Automix"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Show sidebar"}},
+  {"frame":[9,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Expand Library","AXHelp":"Expand Library"}},
+  {"frame":[72,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Hide Bookmarks","AXHelp":"Hide Bookmarks"}},
+  {"frame":[135,1406,50,30],"role":"AXButton","strings":{"AXHelp":"Light/dark mode"}},
+  {"frame":[2438,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Show Automix panel","AXHelp":"Automix","AXValue":"Automix disabled"}},
+  {"frame":[2501,1406,50,30],"role":"AXButton","strings":{"AXDescription":"Show library inspector","AXHelp":"Show sidebar"}},
+  {"frame":[153,1068,18,18],"role":"AXImage"},
+  {"frame":[472,1068,18,18],"role":"AXImage"},
+  {"frame":[792,1068,18,18],"role":"AXImage"},
+  {"frame":[1111,1068,18,18],"role":"AXImage"},
+  {"frame":[1431,1068,18,18],"role":"AXImage"},
+  {"frame":[1750,1068,18,18],"role":"AXImage"},
+  {"frame":[2070,1068,18,18],"role":"AXImage"},
+  {"frame":[2389,1068,18,18],"role":"AXImage"},
+  {"frame":[0,0,2560,52],"role":"AXGroup"}
+]}
+}

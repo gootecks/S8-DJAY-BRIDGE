@@ -6,15 +6,31 @@ enum SidebarReader {
     static let aliases = ["playlist": "library", "history": "session"]
     static let headingBand: CGFloat = 30
 
-    static func contentTitle(_ elements: SidebarElements) -> String {
+    private static func contentTitle(_ elements: SidebarElements) -> String {
         let title = elements.scroll.title
         if !title.isEmpty {
             return title
         }
-        return elements.scroll.firstChild(role: "AXStaticText")?.text ?? ""
+        if let heading = headingText(in: elements.content) ?? headingText(in: elements.sidebarChrome) {
+            return heading
+        }
+        return elements.table?.title ?? ""
+    }
+
+    private static func headingText(in nodes: [AXNode]) -> String? {
+        for node in nodes where node.role == "AXStaticText" {
+            let text = node.text
+            if !text.isEmpty {
+                return text
+            }
+        }
+        return nil
     }
 
     static func selectedTabID(_ elements: SidebarElements) -> String? {
+        if elements.libraryPane != nil {
+            return "library"
+        }
         let title = contentTitle(elements).lowercased()
         if let direct = elements.tabs.first(where: { $0.id == title || $0.label.lowercased() == title }) {
             return direct.id
@@ -23,28 +39,23 @@ enum SidebarReader {
     }
 
     static func subtabButtons(_ elements: SidebarElements) -> [AXNode] {
-        let buttons = elements.scroll.children
-            .filter { $0.role == "AXButton" && !$0.title.isEmpty }
-            .map { (node: $0, frame: $0.frame) }
-            .filter { $0.frame.width > 100 }
-        let rows = Dictionary(grouping: buttons) { Int($0.frame.minY) }
-        let strip = rows.values.first { $0.count >= 2 } ?? []
-        return strip.sorted { $0.frame.minX < $1.frame.minX }.map(\.node)
+        elements.content.filter { $0.role == "AXButton" && ["Info", "Related"].contains($0.title) }
+            .sorted { $0.frame.minX < $1.frame.minX }
     }
 
     static func subtabs(_ elements: SidebarElements) -> [SidebarSnapshot.Tab] {
         let buttons = subtabButtons(elements)
         guard buttons.count >= 2 else { return [] }
-        let hasOutline = elements.scroll.firstChild(role: "AXOutline") != nil
-        let selected = hasOutline ? 0 : buttons.count - 1
-        return buttons.enumerated().map { index, button in
-            SidebarSnapshot.Tab(id: button.title.lowercased(), label: button.title, selected: index == selected)
+        let selected = elements.content.contains { $0.role == "AXOutline" } ? "Info" : "Related"
+        return buttons.map { button in
+            let title = button.title
+            return SidebarSnapshot.Tab(id: title.lowercased(), label: title, selected: title == selected)
         }
     }
 
     static func snapshot(_ elements: SidebarElements, limit: Int, capturedAt: String? = nil) -> SidebarSnapshot {
         let current = selectedTabID(elements)
-        let (heading, rows) = readRows(elements, limit: limit)
+        let (heading, rows) = readRows(elements, tab: current, limit: limit)
         let subs = subtabs(elements)
         let shown = subs.first(where: \.selected)?.label ?? heading
         return SidebarSnapshot(
@@ -60,42 +71,61 @@ enum SidebarReader {
         SidebarSnapshot(capturedAt: capturedAt, sidebarOpen: false, tabs: [], rows: [])
     }
 
-    private static func readRows(_ elements: SidebarElements, limit: Int) -> (String, [SidebarSnapshot.Row]) {
-        let scroll = elements.scroll
-        let top = scroll.frame.minY
-        let direct = scroll.children
-        let statics = direct.filter { $0.role == "AXStaticText" && !$0.text.isEmpty }
-            .map { TextFragment(text: $0.text, frame: $0.frame) }
-        let headingFragment = statics.first { $0.frame.minY < top + headingBand }
-        var heading = headingFragment?.text ?? ""
-        if heading.isEmpty, let source = direct.first(where: { $0.role == "AXButton" && $0.summary == "Source" }) {
-            heading = source.title
-        }
-        if heading.isEmpty {
-            heading = contentTitle(elements)
+    private static func readRows(
+        _ elements: SidebarElements, tab: String?, limit: Int
+    ) -> (String, [SidebarSnapshot.Row]) {
+        if let library = elements.libraryPane {
+            let source = elements.sidebarChrome.first { $0.role == "AXPopUpButton" && $0.summary == "Source" }
+            let heading = headingText(in: library) ?? source?.title ?? ""
+            return (heading, trackRows(elements.table, limit: limit))
         }
 
-        let below = statics.filter { $0.frame != headingFragment?.frame && $0.frame.minY >= top + headingBand }
-        let outline = direct.first { $0.role == "AXOutline" }
-        let fields = outline.map(RowReader.infoFields) ?? []
+        let scrollTop = elements.scroll.frame.minY
+        let cutoff = scrollTop + headingBand
+        let statics = elements.content.compactMap { node -> TextFragment? in
+            guard node.role == "AXStaticText" else { return nil }
+            let text = node.text
+            return text.isEmpty ? nil : TextFragment(text: text, frame: node.frame)
+        }
+        let heading = statics.first { $0.frame.minY < cutoff }?.text
+            ?? elements.content.first { $0.role == "AXButton" && $0.summary == "Source" }?.title
+            ?? contentTitle(elements)
+
+        var below = statics.filter { $0.frame.minY >= cutoff }
         var rows: [SidebarSnapshot.Row] = []
-        if below.contains(where: { RowReader.bpmValue($0.text) != nil }) {
-            rows.append(withInfoFields(RowReader.summaryRow(fragments: below), fields: fields))
+        let table = elements.table
+        if tab == "info" {
+            let outline = elements.content.first { $0.role == "AXOutline" }
+            let fields = outline.map(RowReader.infoFields) ?? []
+            if !below.isEmpty {
+                rows.append(withInfoFields(RowReader.summaryRow(fragments: below), fields: fields))
+            }
+            rows += fields.map { SidebarSnapshot.Row(kind: .header, text: "\($0.name): \($0.value)") }
         } else {
-            let ordered = below.sorted { $0.frame.minY < $1.frame.minY }
-            rows += ordered.map { SidebarSnapshot.Row(kind: .header, text: $0.text) }
+            // Match exposes its seed track and its hidden drop hint alongside the results.
+            // Only the result count (just above the table) belongs with populated results.
+            if tab == "match", let table, elements.content.contains(where: {
+                $0.role == "AXButton" && $0.string("AXHelp") == "Refresh"
+            }) {
+                let resultHeader = table.frame.minY - headingBand
+                below = below.filter { $0.frame.minY >= resultHeader }
+            }
+            rows += below.sorted { $0.frame.minY < $1.frame.minY }
+                .map { SidebarSnapshot.Row(kind: .header, text: $0.text) }
         }
-        rows += fields.map { SidebarSnapshot.Row(kind: .header, text: "\($0.name): \($0.value)") }
-        if let table = direct.first(where: { $0.role == "AXTable" }) {
-            rows += RowReader.tableRows(table, limit: limit).map(\.row)
-        }
-        let scrollRight = scroll.frame.minX
-        for sibling in elements.siblings where sibling.role == "AXStaticText" && sibling.frame.minX > scrollRight {
-            if !sibling.text.isEmpty {
-                rows.append(SidebarSnapshot.Row(kind: .header, text: sibling.text))
+        rows += trackRows(table, limit: limit)
+        for sibling in elements.sidebarChrome where sibling.role == "AXStaticText" && sibling.frame.minY >= scrollTop {
+            let text = sibling.text
+            if !text.isEmpty {
+                rows.append(SidebarSnapshot.Row(kind: .header, text: text))
             }
         }
         return (heading, rows)
+    }
+
+    private static func trackRows(_ table: AXNode?, limit: Int) -> [SidebarSnapshot.Row] {
+        guard let table else { return [] }
+        return RowReader.tableRows(table, limit: limit).map(\.row)
     }
 
     private static func withInfoFields(
