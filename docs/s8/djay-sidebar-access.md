@@ -1,7 +1,7 @@
 ---
 summary: "Reading and switching djay Pro's sidebar tabs through Accessibility, with a probe and fixtures."
 type: reference
-issues: [48]
+issues: [48, 143]
 ---
 
 # djay Pro sidebar through Accessibility
@@ -9,12 +9,14 @@ issues: [48]
 Research for #48 (part of #25). Can the bridge read djay Pro's right-hand
 sidebar and switch its tabs? Yes: the whole sidebar is in the macOS
 Accessibility (AX) tree, every tab and sub-tab answers `AXPress`, and rows are
-readable as plain static text. No S8 output was involved. All results are from
-djay Pro on this Mac (arm64, one 2560×1440 display) with an empty deck pair,
-the Skrillex SOMA test library (13 songs in `Music`) and the sidebar open.
+readable as plain static text. No S8 output was involved. Unless noted, results
+below are from djay Pro 5 on this Mac (arm64, one 2560×1440 display) with an
+empty deck pair, the Skrillex SOMA test library (13 songs in `Music`) and the
+sidebar open.
 
 <?toc?>
 
+- [djay Pro 6.0.2](#djay-pro-602)
 - [Summary](#summary)
 - [Reaching the window](#reaching-the-window)
 - [AX paths](#ax-paths)
@@ -39,6 +41,55 @@ the Skrillex SOMA test library (13 songs in `Music`) and the sidebar open.
 Probe: [`examples/djay-sidebar-probe.swift`](../../examples/djay-sidebar-probe.swift).
 Fixtures for the #50 renderer: [`fixtures/sidebar/`](fixtures/sidebar/), one real
 snapshot per tab.
+
+## djay Pro 6.0.2
+
+The reader finds five named `AXButton` elements on one line. It reads the pane
+below them, not the main library to the left. The buttons still have no
+`AXValue` or `AXSelected` flag. The reader uses the pane contents instead:
+
+- **Library:** an outer `AXPopUpButton` described as `Source` (for example,
+  `Videos`) sits beside a nested `AXSplitGroup > AXScrollArea > AXTable`.
+  The nested pane identifies the tab. Both the heading and table title can be
+  the collection name (`Demo Content`), not `Library` or `Playlist`.
+  When My Collection is expanded, a separate `AXScrollArea > AXOutline`
+  lists playlists above the track table. The reader skips that outline.
+- **Queue:** `Queue` is a static text beside the scroll area, and the inner
+  table is titled `Queue`. Empty Queue has a `Drop songs here` placeholder row.
+- **Match:** the scroll area and its table are titled `Match`. The two
+  `AXPopUpButton`s open menus for the seed (`Active Deck`, `Deck 1`, `Deck 2`,
+  `Selected`) and the search source (`My Collection`, `Apple Music`,
+  `Local Music`, `djay Music`, `SoundCloud`, `Beatport`). For populated Match,
+  the seed metadata and a hidden drop hint can both be present in AX. The
+  reader shows the recommendation count and table rows, not the seed as a
+  selected result.
+  With no seed track, Match shows the drop hint and an empty table instead.
+  After a tab switch, djay can expose the count before it exposes all rows.
+- **History:** the button's `AXDescription` is `Session` and `AXHelp` is
+  `History`. The scroll area and table are titled `History`. Rows include date
+  headers, tracks, and the `Show More` button.
+- **Info / Related:** `Info` is the heading static text even when the scroll
+  area is untitled. The two `AXButton`s do not expose a selected state. An
+  `AXOutline` identifies Info; an `AXTable` identifies Related. The outline
+  has label/value cells (`TITLE`, `ARTIST`, `BPM`, `KEY`, and so on); values
+  include text fields, static text, a pop-up, a level indicator and a checkbox.
+  The summary still has a title and duration for a video with no BPM or key.
+
+Track rows are `AXRow` / `AXTableRow`, with an `AXCell` holding title, artist,
+BPM, key and time as `AXStaticText` values. Some fields are absent. The
+`AXSelectedRows` write moved the visible highlight between two Library rows.
+The selected History track also appeared in Info. All five tab presses and
+both Info sub-tab presses switched content. In some cases `AXPress` reported
+an error despite switching.
+
+Closing the sidebar removed its tabs and yielded `sidebarOpen: false`.
+Reopening restored Related. The bridge does not operate source menus. The
+test did not check whether selection retargets load or queue. No tracks were
+loaded or played, and no S8 output was sent.
+
+Sanitized AX trees and expected schema 1 snapshots are in the
+[djay 6 fixtures](../../macos/DjaySidebarTests/Fixtures/). The standalone
+probe below is the djay 5 reference; djay 6 was checked with the bridge reader.
 
 ## Summary
 

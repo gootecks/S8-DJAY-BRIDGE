@@ -36,7 +36,7 @@ footer: "\n"
 
 - [`docs/s8/deck-pages.md`](docs/s8/deck-pages.md): Deck page data from Accessibility and the analysis cache, snapshot fields, limits, preview commands and live validation. [#45](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/45)
 - [`docs/s8/display-buttons.md`](docs/s8/display-buttons.md): Display buttons and screen encoders switching djay's sidebar tabs and moving the selection (S8Host). [#51](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/51)
-- [`docs/s8/djay-sidebar-access.md`](docs/s8/djay-sidebar-access.md): Reading and switching djay Pro's sidebar tabs through Accessibility, with a probe and fixtures. [#48](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/48)
+- [`docs/s8/djay-sidebar-access.md`](docs/s8/djay-sidebar-access.md): Reading and switching djay Pro's sidebar tabs through Accessibility, with a probe and fixtures. [#48](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/48) [#143](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/143)
 - [`docs/s8/driverkit-evaluation.md`](docs/s8/driverkit-evaluation.md): DriverKit, USB, HID, audio and MIDI driver extensions for a more native S8 setup: verdicts, entitlement cost and driverless polish. [#55](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/55)
 - [`docs/s8/hardware-notes.md`](docs/s8/hardware-notes.md): S8 USB identity, interfaces, input and output evidence, and open questions.
 - [`docs/s8/led-output-mixer.md`](docs/s8/led-output-mixer.md): S8 mixer LED output: report 0x82, VU meters, deck selectors, feature reports and Encdr corrections. [#24](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/24)
