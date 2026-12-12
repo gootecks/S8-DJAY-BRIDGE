@@ -1,0 +1,181 @@
+### pre 20:24:31Z
+agent: 37772 
++-o Traktor Kontrol S8@03123000  <class IOUSBHostDevice, id 0x100079eb5, registered, matched, active, busy 0 (44 ms), retain 91>
+  +-o AppleUSBHostCompositeDevice  <class AppleUSBHostCompositeDevice, id 0x100079eb9, !registered, !matched, active, busy 0, retain 5>
+  +-o Traktor Kontrol S8@0  <class IOUSBHostInterface, id 0x100079ebb, registered, matched, active, busy 0 (10 ms), retain 11>
+  | |   "bInterfaceNumber" = 0
+  | +-o AppleUSBAudioControlNub  <class AppleUSBAudioControlNub, id 0x100079ec9, registered, matched, active, busy 0 (4 ms), retain 5>
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee5, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Output@1  <class IOUSBHostInterface, id 0x100079ebc, registered, matched, active, busy 0 (6 ms), retain 12>
+  | |   "bInterfaceNumber" = 1
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee6, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Input@2  <class IOUSBHostInterface, id 0x100079ebd, registered, matched, active, busy 0 (6 ms), retain 11>
+  | |   "bInterfaceNumber" = 2
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee7, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 MIDI@3  <class IOUSBHostInterface, id 0x100079ebe, registered, matched, active, busy 0 (7 ms), retain 12>
+  | |   "bInterfaceNumber" = 3
+  | +-o MIDIServer  <class AppleUSBHostInterfaceUserClient, id 0x100079ed4, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o Traktor Kontrol S8 DFU@4  <class IOUSBHostInterface, id 0x100079ebf, registered, matched, active, busy 0 (8 ms), retain 6>
+  |     "bInterfaceNumber" = 4
+  +-o Traktor Kontrol S8 HID@5  <class IOUSBHostInterface, id 0x100079ec0, registered, matched, active, busy 0 (34 ms), retain 13>
+  | |   "bInterfaceNumber" = 5
+  | +-o AppleUserUSBHostHIDDevice  <class AppleUserHIDDevice, id 0x100079ec6, registered, matched, active, busy 0 (8 ms), retain 18>
+  |   +-o IOHIDInterface  <class IOHIDInterface, id 0x100079ed8, registered, matched, active, busy 0 (5 ms), retain 6>
+  |   +-o IOHIDLibUserClient  <class IOHIDLibUserClient, id 0x100079f03, !registered, !matched, active, busy 0, retain 6>
+  |         "IOUserClientCreator" = "pid 37772, NIHardwareAgent"
+  +-o Traktor Kontrol S8 BD@6  <class IOUSBHostInterface, id 0x100079ec1, registered, matched, active, busy 0 (10 ms), retain 11>
+  | |   "bInterfaceNumber" = 6
+  | +-o NIHardwareAgent  <class AppleUSBHostInterfaceUserClient, id 0x100079f06, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 37772, NIHardwareAgent"
+  +-o Brave Browser  <class AppleUSBHostDeviceUserClient, id 0x100079ec3, !registered, !matched, active, busy 0, retain 8>
+  |     "IOUserClientCreator" = "pid 78366, Brave Browser"
+  +-o MIDIServer  <class AppleUSBHostDeviceUserClient, id 0x100079ed5, !registered, !matched, active, busy 0, retain 8>
+  |     "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o NIHardwareAgent  <class AppleUSBHostDeviceUserClient, id 0x100079f04, !registered, !matched, active, busy 0, retain 7>
+  |     "IOUserClientCreator" = "pid 37772, NIHardwareAgent"
+  +-o NIHardwareAgent  <class AppleUSBHostDeviceUserClient, id 0x100079f05, !registered, !matched, active, busy 0, retain 7>
+        "IOUserClientCreator" = "pid 37772, NIHardwareAgent"
+### stopped+1s 20:26:59Z
+agent: 
++-o Traktor Kontrol S8@03123000  <class IOUSBHostDevice, id 0x100079eb5, registered, matched, active, busy 0 (49 ms), retain 83>
+  +-o AppleUSBHostCompositeDevice  <class AppleUSBHostCompositeDevice, id 0x100079eb9, !registered, !matched, active, busy 0, retain 4>
+  +-o Traktor Kontrol S8@0  <class IOUSBHostInterface, id 0x100079ebb, registered, matched, active, busy 0 (10 ms), retain 10>
+  | |   "bInterfaceNumber" = 0
+  | +-o AppleUSBAudioControlNub  <class AppleUSBAudioControlNub, id 0x100079ec9, registered, matched, active, busy 0 (4 ms), retain 5>
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee5, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Output@1  <class IOUSBHostInterface, id 0x100079ebc, registered, matched, active, busy 0 (6 ms), retain 11>
+  | |   "bInterfaceNumber" = 1
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee6, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Input@2  <class IOUSBHostInterface, id 0x100079ebd, registered, matched, active, busy 0 (6 ms), retain 10>
+  | |   "bInterfaceNumber" = 2
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee7, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 MIDI@3  <class IOUSBHostInterface, id 0x100079ebe, registered, matched, active, busy 0 (7 ms), retain 11>
+  | |   "bInterfaceNumber" = 3
+  | +-o MIDIServer  <class AppleUSBHostInterfaceUserClient, id 0x100079ed4, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o Traktor Kontrol S8 DFU@4  <class IOUSBHostInterface, id 0x100079ebf, registered, matched, active, busy 0 (8 ms), retain 5>
+  |     "bInterfaceNumber" = 4
+  +-o Traktor Kontrol S8 HID@5  <class IOUSBHostInterface, id 0x100079ec0, registered, matched, active, busy 0 (34 ms), retain 12>
+  | |   "bInterfaceNumber" = 5
+  | +-o AppleUserUSBHostHIDDevice  <class AppleUserHIDDevice, id 0x100079ec6, registered, matched, active, busy 0 (8 ms), retain 16>
+  |   +-o IOHIDInterface  <class IOHIDInterface, id 0x100079ed8, registered, matched, active, busy 0 (5 ms), retain 6>
+  +-o Traktor Kontrol S8 BD@6  <class IOUSBHostInterface, id 0x100079ec1, registered, matched, active, busy 0 (11 ms), retain 6>
+  |     "bInterfaceNumber" = 6
+  +-o Brave Browser  <class AppleUSBHostDeviceUserClient, id 0x100079ec3, !registered, !matched, active, busy 0, retain 7>
+  |     "IOUserClientCreator" = "pid 78366, Brave Browser"
+  +-o MIDIServer  <class AppleUSBHostDeviceUserClient, id 0x100079ed5, !registered, !matched, active, busy 0, retain 7>
+        "IOUserClientCreator" = "pid 23752, MIDIServer"
+### library-stopped 20:34:30Z
+agent: 
++-o Traktor Kontrol S8@03123000  <class IOUSBHostDevice, id 0x100079eb5, registered, matched, active, busy 0 (49 ms), retain 83>
+  +-o AppleUSBHostCompositeDevice  <class AppleUSBHostCompositeDevice, id 0x100079eb9, !registered, !matched, active, busy 0, retain 4>
+  +-o Traktor Kontrol S8@0  <class IOUSBHostInterface, id 0x100079ebb, registered, matched, active, busy 0 (10 ms), retain 10>
+  | |   "bInterfaceNumber" = 0
+  | +-o AppleUSBAudioControlNub  <class AppleUSBAudioControlNub, id 0x100079ec9, registered, matched, active, busy 0 (4 ms), retain 5>
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee5, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Output@1  <class IOUSBHostInterface, id 0x100079ebc, registered, matched, active, busy 0 (6 ms), retain 11>
+  | |   "bInterfaceNumber" = 1
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee6, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Input@2  <class IOUSBHostInterface, id 0x100079ebd, registered, matched, active, busy 0 (6 ms), retain 10>
+  | |   "bInterfaceNumber" = 2
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee7, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 MIDI@3  <class IOUSBHostInterface, id 0x100079ebe, registered, matched, active, busy 0 (7 ms), retain 11>
+  | |   "bInterfaceNumber" = 3
+  | +-o MIDIServer  <class AppleUSBHostInterfaceUserClient, id 0x100079ed4, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o Traktor Kontrol S8 DFU@4  <class IOUSBHostInterface, id 0x100079ebf, registered, matched, active, busy 0 (8 ms), retain 5>
+  |     "bInterfaceNumber" = 4
+  +-o Traktor Kontrol S8 HID@5  <class IOUSBHostInterface, id 0x100079ec0, registered, matched, active, busy 0 (34 ms), retain 12>
+  | |   "bInterfaceNumber" = 5
+  | +-o AppleUserUSBHostHIDDevice  <class AppleUserHIDDevice, id 0x100079ec6, registered, matched, active, busy 0 (8 ms), retain 16>
+  |   +-o IOHIDInterface  <class IOHIDInterface, id 0x100079ed8, registered, matched, active, busy 0 (5 ms), retain 6>
+  +-o Traktor Kontrol S8 BD@6  <class IOUSBHostInterface, id 0x100079ec1, registered, matched, active, busy 0 (11 ms), retain 6>
+  |     "bInterfaceNumber" = 6
+  +-o Brave Browser  <class AppleUSBHostDeviceUserClient, id 0x100079ec3, !registered, !matched, active, busy 0, retain 7>
+  |     "IOUserClientCreator" = "pid 78366, Brave Browser"
+  +-o MIDIServer  <class AppleUSBHostDeviceUserClient, id 0x100079ed5, !registered, !matched, active, busy 0, retain 7>
+        "IOUserClientCreator" = "pid 23752, MIDIServer"
+### deck-stopped 20:37:02Z
+agent: 
++-o Traktor Kontrol S8@03123000  <class IOUSBHostDevice, id 0x100079eb5, registered, matched, active, busy 0 (49 ms), retain 83>
+  +-o AppleUSBHostCompositeDevice  <class AppleUSBHostCompositeDevice, id 0x100079eb9, !registered, !matched, active, busy 0, retain 4>
+  +-o Traktor Kontrol S8@0  <class IOUSBHostInterface, id 0x100079ebb, registered, matched, active, busy 0 (10 ms), retain 10>
+  | |   "bInterfaceNumber" = 0
+  | +-o AppleUSBAudioControlNub  <class AppleUSBAudioControlNub, id 0x100079ec9, registered, matched, active, busy 0 (4 ms), retain 5>
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee5, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Output@1  <class IOUSBHostInterface, id 0x100079ebc, registered, matched, active, busy 0 (6 ms), retain 11>
+  | |   "bInterfaceNumber" = 1
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee6, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Input@2  <class IOUSBHostInterface, id 0x100079ebd, registered, matched, active, busy 0 (6 ms), retain 10>
+  | |   "bInterfaceNumber" = 2
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee7, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 MIDI@3  <class IOUSBHostInterface, id 0x100079ebe, registered, matched, active, busy 0 (7 ms), retain 11>
+  | |   "bInterfaceNumber" = 3
+  | +-o MIDIServer  <class AppleUSBHostInterfaceUserClient, id 0x100079ed4, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o Traktor Kontrol S8 DFU@4  <class IOUSBHostInterface, id 0x100079ebf, registered, matched, active, busy 0 (8 ms), retain 5>
+  |     "bInterfaceNumber" = 4
+  +-o Traktor Kontrol S8 HID@5  <class IOUSBHostInterface, id 0x100079ec0, registered, matched, active, busy 0 (34 ms), retain 12>
+  | |   "bInterfaceNumber" = 5
+  | +-o AppleUserUSBHostHIDDevice  <class AppleUserHIDDevice, id 0x100079ec6, registered, matched, active, busy 0 (8 ms), retain 16>
+  |   +-o IOHIDInterface  <class IOHIDInterface, id 0x100079ed8, registered, matched, active, busy 0 (5 ms), retain 6>
+  +-o Traktor Kontrol S8 BD@6  <class IOUSBHostInterface, id 0x100079ec1, registered, matched, active, busy 0 (11 ms), retain 6>
+  |     "bInterfaceNumber" = 6
+  +-o Brave Browser  <class AppleUSBHostDeviceUserClient, id 0x100079ec3, !registered, !matched, active, busy 0, retain 7>
+  |     "IOUserClientCreator" = "pid 78366, Brave Browser"
+  +-o MIDIServer  <class AppleUSBHostDeviceUserClient, id 0x100079ed5, !registered, !matched, active, busy 0, retain 7>
+        "IOUserClientCreator" = "pid 23752, MIDIServer"
+### recovered+5s 20:37:10Z
+agent: 41000 
++-o Traktor Kontrol S8@03123000  <class IOUSBHostDevice, id 0x100079eb5, registered, matched, active, busy 0 (49 ms), retain 91>
+  +-o AppleUSBHostCompositeDevice  <class AppleUSBHostCompositeDevice, id 0x100079eb9, !registered, !matched, active, busy 0, retain 5>
+  +-o Traktor Kontrol S8@0  <class IOUSBHostInterface, id 0x100079ebb, registered, matched, active, busy 0 (10 ms), retain 11>
+  | |   "bInterfaceNumber" = 0
+  | +-o AppleUSBAudioControlNub  <class AppleUSBAudioControlNub, id 0x100079ec9, registered, matched, active, busy 0 (4 ms), retain 5>
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee5, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Output@1  <class IOUSBHostInterface, id 0x100079ebc, registered, matched, active, busy 0 (6 ms), retain 12>
+  | |   "bInterfaceNumber" = 1
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee6, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 Input@2  <class IOUSBHostInterface, id 0x100079ebd, registered, matched, active, busy 0 (6 ms), retain 11>
+  | |   "bInterfaceNumber" = 2
+  | +-o usbaudiod@03123000  <class AppleUSBHostFrameworkInterfaceClient, id 0x100079ee7, !registered, !matched, active, busy 0, retain 5>
+  |       "IOUserClientCreator" = "pid 37677, usbaudiod"
+  +-o Traktor Kontrol S8 MIDI@3  <class IOUSBHostInterface, id 0x100079ebe, registered, matched, active, busy 0 (7 ms), retain 12>
+  | |   "bInterfaceNumber" = 3
+  | +-o MIDIServer  <class AppleUSBHostInterfaceUserClient, id 0x100079ed4, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o Traktor Kontrol S8 DFU@4  <class IOUSBHostInterface, id 0x100079ebf, registered, matched, active, busy 0 (8 ms), retain 6>
+  |     "bInterfaceNumber" = 4
+  +-o Traktor Kontrol S8 HID@5  <class IOUSBHostInterface, id 0x100079ec0, registered, matched, active, busy 0 (34 ms), retain 13>
+  | |   "bInterfaceNumber" = 5
+  | +-o AppleUserUSBHostHIDDevice  <class AppleUserHIDDevice, id 0x100079ec6, registered, matched, active, busy 0 (8 ms), retain 18>
+  |   +-o IOHIDInterface  <class IOHIDInterface, id 0x100079ed8, registered, matched, active, busy 0 (5 ms), retain 6>
+  |   +-o IOHIDLibUserClient  <class IOHIDLibUserClient, id 0x10007a3ac, !registered, !matched, active, busy 0, retain 6>
+  |         "IOUserClientCreator" = "pid 41000, NIHardwareAgent"
+  +-o Traktor Kontrol S8 BD@6  <class IOUSBHostInterface, id 0x100079ec1, registered, matched, active, busy 0 (11 ms), retain 11>
+  | |   "bInterfaceNumber" = 6
+  | +-o NIHardwareAgent  <class AppleUSBHostInterfaceUserClient, id 0x10007a3af, !registered, !matched, active, busy 0, retain 6>
+  |       "IOUserClientCreator" = "pid 41000, NIHardwareAgent"
+  +-o Brave Browser  <class AppleUSBHostDeviceUserClient, id 0x100079ec3, !registered, !matched, active, busy 0, retain 8>
+  |     "IOUserClientCreator" = "pid 78366, Brave Browser"
+  +-o MIDIServer  <class AppleUSBHostDeviceUserClient, id 0x100079ed5, !registered, !matched, active, busy 0, retain 8>
+  |     "IOUserClientCreator" = "pid 23752, MIDIServer"
+  +-o NIHardwareAgent  <class AppleUSBHostDeviceUserClient, id 0x10007a3ad, !registered, !matched, active, busy 0, retain 7>
+  |     "IOUserClientCreator" = "pid 41000, NIHardwareAgent"
+  +-o NIHardwareAgent  <class AppleUSBHostDeviceUserClient, id 0x10007a3ae, !registered, !matched, active, busy 0, retain 7>
+        "IOUserClientCreator" = "pid 41000, NIHardwareAgent"

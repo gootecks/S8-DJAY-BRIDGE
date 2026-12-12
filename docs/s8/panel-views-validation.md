@@ -1,7 +1,7 @@
 ---
-summary: "The attended run of the panel views on the S8."
+summary: "The attended runs of the panel views on the S8, on djay 5 and on djay 6."
 type: validation
-issues: [27, 89]
+issues: [27, 89, 90, 143, 154, 155, 156]
 ---
 
 # Views on the S8 panels: validation
@@ -91,7 +91,7 @@ Over the whole run: 651 reads, mean gap 0.250 s. The one gap over 0.45 s is
 the first of the run: the first read took 0.544 s and the second started
 when it ended.
 
-## Limits of this run
+## Limits of the 2026-11-10 run
 
 - Row 16: with a fast encoder turn the panel jumps to the row where the turn
   ends instead of passing through the rows as djay does. That is how the
@@ -113,4 +113,74 @@ when it ended.
   quitting, the S8 unplugged and the SIGINT and SIGTERM escalation were not
   exercised on the S8. The blocked-write path is covered by the tests and
   the measurement without the S8 only.
+- One run, one S8, two-deck djay layout.
+
+## Observed on the S8: djay 6 run, 2026-12-12
+
+`mise run s8:panel-views only 1 2 3 4 5 6 7 8 9 10 11 12 13 14 18 20 21`
+at commit `f365c48` (main with #153, the djay 6 sidebar reader, and #139,
+intermediate rows during fast turns). djay Pro 6.0.2, two-deck layout,
+sidebar on Library, a track on deck 1. The runner stopped NIHardwareAgent,
+ran `S8Host --screens` (20:26 to 20:34 UTC) and
+`S8Host --screens --deck 1 --log-deck-polls` (20:34 to 20:37 UTC), and
+relaunched the agent. S8Host was the debug build, the bridge the release
+build. Rows 15, 16 and 19 were left out.
+
+Sent to the S8: full-panel screen frames and the black exit frames through
+`--s8-screens-stdin`. Nothing else.
+
+Record:
+[captures/panel-views-20261212T202430Z](captures/panel-views-20261212T202430Z/).
+Before the stop the panels showed "the regular default displays from the
+controller editor".
+
+| Row | Action                                                            | Reported                                                             |
+| --- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1   | Start: both panels as `01-library`?                               | "y"                                                                  |
+| 2   | Left encoder 1: do highlight and right panel follow each row?     | "y"                                                                  |
+| 3   | Past the last visible row: does the list scroll?                  | "y"                                                                  |
+| 4   | "n of m" the row's position among the sidebar's tracks?           | "y"                                                                  |
+| 5   | Left button 3: Queue?                                             | "y"                                                                  |
+| 6   | Left button 5: Match?                                             | "y"                                                                  |
+| 7   | Left button 6: History?                                           | "y"                                                                  |
+| 8   | Left button 7: Info, Info and Related on right buttons 2 and 3?   | "yes and Related is selected"                                        |
+| 9   | Right button 3: Related? Right button 2: Info again?              | "y"                                                                  |
+| 10  | Left button 2: Library again?                                     | "y"                                                                  |
+| 11  | Mouse selection in the sidebar: how long until the panels follow? | "about 1s"                                                           |
+| 12  | Sidebar closed: "Open the djay sidebar"? Opened: list returns?    | "y"                                                                  |
+| 13  | Encoder turn to panel change: instant, short lag or seconds?      | "seems like it's a little more than a second, the lag is noticeable" |
+| 14  | Fast spin: do the panels end on the row djay selected?            | "in the main library view, no. only works in the sidebar library"    |
+| 17  | After SIGINT to S8Host: panels?                                   | "black"                                                              |
+| 18  | Deck 1 page on the right, library list on the left?               | "y"                                                                  |
+| 20  | Twenty rows while deck 1 plays: left panel follows?               | "yes but only the sidebar library, not the main library"             |
+| 21  | Left buttons 3, 6, 2 while deck 1 plays                           | "yes but the right panel doesn't show the track playback progress"   |
+| 22  | After S8Host's stdin closed: panels?                              | "black"                                                              |
+| 23  | After the agent was relaunched: panels?                           | "controller editor labels"                                           |
+| 24  | Left PLAY: did djay react?                                        | "y"                                                                  |
+| 25  | Display button 1 or 4: NI action works again?                     | "y"                                                                  |
+
+Noted by the runner: both runs exited with status 0, status lines
+`pending`, `active`, `inactive`, no bridge process left. Deck reads:
+
+| Until the answer to row | Deck reads | Longest gap | Gaps over 0.45 s | Longest read |
+| ----------------------- | ---------- | ----------- | ---------------- | ------------ |
+| 18 (start)              | 88         | 1.164 s     | 30               | 1.164 s      |
+| 20 (scrolling)          | 146        | 0.858 s     | 50               | 0.857 s      |
+| 21 (tab switching)      | 209        | 0.865 s     | 46               | 0.865 s      |
+
+### Limits of the 2026-12-12 run
+
+- Rows 1 to 12, 17, 18 and 22 to 25 passed on djay 6: the sidebar reader of
+  #153 works with the S8's display buttons and encoders.
+- Row 8: on entering Info, Related was the selected sub-tab. Row 9 switched
+  both ways.
+- Row 13: the lag from a turn to the panel was reported as noticeable,
+  a little more than a second. #139 did not remove it on djay 6 (#90).
+- Rows 14 and 20: the encoders move only djay's sidebar list. Turned while
+  the user worked in djay's main library view, the panels did not follow
+  that list (#155).
+- Row 21: the deck page stopped showing playback progress during tab
+  switches, though deck reads went on (#156).
+- Deck reads on djay 6 often exceed 0.45 s, as measured without the S8
+  (#154).
 - One run, one S8, two-deck djay layout.
