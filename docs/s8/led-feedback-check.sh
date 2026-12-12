@@ -305,7 +305,7 @@ log_summary() {
 
 note "LED feedback check (#22, #23). Mapping: $name. Bridge: $bridge (debug)." "$bold"
 [ -z "$from" ] || note "Starting at $from; earlier rows are skipped." "$yellow"
-[ -z "$only" ] || note "Asking only these rows:$only" "$yellow"
+[ -z "$only" ] || note "Asking only these rows: $only" "$yellow"
 snap pre
 screen_agent_stop
 

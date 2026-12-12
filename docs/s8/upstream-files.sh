@@ -14,7 +14,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-ref=upstream/main
+remote=upstream/main
 list=docs/s8/upstream-files.txt
 config=.mdsmith.yml
 attributes=.gitattributes
@@ -24,11 +24,17 @@ attr_begin='# BEGIN mdsmith merge-driver'
 attr_end='# END mdsmith merge-driver'
 adopted=$'README.md\nAGENTS.md'
 
-if ! git rev-parse --quiet --verify "$ref^{commit}" > /dev/null; then
-    echo "upstream-files: no $ref here; add the upstream remote and fetch it" >&2
+if ! git rev-parse --quiet --verify "$remote^{commit}" > /dev/null; then
+    echo "upstream-files: no $remote here; add the upstream remote and fetch it" >&2
     [[ ${1:-} == --check ]] && exit 0
     exit 1
 fi
+
+# The newest upstream commit the fork has merged, not the remote's tip: a fetch alone
+# must not change which files are upstream's. A merge in progress counts as merged.
+merge_head=$(git rev-parse --quiet --verify MERGE_HEAD || true)
+# shellcheck disable=SC2086 # merge_head is one commit or empty.
+ref=$(git merge-base "$remote" HEAD $merge_head)
 
 new_list=$(mktemp)
 block=$(mktemp)
