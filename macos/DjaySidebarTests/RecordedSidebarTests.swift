@@ -34,6 +34,23 @@ final class RecordedSidebarTests: XCTestCase {
         XCTAssertFalse(after.rows.dropFirst().contains(where: \.selected))
     }
 
+    func testDjay6AllMusicSelectionCanReverseAtTheEndOfTheList() throws {
+        let library = try load("library-collection")
+        let table = try XCTUnwrap(find(in: library.window) { $0.string("AXTitle") == "Playlist" })
+        let sidebar = controller(FakeRoot(library.window))
+        XCTAssertTrue(sidebar.moveSelection(by: 100))
+        XCTAssertEqual(sidebar.snapshot().rows.last?.title, "Soma")
+        XCTAssertEqual(sidebar.snapshot().selectedRowIndex, 11)
+        table.selectedRows.removeAll()
+
+        XCTAssertTrue(sidebar.moveSelection(by: 1))
+        XCTAssertTrue(table.selectedRows.isEmpty, "a step beyond the end must not rewrite the selection")
+        XCTAssertTrue(sidebar.moveSelection(by: -1))
+        XCTAssertEqual(sidebar.snapshot().selectedRowIndex, 10)
+        XCTAssertTrue(sidebar.moveSelection(by: 1))
+        XCTAssertEqual(sidebar.snapshot().selectedRowIndex, 11)
+    }
+
     func testDjay6InfoAndRelatedPressUseTheirOwnButtons() throws {
         let info = try load("info")
         let related = try load("info-related")

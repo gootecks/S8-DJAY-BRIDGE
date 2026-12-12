@@ -52,6 +52,15 @@ public struct LiveNode: AXNode {
         let status = AXUIElementSetAttributeValue(element, "AXSelectedRows" as CFString, elements as CFArray)
         return status == .success
     }
+
+    /// Fetch rows and selection in bulk; a turn need not read AXSelected on every row.
+    func navigationRows(limit: Int) -> (nodes: [AXNode], current: Int?)? {
+        guard let rows = value("AXRows") as? [AXUIElement],
+              let selected = value("AXSelectedRows") as? [AXUIElement] else { return nil }
+        let candidates = rows.prefix(limit)
+        let current = candidates.firstIndex { row in selected.contains { CFEqual(row, $0) } }
+        return (candidates.map(LiveNode.init), current)
+    }
 }
 
 public struct LiveRoot: AXRoot {
