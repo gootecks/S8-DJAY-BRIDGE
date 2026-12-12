@@ -13,8 +13,9 @@ exclude = List(
     "**/age.txt"
 )
 
-// Fork-owned means not in upstream/main. docs/s8/upstream-files.sh writes the list of
-// upstream's files; steps for fork-owned files take every file minus that list.
+// Fork-owned means not in the upstream commit the fork last merged (not the remote tip).
+// docs/s8/upstream-files.sh writes the list of upstream's files; steps for fork-owned
+// files take every file minus that list.
 local upstream_files = read("docs/s8/upstream-files.txt").text.split("\n").filter((it) -> !it.isEmpty)
 local upstream_markdown = upstream_files.filter((it) -> it.endsWith(".md"))
 local upstream_files_check = new CommandSpec {
