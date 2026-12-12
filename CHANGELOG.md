@@ -12,6 +12,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- `--log-deck-polls` separates Accessibility and library lookup time, shows when a lookup
+  ran, and reports the deck's play state
+  ([#96](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/96)).
+
 - `Kontrol S8 Bridge.app`, a menu-bar app for the S8 that `mise run s8:app` builds and
   signs. It checks the setup, installs both mappings without overwriting, stops
   NIHardwareAgent, runs `S8Host` with the bridge, deck LEDs and panels, and restarts the
