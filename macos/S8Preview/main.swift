@@ -37,6 +37,7 @@ let usage = """
 usage: S8Preview <snapshot.json | fixtures-dir> [--zoom 2] [--frames DIR] [--png DIR] [--no-window]
                  [--deck N | --deck-snapshot deck.json]
        S8Preview --stream left=N[,right=M] [--seconds S] [--log-deck-polls]
+       S8Preview --waveform --time FILE [--tile FILE ...] --output PREFIX [--zoom-seconds S]
 keys: 1-8 left display buttons, q w e r t y u i right display buttons,
       up/down screen encoder, z zoom, f dump current state to --frames/--png dirs
 --deck N shows live djay deck N (Accessibility) in the right panel; --deck-snapshot shows a recorded DeckSnapshot.
@@ -137,6 +138,20 @@ final class PreviewView: NSView {
             return
         }
         needsDisplay = true
+    }
+}
+
+if CommandLine.arguments.dropFirst().first == "--waveform" {
+    guard let request = WaveformReplay(arguments: CommandLine.arguments.dropFirst(2)) else {
+        FileHandle.standardError.write(Data((usage + "\n").utf8))
+        exit(2)
+    }
+    do {
+        try request.writeFrames()
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+        exit(1)
     }
 }
 
