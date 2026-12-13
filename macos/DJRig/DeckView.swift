@@ -12,7 +12,7 @@ struct DeckView: View {
         let readout = model.panels.readout
         let connected = readout.isServiceConnected
         let hasLiveData = readout.hasLiveDeckData
-        let deckStatus = connected && !hasLiveData ? "No telemetry" : readout.health
+        let deckStatus = readout.health == "Live" && !hasLiveData ? "Waiting for deck state" : readout.health
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
