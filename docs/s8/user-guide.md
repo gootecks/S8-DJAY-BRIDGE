@@ -162,7 +162,8 @@ or window title before a test. Do not launch an older copy from a build folder.
 - **Live deck service:** DJ Rig starts djaykit automatically or uses a compatible
   service already running. In djay Pro, enable **Settings → Advanced → Enable OSC**
   and send to `127.0.0.1` on port `10000`. If the service connects but shows no
-  tracks, restart OSC in djay. See [Connect live deck data](app.md#connect-live-deck-data).
+  tracks, restart OSC in djay. Reloading the same track can also leave its title
+  missing until you restart OSC. See [Connect live deck data](app.md#connect-live-deck-data).
 - **With hardware:** **Panels off** means DJ Rig is only displaying decks on the Mac.
   Only start for an approved check. Open djay Pro and Controller
   Editor, and quit V1 and any other S8 owner. Choose **Start S8** to check the setup.
