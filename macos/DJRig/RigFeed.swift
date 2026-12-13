@@ -1,0 +1,319 @@
+import Darwin
+import Foundation
+import S8Views
+
+struct RigReadout: Equatable {
+    let health: String
+    let decks: [Int: DeckSnapshot]
+    let source: RigSourceReading?
+    let deckReadings: [Int: RigDeckReading]
+
+    init(
+        health: String,
+        decks: [Int: DeckSnapshot],
+        source: RigSourceReading? = nil,
+        deckReadings: [Int: RigDeckReading] = [:]
+    ) {
+        self.health = health
+        self.decks = decks
+        self.source = source
+        self.deckReadings = deckReadings
+    }
+}
+
+struct RigSourceReading: Equatable {
+    let sessionId: String
+    let state: HubFrame.SourceState
+    let observationAgeMilliseconds: Double?
+}
+
+struct RigDeckReading: Equatable {
+    let loadGeneration: UInt64
+    let observationAgeMilliseconds: Double?
+}
+
+/// The producer's CPython time.monotonic() uses mach_absolute_time() on Darwin.
+enum RigMonotonicClock {
+    private static let millisecondsPerTick: Double = {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        return Double(timebase.numer) / Double(timebase.denom) / 1_000_000
+    }()
+
+    static func now() -> Double {
+        Double(mach_absolute_time()) * millisecondsPerTick
+    }
+}
+
+/// One read-only subscription. All transport and cache mutations stay on the serial queue.
+final class RigFeed: @unchecked Sendable {
+    private let endpoint: URL
+    private let queue = DispatchQueue(label: "dj-rig.deck-state.socket")
+    private let decoder = HubFrame.makeDecoder()
+    private var session: URLSession?
+    private var socket: URLSessionWebSocketTask?
+    private var state = RigFeedState()
+    private var retryDelay = 0.25
+
+    init(port: UInt16 = 10002) {
+        endpoint = URL(string: "ws://127.0.0.1:\(port)/v2")!
+    }
+
+    deinit {
+        session?.invalidateAndCancel()
+    }
+
+    func start() {
+        queue.sync {
+            guard session == nil else { return }
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.connectionProxyDictionary = [
+                "HTTPEnable": false, "HTTPSEnable": false, "SOCKSEnable": false,
+                "ProxyAutoConfigEnable": false, "ProxyAutoDiscoveryEnable": false
+            ]
+            configuration.timeoutIntervalForRequest = 5
+            let session = URLSession(
+                configuration: configuration,
+                delegate: RigSocketDelegate(self),
+                delegateQueue: nil
+            )
+            self.session = session
+            retryDelay = 0.25
+            connect(session)
+        }
+    }
+
+    func stop() {
+        queue.sync {
+            let stoppedSession = session
+            session = nil
+            clearConnection()
+            stoppedSession?.invalidateAndCancel()
+        }
+    }
+
+    func snapshot() -> RigReadout {
+        queue.sync { state.snapshot(at: RigMonotonicClock.now()) }
+    }
+
+    private func connect(_ session: URLSession) {
+        state = RigFeedState(phase: .connecting)
+        let socket = session.webSocketTask(with: endpoint)
+        socket.maximumMessageSize = 16 * 1024
+        self.socket = socket
+        socket.resume()
+    }
+
+    fileprivate func didOpen(_ socket: URLSessionWebSocketTask) {
+        queue.async { [weak self] in
+            guard let self, self.socket === socket else { return }
+            state = RigFeedState(phase: .open)
+            retryDelay = 0.25
+            receive(on: socket)
+        }
+    }
+
+    private func receive(on socket: URLSessionWebSocketTask) {
+        socket.receive { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case let .success(message):
+                queue.async { [weak self] in
+                    guard let self, self.socket === socket else { return }
+                    if case let .string(text) = message {
+                        let data = Data(text.utf8)
+                        if let frame = try? decoder.decode(HubFrame.self, from: data) {
+                            state.receive(frame, at: RigMonotonicClock.now())
+                        }
+                    }
+                    receive(on: socket)
+                }
+            case .failure:
+                didClose(socket)
+            }
+        }
+    }
+
+    fileprivate func didClose(_ socket: URLSessionWebSocketTask) {
+        queue.async { [weak self] in
+            guard let self, self.socket === socket, let session else { return }
+            clearConnection()
+            queue.asyncAfter(deadline: .now() + retryDelay) { [weak self, weak session] in
+                guard let self, let session, self.session === session else { return }
+                connect(session)
+            }
+            retryDelay = min(retryDelay * 2, 4)
+        }
+    }
+
+    private func clearConnection() {
+        socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        state = RigFeedState()
+    }
+}
+
+struct RigFeedState {
+    enum Phase { case offline, connecting, open, incompatible }
+
+    static let maxObservationAge = 1000.0
+    private static let maxTransportLag = 250.0
+    private static let futureTolerance = 1.0
+
+    private struct Slot {
+        let timing: HubFrame.Timing
+        let generation: UInt64
+        let ejected: Bool
+        var reading: HubFrame.Deck?
+        var observation: Double?
+    }
+
+    private var phase: Phase
+    private var source: HubFrame.SourceState?
+    private var sourceTiming: HubFrame.Timing?
+    private var sourceObservation: Double?
+    private var slots: [Int: Slot] = [:]
+
+    init(phase: Phase = .offline) {
+        self.phase = phase
+    }
+
+    mutating func receive(_ frame: HubFrame, at now: Double) {
+        guard phase == .open else { return }
+        switch frame.payload {
+        case .ignored: break
+        case .incompatible: self = Self(phase: .incompatible)
+        case let .source(state, timing): receiveSource(state, timing: timing, at: now)
+        case let .deck(deck, timing): receiveDeck(deck, timing: timing, at: now)
+        }
+    }
+
+    private mutating func receiveSource(_ state: HubFrame.SourceState, timing: HubFrame.Timing, at now: Double) {
+        guard accepts(timing, at: now) else { return }
+        source = state
+        sourceTiming = timing
+        sourceObservation = now - timing.published < Self.maxTransportLag ? timing.observation(at: now) : nil
+        // A new source baseline supersedes all earlier deck values, but not generation/eject fences.
+        for number in 1 ... 4 {
+            guard let slot = slots[number], state != .receiving || precedes(slot.timing, timing) else { continue }
+            slots[number]?.reading = nil
+            slots[number]?.observation = nil
+        }
+    }
+
+    private mutating func receiveDeck(_ deck: HubFrame.Deck, timing: HubFrame.Timing, at now: Double) {
+        // Ordering is per deck plus the source barrier: the producer may coalesce motion per deck.
+        guard source == .receiving, sourceTiming != nil, accepts(timing, at: now) else { return }
+        let previous = slots[deck.deck]
+        guard previous.map({ precedes($0.timing, timing) && deck.loadGeneration >= $0.generation }) != false else {
+            return
+        }
+        let alreadyEjected = previous.map { $0.generation == deck.loadGeneration && $0.ejected } == true
+        guard !alreadyEjected || deck.loaded != true else { return }
+        let timely = now - timing.published < Self.maxTransportLag
+        // Delayed frames can revoke evidence (especially an eject/new load), but never establish it.
+        slots[deck.deck] = Slot(
+            timing: timing, generation: deck.loadGeneration, ejected: alreadyEjected || deck.state == .unloaded,
+            reading: timely ? deck : nil, observation: timely ? timing.observation(at: now) : nil
+        )
+    }
+
+    private func accepts(_ timing: HubFrame.Timing, at now: Double) -> Bool {
+        now - timing.published >= -Self.futureTolerance && sourceTiming.map {
+            $0.sessionId == timing.sessionId && precedes($0, timing)
+        } != false
+    }
+
+    private func precedes(_ older: HubFrame.Timing, _ newer: HubFrame.Timing) -> Bool {
+        older.sequence < newer.sequence && older.published <= newer.published
+    }
+
+    func snapshot(at now: Double) -> RigReadout {
+        // A source message is only a transition/baseline; fresh deck observations also prove activity.
+        let active = source == .receiving && (isFresh(sourceObservation, at: now)
+            || slots.values.contains { isFresh($0.observation, at: now) })
+        let health: String = switch phase {
+        case .offline: "Offline"
+        case .connecting: "Connecting"
+        case .incompatible: "Incompatible deck-state feed"
+        case .open: active ? "Live" : "No telemetry"
+        }
+        let sourceReading: RigSourceReading? = if let source, let sourceTiming {
+            RigSourceReading(
+                sessionId: sourceTiming.sessionId, state: source,
+                observationAgeMilliseconds: age(sourceObservation, at: now)
+            )
+        } else {
+            nil
+        }
+        var decks: [Int: DeckSnapshot] = [:]
+        var readings: [Int: RigDeckReading] = [:]
+        for number in 1 ... 4 {
+            let slot = slots[number]
+            decks[number] = deckSnapshot(number, slot: slot, active: active, health: health, at: now)
+            if let slot {
+                readings[number] = RigDeckReading(
+                    loadGeneration: slot.generation, observationAgeMilliseconds: age(slot.observation, at: now)
+                )
+            }
+        }
+        return RigReadout(health: health, decks: decks, source: sourceReading, deckReadings: readings)
+    }
+
+    private func deckSnapshot(_ deck: Int, slot: Slot?, active: Bool, health: String, at now: Double) -> DeckSnapshot {
+        let notice: String
+        switch (phase, source, slot?.reading?.state) {
+        case (.offline, _, _), (.connecting, _, _), (.incompatible, _, _): notice = health
+        case (_, .stale, _), (_, _, .stale): notice = "Deck telemetry stale"
+        case (_, _, .unknown) where slot?.observation == nil: notice = "Deck state unknown"
+        case _ where slot != nil && !isFresh(slot?.observation, at: now): notice = "Deck telemetry stale"
+        case _ where active:
+            if let reading = slot?.reading {
+                return reading.snapshot()
+            }
+            notice = "Deck state unknown"
+        default: notice = "No telemetry"
+        }
+        return DeckSnapshot(deck: deck, notice: notice)
+    }
+
+    private func isFresh(_ observation: Double?, at now: Double) -> Bool {
+        age(observation, at: now).map { $0 < Self.maxObservationAge } == true
+    }
+
+    private func age(_ observation: Double?, at now: Double) -> Double? {
+        observation.map { max(0, now - $0) }
+    }
+}
+
+private final class RigSocketDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+    private weak var feed: RigFeed?
+
+    init(_ feed: RigFeed) {
+        self.feed = feed
+    }
+
+    func urlSession(_: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol _: String?) {
+        feed?.didOpen(webSocketTask)
+    }
+
+    func urlSession(
+        _: URLSession, webSocketTask: URLSessionWebSocketTask,
+        didCloseWith _: URLSessionWebSocketTask.CloseCode, reason _: Data?
+    ) {
+        feed?.didClose(webSocketTask)
+    }
+
+    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError _: Error?) {
+        if let socket = task as? URLSessionWebSocketTask {
+            feed?.didClose(socket)
+        }
+    }
+
+    func urlSession(
+        _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+        newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}

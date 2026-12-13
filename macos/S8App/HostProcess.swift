@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import S8Agent
 
 protocol HostRunning: AnyObject {
     func stop()

@@ -12,7 +12,8 @@ let package = Package(
             exclude: [
                 "build-app.sh", "Info.plist", "README.md", "DESIGN.md", "Tests", "S8Views", "S8Preview",
                 "S8ViewsTests", "DjaySidebar", "DjaySidebarTests", "S8Control", "S8ControlTests", "S8Host",
-                "DjayDecks", "DjayDecksTests", "S8Session", "S8SessionTests", "S8App", "S8AppTests"
+                "DjayDecks", "DjayDecksTests", "S8Session", "S8SessionTests", "S8App", "S8AppTests",
+                "DJRig", "DJRigTests"
             ],
             sources: [
                 "S4BridgeApp.swift", "ScreenPreferences.swift", "ScreenSupport.swift",
@@ -54,8 +55,35 @@ let package = Package(
             path: "S8Host",
             exclude: ["README.md"]
         ),
-        .executableTarget(name: "S8App", dependencies: ["DjaySidebar"], path: "S8App", exclude: ["Info.plist"]),
-        .testTarget(name: "S8AppTests", dependencies: ["S8App"], path: "S8AppTests"),
+        .target(
+            name: "S8Agent",
+            path: "S8App",
+            exclude: [
+                "App.swift", "AppDelegate.swift", "HostProcess.swift", "Info.plist", "LiveSystem.swift",
+                "MappingInstaller.swift", "Preflight.swift", "RunLog.swift", "S8Preferences.swift",
+                "S8Runner.swift", "StatusMenu.swift"
+            ],
+            sources: ["AgentControl.swift"]
+        ),
+        .executableTarget(
+            name: "S8App",
+            dependencies: ["DjaySidebar", "S8Agent"],
+            path: "S8App",
+            exclude: ["AgentControl.swift", "Info.plist"]
+        ),
+        .testTarget(name: "S8AppTests", dependencies: ["S8App", "S8Agent"], path: "S8AppTests"),
+        .executableTarget(
+            name: "DJRig",
+            dependencies: ["S8Views", "S8Agent"],
+            path: "DJRig",
+            exclude: ["Info.plist"]
+        ),
+        .testTarget(
+            name: "DJRigTests",
+            dependencies: ["DJRig", "S8Views", "S8Agent"],
+            path: "DJRigTests",
+            resources: [.copy("Fixtures")]
+        ),
         .target(
             name: "DjayDecks",
             dependencies: ["DjayLibrary", "S8Views"],
