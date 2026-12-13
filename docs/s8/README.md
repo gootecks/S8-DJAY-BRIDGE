@@ -111,9 +111,9 @@ deck pages with djay's deck data
 [DJ Rig 0.1.0](app.md#dj-rig-010-v2) is a separate Apple Silicon source-build
 preview alongside the working V1, not a performance build or a published
 download. `mise run rig:app` builds it. The regular window shows live decks
-from the local hub or an opt-in, laptop-only offline example. Starting the
-S8 requires confirmation; the second-Mac and combined hardware checks are
-still open ([#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
+or an opt-in, laptop-only offline example. Starting the S8 requires
+confirmation; the second-Mac and combined hardware checks are still open
+([#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
 
 Keep preparing with V1 independently of V2. The first performance milestone
 is playing an ordinary set without touching the laptop once set up, not
@@ -121,9 +121,12 @@ laptop-free startup or recovery.
 
 The Bridge owns the native app, controls, rendering, device I/O and the
 performance experience. djaykit owns music intelligence, recording identity,
-analysis, discovery and the single local OSC receiver. V2 consumes versioned
-local WebSocket snapshots and tracks freshness per deck. It rejects stale
-data rather than guessing and does not duplicate the receiver or parsers.
+analysis, discovery and the sole local OSC receiver. V2 uses one `deck-state/2`
+subscription, tracks source age per deck and shows no stale track data. It
+doesn't fall back to Accessibility or depend on the feed for manual MIDI and
+LED feedback ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+Use an external service by default or
+[opt in to launching a trusted executable](app.md#connect-live-deck-data).
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
 - [App and rollback (#174)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)

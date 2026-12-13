@@ -152,9 +152,13 @@ Keep V1 for sets.
   It stays on the laptop. Opening the app or preview does not install mappings,
   stop Native Instruments' agent, or send anything to the S8.
 - **Live deck views:** choose A or C for the left side and B or D for the right.
-  DJ Rig gets live data from the local hub, not from djay's Accessibility data.
-  A missing hub leaves the live views without deck data but does not block manual
-  MIDI once the S8 is running.
+  DJ Rig shows each deck's source and data age. A deck with missing or stale data
+  shows no old track on the laptop or S8. You can still use the S8 controls and get
+  djay's MIDI-driven LED feedback during a run.
+- **Live deck service:** DJ Rig uses an external local djaykit service by default.
+  If you have a trusted compatible executable, **Choose service…** lets DJ Rig
+  start it instead. **Forget service** returns to external mode. See
+  [Connect live deck data](app.md#connect-live-deck-data).
 - **With hardware:** only start for an approved check. Open djay Pro and Controller
   Editor, and quit V1 and any other S8 owner. Choose **Start S8**, then confirm.
   The takeover stops Native Instruments' agent and runs MIDI, LEDs and both panels.
@@ -171,9 +175,12 @@ the app to another Mac and troubleshooting.
 This plan is unrun. Get explicit approval to stop NIHardwareAgent and send LED and
 panel output before confirming **Start S8**. Do not test at a gig. After the offline
 check on the clean second Mac, record the build, signing identity, current mapping
-and normal Controller Editor behavior. Load distinct test tracks on A and B, start
-the hub and return the window to live mode. Before the run, attach expected images
-from the panel frame bytes to #175 and embed them in the PR.
+and normal Controller Editor behavior.
+
+Load distinct test tracks on A and B and
+[connect one compatible local service](app.md#connect-live-deck-data). Choose
+**Back to live** if the offline example is open. Before the run, attach expected
+images from the panel frame bytes to #175 and embed them in the PR.
 
 1. Allow one run of up to five minutes. Confirm Start with the planned layout and
    mapping. Press PLAY on each side, then pause. Verify djay responds on the

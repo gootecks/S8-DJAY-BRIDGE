@@ -14,11 +14,17 @@ their detailed notes stay in `docs/release-*.md`.
 
 - `DJ Rig.app` 0.1.0, a separate Apple Silicon preview alongside `Kontrol S8 Bridge`
   (V1). `mise run rig:app` builds a transferable app and zip. The window shows live
-  deck pairs from the local hub or an opt-in, laptop-only offline example. Starting
-  MIDI, LEDs and both S8 panels requires confirmation. No published download; not a
-  performance build and not yet on the S8
-  ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
+  deck pairs or an opt-in, laptop-only offline example. Starting MIDI, LEDs and both
+  S8 panels requires confirmation. No published download; not a performance build and
+  not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
   [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
+
+- DJ Rig uses one local djaykit feed for the window and panels, without an
+  Accessibility deck fallback. Each deck shows only current data; manual MIDI and
+  djay's feedback LEDs still work without the feed. Use an external service by default
+  or opt in with **Choose service…**; **Forget service** returns to external mode
+  ([live deck setup](docs/s8/app.md#connect-live-deck-data),
+  [#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
 
 - `S8Preview --waveform` replays recorded deck timing and previews verified local
   waveforms at panel size. It saves frame files and matching images without
