@@ -22,6 +22,7 @@ final class RigHardware: ObservableObject {
 
     @Published private var phase: Phase = .idle
     @Published private(set) var status = "Hardware off."
+    @Published private(set) var failure: String?
     @Published private(set) var needsRecovery = false
     private(set) var feedbackAvailable = true
 
@@ -67,9 +68,15 @@ final class RigHardware: ObservableObject {
         self.claim = claim
     }
 
+    /// Read-only eligibility check before asking the operator to confirm takeover.
+    func checkBeforeStart() throws {
+        _ = try preflight.check()
+    }
+
     /// Call only after the operator confirms that DJ Rig should take control of the S8.
     func start(layout: String) async {
         guard isIdle else { return }
+        failure = nil
         feedbackAvailable = true
         phase = .preparing
         status = "Checking hardware…"
@@ -89,14 +96,14 @@ final class RigHardware: ObservableObject {
                 try await agent.stop()
             }
             guard phase != .stopping, !Task.isCancelled else {
-                await finish("Hardware off.")
+                await finish()
                 return
             }
             _ = try preflight.check()
             guard !agent.isRunning() else { throw RigHardwareError("NIHardwareAgent is still running.") }
             try launch(layout: layout)
         } catch {
-            await finish(error.localizedDescription)
+            await finish(failure: error.localizedDescription)
         }
     }
 
@@ -110,7 +117,7 @@ final class RigHardware: ObservableObject {
         case .starting, .running:
             markStopping()
             await driver.stop()
-            await finish("Hardware off.")
+            await finish()
         case .stopping, .recovering:
             await waitForFinish()
         }
@@ -126,9 +133,9 @@ final class RigHardware: ObservableObject {
             let state = try lease.load()
             needsRecovery = state.restoreAgent
             recoveryState = state.restoreAgent ? state : nil
-            await finish(state.restoreAgent ? "Hardware off." : nil)
+            await finish()
         } catch {
-            await finish(error.localizedDescription)
+            await finish(failure: error.localizedDescription)
         }
     }
 
@@ -189,13 +196,18 @@ final class RigHardware: ObservableObject {
         } else if line.contains("S8_FEEDBACK_DISABLED") {
             feedbackAvailable = false
             addNotice("djay feedback is off for this run; MIDI continues.")
-        } else if line.contains("S8_SCREEN_STATUS failed") || line.contains(" ERROR ") {
+        } else if isBridgeError(line) {
             diagnostic = String(line.suffix(160))
         } else {
             return
         }
         let summary = isRunning ? "Hardware running." : "Starting the S8 bridge…"
         status = ([summary, mappingInstruction] + notices + [diagnostic].compactMap { $0 }).joined(separator: " ")
+    }
+
+    private func isBridgeError(_ line: String) -> Bool {
+        line.contains("S8_SCREEN_STATUS failed") || line.contains(" ERROR ")
+            || line.hasPrefix("Error:") || line.hasPrefix("error:")
     }
 
     private func addNotice(_ notice: String) {
@@ -208,7 +220,9 @@ final class RigHardware: ObservableObject {
         guard runID == id, phase == .starting || isRunning else { return }
         markStopping()
         let reason = diagnostic.map { " \($0)" } ?? ""
-        Task { await finish("The S8 bridge exited with status \(code).\(reason)") }
+        let message = "The S8 bridge exited with status \(code).\(reason) "
+            + "Check the S8 connection and quit any other S8 controller app before trying again."
+        Task { await finish(failure: message) }
     }
 
     private func markStopping() {
@@ -220,17 +234,19 @@ final class RigHardware: ObservableObject {
         await withCheckedContinuation { waiters.append($0) }
     }
 
-    private func finish(_ message: String?) async {
+    private func finish(failure message: String? = nil) async {
         runID = nil
-        if let message {
-            status = message
-        }
+        failure = message
+        status = message ?? "Hardware off."
         if let lease, let recoveryState {
             do {
                 try await restoreAgent(lease: lease, state: recoveryState)
             } catch {
-                status += " Could not restore NIHardwareAgent: \(error.localizedDescription) "
+                let recoveryFailure = "Could not restore NIHardwareAgent: \(error.localizedDescription) "
                     + "Retry recovery or open NIHardwareAgent manually."
+                let combined = message.map { "\($0) \(recoveryFailure)" } ?? recoveryFailure
+                failure = combined
+                status = combined
             }
         }
         recoveryState = nil

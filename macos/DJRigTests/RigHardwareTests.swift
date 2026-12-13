@@ -7,6 +7,44 @@ import XCTest
 
 @MainActor
 final class RigHardwareTests: XCTestCase {
+    func testDjayDetectionAcceptsBothDistributionsButNotHelpers() {
+        XCTAssertTrue(RigLiveProbe.isDjay("com.algoriddim.djay-iphone-free"))
+        XCTAssertTrue(RigLiveProbe.isDjay("com.algoriddim.djay-iphone-pro"))
+        XCTAssertFalse(RigLiveProbe.isDjay("com.algoriddim.djay-iphone-free.helper"))
+        XCTAssertFalse(RigLiveProbe.isDjay(nil))
+    }
+
+    func testFirstClickChecksSetupWithoutTakingOverAndRechecksAfterConsent() async throws {
+        let fixture = try HardwareFixture(installed: false)
+        defer { fixture.remove() }
+        let hardware = fixture.makeHardware()
+        fixture.probe.editorRunning = false
+        XCTAssertThrowsError(try hardware.checkBeforeStart()) { error in
+            XCTAssertTrue(error.localizedDescription.contains("Controller Editor"))
+        }
+        fixture.probe.editorRunning = true
+        try hardware.checkBeforeStart()
+        fixture.probe.djay = []
+        await hardware.start(layout: "default")
+        XCTAssertTrue(hardware.failure?.contains("Open djay Pro") == true)
+        XCTAssertTrue(fixture.agent.events.isEmpty)
+        XCTAssertTrue(fixture.driver.layouts.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination("Kontrol S8 Bridge r9").path))
+    }
+
+    func testBridgeStartupFailureRetainsRustErrorAfterExit() async throws {
+        let fixture = try HardwareFixture()
+        defer { fixture.remove() }
+        let hardware = fixture.makeHardware()
+        await hardware.start(layout: "default")
+        fixture.driver.line?("Error: no Kontrol S8 HID collection found")
+        fixture.driver.line?("Caused by:")
+        fixture.driver.exit?(1)
+        await hardware.stop()
+        XCTAssertTrue(hardware.failure?.contains("no Kontrol S8 HID collection found") == true)
+        XCTAssertEqual(fixture.agent.events, [.stop, .restore])
+    }
+
     func testPreflightDoesNotTouchAgentOrInstallMappingsWhileV1Runs() async throws {
         let fixture = try HardwareFixture(installed: false)
         defer { fixture.remove() }
@@ -213,6 +251,7 @@ private final class HardwareFixture {
 private final class HardwareProbe: RigProbing {
     var competitors: [String] = []
     var djay = ["original"]
+    var editorRunning = true
 
     func competingOwners() -> [String] {
         competitors
@@ -231,7 +270,7 @@ private final class HardwareProbe: RigProbing {
     }
 
     func isControllerEditorRunning() -> Bool {
-        true
+        editorRunning
     }
 }
 

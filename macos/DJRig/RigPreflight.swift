@@ -57,7 +57,10 @@ struct RigPreflight {
 
 @MainActor
 struct RigLiveProbe: RigProbing {
-    private static let djayID = "com.algoriddim.djay-iphone-pro"
+    /// The App Store build keeps its "free" identifier with PRO unlocked.
+    private static let djayIDs: Set<String> = [
+        "com.algoriddim.djay-iphone-free", "com.algoriddim.djay-iphone-pro"
+    ]
     private static let controllerEditorID = "com.native-instruments.ControllerEditor"
     private static let v1ID = "com.gootecks.kontrol-s8-bridge"
     private static let bridgeNames: Set<String> = ["s4mk3-hid-midi-bridge", "S8Host"]
@@ -109,9 +112,15 @@ struct RigLiveProbe: RigProbing {
         return Set(names).sorted()
     }
 
+    static func isDjay(_ bundleID: String?) -> Bool {
+        guard let bundleID else { return false }
+        return djayIDs.contains(bundleID)
+    }
+
     func runningDjayInstances() -> [String] {
-        NSRunningApplication.runningApplications(withBundleIdentifier: Self.djayID).map { app in
-            "\(app.processIdentifier):\(app.launchDate?.timeIntervalSinceReferenceDate ?? 0)"
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard Self.isDjay(app.bundleIdentifier) else { return nil }
+            return "\(app.processIdentifier):\(app.launchDate?.timeIntervalSinceReferenceDate ?? 0)"
         }
     }
 

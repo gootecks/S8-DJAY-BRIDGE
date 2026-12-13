@@ -6,6 +6,7 @@ struct DeckView: View {
     @ObservedObject var model: RigModel
     @ObservedObject var hardware: RigHardware
     @State private var confirmsStart = false
+    @State private var preflightFailure: String?
 
     var body: some View {
         ScrollView {
@@ -63,7 +64,11 @@ struct DeckView: View {
     private var healthRow: some View {
         HStack(alignment: .top, spacing: 16) {
             RigHealth(title: "Deck data", status: model.panels.readout.health, active: isFeedLive)
-            RigHealth(title: "Kontrol S8", status: hardware.status, active: hardware.isRunning)
+            RigHealth(
+                title: "Kontrol S8",
+                status: hardware.failure == nil ? hardware.status : "See the message by Start S8.",
+                active: hardware.isRunning
+            )
         }
     }
 
@@ -136,23 +141,41 @@ struct DeckView: View {
             get: { model.layout },
             set: { model.chooseLayout($0) }
         )
-        return HStack {
-            Picker("S8 layout", selection: layout) {
-                ForEach(RigLayout.allCases, id: \.self) { layout in
-                    Text(layout.name).tag(layout)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Picker("S8 layout", selection: layout) {
+                    ForEach(RigLayout.allCases, id: \.self) { layout in
+                        Text(layout.name).tag(layout)
+                    }
                 }
+                .fixedSize()
+                .disabled(!model.canChangeLayout)
+                Spacer()
+                if model.canRetryRecovery {
+                    Button("Retry recovery", action: model.retryRecovery)
+                }
+                Button("Stop", action: model.stop)
+                    .disabled(!model.canStop)
+                Button("Start S8", action: requestStart)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.canStart)
             }
-            .fixedSize()
-            .disabled(!model.canChangeLayout)
-            Spacer()
-            if model.canRetryRecovery {
-                Button("Retry recovery", action: model.retryRecovery)
+            if let failure = preflightFailure ?? hardware.failure {
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Button("Stop", action: model.stop)
-                .disabled(!model.canStop)
-            Button("Start S8") { confirmsStart = true }
-                .buttonStyle(.borderedProminent)
-                .disabled(!model.canStart)
+        }
+    }
+
+    private func requestStart() {
+        do {
+            try hardware.checkBeforeStart()
+            preflightFailure = nil
+            confirmsStart = true
+        } catch {
+            preflightFailure = error.localizedDescription
         }
     }
 }
