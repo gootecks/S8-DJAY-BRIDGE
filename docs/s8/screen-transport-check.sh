@@ -2,7 +2,7 @@
 # Attended screen transport check (#44): continuous frames through
 # `s8-screen-feed | bridge --device s8 --midi full --s8-screens-stdin`.
 # Plan and expected pictures: docs/s8/screen-transport.md "Attended check".
-# Stops NIHardwareAgent with SIGKILL, restores it on every exit path. Each step
+# Stops NIHardwareAgent with TERM, restores it on every exit path. Each step
 # prints its expected pictures, asks for Enter, then runs the bridge with the
 # feeder on its stdin. A step fails when the S8_SCREEN_STATUS order, the bridge
 # exit status or the observer's answer is wrong; the first failure (or the
@@ -40,13 +40,7 @@ screen_init screen-transport
 screen_preflight
 cargo build --locked --quiet --release --bin s4mk3-hid-midi-bridge --example s8-screen-feed
 
-restore() {
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
-}
-trap restore EXIT
+trap ni_restore EXIT
 trap 'exit 1' TERM HUP
 trap : INT
 
@@ -189,7 +183,7 @@ sleep 3
 ask "Bridge gone, agent still stopped: what do the panels show? Photo."
 
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 ask "After recovery: what do the panels show (Controller Editor labels again)? Photo."

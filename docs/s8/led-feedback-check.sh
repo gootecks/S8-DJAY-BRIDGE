@@ -5,7 +5,7 @@
 #   led-feedback-check.sh only ROW...  ask only these rows, in plan order
 # The exit rows L22 to L24 are always asked.
 # Builds the bridge, installs a new revision of the S8 mapping, stops
-# NIHardwareAgent with SIGKILL and runs `--device s8 --midi full --s8-leds`.
+# NIHardwareAgent with TERM and runs `--device s8 --midi full --s8-leds`.
 # The runner writes nothing to the S8 itself; only the bridge does, and only
 # the deck reports 0x80 and 0x81. It asks one row at a time and records each
 # answer unchanged in notes.txt. Answering "stop" skips to the exit rows. On
@@ -60,8 +60,6 @@ pgrep -f 'djay.app/Contents/MacOS/' > /dev/null || {
     echo "Djay mapping folder missing: $mappings"
     exit 1
 }
-pgrep -f 'Controller Editor.app/Contents/MacOS/Controller Editor' > /dev/null ||
-    echo "Warning: Controller Editor is not running. Started like this, the S8 was once dark and unusable; see docs/s8/translator-validation.md."
 
 # Build before the agent is stopped.
 cargo build --locked --quiet --bin s4mk3-hid-midi-bridge
@@ -125,12 +123,9 @@ stop_bridge() {
 }
 
 restore() {
-    stop_bridge
-    [ -z "$tmp" ] || rm -rf "$tmp"
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent." "$yellow"
-        open -g "$bundle"
-    fi
+    stop_bridge || true
+    [ -z "$tmp" ] || rm -rf "$tmp" || true
+    ni_restore
 }
 trap restore EXIT
 trap 'exit 1' TERM HUP
@@ -349,7 +344,7 @@ after L22 \
     "Which LEDs are still lit on each side? Describe."
 
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 after L23 \

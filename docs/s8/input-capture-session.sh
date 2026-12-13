@@ -1,19 +1,18 @@
 #!/bin/bash
 # Attended S8 input capture (#10): every control with NIHardwareAgent stopped.
 # Sends nothing to the S8; interface 5 is read in shared mode only.
-# Stops NIHardwareAgent with SIGKILL and restores it. Walks the rows of
+# Stops NIHardwareAgent with TERM and restores it. Walks the rows of
 # capture-checklist.md and stamps each step label into the recorder log.
 # Raw logs go to target/s8-captures/ and stay out of git.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
+# shellcheck source=docs/s8/ni-handoff.sh
+source docs/s8/ni-handoff.sh
 from="${1:-1}"
-bundle="/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"
-exe="$bundle/Contents/MacOS/NIHardwareAgent"
 run="target/s8-captures/input-capture-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$run"
 
-agent_pid() { pgrep -f "$exe" || true; }
 stamp() { echo "$1" >&3; }
 
 [ -t 0 ] || {
@@ -29,15 +28,7 @@ if pgrep -i -f 'Traktor.app|Maschine|Komplete Kontrol' > /dev/null; then
     echo "Quit Traktor, Maschine and Komplete Kontrol first."
     exit 1
 fi
-pid=$(agent_pid)
-[ "$(echo "$pid" | wc -w | tr -d ' ')" -eq 1 ] || {
-    echo "Expected one NIHardwareAgent, found: ${pid:-none}"
-    exit 1
-}
-[ "$(ps -o command= -p "$pid")" = "$exe" ] || {
-    echo "NIHardwareAgent identity mismatch."
-    exit 1
-}
+ni_preflight
 
 awk -F'|' '$2 ~ /^ *[0-9]+ *$/ {
     for (i = 2; i <= 6; i++) gsub(/^ +| +$|`/, "", $i)
@@ -59,20 +50,17 @@ finish() {
     exec 3>&-
     kill -INT "$recorder" 2> /dev/null || true
     wait "$recorder" 2> /dev/null || true
-    if [ -z "$(agent_pid)" ]; then
-        echo "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
+    ni_restore
 }
 trap finish EXIT
+trap 'exit 1' TERM HUP
 sleep 1
 kill -0 "$recorder" 2> /dev/null || {
     echo "The recorder did not start."
     exit 1
 }
 
-echo "Stopping NIHardwareAgent. Djay gets no S8 MIDI until it is restored."
-kill -9 "$pid"
+ni_stop
 sleep 1
 stamp warmup
 read -r -p "Warm-up: press left SHIFT once and nudge the crossfader, then Enter. "
@@ -100,12 +88,6 @@ stamp end
 sleep 1
 trap - EXIT
 finish
-sleep 5
-if [ -n "$(agent_pid)" ]; then
-    echo "NIHardwareAgent is running again."
-else
-    echo "NIHardwareAgent is not running. Open: $bundle"
-fi
 
 jq -rs '
     (map(select(.src == "change").step) | unique) as $changed

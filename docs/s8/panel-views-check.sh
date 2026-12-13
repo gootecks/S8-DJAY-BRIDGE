@@ -3,7 +3,7 @@
 # Plan, expected pictures and rows: docs/s8/panel-views.md "Attended check".
 # SENDS SCREEN FRAMES TO THE S8 (interface 6, through the bridge's
 # --s8-screens-stdin transport). Run it only with the approval that plan asks
-# for. Stops NIHardwareAgent with SIGKILL, runs S8Host --screens twice
+# for. Stops NIHardwareAgent with TERM, runs S8Host --screens twice
 # (library views, then the deck page with the deck reads logged), asks one
 # question per row and restores the agent on every exit path. Answering
 # "stop" goes to recovery.
@@ -31,11 +31,8 @@ gap_from=0
 
 restore() {
     [ -z "$host_pid" ] || kill -INT "$host_pid" 2> /dev/null || true
-    [ -z "$fifo" ] || rm -f "$fifo"
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
+    [ -z "$fifo" ] || rm -f "$fifo" || true
+    ni_restore
 }
 
 screen_preflight
@@ -44,8 +41,6 @@ pgrep -f 'djay.app/Contents/MacOS/' > /dev/null ||
         echo "Open djay Pro with its library sidebar showing."
         exit 1
     }
-pgrep -f 'Controller Editor.app/Contents/MacOS/Controller Editor' > /dev/null ||
-    echo "Warning: Controller Editor is not running. Started like this, the S8 was once dark and unusable; see docs/s8/translator-validation.md."
 
 cargo build --locked --release --quiet
 swift build --package-path macos --product S8Host
@@ -68,8 +63,8 @@ ask "Before the stop: what do the two S8 panels show?"
 ask "In djay: sidebar open on Library, a track loaded on deck 1. Click a row of the main track table so that no sidebar row is selected. Done?"
 [ "$answer" != stop ] || exit 0
 
+ni_stop
 mark stop
-kill -9 "$pid"
 sleep 1
 snap "stopped+1s"
 
@@ -144,7 +139,7 @@ if [ "$answer" != stop ] && screen_part Deck "$rows_deck" 22; then
 fi
 
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 ask "23. After recovery: what do the panels show (Controller Editor labels again)?"

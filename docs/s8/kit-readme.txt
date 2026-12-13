@@ -18,7 +18,10 @@ FIRST TIME
        mv ~/Downloads/"@KIT@" ~/
        xattr -dr com.apple.quarantine ~/"@KIT@"
 
-2. Open djay Pro and Controller Editor. Connect the S8.
+2. Open djay Pro. With NIHardwareAgent running, open Controller Editor,
+   connect the S8, and confirm the normal labels on both panels. Save any
+   changes and quit Controller Editor normally (Command-Q) before starting
+   the kit. Keep it closed until the kit confirms NIHardwareAgent is back.
 
 3. Start the kit from Terminal:
 
@@ -39,15 +42,19 @@ FIRST TIME
 
 EVERY TIME
 
-Open djay Pro and Controller Editor, then start "Start S8.command".
-Ctrl-C stops it: the panels go black, then show the Controller Editor
-labels again after a few seconds.
+Open djay Pro and repeat the safe Controller Editor handoff in step 2,
+then start "Start S8.command". Ctrl-C stops it and restores the usual S8
+setup. Reopen Controller Editor only after the launcher confirms recovery.
 
 IF SOMETHING IS WRONG
 
-- Ctrl-C. Wait five seconds. The usual setup works again.
-- S8 dark and asking for MIDI mode: Ctrl-C, open Controller Editor, start
-  again.
+- Press Ctrl-C and wait for the launcher to confirm NIHardwareAgent recovery.
+- If the S8 is unexpectedly dark or asks for MIDI mode, stop the kit. Do
+  not change modes. Reopen Controller Editor only after NIHardwareAgent is
+  back, then verify the normal labels and controls before retrying.
+- If the launcher reports a change to your Controller Editor configuration,
+  keep Controller Editor closed and compare the private backup it names
+  before retrying. The kit does not replace your configuration.
 - Stop with Ctrl-C, not by closing the Terminal window.
 - Each run writes a log into the kit's "logs" folder.
 
