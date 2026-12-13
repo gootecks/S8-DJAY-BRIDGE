@@ -20,6 +20,93 @@ final class RigFeedTests: XCTestCase {
         }
     }
 
+    func testDiscoveryRequiresAValidSourceBaseline() throws {
+        var state = RigFeedState(phase: .open, requestedAt: 5000, openedAt: 5010)
+        try deliver(rigDeck(2, at: 5020), to: &state)
+        try deliver(["schema": "deck-state/2", "type": "unsupported"], to: &state, now: 5020)
+        XCTAssertEqual(state.snapshot(at: 6009).health, "Awaiting deck-state/2 baseline")
+        let silent = state.snapshot(at: 6010)
+        XCTAssertEqual(silent.health, "No deck-state/2 baseline")
+        XCTAssertTrue(silent.deckReadings.isEmpty)
+        XCTAssertNil(silent.decks[3]?.title)
+
+        try deliver(rigSource(3, at: 6020, state: "unknown"), to: &state)
+        let idle = state.snapshot(at: 6020)
+        XCTAssertEqual(idle.health, "No telemetry")
+        XCTAssertEqual(idle.source?.state, .unknown)
+        XCTAssertNil(idle.decks[3]?.title)
+    }
+
+    func testPreconnectionPlaybackIsNotDisplayedEvenWithinTransportLag() throws {
+        var state = RigFeedState(phase: .open, requestedAt: 5010, openedAt: 5020)
+        try deliver(rigSource(1, at: 5000), to: &state, now: 5020)
+        try deliver(rigDeck(2, at: 5005), to: &state, now: 5020)
+        let replayed = state.snapshot(at: 5020)
+        XCTAssertEqual(replayed.health, "No telemetry")
+        XCTAssertNil(replayed.source)
+        XCTAssertNil(replayed.decks[3]?.title)
+        XCTAssertTrue(replayed.deckReadings.isEmpty)
+
+        try deliver(rigDeck(3, at: 5030, elapsed: 8), to: &state)
+        let fresh = state.snapshot(at: 5030)
+        XCTAssertEqual(fresh.decks[3]?.elapsed, 8)
+        XCTAssertEqual(fresh.deckReadings[3]?.observedPlaying, true)
+    }
+
+    func testPauseSeekAndResumeRequireObservedPlayback() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        try deliver(rigDeck(2, at: 5010), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5010).deckReadings[3]?.observedPlaying, true)
+
+        let paused: [String: Any] = ["state": "paused", "playing": false]
+        try deliver(rigDeck(3, at: 5020, with: paused), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5020).decks[3]?.elapsed, 7)
+        XCTAssertEqual(state.snapshot(at: 5020).deckReadings[3]?.observedPlaying, false)
+
+        try deliver(rigDeck(4, at: 5030, elapsed: 2, with: paused), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5030).decks[3]?.elapsed, 2)
+        XCTAssertEqual(state.snapshot(at: 5030).deckReadings[3]?.observedPlaying, false)
+
+        try deliver(rigDeck(5, at: 5040, elapsed: 3, with: ["playing_source": "inferred"]), to: &state)
+        let inferred = state.snapshot(at: 5040)
+        XCTAssertEqual(inferred.decks[3]?.notice, "Playback unconfirmed")
+        XCTAssertNil(inferred.decks[3]?.elapsed)
+        XCTAssertNil(inferred.deckReadings[3]?.observedPlaying)
+
+        try deliver(rigDeck(6, at: 5050, elapsed: 4), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5050).decks[3]?.elapsed, 4)
+        XCTAssertEqual(state.snapshot(at: 5050).deckReadings[3]?.observedPlaying, true)
+    }
+
+    func testLoadingEjectAndReplacementDoNotRetainOldPlayback() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        try deliver(rigDeck(2, at: 5010), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5010).decks[3]?.title, "Fixture")
+
+        let loading: [String: Any] = ["state": "unknown", "load_generation": 2, "loaded": NSNull()]
+        try deliver(rigDeck(3, at: 5020, with: loading), to: &state)
+        let pending = state.snapshot(at: 5020)
+        XCTAssertEqual(pending.decks[3]?.notice, "Deck state unknown")
+        XCTAssertNil(pending.decks[3]?.title)
+        XCTAssertNil(pending.deckReadings[3]?.observedPlaying)
+
+        let eject: [String: Any] = ["state": "unloaded", "load_generation": 2, "loaded": false]
+        try deliver(rigDeck(4, at: 5030, with: eject), to: &state)
+        let ejected = state.snapshot(at: 5030)
+        XCTAssertEqual(ejected.decks[3]?.notice, "No track loaded")
+        XCTAssertNil(ejected.decks[3]?.elapsed)
+        XCTAssertNil(ejected.deckReadings[3]?.observedPlaying)
+
+        try deliver(rigDeck(5, at: 5040, elapsed: 1, with: ["title": "Replacement", "load_generation": 3]), to: &state)
+        let replaced = state.snapshot(at: 5040)
+        XCTAssertEqual(replaced.decks[3]?.title, "Replacement")
+        XCTAssertEqual(replaced.decks[3]?.elapsed, 1)
+        XCTAssertEqual(replaced.deckReadings[3]?.loadGeneration, 3)
+        XCTAssertEqual(replaced.deckReadings[3]?.observedPlaying, true)
+    }
+
     func testOrderingIsPerDeckAndFencedBySessionAndLoad() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)
@@ -65,6 +152,22 @@ final class RigFeedTests: XCTestCase {
         XCTAssertNil(delayed.decks[4]?.elapsed)
         XCTAssertEqual(delayed.health, "Live", "A fresh source does not make a stale deck fresh")
         XCTAssertEqual(state.snapshot(at: 6000).health, "No telemetry")
+    }
+
+    func testFreshDeckCannotKeepAnotherDecksPlaybackAlive() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        try deliver(rigDeck(2, at: 5010), to: &state)
+        try deliver(rigDeck(3, at: 6010, deck: 4), to: &state)
+        let split = state.snapshot(at: 6010)
+        XCTAssertEqual(split.health, "Live")
+        XCTAssertEqual(split.decks[3]?.notice, "Deck telemetry stale")
+        XCTAssertNil(split.decks[3]?.title)
+        XCTAssertNil(split.deckReadings[3]?.observedPlaying)
+        XCTAssertEqual(split.deckReadings[3]?.observationAgeMilliseconds, 1000)
+        XCTAssertEqual(split.decks[4]?.elapsed, 7)
+        XCTAssertEqual(split.deckReadings[4]?.observedPlaying, true)
+        XCTAssertEqual(split.deckReadings[4]?.observationAgeMilliseconds, 0)
     }
 
     func testIncompatibleFramesRevokeReadingsAndBlockFurtherFramesOnSocket() throws {

@@ -23,6 +23,7 @@ final class RigHardware: ObservableObject {
     @Published private var phase: Phase = .idle
     @Published private(set) var status = "Hardware off."
     @Published private(set) var needsRecovery = false
+    private(set) var feedbackAvailable = true
 
     var isIdle: Bool {
         phase == .idle
@@ -69,6 +70,7 @@ final class RigHardware: ObservableObject {
     /// Call only after the operator confirms that DJ Rig should take control of the S8.
     func start(layout: String) async {
         guard isIdle else { return }
+        feedbackAvailable = true
         phase = .preparing
         status = "Checking hardware…"
         diagnostic = nil
@@ -182,8 +184,10 @@ final class RigHardware: ObservableObject {
         if line.contains("MIDI_FULL_READY") {
             phase = .running
         } else if line.contains("S8_LEDS_DISABLED") {
+            feedbackAvailable = false
             addNotice("Deck LEDs are off after a write error; MIDI continues.")
         } else if line.contains("S8_FEEDBACK_DISABLED") {
+            feedbackAvailable = false
             addNotice("djay feedback is off for this run; MIDI continues.")
         } else if line.contains("S8_SCREEN_STATUS failed") || line.contains(" ERROR ") {
             diagnostic = String(line.suffix(160))

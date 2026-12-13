@@ -74,11 +74,10 @@ struct RigPanelOutput {
     private var lastPair: RigDeckPair?
 
     mutating func next(for panels: RigPanels, running: Bool) -> RigDeckPair? {
-        guard running else {
-            lastPair = nil
-            return nil
-        }
-        let pair = panels.livePair
+        next(running ? panels.livePair : nil)
+    }
+
+    mutating func next(_ pair: RigDeckPair?) -> RigDeckPair? {
         guard pair != lastPair else { return nil }
         lastPair = pair
         return pair
@@ -92,6 +91,7 @@ final class RigModel: ObservableObject {
     }
 
     let hardware = RigHardware()
+    let service: RigService
     @Published private(set) var panels: RigPanels
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
@@ -99,13 +99,14 @@ final class RigModel: ObservableObject {
 
     private static let layoutKey = "DJRig.layout"
     private let defaults: UserDefaults
-    private let feed = RigFeed()
+    private let session = RigSession()
     private var monitor: Task<Void, Never>?
     private var operation: Task<Void, Never>?
     private var output = RigPanelOutput()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        service = RigService(defaults: defaults)
         let left = defaults.integer(forKey: RigSelection.Side.left.key)
         let right = defaults.integer(forKey: RigSelection.Side.right.key)
         panels = RigPanels(selection: RigSelection(left: left, right: right))
@@ -133,7 +134,8 @@ final class RigModel: ObservableObject {
     }
 
     func launch() {
-        feed.start()
+        session.start()
+        service.start()
         monitor = Task { [weak self] in
             while !Task.isCancelled {
                 self?.poll()
@@ -149,7 +151,12 @@ final class RigModel: ObservableObject {
         guard selection.select(deck, on: side) else { return }
         panels.selection = selection
         defaults.set(deck, forKey: side.key)
-        presentLive()
+        poll()
+    }
+
+    func configureService(_ url: URL?) {
+        guard phase != .quitting else { return }
+        service.configure(url)
     }
 
     func chooseLayout(_ layout: RigLayout) {
@@ -195,15 +202,17 @@ final class RigModel: ObservableObject {
         phase = .quitting
         monitor?.cancel()
         monitor = nil
-        feed.stop()
+        session.stop()
+        async let stoppedService: Void = service.stop()
         await hardware.stop()
         await operation?.value
         await hardware.recover()
+        await stoppedService
     }
 
     private func perform(_ phase: Phase, action: @escaping @MainActor (RigHardware) async -> Void) {
         self.phase = phase
-        presentLive()
+        poll()
         operation = Task { [weak self, hardware] in
             guard self?.phase == phase else { return }
             await action(hardware)
@@ -215,16 +224,14 @@ final class RigModel: ObservableObject {
     }
 
     private func poll() {
-        let readout = feed.snapshot()
+        let running = phase == .ready && hardware.isRunning
+        let readout = session.sample(
+            running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable
+        )
         if readout != panels.readout {
             panels.readout = readout
         }
-        presentLive()
-    }
-
-    private func presentLive() {
-        let running = phase == .ready && hardware.isRunning
-        guard let pair = output.next(for: panels, running: running) else { return }
+        guard let pair = output.next(session.selectedPanelPair) else { return }
         hardware.present(left: pair.left, right: pair.right)
     }
 }

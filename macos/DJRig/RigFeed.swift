@@ -30,6 +30,13 @@ struct RigSourceReading: Equatable {
 struct RigDeckReading: Equatable {
     let loadGeneration: UInt64
     let observationAgeMilliseconds: Double?
+    let observedPlaying: Bool?
+
+    init(loadGeneration: UInt64, observationAgeMilliseconds: Double?, observedPlaying: Bool? = nil) {
+        self.loadGeneration = loadGeneration
+        self.observationAgeMilliseconds = observationAgeMilliseconds
+        self.observedPlaying = observedPlaying
+    }
 }
 
 /// The producer's CPython time.monotonic() uses mach_absolute_time() on Darwin.
@@ -52,6 +59,8 @@ final class RigFeed: @unchecked Sendable {
     private let decoder = HubFrame.makeDecoder()
     private var session: URLSession?
     private var socket: URLSessionWebSocketTask?
+    private var socketRequestedAt = 0.0
+    private var rejectedRedirect = false
     private var state = RigFeedState()
     private var retryDelay = 0.25
 
@@ -79,6 +88,7 @@ final class RigFeed: @unchecked Sendable {
             )
             self.session = session
             retryDelay = 0.25
+            state = RigFeedState(phase: .connecting)
             connect(session)
         }
     }
@@ -87,7 +97,7 @@ final class RigFeed: @unchecked Sendable {
         queue.sync {
             let stoppedSession = session
             session = nil
-            clearConnection()
+            clearConnection(phase: .offline)
             stoppedSession?.invalidateAndCancel()
         }
     }
@@ -97,17 +107,18 @@ final class RigFeed: @unchecked Sendable {
     }
 
     private func connect(_ session: URLSession) {
-        state = RigFeedState(phase: .connecting)
         let socket = session.webSocketTask(with: endpoint)
         socket.maximumMessageSize = 16 * 1024
         self.socket = socket
+        socketRequestedAt = RigMonotonicClock.now()
+        rejectedRedirect = false
         socket.resume()
     }
 
     fileprivate func didOpen(_ socket: URLSessionWebSocketTask) {
         queue.async { [weak self] in
             guard let self, self.socket === socket else { return }
-            state = RigFeedState(phase: .open)
+            state = RigFeedState(phase: .open, requestedAt: socketRequestedAt, openedAt: RigMonotonicClock.now())
             retryDelay = 0.25
             receive(on: socket)
         }
@@ -134,10 +145,18 @@ final class RigFeed: @unchecked Sendable {
         }
     }
 
-    fileprivate func didClose(_ socket: URLSessionWebSocketTask) {
+    fileprivate func didRejectRedirect(_ task: URLSessionTask) {
+        queue.async { [weak self] in
+            guard let self, socket === task else { return }
+            rejectedRedirect = true
+        }
+    }
+
+    fileprivate func didClose(_ socket: URLSessionWebSocketTask, error: Error? = nil) {
         queue.async { [weak self] in
             guard let self, self.socket === socket, let session else { return }
-            clearConnection()
+            let failedUpgrade = !state.didUpgrade && (rejectedRedirect || Self.failedUpgrade(socket.response, error))
+            clearConnection(phase: failedUpgrade ? .upgradeFailed : .offline)
             queue.asyncAfter(deadline: .now() + retryDelay) { [weak self, weak session] in
                 guard let self, let session, self.session === session else { return }
                 connect(session)
@@ -146,17 +165,26 @@ final class RigFeed: @unchecked Sendable {
         }
     }
 
-    private func clearConnection() {
+    private static func failedUpgrade(_ response: URLResponse?, _ error: Error?) -> Bool {
+        if let response = response as? HTTPURLResponse, response.statusCode != 101 {
+            return true
+        }
+        let code = (error as? URLError)?.code
+        return code == .badServerResponse || code == .cannotParseResponse
+    }
+
+    private func clearConnection(phase: RigFeedState.Phase) {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
-        state = RigFeedState()
+        state = RigFeedState(phase: phase)
     }
 }
 
 struct RigFeedState {
-    enum Phase { case offline, connecting, open, incompatible }
+    enum Phase { case offline, connecting, open, upgradeFailed, incompatible }
 
     static let maxObservationAge = 1000.0
+    private static let baselineWait = 1000.0
     private static let maxTransportLag = 250.0
     private static let futureTolerance = 1.0
 
@@ -168,14 +196,23 @@ struct RigFeedState {
         var observation: Double?
     }
 
-    private var phase: Phase
+    private let phase: Phase
+    private let requestedAt: Double
+    private let openedAt: Double?
+    private var establishedSession = false
     private var source: HubFrame.SourceState?
     private var sourceTiming: HubFrame.Timing?
     private var sourceObservation: Double?
     private var slots: [Int: Slot] = [:]
 
-    init(phase: Phase = .offline) {
+    init(phase: Phase = .offline, requestedAt: Double = 0, openedAt: Double? = nil) {
         self.phase = phase
+        self.requestedAt = requestedAt
+        self.openedAt = openedAt
+    }
+
+    var didUpgrade: Bool {
+        phase == .open || phase == .incompatible
     }
 
     mutating func receive(_ frame: HubFrame, at now: Double) {
@@ -189,10 +226,20 @@ struct RigFeedState {
     }
 
     private mutating func receiveSource(_ state: HubFrame.SourceState, timing: HubFrame.Timing, at now: Double) {
-        guard accepts(timing, at: now) else { return }
+        guard now - timing.published >= -Self.futureTolerance else { return }
+        if let sourceTiming {
+            if sourceTiming.sessionId == timing.sessionId {
+                guard precedes(sourceTiming, timing) else { return }
+            } else {
+                // A replayed baseline can identify the protocol, but cannot lock out the actual new session.
+                guard !establishedSession, timing.published >= requestedAt else { return }
+                slots.removeAll()
+            }
+        }
+        establishedSession = establishedSession || timing.published >= requestedAt
         source = state
         sourceTiming = timing
-        sourceObservation = now - timing.published < Self.maxTransportLag ? timing.observation(at: now) : nil
+        sourceObservation = observation(timing, at: now)
         // A new source baseline supersedes all earlier deck values, but not generation/eject fences.
         for number in 1 ... 4 {
             guard let slot = slots[number], state != .receiving || precedes(slot.timing, timing) else { continue }
@@ -203,7 +250,10 @@ struct RigFeedState {
 
     private mutating func receiveDeck(_ deck: HubFrame.Deck, timing: HubFrame.Timing, at now: Double) {
         // Ordering is per deck plus the source barrier: the producer may coalesce motion per deck.
-        guard source == .receiving, sourceTiming != nil, accepts(timing, at: now) else { return }
+        guard source == .receiving, let sourceTiming, sourceTiming.sessionId == timing.sessionId,
+              precedes(sourceTiming, timing), timing.published >= requestedAt,
+              now - timing.published >= -Self.futureTolerance
+        else { return }
         let previous = slots[deck.deck]
         guard previous.map({ precedes($0.timing, timing) && deck.loadGeneration >= $0.generation }) != false else {
             return
@@ -211,6 +261,7 @@ struct RigFeedState {
         let alreadyEjected = previous.map { $0.generation == deck.loadGeneration && $0.ejected } == true
         guard !alreadyEjected || deck.loaded != true else { return }
         let timely = now - timing.published < Self.maxTransportLag
+        establishedSession = establishedSession || timely
         // Delayed frames can revoke evidence (especially an eject/new load), but never establish it.
         slots[deck.deck] = Slot(
             timing: timing, generation: deck.loadGeneration, ejected: alreadyEjected || deck.state == .unloaded,
@@ -218,10 +269,9 @@ struct RigFeedState {
         )
     }
 
-    private func accepts(_ timing: HubFrame.Timing, at now: Double) -> Bool {
-        now - timing.published >= -Self.futureTolerance && sourceTiming.map {
-            $0.sessionId == timing.sessionId && precedes($0, timing)
-        } != false
+    private func observation(_ timing: HubFrame.Timing, at now: Double) -> Double? {
+        guard timing.published >= requestedAt, now - timing.published < Self.maxTransportLag else { return nil }
+        return timing.observation(at: now)
     }
 
     private func precedes(_ older: HubFrame.Timing, _ newer: HubFrame.Timing) -> Bool {
@@ -235,10 +285,14 @@ struct RigFeedState {
         let health: String = switch phase {
         case .offline: "Offline"
         case .connecting: "Connecting"
+        case .upgradeFailed: "WebSocket upgrade failed"
         case .incompatible: "Incompatible deck-state feed"
+        case .open where source == nil:
+            openedAt.map { now - $0 >= Self.baselineWait } == true
+                ? "No deck-state/2 baseline" : "Awaiting deck-state/2 baseline"
         case .open: active ? "Live" : "No telemetry"
         }
-        let sourceReading: RigSourceReading? = if let source, let sourceTiming {
+        let sourceReading: RigSourceReading? = if establishedSession, let source, let sourceTiming {
             RigSourceReading(
                 sessionId: sourceTiming.sessionId, state: source,
                 observationAgeMilliseconds: age(sourceObservation, at: now)
@@ -252,8 +306,12 @@ struct RigFeedState {
             let slot = slots[number]
             decks[number] = deckSnapshot(number, slot: slot, active: active, health: health, at: now)
             if let slot {
+                let slotAge = age(slot.observation, at: now)
+                let observedPlaying = active && slotAge.map { $0 < Self.maxObservationAge } == true
+                    ? slot.reading?.observedPlaying : nil
                 readings[number] = RigDeckReading(
-                    loadGeneration: slot.generation, observationAgeMilliseconds: age(slot.observation, at: now)
+                    loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
+                    observedPlaying: observedPlaying
                 )
             }
         }
@@ -263,7 +321,8 @@ struct RigFeedState {
     private func deckSnapshot(_ deck: Int, slot: Slot?, active: Bool, health: String, at now: Double) -> DeckSnapshot {
         let notice: String
         switch (phase, source, slot?.reading?.state) {
-        case (.offline, _, _), (.connecting, _, _), (.incompatible, _, _): notice = health
+        case (.offline, _, _), (.connecting, _, _), (.upgradeFailed, _, _), (.incompatible, _, _): notice = health
+        case (.open, nil, _): notice = health
         case (_, .stale, _), (_, _, .stale): notice = "Deck telemetry stale"
         case (_, _, .unknown) where slot?.observation == nil: notice = "Deck state unknown"
         case _ where slot != nil && !isFresh(slot?.observation, at: now): notice = "Deck telemetry stale"
@@ -304,16 +363,17 @@ private final class RigSocketDelegate: NSObject, URLSessionWebSocketDelegate, @u
         feed?.didClose(webSocketTask)
     }
 
-    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError _: Error?) {
+    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let socket = task as? URLSessionWebSocketTask {
-            feed?.didClose(socket)
+            feed?.didClose(socket, error: error)
         }
     }
 
     func urlSession(
-        _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+        _: URLSession, task: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
         newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
     ) {
+        feed?.didRejectRedirect(task)
         completionHandler(nil)
     }
 }

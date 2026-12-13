@@ -1,4 +1,3 @@
-import CoreGraphics
 import S8Views
 import SwiftUI
 
@@ -18,6 +17,7 @@ struct DeckView: View {
                         .foregroundStyle(.red)
                 }
                 healthRow
+                ServiceView(service: model.service, configure: model.configureService)
                 if model.showingExample {
                     exampleBanner
                 }
@@ -62,7 +62,7 @@ struct DeckView: View {
 
     private var healthRow: some View {
         HStack(alignment: .top, spacing: 16) {
-            RigHealth(title: "djaykit service", status: model.panels.readout.health, active: isFeedLive)
+            RigHealth(title: "Deck data", status: model.panels.readout.health, active: isFeedLive)
             RigHealth(title: "Kontrol S8", status: hardware.status, active: hardware.isRunning)
         }
     }
@@ -94,9 +94,26 @@ struct DeckView: View {
                     picker(on: side, title: title)
                 }
             }
+            if !model.showingExample {
+                deckReading(model.panels.selection[side])
+            }
             DeckPicture(snapshot: snapshot)
+                .equatable()
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func deckReading(_ deck: Int) -> some View {
+        let readout = model.panels.readout
+        let reading = readout.deckReadings[deck]
+        let source = readout.source != nil && reading != nil ? "djaykit" : "Unavailable"
+        let age = reading?.observationAgeMilliseconds.map {
+            "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
+        } ?? "Unavailable"
+        return Text("Source: \(source) · Age: \(age)")
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
     }
 
     private func picker(on side: RigSelection.Side, title: String) -> some View {
@@ -162,11 +179,11 @@ private struct RigHealth: View {
     }
 }
 
-private struct DeckPicture: View {
+private struct DeckPicture: View, Equatable {
     let snapshot: DeckSnapshot?
-    @State private var image: CGImage?
 
     var body: some View {
+        let image = snapshot.map(DeckPanelRenderer.render)?.cgImage
         Color.black
             .aspectRatio(480.0 / 272.0, contentMode: .fit)
             .overlay {
@@ -181,8 +198,6 @@ private struct DeckPicture: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            .onAppear { render(snapshot) }
-            .onChange(of: snapshot, perform: render)
     }
 
     private var description: String {
@@ -191,10 +206,6 @@ private struct DeckPicture: View {
         let playback = snapshot.playing ? "Playing" : "Paused"
         let detail = track.isEmpty ? snapshot.notice ?? "No track" : "\(track), \(playback)"
         return "Deck \(deckLetter(snapshot.deck)), \(detail)"
-    }
-
-    private func render(_ snapshot: DeckSnapshot?) {
-        image = snapshot.map(DeckPanelRenderer.render)?.cgImage
     }
 }
 

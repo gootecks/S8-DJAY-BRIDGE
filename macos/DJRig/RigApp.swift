@@ -1,4 +1,5 @@
 import AppKit
+import CoreFoundation
 import SwiftUI
 
 @main
@@ -9,11 +10,14 @@ enum RigApp {
         let delegate = RigAppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.regular)
+        // AppKit waits in modal mode for a deferred quit. Let it service the main executor there.
+        let modalMode = CFRunLoopMode(rawValue: RunLoop.Mode.modalPanel.rawValue as CFString)
+        CFRunLoopAddCommonMode(CFRunLoopGetMain(), modalMode)
         let signals = [SIGTERM, SIGINT].map { number in
             // A caught signal resets to its default on exec, unlike an ignored one.
             signal(number) { _ in }
             let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler { NSApp.terminate(nil) }
+            source.setEventHandler { delegate.requestQuit() }
             source.resume()
             return source
         }
@@ -26,19 +30,21 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     private let model = RigModel()
     private var window: NSWindow?
     private var quitting = false
-    private var readyToQuit = false
+    private var quitTimeout: Timer?
 
     func applicationDidFinishLaunching(_: Notification) {
         installMenus()
+        let initialSize = NSSize(width: 980, height: 720)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 980, height: 580),
+            contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "DJ Rig"
-        window.contentMinSize = NSSize(width: 720, height: 500)
         window.contentViewController = NSHostingController(rootView: DeckView(model: model, hardware: model.hardware))
+        window.contentMinSize = NSSize(width: 720, height: 500)
+        window.setContentSize(initialSize)
         window.delegate = self
         window.center()
         self.window = window
@@ -55,32 +61,52 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     }
 
     func windowShouldClose(_: NSWindow) -> Bool {
-        NSApp.terminate(nil)
+        requestQuit()
         return false
     }
 
-    func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
-        if readyToQuit {
-            return .terminateNow
+    @objc func requestQuit() {
+        // Never enter AppKit's nested termination loop from inside a main queue signal handler.
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated {
+                if self?.quitting == false {
+                    NSApp.terminate(nil)
+                }
+            }
         }
-        guard !quitting else { return .terminateCancel }
+    }
+
+    func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
+        guard !quitting else { return .terminateLater }
         quitting = true
-        // Return to the run loop before awaiting cleanup, including when quit came from a signal.
+        // Leave room for the bridge's 15 s signal escalation and two 10 s agent recovery attempts.
+        let timeout = Timer(
+            timeInterval: 40, target: self, selector: #selector(finishQuit), userInfo: nil, repeats: false
+        )
+        quitTimeout = timeout
+        RunLoop.main.add(timeout, forMode: .common)
         Task {
             await model.shutdown()
-            readyToQuit = true
-            NSApp.terminate(nil)
+            finishQuit()
         }
-        return .terminateCancel
+        return .terminateLater
+    }
+
+    @objc private func finishQuit() {
+        guard let quitTimeout else { return }
+        quitTimeout.invalidate()
+        self.quitTimeout = nil
+        NSApp.reply(toApplicationShouldTerminate: true)
     }
 
     private func installMenus() {
         let mainMenu = NSMenu()
         let applicationItem = NSMenuItem()
         let applicationMenu = NSMenu()
-        applicationMenu.addItem(
-            withTitle: "Quit DJ Rig", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+        let quitItem = applicationMenu.addItem(
+            withTitle: "Quit DJ Rig", action: #selector(requestQuit), keyEquivalent: "q"
         )
+        quitItem.target = self
         applicationItem.submenu = applicationMenu
         mainMenu.addItem(applicationItem)
 
