@@ -13,6 +13,9 @@ own [user guide](../user-guide.md).
 The app is built from source in this fork; there is no published download yet. How to
 build, sign and copy it to another Mac is in [the S8 app](app.md).
 
+These set instructions are for V1. The separate [DJ Rig preview](#trying-dj-rig-010)
+is not a replacement for your gig setup.
+
 ## What you need
 
 - An Apple Silicon Mac with macOS 12 or later.
@@ -138,3 +141,51 @@ Open Run Log in the menu shows what happened in the current run.
 - The booth output was not checked.
 - The app was checked on the development Mac only, not yet on a second Mac. See
   [app.md](app.md#verification) for what was checked.
+
+## Trying DJ Rig 0.1.0
+
+DJ Rig opens in a regular window alongside the separate V1 menu-bar app. It is a
+source-build preview with no published download. It has not been checked on the S8.
+Keep V1 for sets.
+
+- **Without hardware:** choose **Show example** for the labeled offline sample.
+  It stays on the laptop. Opening the app or preview does not install mappings,
+  stop Native Instruments' agent, or send anything to the S8.
+- **Live deck views:** choose A or C for the left side and B or D for the right.
+  DJ Rig gets live data from the local hub, not from djay's Accessibility data.
+  A missing hub leaves the live views without deck data but does not block manual
+  MIDI once the S8 is running.
+- **With hardware:** only start for an approved check. Open djay Pro and Controller
+  Editor, and quit V1 and any other S8 owner. Choose **Start S8**, then confirm.
+  The takeover stops Native Instruments' agent and runs MIDI, LEDs and both panels.
+  Only missing bundled mappings are installed. In djay, select `Kontrol S8 MIDI Full`
+  and the mapping for your layout.
+- **Finish:** stop the run or quit DJ Rig before returning to V1 or the NI setup.
+  If the run was interrupted, reopen DJ Rig and use its recovery action first.
+
+See [DJ Rig setup and recovery](app.md#dj-rig-010-v2) for building, transferring
+the app to another Mac and troubleshooting.
+
+### Attended DJ Rig check
+
+This plan is unrun. Get explicit approval to stop NIHardwareAgent and send LED and
+panel output before confirming **Start S8**. Do not test at a gig. After the offline
+check on the clean second Mac, record the build, signing identity, current mapping
+and normal Controller Editor behavior. Load distinct test tracks on A and B, start
+the hub and return the window to live mode. Before the run, attach expected images
+from the panel frame bytes to #175 and embed them in the PR.
+
+1. Allow one run of up to five minutes. Confirm Start with the planned layout and
+   mapping. Press PLAY on each side, then pause. Verify djay responds on the
+   intended deck and each PLAY LED follows djay. In the same run, check both
+   physical panels against djay and the live window for the correct distinct
+   tracks and progress. A laptop preview is not a panel result.
+2. Stop or quit at the end and verify that the bridge exits and the normal setup
+   works again. Abort early for startup failure, wrong deck, dark or stale panel,
+   unexpected LED behavior, disconnect, or lost control. Recover before any retry.
+3. If interrupted, follow the [recovery steps](app.md#start-stop-and-recover-dj-rig)
+   instead of restarting. Test a forced interruption only with separate approval
+   after a clean rollback. Do not change templates, USB mode, or firmware.
+
+Record the duration, actual MIDI, LED and panel results by side, and whether NI
+recovery worked. Mark unobserved rows untested; do not infer a pass from logs.

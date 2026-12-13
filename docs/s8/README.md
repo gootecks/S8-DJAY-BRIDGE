@@ -106,13 +106,18 @@ deck pages with djay's deck data
   [#160](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160) proves it loads
   the exact displayed recording on the named deck.
 
-### DJ Rig V2 (planned)
+### DJ Rig V2
 
-Build a separate Apple Silicon app alongside the working V1. Replace app
-orchestration, not the proven S8 drivers, mappings, LED output or screen
-transport. The first hands-on milestone is playing an ordinary set without
-touching the laptop once set up, not laptop-free startup or recovery. Keep
-preparing with the current setup independently of V2.
+[DJ Rig 0.1.0](app.md#dj-rig-010-v2) is a separate Apple Silicon source-build
+preview alongside the working V1, not a performance build or a published
+download. `mise run rig:app` builds it. The regular window shows live decks
+from the local hub or an opt-in, laptop-only offline example. Starting the
+S8 requires confirmation; the second-Mac and combined hardware checks are
+still open ([#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
+
+Keep preparing with V1 independently of V2. The first performance milestone
+is playing an ordinary set without touching the laptop once set up, not
+laptop-free startup or recovery.
 
 The Bridge owns the native app, controls, rendering, device I/O and the
 performance experience. djaykit owns music intelligence, recording identity,

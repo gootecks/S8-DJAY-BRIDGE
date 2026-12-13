@@ -146,3 +146,55 @@ The app has the limits of the [kit](kit.md#limits). Also:
 
 - Not notarized until a Developer ID certificate exists.
 - Display buttons 1 and 4 belong to Native Instruments' agent and do nothing during a run.
+
+## DJ Rig 0.1.0 (V2)
+
+[DJ Rig](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175) is a separate Apple Silicon
+app, not an update to the menu-bar app (V1). It is a source-build preview, not a
+performance build. There is no published download. Keep V1 and your gig mapping for
+sets and rollback. The DJ Rig hardware and clean second-Mac checks are still open.
+
+### Build, transfer and open DJ Rig
+
+Run `mise run rig:app` on the build Mac. It writes
+`dist/DJ Rig 0.1.0 <commit>/DJ Rig.app` and the adjacent `dist/DJ Rig 0.1.0 <commit>.zip`.
+Signing uses the [same policy and variables as `s8:app`](#signing).
+
+1. Copy the zip to a clean Apple Silicon Mac on macOS 12 or later. In Finder, unzip
+   it, move `DJ Rig.app` to Applications, and double-click it. The receiving Mac
+   does not need the repository, mise, Xcode, Swift, Rust, or Cargo.
+2. If macOS blocks a trusted build because it is not notarized, try opening it once,
+   then use **Open Anyway** in Privacy & Security if available. If macOS reports
+   damage or policy blocks the app, stop and ask the builder for a fresh signed
+   archive. Do not weaken system security.
+3. Check that a regular window opens with the S8 stopped. Choose **Show example**
+   for an explicitly offline sample on the laptop only. This check needs no S8,
+   djay, Controller Editor, or hub.
+
+The live window shows one deck per side: A or C on the left and B or D on the right.
+All live deck views use one `deck-state/2` feed at `ws://127.0.0.1:10002/v2`.
+DJ Rig does not start the hub or poll djay's decks through Accessibility. No
+Accessibility grant is needed for these views. If the feed is missing, live deck data
+is unavailable, but manual MIDI can still work.
+
+### Start, stop and recover DJ Rig
+
+Open djay Pro with PRO access and Controller Editor, and connect one S8. Quit V1
+and any other app or test tool that might claim the S8. Pick Default or Evan, then
+choose **Start S8** and confirm the takeover. Opening the window or showing the example
+does not install mappings, stop NIHardwareAgent or send anything to the S8.
+
+With your confirmation, DJ Rig installs only missing copies of its bundled
+[existing mappings](mappings/README.md), without overwriting any file. If it asks
+for a restart after installing mappings, restart djay before trying again. Select
+`Kontrol S8 MIDI Full` and the matching bridge mapping in djay. DJ Rig stops
+NIHardwareAgent to run MIDI, deck LED feedback and both panels together.
+
+Stop or quit DJ Rig to release the S8 and restore NIHardwareAgent if DJ Rig stopped it.
+After an interruption, reopen DJ Rig: it checks for pending recovery automatically.
+If recovery remains pending, **Start S8** stays disabled and **Retry recovery** appears.
+
+If recovery still fails, quit DJ Rig and restart the Mac. Confirm the bridge is gone
+and Controller Editor responds before switching back to V1 or the original NI setup.
+Restore your original djay mapping selection without deleting mappings or templates.
+Use the [approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.
