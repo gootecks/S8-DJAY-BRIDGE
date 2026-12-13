@@ -34,12 +34,14 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     private var quitTimeout: Timer?
 
     func applicationDidFinishLaunching(_: Notification) {
-        let menus = chrome.makeMenus(quitTarget: self, quitAction: #selector(requestQuit))
+        let menus = chrome.makeMenus(quitTarget: self, quitAction: #selector(confirmQuit))
         NSApp.mainMenu = menus.main
         NSApp.windowsMenu = menus.window
 
         let window = chrome.makeWindow(
-            contentViewController: NSHostingController(rootView: DeckView(model: model, hardware: model.hardware))
+            contentViewController: NSHostingController(
+                rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
+            )
         )
         window.delegate = self
         window.center()
@@ -57,8 +59,25 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     }
 
     func windowShouldClose(_: NSWindow) -> Bool {
-        requestQuit()
+        confirmQuit()
         return false
+    }
+
+    /// Quit from the menu or window: a locked performance asks first. Signals use `requestQuit` directly.
+    @objc func confirmQuit() {
+        guard model.isLocked, !quitting else {
+            requestQuit()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Quit DJ Rig during a locked performance?"
+        alert.informativeText = "Quitting stops the S8 bridge and restores Native Instruments’ agent. "
+            + "Controls will stop working."
+        alert.addButton(withTitle: "Keep Running")
+        alert.addButton(withTitle: "Quit")
+        if alert.runModal() == .alertSecondButtonReturn {
+            requestQuit()
+        }
     }
 
     @objc func requestQuit() {

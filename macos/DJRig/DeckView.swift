@@ -5,8 +5,11 @@ import SwiftUI
 struct DeckView: View {
     @ObservedObject var model: RigModel
     @ObservedObject var hardware: RigHardware
+    @ObservedObject var preflight: RigPreflightMonitor
     @State private var confirmsStart = false
     @State private var preflightFailure: String?
+    @State private var showsSetup = false
+    @State private var setupTab = PerformanceTab.devices
 
     var body: some View {
         let readout = model.panels.readout
@@ -23,6 +26,7 @@ struct DeckView: View {
                 }
                 healthRow(deckStatus: deckStatus, hasLiveData: hasLiveData)
                 ServiceView(service: model.service, connected: connected, hasLiveData: hasLiveData)
+                PerformanceServiceRetry(model: model)
                 if model.showingExample {
                     exampleBanner
                 }
@@ -31,7 +35,11 @@ struct DeckView: View {
                     deck(on: .right, title: "Right deck")
                 }
                 Divider()
-                hardwareControls
+                PerformanceControls(
+                    model: model, hardware: hardware, preflight: preflight,
+                    failure: preflightFailure ?? hardware.failure,
+                    requestStart: requestStart, openSetup: openSetup
+                )
                 SessionDetails(store: model.sessionDetails)
             }
             .padding(24)
@@ -39,6 +47,9 @@ struct DeckView: View {
             .frame(maxWidth: .infinity)
         }
         .disabled(model.phase == .quitting)
+        .sheet(isPresented: $showsSetup) {
+            PerformanceSetup(model: model, preflight: preflight, tab: $setupTab) { showsSetup = false }
+        }
         .alert("Start Kontrol S8?", isPresented: $confirmsStart) {
             Button("Cancel", role: .cancel) {}
             Button("Start S8", role: .destructive) { model.startConfirmed() }
@@ -99,41 +110,9 @@ struct DeckView: View {
         WorkspaceDeck(model: model, workspace: model.workspace, side: side, title: title)
     }
 
-    private var hardwareControls: some View {
-        let layout = Binding(
-            get: { model.layout },
-            set: { model.chooseLayout($0) }
-        )
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Picker("S8 layout", selection: layout) {
-                    ForEach(RigLayout.allCases, id: \.self) { layout in
-                        Text(layout.name).tag(layout)
-                    }
-                }
-                .fixedSize()
-                .disabled(!model.canChangeLayout)
-                Spacer()
-                LayoutStudioButton(model: model, workspace: model.workspace)
-                if model.canRetryRecovery {
-                    Button("Retry recovery", action: model.retryRecovery)
-                }
-                Button("Stop", action: model.stop)
-                    .disabled(!model.canStop)
-                Button("Start S8", action: requestStart)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!model.canStart)
-            }
-            if model.canChangeLayout {
-                NativeBrowseToggle(workspace: model.workspace)
-            }
-            if let failure = preflightFailure ?? hardware.failure {
-                Label(failure, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+    private func openSetup(_ tab: PerformanceTab) {
+        setupTab = tab
+        showsSetup = true
     }
 
     private func requestStart() {
@@ -220,58 +199,6 @@ private struct WorkspaceDeck: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-    }
-}
-
-private struct LayoutStudioButton: View {
-    @ObservedObject var model: RigModel
-    @ObservedObject var workspace: RigWorkspace
-    @State private var showing = false
-
-    var body: some View {
-        Button("Layout Studio…") { showing = true }
-            .help("Edit how pages are laid out on the S8 panels")
-            .sheet(isPresented: $showing) {
-                LayoutStudio(
-                    document: $workspace.layoutDocument,
-                    sample: workspace.input(.left, decks: model.panels.readout.decks)
-                )
-            }
-    }
-}
-
-/// Opt-in: the bridge consumes Browse and display presses itself. Changeable only while the S8 is stopped.
-private struct NativeBrowseToggle: View {
-    @ObservedObject var workspace: RigWorkspace
-    @State private var confirming = false
-
-    var body: some View {
-        let binding = Binding(
-            get: { workspace.native },
-            set: { enabled in
-                if enabled {
-                    confirming = true
-                } else {
-                    workspace.native = false
-                }
-            }
-        )
-        return VStack(alignment: .leading, spacing: 4) {
-            Toggle("Native Browse on S8", isOn: binding)
-            Text("Off: the S8 keeps its normal djay mapping. On: the next Start S8 uses the Browse knob "
-                + "and display buttons only to move through DJ Rig lists. It never loads a track.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .alert("Turn on native Browse?", isPresented: $confirming) {
-            Button("Cancel", role: .cancel) {}
-            Button("Turn On") { workspace.native = true }
-        } message: {
-            Text("When you next start the S8, DJ Rig takes over the Browse knob, its press, and the display "
-                + "buttons for panel lists. djay will no longer receive them. "
-                + "Nothing changes until you choose Start S8.")
-        }
     }
 }
 
