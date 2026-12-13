@@ -30,7 +30,7 @@ case "${1:-s8}" in
         name="DJ Rig"
         product="DJRig"
         commit_key="DJRigCommit"
-        helpers=(s4mk3-hid-midi-bridge)
+        helpers=(s4mk3-hid-midi-bridge djaykit)
         ;;
     *) fail "usage: app-build.sh [rig]" ;;
 esac
@@ -39,6 +39,7 @@ esac
 plist="macos/$product/Info.plist"
 commit="$(git rev-parse --short HEAD)"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || commit="$commit-dirty"
+build="$(git rev-list --count HEAD)"
 label="$name"
 if [ "$product" = DJRig ]; then
     label="$name $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
@@ -90,7 +91,12 @@ else
 fi
 cp "$plist" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :$commit_key $commit" \
-    -c "Set :CFBundleVersion $(git rev-list --count HEAD)" "$app/Contents/Info.plist"
+    -c "Set :CFBundleVersion $build" "$app/Contents/Info.plist"
+if [ "$product" = DJRig ]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleName $label ($build)" \
+        -c "Set :CFBundleDisplayName $label ($build)" "$app/Contents/Info.plist"
+    bash docs/s8/rig-djaykit.sh "$PWD/$app" "$identity"
+fi
 
 iconset="$stage/AppIcon.iconset"
 mkdir "$iconset"
@@ -141,6 +147,15 @@ fi
 unzip -tq "$archive"
 ditto -x -k "$archive" "$stage/unpacked"
 codesign --verify --deep --strict "$stage/unpacked/$name.app"
+if [ "$product" = DJRig ]; then
+    unpacked="$stage/unpacked/$name.app/Contents"
+    [ "$(plutil -extract CFBundleDisplayName raw "$unpacked/Info.plist")" = "$label ($build)" ] ||
+        fail "the unpacked app has the wrong display name"
+    [ "$(plutil -extract DJRigCommit raw "$unpacked/Info.plist")" = "$commit" ] ||
+        fail "the unpacked app has the wrong source revision"
+    env -i HOME="$PWD/$stage" PATH=/usr/bin:/bin "$unpacked/MacOS/djaykit" osc --help > "$stage/osc-help"
+    grep -q -- '--ws' "$stage/osc-help" || fail "the packaged producer lacks WebSocket support"
+fi
 
 refuse_existing "$zip"
 mkdir "$out" || fail "could not reserve $out; move any previous build away first"

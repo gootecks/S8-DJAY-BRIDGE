@@ -23,8 +23,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 - DJ Rig uses one local djaykit feed for the window and panels, without an
   Accessibility deck fallback. Each deck shows only current data; manual MIDI and
-  djay's feedback LEDs still work without the feed. Use an external service by default
-  or opt in with **Choose service…**; **Forget service** returns to external mode
+  djay's feedback LEDs still work without the feed. DJ Rig starts bundled djaykit or
+  uses a compatible service already running. `mise run rig:install` installs the
+  current build in `~/Applications`. The app menu and window show its version and build
   ([live deck setup](docs/s8/app.md#connect-live-deck-data),
   [#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
 

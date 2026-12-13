@@ -125,8 +125,8 @@ analysis, discovery and the sole local OSC receiver. V2 uses one `deck-state/2`
 subscription, tracks source age per deck and shows no stale track data. It
 doesn't fall back to Accessibility or depend on the feed for manual MIDI and
 LED feedback ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
-Use an external service by default or
-[opt in to launching a trusted executable](app.md#connect-live-deck-data).
+DJ Rig [starts its bundled service](app.md#connect-live-deck-data) unless a service
+is already running.
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
 - [App and rollback (#174)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)

@@ -148,6 +148,9 @@ DJ Rig opens in a regular window alongside the separate V1 menu-bar app. It is a
 source-build preview with no published download. It has not been checked on the S8.
 Keep V1 for sets.
 
+Open `~/Applications/DJ Rig.app`. Check the version and build in the app menu
+or window title before a test. Do not launch an older copy from a build folder.
+
 - **Without hardware:** choose **Show example** for the labeled offline sample.
   It stays on the laptop. Opening the app or preview does not install mappings,
   stop Native Instruments' agent, or send anything to the S8.
@@ -155,10 +158,10 @@ Keep V1 for sets.
   DJ Rig shows each deck's source and data age. A deck with missing or stale data
   shows no old track on the laptop or S8. You can still use the S8 controls and get
   djay's MIDI-driven LED feedback during a run.
-- **Live deck service:** DJ Rig uses an external local djaykit service by default.
-  If you have a trusted compatible executable, **Choose service…** lets DJ Rig
-  start it instead. **Forget service** returns to external mode. See
-  [Connect live deck data](app.md#connect-live-deck-data).
+- **Live deck service:** DJ Rig starts djaykit automatically or uses a compatible
+  service already running. In djay Pro, enable **Settings → Advanced → Enable OSC**
+  and send to `127.0.0.1` on port `10000`. If the service connects but shows no
+  tracks, restart OSC in djay. See [Connect live deck data](app.md#connect-live-deck-data).
 - **With hardware:** only start for an approved check. Open djay Pro and Controller
   Editor, and quit V1 and any other S8 owner. Choose **Start S8** to check the setup.
   If DJ Rig reports a problem, fix it and choose **Start S8** again. Confirm only

@@ -172,9 +172,17 @@ sets and rollback. The DJ Rig hardware and clean second-Mac checks are still ope
 
 ### Build, transfer and open DJ Rig
 
-Run `mise run rig:app` on the build Mac. It writes
+On the build Mac, set `DJAYKIT_SOURCE` to a local copy of
+[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/6395b4298cfc578a5d15ed345f0e5b70ffbd147c).
+It needs access to that private project and uv. Do not publish the private source
+or archive. Run `mise run rig:app`. It writes
 `dist/DJ Rig 0.1.0 <commit>/DJ Rig.app` and the adjacent `dist/DJ Rig 0.1.0 <commit>.zip`.
 Signing uses the [same policy and variables as `s8:app`](#signing).
+
+Quit DJ Rig, then run `mise run rig:install` to install the current commit.
+Open **DJ Rig** from your home folder's **Applications** folder, not from `dist`.
+The app menu and window show the version and build. The installer keeps the
+previous build and prints its backup path.
 
 1. Copy the zip to a clean Apple Silicon Mac on macOS 12 or later. In Finder, unzip
    it, move `DJ Rig.app` to Applications, and double-click it. The receiving Mac
@@ -195,25 +203,37 @@ both running S8 panels show a neutral deck when that deck's data is missing or s
 ### Connect live deck data
 
 DJ Rig uses one subscription to one local djaykit producer: `deck-state/2` at
-`ws://127.0.0.1:10002/v2`. By default DJ Rig connects to a service you start separately
-and doesn't launch one itself.
+`ws://127.0.0.1:10002/v2`. It starts its bundled service when both ports are free.
+If a compatible service already runs, DJ Rig uses it and leaves it running on quit.
+A different app using the ports can block startup. Quit that app only if you own it.
 
-- **Choose service…** opts in to letting DJ Rig launch a `djay` executable you
-  explicitly select and trust. It must accept `osc --host 127.0.0.1 --ws 10002` and
-  receive OSC on UDP port `10000`. DJ Rig tries to launch it when selected and on
-  later app launches, only if both ports are free. It leaves an external service alone.
-- **Forget service** removes the saved executable choice and stops only the
-  service DJ Rig launched. DJ Rig goes back to using an external service.
+In djay Pro, open **Settings → Advanced → Enable OSC**. Send to `127.0.0.1` on
+port `10000`. Load a different track on each side. **Connected** describes the
+service, not the decks. If **No telemetry** persists, stop and start OSC in djay
+so it resends the loaded tracks.
 
-When you opt in, `djay osc` can record telemetry in djaykit's own local database.
-Opting in doesn't enable automatic submission or relay. DJ Rig itself doesn't save
-live deck or playback state.
-
-A compatible standalone producer isn't bundled or distributed yet
-([djaykit #131](https://github.com/prime-optimal/djaykit/issues/131)). djaykit receives
+The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
+DJ Rig does not enable submission or relay. djaykit receives
 OSC; DJ Rig doesn't listen for it or fall back to reading djay's decks through
 Accessibility. V1's [deck poll diagnostics](../../macos/S8Host/README.md#deck-poll-log)
 remain available separately.
+
+### Before opening a DJ Rig pull request
+
+Build and install the commit under review. Quit external receivers, then open
+`~/Applications/DJ Rig.app` with the S8 stopped. Check the menu and window version.
+In djay's two-deck layout, load two different tracks with short, readable titles.
+Display A and B in DJ Rig and keep both windows on screen.
+
+Run `mise run rig:smoke "Left title" "Right title"` with the actual titles.
+The check compares the visible text on each side of both windows and verifies
+the installed build and bundled service. It needs Accessibility and Screen Recording.
+If a title is cut off or hard to read, pick another track and retry.
+
+Inspect both images in `docs/s8/captures/rig-live-<commit>/`. Embed the DJ Rig window
+on the linked issue with the commit, version, build and both track titles. Link that
+comment in the PR. Do not open or mark the PR ready without that evidence. A replay,
+a panel preview or a picture from another commit does not count.
 
 ### Start, stop and recover DJ Rig
 
