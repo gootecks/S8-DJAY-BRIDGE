@@ -208,3 +208,152 @@ images from the panel frame bytes to #175 and embed them in the PR.
 
 Record the duration, actual MIDI, LED and panel results by side, and whether NI
 recovery worked. Mark unobserved rows untested; do not infer a pass from logs.
+
+## DJ Rig panels, pages and browsing
+
+This describes the independent panel pages in DJ Rig (V2, [#177]). The V1 screens above
+are unchanged. Use the controls under each preview to change pages on the Mac without
+starting the S8. These pages have not yet been checked on the S8. Keep V1 for sets.
+
+[#177]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177
+
+### Pages
+
+Each panel shows one page. The page strip at the top names them. There are seven:
+
+| Page     | Shows                                                            |
+| -------- | ---------------------------------------------------------------- |
+| COACH    | Two decks side by side, with pair evidence (see below).          |
+| DECK     | The deck the panel follows: title, artist and honest progress.   |
+| BROWSE   | A local copy of djay's library, history and playlists.           |
+| UP NEXT  | Your own list of tracks to play next.                            |
+| REQUESTS | Your own list of requested tracks.                               |
+| PARKING  | Your own list of tracks set aside.                               |
+| NEXT UP  | Recommendations. Empty: no djaykit candidates are connected yet. |
+
+DECK is the page every deck shows until you choose another. The page you pick is
+remembered per deck, so A and C can show different pages on the left panel.
+
+The display buttons page the panels. They do so only when the bridge reports its
+controls to DJ Rig, which the standard launch does not; that is native mode (below).
+
+| Button | Effect                                             |
+| ------ | -------------------------------------------------- |
+| 2, 3   | Direct pages: COACH, DECK                          |
+| 6, 7   | Direct pages: BROWSE, UP NEXT                      |
+| 5, 8   | Previous and next page, wrapping around all seven  |
+| 1, 4   | Native Instruments' colour and template; no change |
+
+Pages can always be chosen with the page menu in the window.
+
+Only four pages have a direct button. REQUESTS, PARKING and NEXT UP are reached with
+the arrows or the page menu in the window. Choosing a page ends a temporary overlay.
+
+### Follow or pin
+
+By default each panel follows the physical selector: A or C on the left, B or D on the
+right. Switching the selector never moves, starts, stops or reloads a track. The
+selector report comes from the bridge only in native mode; otherwise the left panel
+shows deck A and the right deck B until you pin a deck in the window.
+
+The workspace bar under each panel in the window has these controls:
+
+- **Follow / Deck** pins the panel to its current deck, or goes back to following the
+  selector. The deck pin is remembered after a restart.
+- **Page menu** shows the current page and picks another. **Pin page** keeps the page
+  while the deck changes; a pinned page also refuses automatic overlays.
+- **Link both panels** is off by default. When on, choosing a page on one panel also
+  chooses it on the other. Decks stay independent.
+- **Expand** shows the browser on both panels. **Restore** brings back each panel's
+  previous page, and **close** (x) ends one overlay.
+- With a list page shown, a compact search field and an options popover.
+
+### Coach
+
+COACH uses a fixed mix pair, A on the left and B on the right, and not the decks the
+panels follow. Evidence is limited to what the two decks report on screen:
+
+- The BPM gap, when both decks report a BPM.
+- Whether the keys match, or the two keys.
+- "Pair evidence needs both decks loaded" when a deck is empty, and a note when a deck
+  has no BPM or key.
+
+Coach does not score the pair, name sections, show stems or suggest a mix. Those need
+the djaykit deck-state feed ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146))
+and are not built. A footer with the partner deck stays visible on DECK.
+
+### Browsing
+
+Each panel has its own browser, so searching on the left does not move the right. The
+three lists (Up Next, Requests, Parking) are shared by both panels and kept on this Mac.
+They are your notes; nothing in them is sent to djay.
+
+- **Local** (default): a read-only copy of djay's library, history and playlists, read in
+  the background. Search, sort and filter are kept per source. The panel shows the source
+  name, the row count, **Browse only**, and how many playlist items are missing from the
+  library copy.
+- **Linked**: optional. It follows djay's sidebar or, when it has focus, djay's main
+  list. It needs Accessibility access for DJ Rig and a visible, open list in djay;
+  without them the panel says why and local browsing keeps working. It reads djay only
+  while the BROWSE page is shown. Turning the screen encoder or Browse encoder moves
+  the highlight at once and djay catches up in batches. There is no stable row identity
+  in djay, so a linked highlight is a position, not a recording.
+- Duplicate titles keep separate rows. After a search, a reload or a missing row, the
+  highlight returns to the same row, or the nearest one.
+
+**Nothing here loads a track.** Browsing is browse-only until the load of the exact
+displayed recording on a named deck is proven ([#160]). Queue rows are added from the
+options popover.
+
+[#160]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160
+
+### Native mode
+
+Native mode is off by default and is a saved preference. When on, DJ Rig starts the
+bridge with `--app-events --s8-rig-controls`; the standard launch is unchanged.
+Change this option before starting the S8 and confirm the change when prompted.
+
+- Off: the S8 works as before. The Browse encoders and their presses go to djay as MIDI,
+  and Browse can load a track in djay as it does today.
+- On: the Browse encoders and their presses, shifted or not, go to DJ Rig instead and
+  send no MIDI. **Browse suppresses load**: turning Browse moves the panel highlight, and
+  a press only closes an overlay and returns to the page below it. Nothing loads. Other
+  controls and the mapping are unchanged.
+- In native mode, turning Browse on a panel that is not showing a list opens BROWSE as a
+  temporary overlay, unless that panel's page is pinned.
+
+Native mode needs the S8 run through DJ Rig. Changing it applies at the next **Start S8**.
+
+### Screen controls
+
+| Control               | Effect                                                    |
+| --------------------- | --------------------------------------------------------- |
+| Display buttons       | Pages, as in the table above (native mode)                |
+| First screen encoder  | Moves the list highlight one row per detent (native mode) |
+| Other screen encoders | No effect on DJ Rig pages                                 |
+| Browse encoder        | Moves the highlight (native mode only)                    |
+| Browse press          | Closes the overlay, never loads (native mode only)        |
+
+### Layouts: edit, preview and share
+
+The page layout sheet moves the main and footer regions, sets the accent colour and shows
+the page the way the panel draws it, with optional simulated partner data. It checks the
+layout as you edit: a region may not overlap, leave the safe area or shrink below its
+minimum. **Apply** is disabled while a problem remains. Nothing reaches the S8 from the
+sheet. Choose Base, Left or Right to edit: Left and Right start as the base, the first
+change gives that side its own layout, and **Remove override** returns it to Base. Layouts
+export and import as JSON, including per-side layouts, requirements and the name; the
+format and checks are in [DESIGN.md](DESIGN.md). An import is applied whole or not at all,
+and says what is wrong.
+
+### Panel limits
+
+- Not yet on the S8: no panel, button or LED result has been recorded for any of this.
+- No loading from Browse, Up Next, Requests, Parking or Next Up.
+- No Apple Music, SoundCloud or other streaming catalog. Linked browsing shows whatever
+  djay shows in its open list, as read through Accessibility, and a live service result
+  is never cached as a library.
+- Next Up has no candidates until djaykit supplies them.
+- Coach shows no section, stem or key advice; only the BPM gap and key match.
+- A layout file moves two regions and sets one colour for both panels or for each side.
+  It cannot add widgets, run code or change controls.

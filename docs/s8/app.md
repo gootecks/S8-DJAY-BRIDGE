@@ -1,7 +1,7 @@
 ---
 summary: "Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits."
 type: procedure
-issues: [16, 17, 18, 19]
+issues: [16, 17, 18, 19, 177, 184]
 ---
 
 # Kontrol S8 Bridge app
@@ -283,3 +283,39 @@ If recovery still fails, quit DJ Rig and restart the Mac. Confirm the bridge is 
 and Controller Editor responds before switching back to V1 or the original NI setup.
 Restore your original djay mapping selection without deleting mappings or templates.
 Use the [approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.
+
+### DJ Rig panels (#177)
+
+Source on the #177 branch, not yet on the S8 and not in a build you can download. The
+operator view is [DJ Rig panels](user-guide.md#dj-rig-panels-pages-and-browsing); the
+layout format is [DESIGN.md](DESIGN.md).
+
+- **Workspace.** `RigWorkspace` keeps a left (A/C) and a right (B/D) surface. Each has a
+  followed or pinned deck, a pinned page, a page remembered per deck and a temporary
+  overlay. The shown page is the overlay, else the pinned page, else the deck's page, else
+  DECK. The deck pin is stored in preferences. Selecting a deck or page never loads a
+  track and sends no hardware command.
+- **Pages.** Coach, Deck, Browse, Up Next, Requests, Parking and Next Up. Display buttons
+  2, 3, 6 and 7 pick the first four directly; 5 and 8 step through all seven and wrap.
+  Buttons 1 and 4 stay with Native Instruments. Coach draws the fixed pair A and B, and
+  only the BPM gap and key match when both decks report them.
+- **Native mode.** A saved preference. Native launches the bridge with `--app-events
+  --s8-rig-controls`: the translator sends no MIDI for the Browse encoders or their
+  presses (shifted or not) and prints `S8_RIG browse|press|deck` lines instead, next to
+  the `S8_CONTROL` display events. So Browse cannot load a track in native mode. Off, the
+  launch arguments and the mapping are unchanged. Without `--app-events` the app receives
+  no control lines at all.
+- **Browsing.** Each panel owns a `RigBrowser`: a read-only snapshot of djay's library
+  database, loaded off the main thread, with search, sort and filter kept per source and a
+  cursor that returns to the same row id. Up Next, Requests and Parking are one shared,
+  local list set; djay never sees them. The optional linked source reads djay's sidebar or
+  focused main list through Accessibility without prompting, selects rows only, and polls
+  only while Browse is shown. It never presses or loads a row, and it has no row identity
+  beyond position. Without Accessibility access it reports so and local browsing remains.
+- **Layout composer.** A sheet edits a draft layout over a rendered preview and imports or
+  exports `rig-layout/1` JSON, validated whole before anything is applied. A Base, Left
+  and Right selector edits the base and the per-side overrides; Remove override returns a
+  side to Base. Requirements, the name and untouched surfaces are kept on Apply and Export.
+
+The lists cannot load tracks. Next Up has no source and Coach shows pair evidence only.
+There are no streaming catalogs, agent-written layout edits or executable extensions.

@@ -12,6 +12,18 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig panels have seven pages (Coach, Deck, Browse, Up Next, Requests, Parking, Next
+  Up), per-panel deck and page pins, temporary overlays, an independent local browser
+  with an optional linked djay source, and a layout composer that imports and exports
+  validated `rig-layout/1` files. An opt-in native mode (`--app-events
+  --s8-rig-controls`) takes the Browse encoders and presses from djay, so Browse never
+  loads a track. Coach shows only the fixed A/B pair's BPM gap and key. Not yet on the
+  S8; V1 is unchanged ([guide](docs/s8/user-guide.md#dj-rig-panels-pages-and-browsing),
+  [DESIGN.md](docs/s8/DESIGN.md),
+  [#177](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177),
+  [#184](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/184),
+  [#185](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/185),
+  [#186](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/186)).
 - `DJ Rig.app` 0.1.0, a separate Apple Silicon preview alongside `Kontrol S8 Bridge`
   (V1). `mise run rig:app` builds a transferable app and zip. The window shows live
   deck pairs or an opt-in, laptop-only offline example. Starting MIDI, LEDs and both

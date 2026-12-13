@@ -37,6 +37,7 @@ footer: "\n"
 ?>
 
 - [`docs/s8/deck-pages.md`](docs/s8/deck-pages.md): Deck page data from Accessibility and the analysis cache, snapshot fields, limits, preview commands and live validation. [#45](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/45)
+- [`docs/s8/DESIGN.md`](docs/s8/DESIGN.md): Design system of the DJ Rig panel pages: 480x272 grid, tokens, shared components, the rig-layout/1 sharing format and its validation. [#184](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/184) [#186](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/186) [#177](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/177)
 - [`docs/s8/display-buttons.md`](docs/s8/display-buttons.md): Display buttons and screen encoders switching djay's sidebar tabs and moving the selection (S8Host). [#51](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/51)
 - [`docs/s8/djay-sidebar-access.md`](docs/s8/djay-sidebar-access.md): Reading and switching djay Pro's sidebar tabs through Accessibility, with a probe and fixtures. [#48](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/48) [#143](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/143)
 - [`docs/s8/driverkit-evaluation.md`](docs/s8/driverkit-evaluation.md): DriverKit, USB, HID, audio and MIDI driver extensions for a more native S8 setup: verdicts, entitlement cost and driverless polish. [#55](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/55)
@@ -71,7 +72,7 @@ row-expr: |
 footer: "\n"
 ?>
 
-- [`docs/s8/app.md`](docs/s8/app.md): Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits. [#16](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/16) [#17](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/17) [#18](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/18) [#19](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/19)
+- [`docs/s8/app.md`](docs/s8/app.md): Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits. [#16](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/16) [#17](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/17) [#18](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/18) [#19](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/19) [#177](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/177) [#184](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/184)
 - [`docs/s8/capture-checklist.md`](docs/s8/capture-checklist.md): Recorder usage and the ordered control-by-control checklist for the agent-stopped input capture. [#10](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/10)
 - [`docs/s8/capture-recorder.md`](docs/s8/capture-recorder.md): Usage and verification status of the read-only S8 input recorder used for the agent-stopped capture. [#10](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/10)
 - [`docs/s8/cue-led-check.md`](docs/s8/cue-led-check.md): Attended probe of the S8 mixer CUE LEDs through feature report 0xF4 0x26: plan C0-C5, recovery and the 2026-11-20 run. [#134](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/134) [#123](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/123)

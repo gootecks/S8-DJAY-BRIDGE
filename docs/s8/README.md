@@ -138,6 +138,12 @@ DJ Rig waits for fresh metadata and never reloads a playing deck
 
 DJ Rig [starts its bundled service](app.md#connect-live-deck-data) unless a service
 is already running.
+
+Independent panel pages, pins, local and linked browsing, native Browse control and a
+layout composer are source on the #177 branch, not on the S8
+([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Native mode takes the
+Browse encoders from djay, so Browse never loads a track there.
+
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
 - [App and rollback (#174)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)
