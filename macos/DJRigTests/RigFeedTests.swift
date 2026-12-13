@@ -233,6 +233,20 @@ final class RigFeedTests: XCTestCase {
 }
 
 extension RigFeedTests {
+    func testReplacementDisplaysEscapedLatin1WithoutChangingUnicodeOrUnknownEscapes() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        try deliver(rigDeck(2, at: 5010), to: &state)
+        try deliver(rigDeck(3, at: 5020, with: [
+            "load_generation": 2, "playing_source": "inferred",
+            "title": #"\311 o Bonde"#, "artist": #"Beyonc\351 · 雪 · \999 · \3110"#
+        ]), to: &state)
+        let deck = state.snapshot(at: 5020).decks[3]
+        XCTAssertEqual(deck?.title, "É o Bonde")
+        XCTAssertEqual(deck?.artist, #"Beyoncé · 雪 · \999 · \3110"#)
+        XCTAssertEqual(deck?.playbackInferred, true)
+    }
+
     private func assertFixture(_ sequence: UInt64, session: String, _ readout: RigReadout) {
         let deck = readout.decks[4]
         switch sequence {

@@ -54,10 +54,31 @@ struct HubFrame: Decodable {
                 safeDuration.map { time <= $0 } == false ? nil : time
             }
             return DeckSnapshot(
-                deck: deck, title: title, artist: artist, elapsed: elapsed, duration: safeDuration,
+                deck: deck, title: title.map(Self.displayText), artist: artist.map(Self.displayText),
+                elapsed: elapsed, duration: safeDuration,
                 playing: state == .playing, playbackInferred: playingSource != .observed,
                 notice: title == nil && artist == nil ? "Track metadata unavailable" : nil
             )
+        }
+
+        /// djaykit decodes UTF-8 sequences, but djay also sends single Latin-1 bytes as octal.
+        private static func displayText(_ text: String) -> String {
+            guard text.utf8.contains(0x5C) else { return text }
+            var rest = text[...]
+            var result = ""
+            while let slash = rest.firstIndex(of: "\\") {
+                result += rest[..<slash]
+                rest = rest[rest.index(after: slash)...]
+                let suffix = rest.dropFirst(3)
+                if let byte = UInt8(rest.prefix(3), radix: 8), byte >= 0xC0, suffix.first?.isNumber != true {
+                    result.unicodeScalars.append(UnicodeScalar(byte))
+                    rest = suffix
+                } else {
+                    result.append("\\")
+                }
+            }
+            result += rest
+            return result
         }
 
         private func blank(_ notice: String) -> DeckSnapshot {
