@@ -84,12 +84,13 @@ and ChatGPT held device user clients throughout, as in phase 0.
 
 ## Rerunning
 
-From an interactive terminal with someone at the S8:
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
+with someone at the S8:
 
        mise run s8:screen-claim
 
 The script checks for one S8 and one verified NIHardwareAgent, then starts
-the recorder. It asks for presses before and after a SIGKILL of the agent.
+the recorder. It asks for presses before and after a `SIGTERM` stop of the agent.
 It runs the claim tool with an `ioreg` snapshot during the hold and
 restores the agent. Then it prints per-window counts to
 `target/s8-captures/`.

@@ -58,10 +58,10 @@ Five attended checks in Djay on 2026-11-10 covered the mapping
 its absolute 7-bit encoding (#13). CAPTURE and the booth output are still open.
 The checked mapping is kept in [mappings/](mappings/README.md).
 
-Open Controller Editor before `mise run s8:midi`. Started without it, the S8
-was once dark and unusable
-([translator-validation.md](translator-validation.md#s8-dark-at-start)). A Mac
-without the repository runs the S8 from `Kontrol S8 Bridge.app`, which
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before `mise run s8:midi`.
+Check both panels with Controller Editor and NIHardwareAgent running, then save
+and quit Controller Editor normally before starting the bridge. A Mac without
+the repository runs the S8 from `Kontrol S8 Bridge.app`, which
 `mise run s8:app` builds ([app.md](app.md), #16). The [V1 kit](kit.md)
 (#131) is historical packaging evidence, not the V2 distribution target.
 A working Controller Editor setup exists

@@ -52,8 +52,9 @@ The build stops when:
 1. Send the zip (AirDrop, a drive). Unzip it and move the folder out of Downloads.
 2. Remove the quarantine mark, which would block the unsigned programs:
    `xattr -dr com.apple.quarantine <folder>`.
-3. Open djay Pro and Controller Editor, connect the S8, and run `Start S8.command` from
-   Terminal.
+3. Open djay Pro and connect the S8. Follow the
+   [safe S8 handoff](user-guide.md#safe-s8-handoff) before running `Start S8.command`
+   from Terminal.
 
 The other Mac needs Apple Silicon, macOS 12 or later, djay Pro and the Native Instruments
 software for the S8.
@@ -69,13 +70,14 @@ In this order. Up to step 5 nothing is stopped and nothing is sent.
    mapping while djay Pro is running, it asks you to restart djay Pro and the launcher.
 3. `S8Host --check`: Accessibility access for Terminal, with the macOS prompt, and a running
    djay Pro.
-4. Asks for Controller Editor when it is closed
-   ([S8 dark at start](translator-validation.md#s8-dark-at-start)).
+4. Refuses to start while Controller Editor is open. Save and quit it normally first.
 5. Asks about deck LEDs and which deck the right panel shows.
-6. Stops NIHardwareAgent and runs `S8Host` with `--screens` and `--layout`, plus `--leds`
+6. Rechecks that Controller Editor is closed, asks NIHardwareAgent to stop without
+   force-quitting it, and runs `S8Host` with `--screens` and `--layout`, plus `--leds`
    or `--deck N` if selected. It prints which matching mapping to pick in djay's MIDI
    settings on `Kontrol S8 MIDI Full`. The output also goes to `logs/s8-<UTC>.log`.
-7. On Ctrl-C, and on every other way out, it starts NIHardwareAgent again.
+7. On Ctrl-C or normal exit, it restores NIHardwareAgent. Keep Controller Editor closed
+   until it is back, then check labels and deck selection on both sides. Stop on any anomaly.
 
 ## Limits
 

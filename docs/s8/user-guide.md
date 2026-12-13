@@ -29,9 +29,10 @@ is not a replacement for your gig setup.
 1. Open the app. Its icon sits in the menu bar; there is no Dock icon.
 2. If macOS says the app cannot be opened, open System Settings > Privacy & Security and
    choose Open Anyway, or see [transfer and first start](app.md#transfer-and-first-start).
-3. Choose Start once with djay Pro open. macOS asks for Accessibility access: allow
-   Kontrol S8 Bridge, then choose Start again. The app uses this access to read djay's
-   decks and library for the screens, and to switch djay's sidebar.
+3. With djay Pro open, follow the [safe S8 handoff](#safe-s8-handoff) and choose Start.
+   macOS asks for Accessibility access: allow Kontrol S8 Bridge, then choose Start
+   again. The app uses this access to read djay's decks and library for the screens,
+   and to switch djay's sidebar.
 4. The app copies its two mappings into djay's MIDI mappings folder. It asks you to
    restart djay Pro once so that djay sees them.
 5. In djay's MIDI settings, choose the device `Kontrol S8 MIDI Full` and the mapping the
@@ -41,13 +42,12 @@ is not a replacement for your gig setup.
 
 Before playing:
 
-1. Connect the S8 and open Controller Editor and djay Pro.
+1. Connect the S8, open djay Pro and follow the [safe S8 handoff](#safe-s8-handoff).
 2. Choose Start in the app's menu. The menu shows Running and names the mapping to use.
 3. Move each fader and knob once. The first movement after start only tells the bridge
    where the control is.
 
-When finished, choose Stop or Quit. The app gives the S8 back to Native Instruments'
-software; Controller Editor and your usual template work again.
+When finished, choose Stop or Quit and [verify the NI setup returned](#safe-s8-handoff).
 
 Settings in the menu change only while stopped:
 
@@ -56,7 +56,26 @@ Settings in the menu change only while stopped:
 - **Deck LEDs:** the S8's lights follow djay. On by default.
 - **Panels:** the two screens show djay's library and track data. On by default.
 - **Right Panel:** what the right screen shows: the selected track (Library) or one deck.
-- **Start When the App Opens:** starts a run as soon as the app opens.
+- **Start When the App Opens:** attempts Start at launch. Follow the same handoff first.
+
+## Safe S8 handoff
+
+Use this with DJ Rig, Kontrol S8 Bridge, the kit, and attended checks that stop
+`NIHardwareAgent`. Controller Editor lost S8 pages after a run stopped the NI agent
+while the editor was open. That handoff is the suspected cause, not a confirmed diagnosis
+([#198](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/198)).
+
+1. With `NIHardwareAgent` running, open Controller Editor and check that both S8 panels
+   show the normal labels for your template. If anything looks wrong, stop before starting.
+2. Save any changes in Controller Editor and quit it normally, before choosing Start
+   or running the launcher or check. Do not force-quit it. Keep it closed throughout
+   the run and until `NIHardwareAgent` has been restored.
+3. If the S8 goes dark unexpectedly or prompts for a mode change, stop the run and restore
+   `NIHardwareAgent` before reopening Controller Editor. Do not change the controller's mode.
+4. Once the bridge is stopped and `NIHardwareAgent` is running again, reopen Controller
+   Editor. Confirm the normal labels, then check DECK selection on **both sides**:
+   A ↔ C on the left and B ↔ D on the right. Stop if a label, page, or deck selection
+   is wrong. Do not retry the bridge or change the template to work around it.
 
 ## Controls (Default layout)
 
@@ -123,14 +142,14 @@ and the other mixer lights do not follow djay.
 
 ## Troubleshooting
 
-| Problem                                       | What to do                                                                   |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| The menu says Connect the Kontrol S8          | Check USB and power; exactly one S8 may be connected.                        |
-| The menu asks to quit Traktor or Maschine     | Quit it; it would take the S8 from the app.                                  |
-| The menu asks for Accessibility               | Allow Kontrol S8 Bridge in Privacy & Security > Accessibility, then Start.   |
-| The S8 stays dark after Start                 | Stop, open Controller Editor, Start again.                                   |
-| djay does not react                           | Check djay's MIDI settings: `Kontrol S8 MIDI Full` and the named mapping.    |
-| Controller Editor does not work after the set | Open the app once; it restarts Native Instruments' agent if it was left off. |
+| Problem                                       | What to do                                                                  |
+| --------------------------------------------- | --------------------------------------------------------------------------- |
+| The menu says Connect the Kontrol S8          | Check USB and power; exactly one S8 may be connected.                       |
+| The menu asks to quit Traktor or Maschine     | Quit it; it would take the S8 from the app.                                 |
+| The menu asks for Accessibility               | Allow Kontrol S8 Bridge in Privacy & Security > Accessibility, then Start.  |
+| The S8 stays dark after Start                 | Stop and restore NI before reopening Controller Editor. Do not change mode. |
+| djay does not react                           | Check djay's MIDI settings: `Kontrol S8 MIDI Full` and the named mapping.   |
+| Controller Editor does not work after the set | Stop and follow [the safe handoff recovery steps](#safe-s8-handoff).        |
 
 Open Run Log in the menu shows what happened in the current run.
 
@@ -165,15 +184,15 @@ or window title before a test. Do not launch an older copy from a build folder.
   tracks, restart OSC in djay. Reloading the same track can also leave its title
   missing until you restart OSC. See [Connect live deck data](app.md#connect-live-deck-data).
 - **With hardware:** **Panels off** means DJ Rig is only displaying decks on the Mac.
-  Only start for an approved check. Open djay Pro and Controller
-  Editor, and quit V1 and any other S8 owner. Choose **Start S8** to check the setup.
-  If DJ Rig reports a problem, fix it and choose **Start S8** again. Confirm only
-  when you're ready to take control.
+  Only start for an approved check. Open djay Pro, quit V1 and any other S8 owner,
+  and follow the [safe S8 handoff](#safe-s8-handoff). Choose **Start S8** to check the setup.
+  Confirm only when the setup check passes and you're ready to take control.
   The takeover stops Native Instruments' agent and runs MIDI, LEDs and both panels.
   Only missing bundled mappings are installed. In djay, select `Kontrol S8 MIDI Full`
   and the mapping for your layout.
-- **Finish:** stop the run or quit DJ Rig before returning to V1 or the NI setup.
-  If the run was interrupted, reopen DJ Rig and use its recovery action first.
+- **Finish:** stop the run or quit DJ Rig. If interrupted, reopen DJ Rig and use its
+  recovery action first. Once NI is restored, reopen Controller Editor and
+  [verify both sides](#safe-s8-handoff) before returning to V1 or the NI setup.
 
 See [DJ Rig setup and recovery](app.md#dj-rig-010-v2) for building, transferring
 the app to another Mac and troubleshooting.
@@ -183,7 +202,8 @@ the app to another Mac and troubleshooting.
 This plan is unrun. Get explicit approval to stop NIHardwareAgent and send LED and
 panel output before confirming **Start S8**. Do not test at a gig. After the offline
 check on the clean second Mac, record the build, signing identity, current mapping
-and normal Controller Editor behavior.
+and the normal labels and deck selection on both sides. Complete the
+[safe handoff](#safe-s8-handoff) before confirming **Start S8**.
 
 Load distinct test tracks on A and B and
 [connect one compatible local service](app.md#connect-live-deck-data). Choose
@@ -195,9 +215,10 @@ images from the panel frame bytes to #175 and embed them in the PR.
    intended deck and each PLAY LED follows djay. In the same run, check both
    physical panels against djay and the live window for the correct distinct
    tracks and progress. A laptop preview is not a panel result.
-2. Stop or quit at the end and verify that the bridge exits and the normal setup
-   works again. Abort early for startup failure, wrong deck, dark or stale panel,
-   unexpected LED behavior, disconnect, or lost control. Recover before any retry.
+2. Stop or quit at the end, verify that the bridge exits and NI is restored, then
+   reopen Controller Editor and verify labels and deck selection on both sides.
+   Abort early for startup failure, wrong deck, dark or stale panel, unexpected LED
+   behavior, disconnect, or lost control. Recover before any retry.
 3. If interrupted, follow the [recovery steps](app.md#start-stop-and-recover-dj-rig)
    instead of restarting. Test a forced interruption only with separate approval
    after a clean rollback. Do not change templates, USB mode, or firmware.

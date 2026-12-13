@@ -34,11 +34,9 @@ of this page needs approval.
 
 ## Run
 
-1. Stop NIHardwareAgent and follow the setup in
-   [translator-validation.md](translator-validation.md). S8Host neither
-   stops nor starts the agent. While the agent runs it holds interface 6:
-   the bridge then reports `S8_SCREEN_STATUS failed <reason>` and keeps MIDI
-   running.
+1. Follow the [safe S8 handoff and setup](translator-validation.md#attended-check).
+   S8Host neither stops nor starts the agent. While the agent runs it holds interface 6:
+   the bridge then reports `S8_SCREEN_STATUS failed <reason>` and keeps MIDI running.
 2. Allow the terminal (or app) that starts S8Host in System Settings >
    Privacy & Security > Accessibility.
 3. Open djay Pro with its library sidebar showing.
@@ -186,8 +184,9 @@ explicit approval because it stops NIHardwareAgent and sends screen frames
 to the S8.
 
 `mise run s8:panel-views` (`panel-views-check.sh`) runs at the S8. It needs
-djay Pro and Controller Editor open, a track loaded on deck 1, and the
-sidebar on Library with no sidebar row selected.
+djay Pro open, a track loaded on deck 1, and the sidebar on Library with
+no sidebar row selected. Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff)
+before running.
 
 For a short run, pass row numbers: `mise run s8:panel-views 13 14`, or use
 `mise run s8:panel-views only 13 14` as in the LED runner. With no numbers,
@@ -202,7 +201,7 @@ S8 in #44 ([screen-transport-validation.md](screen-transport-validation.md)).
 The black exit frames are sent too. Nothing else is written: no LED
 reports, no feature reports, no control transfers, nothing on interface 4.
 
-The runner stops the agent with SIGKILL, runs S8Host for each selected part,
+The runner stops the agent with `SIGTERM` only, runs S8Host for each selected part,
 asks one question per row and relaunches the agent on every exit path. Type
 `stop` to end the current part, record its stop row and skip to recovery.
 Stop if a panel stays frozen or garbled, the S8 goes dark, or controls stop

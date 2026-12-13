@@ -244,12 +244,13 @@ observation about LEDs or audio.
 
 ## Rerunning
 
-From an interactive terminal with someone at the S8:
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
+with someone at the S8:
 
        mise run s8:screen-stream
 
 The script checks for one S8 and one verified NIHardwareAgent, then starts
-the recorder. It stops the agent with SIGKILL, lists the expected pictures
+the recorder. It stops the agent with `SIGTERM` only, lists the expected pictures
 and asks before each step, then relaunches the agent with `open -g`.
 Answering `stop` at any prompt skips to recovery. The four stages of steps a
 and b always run in the order 10, 20, 30, 60 frames per second and the

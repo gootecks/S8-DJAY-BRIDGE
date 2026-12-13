@@ -57,10 +57,12 @@ See the [S8 status and roadmap](docs/s8/README.md#status) for what is still open
 2. Without a Developer ID signature, clear the quarantine once on that Mac:
    `xattr -dr com.apple.quarantine "/Applications/Kontrol S8 Bridge.app"`, or use Open
    Anyway in Privacy & Security.
-3. Open djay Pro and Controller Editor, open the app and choose Start in its menu. The
-   first start asks for Accessibility access. The app installs its mappings without
-   overwriting, stops Native Instruments' NIHardwareAgent while it runs and restores it
-   on Stop, Quit or the next launch after a crash.
+3. Open djay Pro and follow the [safe S8 handoff](docs/s8/user-guide.md#safe-s8-handoff).
+   Check both S8 panels with Controller Editor and NIHardwareAgent running, then save and
+   quit Controller Editor normally. Open the bridge app and choose Start in its menu.
+   The first start asks for Accessibility access. The app installs its mappings without
+   overwriting and restores NIHardwareAgent on Stop, Quit or the next launch after a
+   crash. Keep Controller Editor closed until the agent is back.
 4. In djay's MIDI settings, choose `Kontrol S8 MIDI Full` and the mapping the app's menu
    names.
 

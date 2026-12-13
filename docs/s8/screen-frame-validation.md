@@ -116,13 +116,14 @@ The S8 did not re-enumerate in either run.
 
 ## Rerunning
 
-From an interactive terminal with someone at the S8:
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
+with someone at the S8:
 
        mise run s8:screen-frame first
        mise run s8:screen-frame pattern rgb
 
 The script checks for one S8 and one verified NIHardwareAgent, then starts
-the recorder. It stops the agent with SIGKILL and prints each frame's size
+the recorder. It stops the agent with `SIGTERM` only and prints each frame's size
 and hash. It sends each frame after Enter, asks what the panels show and
 for a PLAY press, then relaunches the agent with `open -g`. Answering
 `stop` at any prompt skips to recovery. Per-window counts go to

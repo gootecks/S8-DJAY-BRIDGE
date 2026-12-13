@@ -17,9 +17,8 @@ checked once on the S8; see
 
 ## Run
 
-1. Stop NIHardwareAgent and follow the setup in
-   [translator-validation.md](translator-validation.md) (S8Host does not stop
-   or start it).
+1. Follow the [safe S8 handoff and setup](translator-validation.md#attended-check).
+   S8Host does not stop or restore NIHardwareAgent for you.
 2. Allow the terminal (or app) that starts S8Host in System Settings >
    Privacy & Security > Accessibility. S8Host checks this at start.
 3. Open djay Pro with its library sidebar showing.
