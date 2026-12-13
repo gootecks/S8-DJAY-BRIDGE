@@ -18,6 +18,8 @@ enum PreflightIssue: LocalizedError, Equatable {
     case agentMissing
     case blocked([String])
     case djayNotRunning
+    case editorOpen
+    case agentNotRunning
     case accessibility
 
     var errorDescription: String? {
@@ -35,6 +37,12 @@ enum PreflightIssue: LocalizedError, Equatable {
             "Quit \(names.joined(separator: ", ")) first."
         case .djayNotRunning:
             "Open djay Pro first."
+        case .editorOpen:
+            "Confirm the normal S8 labels in Controller Editor, save your changes, "
+                + "and quit Controller Editor normally before starting."
+        case .agentNotRunning:
+            "NIHardwareAgent is not running. Restore it first, then confirm the normal S8 labels in "
+                + "Controller Editor, save your changes, and quit Controller Editor normally before starting."
         case .accessibility:
             "Allow Kontrol S8 Bridge in System Settings > Privacy & Security > "
                 + "Accessibility, then start again."
@@ -43,9 +51,9 @@ enum PreflightIssue: LocalizedError, Equatable {
 }
 
 enum Preflight {
-    /// The checks the kit launcher runs before it stops anything, in the same order.
+    /// The common eligibility checks before stopping NIHardwareAgent and before launch.
     @MainActor
-    static func firstIssue(_ probe: SystemProbe) -> PreflightIssue? {
+    static func firstIssue(_ probe: SystemProbe, promptForAccessibility: Bool = true) -> PreflightIssue? {
         let others = probe.otherBridgeProcesses()
         if !others.isEmpty {
             return .otherBridge(others)
@@ -67,7 +75,10 @@ enum Preflight {
         if !probe.isDjayRunning() {
             return .djayNotRunning
         }
-        if !probe.isAccessibilityTrusted(prompt: true) {
+        if probe.isControllerEditorRunning() {
+            return .editorOpen
+        }
+        if !probe.isAccessibilityTrusted(prompt: promptForAccessibility) {
             return .accessibility
         }
         return nil

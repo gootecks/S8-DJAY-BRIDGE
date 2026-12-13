@@ -10,7 +10,7 @@ final class FakeProbe: SystemProbe {
     var blockers: [String] = []
     var djay = true
     var trusted = true
-    var controllerEditor = true
+    var controllerEditor = false
 
     func connectedS8Count() -> Int {
         s8Count
@@ -46,6 +46,8 @@ final class FakeAgent: AgentControlling {
     var running = true
     var failRestore = false
     var events: [String] = []
+    var onStop: (() -> Void)?
+    private var stopWaiter: CheckedContinuation<Void, Never>?
 
     var isInstalled: Bool {
         true
@@ -57,7 +59,18 @@ final class FakeAgent: AgentControlling {
 
     func stop() async throws {
         events.append("stop")
+        if let onStop {
+            await withCheckedContinuation {
+                stopWaiter = $0
+                onStop()
+            }
+        }
         running = false
+    }
+
+    func releaseStop() {
+        stopWaiter?.resume()
+        stopWaiter = nil
     }
 
     func restore() async throws {

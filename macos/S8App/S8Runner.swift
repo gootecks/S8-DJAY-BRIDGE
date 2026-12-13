@@ -8,6 +8,7 @@ enum RunState: Equatable {
     case starting
     case running
     case stopping
+    case recovering
     case failed(String)
 
     var title: String {
@@ -18,6 +19,7 @@ enum RunState: Equatable {
         case .starting: "Starting"
         case .running: "Running"
         case .stopping: "Stopping"
+        case .recovering: "Restoring NIHardwareAgent"
         case .failed: "Stopped with a problem"
         }
     }
@@ -28,11 +30,13 @@ enum RunState: Equatable {
         default: false
         }
     }
-}
 
-enum RunnerPrompt: Equatable {
-    case restartDjay([String])
-    case controllerEditorClosed
+    var canStop: Bool {
+        switch self {
+        case .checking, .stoppingAgent, .starting, .running: true
+        default: false
+        }
+    }
 }
 
 /// The kit launcher's sequence as a state machine: checks, mappings, NIHardwareAgent
@@ -60,7 +64,6 @@ final class S8Runner {
     private let defaults: UserDefaults
     private let makeLog: () -> RunLog
     private var running: HostRunning?
-    private var problem: String?
     private var stopWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(
@@ -83,53 +86,63 @@ final class S8Runner {
         defaults.bool(forKey: Self.agentStoppedKey)
     }
 
-    func start(_ preferences: S8Preferences, ask: (RunnerPrompt) async -> Bool) async {
-        guard state.isIdle else { return }
+    func start(_ preferences: S8Preferences, confirmDjayRestart: ([String]) async -> Bool) async {
+        guard state.isIdle, !Task.isCancelled else { return }
+        guard !agentStoppedByApp else {
+            state = .failed("Restore NIHardwareAgent before starting again. Keep Controller Editor closed.")
+            return
+        }
         detail = ""
-        problem = nil
         state = .checking
-        guard await prepare(preferences, ask: ask) else { return }
+        do {
+            try checkBeforeStop(promptForAccessibility: true)
+            mappingName = try mappings.mappingName(for: preferences.layout)
+            let installed = try mappings.installMissing()
+            if !installed.isEmpty, await !confirmDjayRestart(installed) {
+                await finish()
+                return
+            }
+            guard canContinueStartup else {
+                await finish()
+                return
+            }
+            try await takeOverAndLaunch(preferences)
+        } catch is CancellationError {
+            await finish()
+        } catch {
+            await finish(error.localizedDescription)
+        }
+    }
 
+    private var canContinueStartup: Bool {
+        state != .stopping && !Task.isCancelled
+    }
+
+    private func checkBeforeStop(promptForAccessibility: Bool) throws {
+        if let issue = Preflight.firstIssue(probe, promptForAccessibility: promptForAccessibility) {
+            throw issue
+        }
+        guard agent.isRunning() else { throw PreflightIssue.agentNotRunning }
+    }
+
+    private func takeOverAndLaunch(_ preferences: S8Preferences) async throws {
+        try checkBeforeStop(promptForAccessibility: false)
         state = .stoppingAgent
         defaults.set(true, forKey: Self.agentStoppedKey)
-        do {
-            try await agent.stop()
-        } catch {
-            await restoreAgent()
-            return fail(problem ?? error.localizedDescription)
-        }
-        await launch(preferences)
+        try await agent.stop()
+        guard canContinueStartup else { throw CancellationError() }
+        try launch(preferences)
     }
 
-    private func prepare(_ preferences: S8Preferences, ask: (RunnerPrompt) async -> Bool) async -> Bool {
-        if let issue = Preflight.firstIssue(probe) {
-            fail(issue.localizedDescription)
-            return false
-        }
-        let installed: [String]
-        do {
-            mappingName = try mappings.mappingName(for: preferences.layout)
-            installed = try mappings.installMissing()
-        } catch {
-            fail(error.localizedDescription)
-            return false
-        }
-        if !installed.isEmpty, probe.isDjayRunning(), await !ask(.restartDjay(installed)) {
-            state = .stopped
-            return false
-        }
-        if !probe.isControllerEditorRunning(), await !ask(.controllerEditorClosed) {
-            state = .stopped
-            return false
-        }
-        return true
-    }
-
-    private func launch(_ preferences: S8Preferences) async {
+    private func launch(_ preferences: S8Preferences) throws {
         let log = makeLog()
         logURL = log.url
         let arguments = preferences.hostArguments(bridge: host.bridge)
         log.write("Kontrol S8 Bridge \(Self.version): S8Host \(arguments.joined(separator: " "))")
+        if let issue = Preflight.firstIssue(probe, promptForAccessibility: false) {
+            throw issue
+        }
+        guard !agent.isRunning() else { throw AgentError.stopFailed }
         state = .starting
         do {
             running = try host.launch(
@@ -146,16 +159,15 @@ final class S8Runner {
             )
         } catch {
             log.write("cannot start S8Host: \(error.localizedDescription)")
-            await restoreAgent()
-            fail(problem ?? "Cannot start S8Host: \(error.localizedDescription)")
+            throw HostLaunchError(message: "Cannot start S8Host: \(error.localizedDescription)")
         }
     }
 
     func stop() async {
-        guard let running else { return }
-        if state != .stopping {
+        guard !state.isIdle else { return }
+        if state.canStop {
             state = .stopping
-            running.stop()
+            running?.stop()
         }
         await withCheckedContinuation { stopWaiters.append($0) }
     }
@@ -163,18 +175,13 @@ final class S8Runner {
     /// Stops S8Host and makes sure the agent runs again; used on quit.
     func shutdown() async {
         await stop()
-        if agentStoppedByApp {
-            await restoreAgent()
-        }
+        await recoverAgent()
     }
 
     /// After a crash of this app the agent may still be stopped; start it again.
     func recoverAgent() async {
-        guard agentStoppedByApp, running == nil, probe.otherBridgeProcesses().isEmpty else { return }
-        await restoreAgent()
-        if let problem {
-            state = .failed(problem)
-        }
+        guard agentStoppedByApp, state.isIdle else { return }
+        await finish()
     }
 
     func installMappings() throws -> [String] {
@@ -182,6 +189,7 @@ final class S8Runner {
     }
 
     func handle(_ line: String) {
+        guard state == .starting || state == .running else { return }
         if line.contains("MIDI_FULL_READY"), state == .starting {
             state = .running
             if let mappingName {
@@ -200,33 +208,34 @@ final class S8Runner {
 
     private func hostExited(_ status: Int32) async {
         running = nil
-        let requested = state == .stopping
-        await restoreAgent()
-        if let problem {
-            state = .failed(problem)
-        } else if requested {
-            state = .stopped
-        } else {
-            let reason = detail.isEmpty ? "" : " \(detail)"
-            state = .failed("S8Host stopped with status \(status).\(reason)")
+        let reason = detail.isEmpty ? "" : " \(detail)"
+        await finish(state == .stopping ? nil : "S8Host stopped with status \(status).\(reason)")
+    }
+
+    private func finish(_ message: String? = nil) async {
+        var failure = message
+        if agentStoppedByApp {
+            state = .recovering
+            do {
+                try await restoreAgent()
+            } catch {
+                let recoveryFailure = "Could not restore NIHardwareAgent: \(error.localizedDescription) "
+                    + "Keep Controller Editor closed and retry recovery."
+                failure = message.map { "\($0) \(recoveryFailure)" } ?? recoveryFailure
+            }
         }
+        detail = ""
+        state = failure.map(RunState.failed) ?? .stopped
         let waiters = stopWaiters
         stopWaiters.removeAll()
         waiters.forEach { $0.resume() }
     }
 
-    private func restoreAgent() async {
-        do {
-            try await agent.restore()
-            defaults.set(false, forKey: Self.agentStoppedKey)
-        } catch {
-            problem = "\(error.localizedDescription) Start it with: "
-                + "open -g '/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app'"
-        }
-    }
-
-    private func fail(_ message: String) {
-        state = .failed(message)
+    private func restoreAgent() async throws {
+        let others = probe.otherBridgeProcesses()
+        guard others.isEmpty else { throw PreflightIssue.otherBridge(others) }
+        try await agent.restore()
+        defaults.set(false, forKey: Self.agentStoppedKey)
     }
 
     nonisolated static func isNotable(_ line: String) -> Bool {
@@ -239,5 +248,12 @@ final class S8Runner {
         let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
         let commit = info?["S8BridgeCommit"] as? String ?? "dev"
         return "\(short) (\(commit))"
+    }
+}
+
+private struct HostLaunchError: LocalizedError {
+    let message: String
+    var errorDescription: String? {
+        message
     }
 }

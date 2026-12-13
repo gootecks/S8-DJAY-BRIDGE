@@ -13,14 +13,32 @@ enum StatusMenu {
         }
         menu.addItem(.separator())
 
-        let busy = !state.isIdle && state != .running
-        let run = item(state.isIdle ? "Start" : "Stop", #selector(AppDelegate.toggleRun), target)
-        run.keyEquivalent = state.isIdle ? "s" : "."
-        run.isEnabled = !busy
-        menu.addItem(run)
+        addHandoffControls(menu, runner: runner, target: target)
         menu.addItem(.separator())
         addSettings(menu, editable: state.isIdle, preferences: preferences, target: target)
         addTools(menu, runner: runner, target: target)
+    }
+
+    private static func addHandoffControls(_ menu: NSMenu, runner: S8Runner, target: AppDelegate) {
+        let state = runner.state
+        if state.isIdle, runner.agentStoppedByApp {
+            menu.addItem(item("Retry NI Recovery", #selector(AppDelegate.retryRecovery), target))
+            return
+        }
+        if state.isIdle {
+            menu.addItem(label("With NIHardwareAgent running, confirm the normal S8 labels in Controller Editor."))
+            menu.addItem(label("Save your changes and quit Controller Editor normally before starting."))
+        } else {
+            menu.addItem(label("Keep Controller Editor closed until the bridge stops and restores NIHardwareAgent."))
+            if state == .running {
+                menu.addItem(label("Check that the S8 responds. If it is dark or unresponsive, stop the bridge."))
+                menu.addItem(label("Do not change modes."))
+            }
+        }
+        let run = item(state.isIdle ? "Start" : "Stop", #selector(AppDelegate.toggleRun), target)
+        run.keyEquivalent = state.isIdle ? "s" : "."
+        run.isEnabled = state.isIdle || state.canStop
+        menu.addItem(run)
     }
 
     private static func addSettings(_ menu: NSMenu, editable: Bool, preferences: S8Preferences, target: AppDelegate) {
