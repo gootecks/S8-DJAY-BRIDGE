@@ -289,9 +289,12 @@ their detailed notes stay in `docs/release-*.md`.
 - S8 starts now require Controller Editor to be closed before stopping NIHardwareAgent,
   and no longer force-quit the agent. DJ Rig and Kontrol S8 Bridge keep a verified copy
   of the NI configuration when present, without overwriting or automatically restoring
-  it. See the [safe S8 handoff](docs/s8/user-guide.md#safe-s8-handoff) for the start and
-  recovery checks ([#198](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/198), not yet
-  on the S8).
+  it. DJ Rig, Kontrol S8 Bridge and the kit still verify the snapshot byte for byte
+  before stopping NIHardwareAgent. After the stop and during recovery, they accept only
+  valid changes to saved control values and deck page positions; mapping changes still
+  block the handoff or leave recovery pending. See the
+  [safe S8 handoff](docs/s8/user-guide.md#safe-s8-handoff)
+  ([#198](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/198)).
 
 - The S8 panels and screen encoders work with djay 6's sidebar again. djay 6.0.2 had left
   the panels on "Open the djay sidebar"; its tabs, Info sub-tabs, rows and selection are now

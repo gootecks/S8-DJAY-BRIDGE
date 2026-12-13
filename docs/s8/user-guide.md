@@ -72,10 +72,16 @@ while the editor was open. That handoff is the suspected cause, not a confirmed 
    the run and until `NIHardwareAgent` has been restored.
 3. If the S8 goes dark unexpectedly or prompts for a mode change, stop the run and restore
    `NIHardwareAgent` before reopening Controller Editor. Do not change the controller's mode.
-4. Once the bridge is stopped and `NIHardwareAgent` is running again, reopen Controller
+4. Once the bridge is stopped, `NIHardwareAgent` is running again, and the app or
+   launcher has confirmed recovery (if it reports recovery status), reopen Controller
    Editor. Confirm the normal labels, then check DECK selection on **both sides**:
    A ↔ C on the left and B ↔ D on the right. Stop if a label, page, or deck selection
    is wrong. Do not retry the bridge or change the template to work around it.
+
+DJ Rig, Kontrol S8 Bridge and the kit distinguish saved control values and deck page
+positions from template and mapping changes. If they report a configuration change
+or pending recovery, keep Controller Editor closed and investigate the warning before
+retrying. They do not replace your configuration with the backup.
 
 ## Controls (Default layout)
 

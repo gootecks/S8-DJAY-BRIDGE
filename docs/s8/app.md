@@ -268,11 +268,15 @@ NIHardwareAgent to run MIDI, deck LED feedback and both panels together. It rech
 that Controller Editor is closed just before requesting a normal stop, with no force-quit
 fallback. Manual controls and LEDs driven by djay's MIDI feedback work without live deck data.
 
-Before stopping NIHardwareAgent, DJ Rig and V1 make a private, verified copy of
-`TraktorKontrolS8.ncs` if it exists. Backups go in
+Before stopping NIHardwareAgent, DJ Rig and V1 make a private copy of
+`TraktorKontrolS8.ncs` if it exists and verify it byte for byte. Backups go in
 `~/Library/Application Support/DJ Rig/NI Backups/`.
-They never overwrite your Controller Editor configuration or restore the `.ncs` file
-automatically. If a backup or recovery warning appears, stop and investigate before retrying.
+After stopping the agent and during recovery, they allow only valid changes to saved
+control values and the active page within a deck's page bank. Changes such as a different
+template selection, mapping assignment, or a missing or invalid field stop the start or
+leave recovery pending. The apps leave the live file and the original backup intact;
+they never overwrite or automatically restore your configuration. If a backup or
+recovery warning appears, stop and investigate before retrying.
 
 Stop or quit DJ Rig to release the S8 and restore NIHardwareAgent if DJ Rig stopped it.
 After an interruption, reopen DJ Rig: it checks for pending recovery automatically.

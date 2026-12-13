@@ -52,9 +52,13 @@ IF SOMETHING IS WRONG
 - If the S8 is unexpectedly dark or asks for MIDI mode, stop the kit. Do
   not change modes. Reopen Controller Editor only after NIHardwareAgent is
   back, then verify the normal labels and controls before retrying.
-- If the launcher reports a change to your Controller Editor configuration,
+- The launcher verifies its private backup byte for byte before stopping
+  NIHardwareAgent. After stopping it and during recovery, only valid changes
+  to saved control values or active deck page positions are allowed. If the
+  launcher reports another change to your Controller Editor configuration,
   keep Controller Editor closed and compare the private backup it names
-  before retrying. The kit does not replace your configuration.
+  before retrying. The kit does not replace your configuration or edit the
+  backup.
 - Stop with Ctrl-C, not by closing the Terminal window.
 - Each run writes a log into the kit's "logs" folder.
 

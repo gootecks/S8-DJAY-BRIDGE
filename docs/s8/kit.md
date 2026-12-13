@@ -72,12 +72,18 @@ In this order. Up to step 5 nothing is stopped and nothing is sent.
    djay Pro.
 4. Refuses to start while Controller Editor is open. Save and quit it normally first.
 5. Asks about deck LEDs and which deck the right panel shows.
-6. Rechecks that Controller Editor is closed, asks NIHardwareAgent to stop without
-   force-quitting it, and runs `S8Host` with `--screens` and `--layout`, plus `--leds`
-   or `--deck N` if selected. It prints which matching mapping to pick in djay's MIDI
-   settings on `Kontrol S8 MIDI Full`. The output also goes to `logs/s8-<UTC>.log`.
-7. On Ctrl-C or normal exit, it restores NIHardwareAgent. Keep Controller Editor closed
-   until it is back, then check labels and deck selection on both sides. Stop on any anomaly.
+6. Rechecks that Controller Editor is closed and verifies a private copy of its
+   `TraktorKontrolS8.ncs` file byte for byte if present. It asks NIHardwareAgent to stop
+   without force-quitting it. The check after the stop allows only valid changes to saved
+   control values and active deck page positions. Other changes block the run.
+7. Runs `S8Host` with `--screens` and `--layout`, plus `--leds` or `--deck N` if selected.
+   It prints which matching mapping to pick in djay's MIDI settings on
+   `Kontrol S8 MIDI Full`. The output also goes to `logs/s8-<UTC>.log`.
+8. On Ctrl-C or normal exit, it restores NIHardwareAgent. The recovery check allows the
+   same saved-value changes, but leaves recovery pending on any other change. The kit
+   never replaces your configuration or edits the backup. Keep Controller Editor closed
+   until recovery is confirmed, then check labels and deck selection on both sides.
+   Stop on any anomaly.
 
 ## Limits
 
