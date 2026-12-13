@@ -168,7 +168,11 @@ The app has the limits of the [kit](kit.md#limits). Also:
 [DJ Rig](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175) is a separate Apple Silicon
 app, not an update to the menu-bar app (V1). It is a source-build preview, not a
 performance build. There is no published download. Keep V1 and your gig mapping for
-sets and rollback. The DJ Rig hardware and clean second-Mac checks are still open.
+sets and rollback.
+
+On a second Mac, build 123 passed a normal Stop, both PLAY LEDs, both panels and
+Force Quit. A clean transfer without developer tools and the combined hardware
+check are still open.
 
 ### Build, transfer and open DJ Rig
 
@@ -195,6 +199,9 @@ previous build and prints its backup path.
    for an explicitly offline sample on the laptop only. This check needs no S8,
    djay, Controller Editor, or live deck service.
 
+**Session details** shows all four decks: source age, generation and transport
+evidence. A gap there is a sampling gap between observations, not display latency.
+
 The live window shows one deck per side: A or C on the left and B or D on the right.
 It shows the source and observation age for each deck separately. The window and
 both running S8 panels show a neutral deck when that deck's data is missing or stale.
@@ -210,7 +217,8 @@ A different app using the ports can block startup. Quit that app only if you own
 In djay Pro, open **Settings → Advanced → Enable OSC**. Send to `127.0.0.1` on
 port `10000`. Load a different track on each side. **Connected** describes the
 service, not the decks. If **No telemetry** persists, stop and start OSC in djay
-so it resends the loaded tracks.
+so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
+Never reload a playing deck to force it.
 
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
 DJ Rig does not enable submission or relay. djaykit receives

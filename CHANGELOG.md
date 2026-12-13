@@ -21,6 +21,18 @@ their detailed notes stay in `docs/release-*.md`.
   not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
   [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
 
+- DJ Rig **Session details** shows source age, generation and transport evidence for
+  all four decks; gaps are sampling gaps, not display latency. After OSC is
+  restored, wait for fresh metadata and never reload a playing deck. V1 rollback is
+  unchanged. Build 123 on a second Mac passed a normal Stop, both PLAY LEDs and
+  panels, and a Force Quit; it was not clean and toolchain-free, and is not blanket
+  parity ([#174](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174),
+  [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175),
+  [#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+- `mise run s8:screen-batch` and `mise run s8:djay-compare` run `docs/s8/screen-batch.sh`
+  and `docs/s8/djay-compare.sh` with their arguments. `plan deck:101:11 panel:90:13`
+  prints a plan without hardware; `s8:djay-compare` with no arguments is software-only
+  ([#108](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/108)).
 - DJ Rig keeps the new track's title and time on both deck views when djaykit
   estimates play or pause. The transport label says **(EST.)** in that case.
   Accented titles such as **É o Bonde** display correctly when djay sends a

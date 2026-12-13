@@ -145,8 +145,9 @@ Open Run Log in the menu shows what happened in the current run.
 ## Trying DJ Rig 0.1.0
 
 DJ Rig opens in a regular window alongside the separate V1 menu-bar app. It is a
-source-build preview with no published download. It has not been checked on the S8.
-Keep V1 for sets.
+source-build preview with no published download. Build 123 on a second Mac passed
+a normal Stop, both PLAY LEDs and panels, and a Force Quit. That was not a clean,
+toolchain-free run and is not blanket parity. Keep V1 for sets and rollback.
 
 Open `~/Applications/DJ Rig.app`. Check the version and build in the app menu
 or window title before a test. Do not launch an older copy from a build folder.
@@ -163,7 +164,10 @@ or window title before a test. Do not launch an older copy from a build folder.
   service already running. In djay Pro, enable **Settings → Advanced → Enable OSC**
   and send to `127.0.0.1` on port `10000`. If the service connects but shows no
   tracks, restart OSC in djay. Reloading the same track can also leave its title
-  missing until you restart OSC. See [Connect live deck data](app.md#connect-live-deck-data).
+  missing until you restart OSC. Then wait for fresh metadata; never reload a
+  playing deck. See [Connect live deck data](app.md#connect-live-deck-data).
+- **Session details:** shows source age, generation and transport evidence for all
+  four decks. A gap is a sampling gap, not display latency.
 - **With hardware:** **Panels off** means DJ Rig is only displaying decks on the Mac.
   Only start for an approved check. Open djay Pro and Controller
   Editor, and quit V1 and any other S8 owner. Choose **Start S8** to check the setup.

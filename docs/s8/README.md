@@ -98,8 +98,13 @@ deck pages with djay's deck data
   forward to the shared-session cutover (#150, #183). Playback progress stalling
   during sidebar switches is still under investigation (#156).
 - Short attended runs and scripted djay checks (#108) are under the app epic
-  (#174). The second-Mac run and the combined MIDI, deck LED and both-screen
-  check for the V2 bundle are still open (#175).
+  (#174). `mise run s8:screen-batch plan deck:101:11 panel:90:13` prints a plan
+  and uses no hardware. `mise run s8:djay-compare` with no arguments is a
+  software-only comparison. Neither is a hardware result.
+- Build 123 on a second Mac passed a normal Stop, both PLAY LEDs and both
+  panels, and a Force Quit. It was not a clean, toolchain-free run, and is not
+  blanket parity. The clean second-Mac run and the combined MIDI, deck LED and
+  both-screen check for the V2 bundle are still open (#175).
 - Four-deck performance evidence belongs in
   [#158](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/158). Keep Browse
   loading disabled until
@@ -125,6 +130,12 @@ analysis, discovery and the sole local OSC receiver. V2 uses one `deck-state/2`
 subscription, tracks source age per deck and shows no stale track data. It
 doesn't fall back to Accessibility or depend on the feed for manual MIDI and
 LED feedback ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+
+**Session details** lists source age, generation and transport evidence for all
+four decks. Gaps are sampling gaps, not display latency. After OSC is restored,
+DJ Rig waits for fresh metadata and never reloads a playing deck
+([#174](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)).
+
 DJ Rig [starts its bundled service](app.md#connect-live-deck-data) unless a service
 is already running.
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.

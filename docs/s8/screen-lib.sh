@@ -11,6 +11,8 @@
 #   note TEXT [STYLE]     print TEXT, in STYLE on a terminal, and record it plain
 #   start_host NAME ARGS  run S8Host --screens ARGS with $host and $bridge, log to $run/NAME.log
 #   stop_host NAME HOW    stop it with Ctrl-C (int) or by closing its stdin (eof)
+# The batch runner (screen-batch.sh) also uses $screen_issue (tag for every
+# recorded answer), $screen_row_issues ("ROW=ISSUE ...") and the owner lock.
 # Styles ($bold $dim $red $green $yellow $cyan, closed by $reset) are empty when
 # stdout is not a terminal or NO_COLOR is set. The log files never get them.
 
@@ -22,6 +24,10 @@ screen_only=""
 screen_stream=""
 screen_started=""
 screen_context=""
+screen_issue=""
+screen_row_issues=""
+screen_lock=""
+screen_lock_held=""
 # shellcheck disable=SC2034 # the runners that source this file use the styles
 {
     bold="" dim="" red="" green="" yellow="" cyan="" reset=""
@@ -102,7 +108,8 @@ screen_stream_start() {
 screen_stream_stop() { screen_stream=""; }
 
 screen_answer_context() {
-    local utc elapsed=n/a context
+    local utc elapsed=n/a context issue=""
+    [ -z "$screen_issue" ] || issue=" issue=#${screen_issue}"
     utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     if [ -n "$screen_stream" ]; then
         elapsed="$(awk -v now="$(screen_clock)" -v start="$screen_started" 'BEGIN { printf "%.3f", now - start }')"
@@ -110,7 +117,7 @@ screen_answer_context() {
     # Keep any partial result, even if the Accessibility window was unavailable.
     context="$("$screen_context" 2> /dev/null)" || true
     context="${context:-layout=\"unknown\" visible_space=unknown}"
-    printf '  utc=%s stream=%s elapsed_s=%s %s\n' "${utc}" "${screen_stream:-none}" "$elapsed" "$context" >> "$run/notes.txt"
+    printf '  utc=%s%s stream=%s elapsed_s=%s %s\n' "${utc}" "$issue" "${screen_stream:-none}" "$elapsed" "$context" >> "$run/notes.txt"
 }
 
 now_ms() { echo $(($(date +%s) * 1000)); }
@@ -122,7 +129,7 @@ note() {
 ask() {
     printf '\n%s%s%s\n' "$bold" "$1" "$reset"
     read -r -p "$green> $reset" answer
-    printf '%s: %s\n' "$1" "$answer" >> "$run/notes.txt"
+    printf '%s%s: %s\n' "${screen_issue:+[#$screen_issue] }" "$1" "$answer" >> "$run/notes.txt"
     if [ -n "$screen_context" ]; then
         screen_answer_context
     fi
@@ -227,9 +234,61 @@ screen_finish() {
     note "Recorded in $run"
 }
 
+# screen_row_issue ROW: the issue of ROW from $screen_row_issues, else the
+# segment's $screen_issue.
+screen_row_issue() {
+    local pair
+    for pair in $screen_row_issues; do
+        if [ "${pair%%=*}" = "$1" ]; then
+            echo "${pair#*=}"
+            return 0
+        fi
+    done
+    echo "$screen_issue"
+}
+
 row() {
+    local segment_issue="$screen_issue"
+    screen_issue="$(screen_row_issue "${1%%.*}")"
     ask "$1"
+    screen_issue="$segment_issue"
     [ "$answer" != stop ]
+}
+
+# One screen owner at a time: a fixed lock directory (no environment override)
+# and a refusal while any other screen tool or runner is alive.
+screen_claim_lock() {
+    screen_lock="/tmp/s8-screen-owner-$(id -u).lock"
+    if ! mkdir "$screen_lock" 2> /dev/null; then
+        local owner
+        owner="$(cat "$screen_lock/pid" 2> /dev/null || true)"
+        if [ -n "$owner" ] && kill -0 "$owner" 2> /dev/null; then
+            echo "Another screen runner owns the S8 (pid $owner)."
+            exit 1
+        fi
+        rm -rf "$screen_lock"
+        mkdir "$screen_lock" 2> /dev/null || {
+            echo "Could not take the screen owner lock $screen_lock."
+            exit 1
+        }
+    fi
+    echo "$$" > "$screen_lock/pid"
+    screen_lock_held=1
+}
+
+screen_release_lock() {
+    [ -z "$screen_lock_held" ] || rm -rf "$screen_lock"
+    screen_lock_held=""
+}
+
+screen_no_rival_owners() {
+    local found
+    found="$(pgrep -fl 'S8Host --bridge|S8Preview --stream|--s8-screens-stdin|docs/s8/[a-z-]*-check\.sh' || true)"
+    [ -z "$found" ] || {
+        echo "Another S8 screen process is running:"
+        echo "$found"
+        exit 1
+    }
 }
 
 screen_row() {
