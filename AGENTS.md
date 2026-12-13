@@ -400,6 +400,10 @@ footer: "\n"
 
 ### Verification
 
+Before opening or readying a DJ Rig PR, run `mise run rig:smoke "Left title" "Right title"`.
+Require [issue signoff](docs/dj-rig-evidence.md) for each head: the installed app's
+screenshot must show two distinct live tracks. Never bypass the packaged evidence gate.
+
 Check a change at the first tier that can show it wrong. Name in the PR the
 tiers that ran and what stayed unchecked.
 
