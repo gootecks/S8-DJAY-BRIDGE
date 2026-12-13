@@ -1,7 +1,7 @@
 ---
 summary: "Renders djay Pro's right-hand sidebar onto the two Kontrol S8 panels and encodes the result as S8 screen frames."
 type: readme
-issues: [50]
+issues: [50, 162]
 ---
 
 # S8Views
@@ -100,6 +100,74 @@ first file sorted by name is shown first). Keys:
 `--frames DIR` writes `NN-left.s8frame` and `NN-right.s8frame` and `--png DIR`
 writes matching PNGs, for every snapshot in the library at startup.
 `--no-window` exits after writing.
+
+### Offline deck waveform
+
+```sh
+swift run --package-path macos S8Preview --waveform --time deck.json \
+  --tile peaks.json --output /tmp/deck --zoom-seconds 8
+```
+
+This mode reads only local files. It opens no window, connects to no feed, and
+does not touch djay, the controller or Browse controls. The output directory must
+exist. One snapshot writes `deck.s8frame` and `deck.png`; an array replays in file
+order and adds `-0000`, `-0001` and so on to the prefix. Each 480×272 PNG is
+decoded from its corresponding literal RGB565 frame.
+
+`--time` accepts a `deck-state/2` deck message or an array of those messages.
+For example, a time-only snapshot of deck C:
+
+```json
+{
+  "schema": "deck-state/2",
+  "type": "deck",
+  "deck": 3,
+  "session_id": "example-session",
+  "sequence": 42,
+  "load_generation": 7,
+  "state": "paused",
+  "identity": "unmatched",
+  "track_id": null,
+  "time": 12.5,
+  "duration": null
+}
+```
+
+For a verified local recording, add a `recording` object with `recording_id`
+and `digest` (the file's lowercase hexadecimal SHA-256). Supply this object
+only if the loaded recording and file revision were checked independently and
+both clocks share a time origin. A library title or artist match does not prove
+either. Use the same recording ID in `track_id` and in the separate tile.
+
+The preview also requires `identity: "resolved"`, a current paused or playing
+state, and matching session, load generation and digest. If resolved IDs or
+verified digests disagree within one deck's session and generation, none gets peaks.
+The decoded duration must agree within 50 ms and within 1% of deck duration.
+Duration agreement alone does not prove alignment.
+
+Repeat `--tile` to supply detail tiles at multiple offsets or resolutions.
+Tile JSON version 1 carries `session_id`, `recording_id`, `generation` and
+`status`. An `available` tile also has `digest`, `sample_rate`, `frame_count`,
+`overview` and `zoom`.
+
+The overview has 480 proportional bins covering the whole recording. The zoom
+has `origin_frame`, `stride_frames` and `extrema`, 480 consecutive bins of that
+stride on the decoded sample clock. The origin can be negative and must align
+to the stride. Each bin is a signed PCM16 `[min, max]` pair, or `null` if it
+contains no frames.
+
+The detail view chooses the finest tile that covers the in-track part of the
+requested span. The playhead stays centered; space outside the recording stays
+blank. The default span is 8 seconds. Set `--zoom-seconds` or add a numeric
+`zoom_seconds` to a replay snapshot (0.25–120 seconds).
+
+With no covering detail tile, the overview remains. With no verified waveform,
+only known timing is shown. Stale positions are hidden, and snapshots are never
+extrapolated. Minute ticks come from duration; this tile format has no beats,
+bars or cues.
+
+Keep local audio, exported peaks and images derived from private recordings
+out of the repository.
 
 ## Fixtures
 

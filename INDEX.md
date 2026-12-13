@@ -164,7 +164,7 @@ footer: "\n"
 - [`macos/DjayDecks/README.md`](macos/DjayDecks/README.md): Reads djay Pro's decks for the S8 deck page: Accessibility state per deck plus per-track analysis from djay's metadata cache. [#45](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/45)
 - [`macos/DjayLibrary/README.md`](macos/DjayLibrary/README.md): Read-only model of djay Pro's media library for the S8 screens. [#49](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/49)
 - [`macos/S8Host/README.md`](macos/S8Host/README.md): Runs the Rust bridge as a child process and drives djay's sidebar from the Kontrol S8 display buttons and screen encoders. [#27](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/27) [#51](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/51)
-- [`macos/S8Views/README.md`](macos/S8Views/README.md): Renders djay Pro's right-hand sidebar onto the two Kontrol S8 panels and encodes the result as S8 screen frames. [#50](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/50)
+- [`macos/S8Views/README.md`](macos/S8Views/README.md): Renders djay Pro's right-hand sidebar onto the two Kontrol S8 panels and encodes the result as S8 screen frames. [#50](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/50) [#162](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/162)
 
 <?/catalog?>
 

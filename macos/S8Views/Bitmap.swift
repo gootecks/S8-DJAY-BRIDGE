@@ -81,6 +81,34 @@ public enum S8Frame {
         return frame
     }
 
+    /// Reconstructs the exact display colors from a full literal frame made by `make`.
+    package static func decodeLiteral(_ bytes: [UInt8]) -> Bitmap? {
+        let start = headerSize + commandSize
+        let end = start + pixelBytes
+        guard bytes.count == size, let side = PanelSide(rawValue: bytes[2]),
+              bytes[..<headerSize].elementsEqual(header(screen: side)),
+              bytes[headerSize ..< start].elementsEqual([0x00, 0x00, 0xFF, 0x00]),
+              bytes[end...].elementsEqual(footer(screen: side))
+        else { return nil }
+
+        let rgba = [UInt8](unsafeUninitializedCapacity: pixelBytes * 2) { buffer, initializedCount in
+            var index = 0
+            for offset in stride(from: start, to: end, by: 2) {
+                let word = (UInt16(bytes[offset]) << 8) | UInt16(bytes[offset + 1])
+                let red = UInt8((word >> 11) & 31)
+                let green = UInt8((word >> 5) & 63)
+                let blue = UInt8(word & 31)
+                buffer[index] = (red << 3) | (red >> 2)
+                buffer[index + 1] = (green << 2) | (green >> 4)
+                buffer[index + 2] = (blue << 3) | (blue >> 2)
+                buffer[index + 3] = 255
+                index += 4
+            }
+            initializedCount = index
+        }
+        return Bitmap(width: Metrics.width, height: Metrics.height, rgba: rgba)
+    }
+
     static func appendPixels(of bitmap: Bitmap, to bytes: inout [UInt8]) {
         let rgba = bitmap.rgba
         for index in stride(from: 0, to: rgba.count, by: 4) {

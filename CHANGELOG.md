@@ -12,6 +12,11 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- `S8Preview --waveform` replays recorded deck timing and previews verified local
+  waveforms at panel size. It saves frame files and matching images without
+  connecting to djay or the S8. Missing analysis falls back to known timing
+  ([preview guide](macos/S8Views/README.md#offline-deck-waveform), #162).
+
 - `--log-deck-polls` separates Accessibility and library lookup time, shows when a lookup
   ran, and reports the deck's play state
   ([#96](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/96)).
