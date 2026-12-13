@@ -50,8 +50,22 @@ struct RigPreflight {
         guard blockers.isEmpty else { throw RigHardwareError("Quit \(blockers.joined(separator: ", ")) first.") }
         let djay = probe.runningDjayInstances()
         guard !djay.isEmpty else { throw RigHardwareError("Open djay Pro first.") }
-        guard probe.isControllerEditorRunning() else { throw RigHardwareError("Open Controller Editor first.") }
+        guard !probe.isControllerEditorRunning() else {
+            throw RigHardwareError(
+                "Confirm the normal S8 labels in Controller Editor, save your changes, "
+                    + "and quit Controller Editor normally before starting."
+            )
+        }
         return djay
+    }
+
+    func requireAgentRunning() throws {
+        guard agent.isRunning() else {
+            throw RigHardwareError(
+                "NIHardwareAgent is not running. Restore it first, then confirm the normal S8 labels in "
+                    + "Controller Editor, save your changes, and quit Controller Editor normally before starting."
+            )
+        }
     }
 }
 
@@ -61,7 +75,6 @@ struct RigLiveProbe: RigProbing {
     private static let djayIDs: Set<String> = [
         "com.algoriddim.djay-iphone-free", "com.algoriddim.djay-iphone-pro"
     ]
-    private static let controllerEditorID = "com.native-instruments.ControllerEditor"
     private static let v1ID = "com.gootecks.kontrol-s8-bridge"
     private static let bridgeNames: Set<String> = ["s4mk3-hid-midi-bridge", "S8Host"]
     private static let blockingPrefixes = [
@@ -125,7 +138,7 @@ struct RigLiveProbe: RigProbing {
     }
 
     func isControllerEditorRunning() -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: Self.controllerEditorID).isEmpty
+        NIAgent.isControllerEditorRunning()
     }
 }
 

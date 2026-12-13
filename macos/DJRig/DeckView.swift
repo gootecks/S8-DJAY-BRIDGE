@@ -42,8 +42,10 @@ struct DeckView: View {
             Button("Cancel", role: .cancel) {}
             Button("Start S8", role: .destructive) { model.startConfirmed() }
         } message: {
-            Text("DJ Rig will stop Native Instruments’ NIHardwareAgent, take control of the Kontrol S8, "
-                + "and send LED and panel output. Stop the V1 bridge and any other S8 controller app first.")
+            Text("Start only after confirming the normal S8 labels in Controller Editor with NIHardwareAgent running, "
+                + "saving your changes, and quitting Controller Editor normally. DJ Rig will stop NIHardwareAgent "
+                + "and take control of the S8. Keep Controller Editor closed until DJ Rig has stopped and restored "
+                + "NIHardwareAgent. If the S8 is dark or unresponsive, stop DJ Rig; do not change modes.")
         }
     }
 
@@ -69,7 +71,7 @@ struct DeckView: View {
         HStack(alignment: .top, spacing: 16) {
             RigHealth(title: "Deck data", status: deckStatus, active: hasLiveData)
             RigHealth(
-                title: "Kontrol S8",
+                title: "Kontrol S8 bridge",
                 status: hardwareStatus,
                 active: hardware.isRunning
             )
@@ -81,7 +83,8 @@ struct DeckView: View {
             return "See the message by Start S8."
         }
         if hardware.isIdle, !hardware.needsRecovery {
-            return "Panels off. Open Controller Editor, then choose Start S8."
+            return "With NIHardwareAgent running, confirm the normal S8 labels in Controller Editor, "
+                + "save your changes, and quit Controller Editor before choosing Start S8."
         }
         return hardware.status
     }
@@ -169,6 +172,12 @@ struct DeckView: View {
                 Button("Start S8", action: requestStart)
                     .buttonStyle(.borderedProminent)
                     .disabled(!model.canStart)
+            }
+            if !hardware.isIdle {
+                Text("Keep Controller Editor closed until NIHardwareAgent is restored. "
+                    + "If the S8 is dark or unresponsive, stop DJ Rig. Do not change modes.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             if let failure = preflightFailure ?? hardware.failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")

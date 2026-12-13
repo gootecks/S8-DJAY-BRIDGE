@@ -100,8 +100,9 @@ NIHardwareAgent.
 2. Without notarization: remove the quarantine mark once,
    `xattr -dr com.apple.quarantine "/Applications/Kontrol S8 Bridge.app"`. Opening the app
    and then choosing Open Anyway in System Settings > Privacy & Security works as well.
-3. Open djay Pro and Controller Editor, connect the S8, then open the app. Its icon is in
-   the menu bar; it has no Dock icon.
+3. Open djay Pro and connect the S8. Follow the
+   [safe S8 handoff](user-guide.md#safe-s8-handoff) before opening the app.
+   Its icon is in the menu bar; it has no Dock icon.
 4. Choose Start. The first start asks for Accessibility access: allow Kontrol S8 Bridge in
    System Settings > Privacy & Security > Accessibility and choose Start again.
 5. If the app installed a mapping while djay Pro was running, it asks to restart djay Pro
@@ -113,21 +114,20 @@ loses it at every rebuild.
 
 ## What Start does
 
-In this order. Up to step 4 nothing is stopped and nothing is sent.
-
-1. Checks: no other bridge, exactly one S8, NIHardwareAgent installed, no Traktor, Maschine
-   or Komplete Kontrol running, djay Pro running, Accessibility access.
+1. Checks: no other bridge, exactly one S8, NIHardwareAgent installed, Controller Editor
+   closed, no Traktor, Maschine or Komplete Kontrol running, djay Pro running, and
+   Accessibility access.
 2. Copies both mappings into `~/Music/djay/MIDI Mappings/` when they are missing. It never
    overwrites a file. After a copy with djay Pro open it asks before going on.
-3. Asks to open Controller Editor when it is closed
-   ([S8 dark at start](translator-validation.md#s8-dark-at-start)).
-4. Stops NIHardwareAgent and notes that in its preferences.
-5. Runs `S8Host` with the bridge and the menu settings. The menu shows Running once the
+3. Stops NIHardwareAgent only after checking again that Controller Editor is closed. The
+   app requests a normal stop; it does not force-quit the agent.
+4. Runs `S8Host` with the bridge and the menu settings. The menu shows Running once the
    bridge reports `MIDI_FULL_READY`.
 
 Stop, Quit, logging out and `SIGTERM` stop `S8Host`, wait for it and start NIHardwareAgent
 again. When the app itself is killed, `S8Host` and the bridge see their stdin close and
-stop; the next app launch starts the agent again.
+stop; the next app launch starts the agent again. Keep Controller Editor closed until
+the agent is back, then [verify both sides](user-guide.md#safe-s8-handoff).
 
 ## Menu
 
@@ -251,10 +251,10 @@ a panel preview or a picture from another commit does not count.
 
 ### Start, stop and recover DJ Rig
 
-Open djay Pro with PRO access and Controller Editor, and connect one S8. Quit V1
-and any other app or test tool that might claim the S8. Pick Default or Evan, then
-choose **Start S8**. DJ Rig checks the setup before asking to take control. If it
-reports a problem, correct it and try again.
+Open djay Pro with PRO access and connect one S8. Quit V1 and any other app or test
+tool that might claim the S8. Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff),
+including saving and quitting Controller Editor normally, before choosing **Start S8**.
+Pick Default or Evan. DJ Rig checks the setup before asking to take control.
 
 DJ Rig recognizes the App Store edition of djay.
 The setup check does not install mappings, stop NIHardwareAgent
@@ -264,14 +264,27 @@ With your confirmation, DJ Rig installs only missing copies of its bundled
 [existing mappings](mappings/README.md), without overwriting any file. If it asks
 for a restart after installing mappings, restart djay before trying again. Select
 `Kontrol S8 MIDI Full` and the matching bridge mapping in djay. DJ Rig stops
-NIHardwareAgent to run MIDI, deck LED feedback and both panels together. Manual
-controls and LEDs driven by djay's MIDI feedback don't depend on live deck data.
+NIHardwareAgent to run MIDI, deck LED feedback and both panels together. It rechecks
+that Controller Editor is closed just before requesting a normal stop, with no force-quit
+fallback. Manual controls and LEDs driven by djay's MIDI feedback work without live deck data.
+
+Before stopping NIHardwareAgent, DJ Rig and V1 make a private copy of
+`TraktorKontrolS8.ncs` if it exists and verify it byte for byte. Backups go in
+`~/Library/Application Support/DJ Rig/NI Backups/`.
+After stopping the agent and during recovery, they allow only valid changes to saved
+control values and the active page within a deck's page bank. Changes such as a different
+template selection, mapping assignment, or a missing or invalid field stop the start or
+leave recovery pending. The apps leave the live file and the original backup intact;
+they never overwrite or automatically restore your configuration. If a backup or
+recovery warning appears, stop and investigate before retrying.
 
 Stop or quit DJ Rig to release the S8 and restore NIHardwareAgent if DJ Rig stopped it.
 After an interruption, reopen DJ Rig: it checks for pending recovery automatically.
 If recovery remains pending, **Start S8** stays disabled and **Retry recovery** appears.
 
-If recovery still fails, quit DJ Rig and restart the Mac. Confirm the bridge is gone
-and Controller Editor responds before switching back to V1 or the original NI setup.
-Restore your original djay mapping selection without deleting mappings or templates.
+If recovery still fails, quit DJ Rig and restart the Mac. Keep Controller Editor closed
+until the bridge is gone and `NIHardwareAgent` is running again. Then reopen the editor
+and [check both sides](user-guide.md#safe-s8-handoff) before switching back to V1 or the
+original NI setup. Stop on any anomaly. Restore your original djay mapping selection
+without deleting mappings or templates.
 Use the [approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.

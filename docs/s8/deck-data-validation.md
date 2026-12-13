@@ -64,7 +64,7 @@ run_). Get explicit approval before stopping NIHardwareAgent or sending frames.
 
 Before running `mise run s8:deck-data`:
 
-- djay Pro and Controller Editor open.
+- djay Pro open. Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running.
 - djay in its Two Decks layout.
 - A track with cue points loaded and paused on decks 1 and 2.
 - The sidebar on Library.

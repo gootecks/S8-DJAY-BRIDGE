@@ -79,9 +79,7 @@ asks the rows.
 - djay running, with decks A to D empty, two test tracks in the library to
   load on A and B, and a sampler slot with a sample for L12. A stem track is
   needed for L14.
-- Controller Editor open with both panels showing their labels. A run started
-  with it closed once left the S8 dark; see
-  [translator-validation.md](translator-validation.md#s8-dark-at-start).
+- Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running.
 - `docs/s8/captures/` writable. The run folder is `led-feedback-<UTC>/`.
 
 ## How to run
@@ -97,8 +95,8 @@ The runner does this in order:
    `Kontrol S8 Bridge rN.djayMidiMapping` in `~/Music/djay/MIDI Mappings/`, with
    N one above the highest installed N. It refuses to overwrite a file. When
    the highest installed revision is the same file, it uses that one instead.
-4. It asks for a left PLAY press, stops NIHardwareAgent with SIGKILL and asks
-   again.
+4. It asks for a left PLAY press, stops NIHardwareAgent with `SIGTERM` only,
+   and asks again.
 5. It starts the bridge with `--device s8 --midi full --s8-leds --until-stopped`.
    Select the new mapping for `Kontrol S8 MIDI Full` in djay, then press Enter.
 6. It asks the rows one at a time, printed as a block with DO and EXPECT. Each answer
@@ -122,9 +120,9 @@ counts the three markers after the bridge stops and notes them with the counts a
   NIHardwareAgent. The bridge clears the LEDs on that SIGINT.
 - A closed terminal also restores NIHardwareAgent, but it can end the bridge
   before the clear, and the LEDs then stay as last written.
-- If the S8 is dark afterwards, open Controller Editor and start
-  NIHardwareAgent again with
-  `open -g "/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"`.
+- If the S8 is unexpectedly dark, stop the run and restore NIHardwareAgent before
+  opening Controller Editor. Do not change mode. After restoration, reopen Controller
+  Editor and verify normal labels and deck selection on both sides.
 - The installed mapping stays in djay's folder. Delete it by hand if it is not
   wanted.
 

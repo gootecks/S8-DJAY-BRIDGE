@@ -5,7 +5,7 @@
 #   screen_preflight      refuse unless one S8, no rival apps, one genuine agent
 #   screen_build PROFILE [TOOL]  build the recorder and TOOL (default s8-screen-frame); sets $tool, $recorder_bin
 #   screen_start          start the passive recorder and the restore trap
-#   screen_agent_stop     baseline PLAY check, SIGKILL the agent, PLAY check
+#   screen_agent_stop     baseline PLAY check, safely stop the agent, PLAY check
 #   screen_finish         release wait, recovery, PLAY check, jq per-window summary
 #   row QUESTION          ask and record; false when the answer is "stop"
 #   note TEXT [STYLE]     print TEXT, in STYLE on a terminal, and record it plain
@@ -14,8 +14,8 @@
 # Styles ($bold $dim $red $green $yellow $cyan, closed by $reset) are empty when
 # stdout is not a terminal or NO_COLOR is set. The log files never get them.
 
-bundle="/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"
-exe="$bundle/Contents/MacOS/NIHardwareAgent"
+# shellcheck source=docs/s8/ni-handoff.sh
+source docs/s8/ni-handoff.sh
 answer=""
 screen_mode=run
 screen_only=""
@@ -127,11 +127,10 @@ ask() {
         screen_answer_context
     fi
 }
-agent_pid() { pgrep -f "$exe" || true; }
 snap() {
     {
         echo "### $1 $(date -u +%H:%M:%SZ)"
-        echo "agent: $(pgrep -f "$exe" | tr '\n' ' ')"
+        echo "agent: $(ni_agent_pids | tr '\n' ' ')"
         ioreg -w0 -r -c IOUSBHostDevice -n 'Traktor Kontrol S8' -l |
             grep -E '^[ |]*\+-o|"bInterfaceNumber"|"IOUserClientCreator"' || true
     } >> "$run/snapshots.txt"
@@ -156,15 +155,7 @@ screen_preflight() {
         echo "Quit Traktor, Maschine and Komplete Kontrol first."
         exit 1
     fi
-    pid=$(agent_pid)
-    [ "$(echo "$pid" | wc -w | tr -d ' ')" -eq 1 ] || {
-        echo "Expected one NIHardwareAgent, found: ${pid:-none}"
-        exit 1
-    }
-    [ "$(ps -o command= -p "$pid")" = "$exe" ] || {
-        echo "NIHardwareAgent identity mismatch."
-        exit 1
-    }
+    ni_preflight
 }
 
 screen_build() {
@@ -177,17 +168,15 @@ screen_build() {
 }
 
 screen_restore() {
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
     kill -INT "$recorder" 2> /dev/null || true
+    ni_restore
 }
 
 screen_start() {
     "$recorder_bin" --out "$run/recorder.jsonl" --seconds 1800 &
     recorder=$!
     trap screen_restore EXIT
+    trap 'exit 1' TERM HUP
     sleep 2
     snap pre
 }
@@ -195,8 +184,8 @@ screen_start() {
 screen_agent_stop() {
     mark baseline
     ask "Agent running: press left PLAY once, then Enter."
+    ni_stop
     mark stop
-    kill -9 "$pid"
     sleep 1
     snap "stopped+1s"
     ask "Agent stopped: press left PLAY once, then Enter."
@@ -204,7 +193,7 @@ screen_agent_stop() {
 
 screen_finish() {
     mark recover
-    [ -n "$(agent_pid)" ] || open -g "$bundle"
+    ni_restore
     sleep 5
     snap "recovered+5s"
     ask "After recovery: what do the panels show (Controller Editor labels again)? Photo."

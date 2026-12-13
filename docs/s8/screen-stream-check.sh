@@ -1,6 +1,6 @@
 #!/bin/bash
 # Attended screen phase 5 (#43): repeated frames, held claim, partial updates.
-# Plan: docs/s8/screens.md "Phase 5". Stops NIHardwareAgent with SIGKILL, runs
+# Plan: docs/s8/screens.md "Phase 5". Stops NIHardwareAgent with TERM, runs
 # each step of examples/s8-screen-frame after an Enter, restores the agent.
 # Steps, in order; a failed step (tool error, or observer answers 0 / n)
 # skips the rest and goes to recovery. Answering "stop" at any prompt does too.

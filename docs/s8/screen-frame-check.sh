@@ -2,7 +2,7 @@
 # Attended screen phases 2 and 4 (#34, #35): send single S8 frames.
 #   first          phase 2: black and F800 on the left panel, then the right
 #   pattern ORDER  phase 4: full LITERAL test pattern, ORDER rgb or bgr
-# Stops NIHardwareAgent with SIGKILL, sends each frame with
+# Stops NIHardwareAgent with TERM, sends each frame with
 # examples/s8-screen-frame after an Enter, and restores the agent.
 # Answering "stop" at any prompt skips to recovery. Raw logs go to
 # docs/s8/captures/screen-PHASE-UTC/ so they survive `cargo clean`.

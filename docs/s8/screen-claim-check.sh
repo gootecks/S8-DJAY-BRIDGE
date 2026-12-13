@@ -1,12 +1,12 @@
 #!/bin/bash
 # Attended screen phase 1 (#33): claim S8 interface 6 for 5 s, no transfers.
-# Stops NIHardwareAgent with SIGKILL, runs examples/s8-screen-claim.rs and
+# Stops NIHardwareAgent with TERM, runs examples/s8-screen-claim.rs and
 # restores the agent. Raw logs go to target/s8-captures/ and stay out of git.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 
-bundle="/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"
-exe="$bundle/Contents/MacOS/NIHardwareAgent"
+# shellcheck source=docs/s8/ni-handoff.sh
+source docs/s8/ni-handoff.sh
 run="target/s8-captures/screen-claim-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$run"
 
@@ -21,12 +21,11 @@ ask() {
 snap() {
     {
         echo "### $1 $(date -u +%H:%M:%SZ)"
-        echo "agent: $(pgrep -f "$exe" | tr '\n' ' ')"
+        echo "agent: $(ni_agent_pids | tr '\n' ' ')"
         ioreg -w0 -r -c IOUSBHostDevice -n 'Traktor Kontrol S8' -l |
             grep -E '^[ |]*\+-o|"bInterfaceNumber"|"IOUserClientCreator"' || true
     } >> "$run/snapshots.txt"
 }
-agent_pid() { pgrep -f "$exe" || true; }
 
 [ -t 0 ] || {
     echo "Run this from an interactive terminal."
@@ -41,15 +40,7 @@ if pgrep -i -f 'Traktor.app|Maschine|Komplete Kontrol' > /dev/null; then
     echo "Quit Traktor, Maschine and Komplete Kontrol first."
     exit 1
 fi
-pid=$(agent_pid)
-[ "$(echo "$pid" | wc -w | tr -d ' ')" -eq 1 ] || {
-    echo "Expected one NIHardwareAgent, found: ${pid:-none}"
-    exit 1
-}
-[ "$(ps -o command= -p "$pid")" = "$exe" ] || {
-    echo "NIHardwareAgent identity mismatch."
-    exit 1
-}
+ni_preflight
 
 cargo build --locked --quiet --example s8-passive-recorder --example s8-screen-claim
 target/debug/examples/s8-passive-recorder --out "$run/recorder.jsonl" --seconds 900 &
@@ -57,22 +48,20 @@ recorder=$!
 claim=""
 restore() {
     [ -z "$claim" ] || kill -INT "$claim" 2> /dev/null || true
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
     kill -INT "$recorder" 2> /dev/null || true
+    ni_restore
 }
 trap restore EXIT
+trap 'exit 1' TERM HUP
 sleep 2
 snap pre
 
-note "Djay open, no track playing. Controller Editor may stay open."
+note "Djay open, no track playing."
 mark baseline
 ask "Agent running: press left PLAY, CUE A and pad 1 once each, then Enter."
 
+ni_stop
 mark stop
-kill -9 "$pid"
 sleep 1
 snap "stopped+1s"
 ask "Agent stopped: press left PLAY, CUE A and pad 1 once each, then Enter."
@@ -96,7 +85,7 @@ ask "During or after the hold, did panels, LEDs or audio change? Describe, or 'n
 ask "Released: press left PLAY, CUE A and pad 1 once each, then Enter."
 
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 ask "After recovery: do the panels show Controller Editor labels again? y/n"

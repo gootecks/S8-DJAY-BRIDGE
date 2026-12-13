@@ -7,6 +7,14 @@ import XCTest
 
 @MainActor
 final class RigHardwareTests: XCTestCase {
+    private func makeFixture(installed: Bool = true) throws -> HardwareFixture {
+        let fixture = try HardwareFixture(installed: installed)
+        addTeardownBlock { [directory = fixture.directory] in
+            try FileManager.default.removeItem(at: directory)
+        }
+        return fixture
+    }
+
     func testDjayDetectionAcceptsBothDistributionsButNotHelpers() {
         XCTAssertTrue(RigLiveProbe.isDjay("com.algoriddim.djay-iphone-free"))
         XCTAssertTrue(RigLiveProbe.isDjay("com.algoriddim.djay-iphone-pro"))
@@ -15,26 +23,24 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testFirstClickChecksSetupWithoutTakingOverAndRechecksAfterConsent() async throws {
-        let fixture = try HardwareFixture(installed: false)
-        defer { fixture.remove() }
+        let fixture = try makeFixture(installed: false)
         let hardware = fixture.makeHardware()
-        fixture.probe.editorRunning = false
-        XCTAssertThrowsError(try hardware.checkBeforeStart()) { error in
-            XCTAssertTrue(error.localizedDescription.contains("Controller Editor"))
-        }
         fixture.probe.editorRunning = true
+        XCTAssertThrowsError(try hardware.checkBeforeStart()) { error in
+            XCTAssertTrue(error.localizedDescription.contains("quit Controller Editor normally"))
+        }
+        fixture.probe.editorRunning = false
         try hardware.checkBeforeStart()
-        fixture.probe.djay = []
+        fixture.probe.editorRunning = true
         await hardware.start(layout: "default")
-        XCTAssertTrue(hardware.failure?.contains("Open djay Pro") == true)
+        XCTAssertTrue(hardware.failure?.contains("quit Controller Editor normally") == true)
         XCTAssertTrue(fixture.agent.events.isEmpty)
         XCTAssertTrue(fixture.driver.layouts.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.destination("Kontrol S8 Bridge r9").path))
     }
 
     func testBridgeStartupFailureRetainsRustErrorAfterExit() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         await hardware.start(layout: "default")
         fixture.driver.line?("Error: no Kontrol S8 HID collection found")
@@ -46,8 +52,7 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testPreflightDoesNotTouchAgentOrInstallMappingsWhileV1Runs() async throws {
-        let fixture = try HardwareFixture(installed: false)
-        defer { fixture.remove() }
+        let fixture = try makeFixture(installed: false)
         fixture.probe.competitors = ["Kontrol S8 Bridge (V1)"]
         let hardware = fixture.makeHardware()
         await hardware.start(layout: "default")
@@ -58,8 +63,7 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testMappingInstallKeepsExistingEditsAndRequiresNewDjayProcessAcrossOwners() async throws {
-        let fixture = try HardwareFixture(installed: false)
-        defer { fixture.remove() }
+        let fixture = try makeFixture(installed: false)
         let custom = fixture.destination("Kontrol S8 Bridge Evan r4")
         try Data("user mapping".utf8).write(to: custom)
         let hardware = fixture.makeHardware()
@@ -83,8 +87,7 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testLeaseRejectsSecondStartWhileFirstOwnerHasHardware() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+        let fixture = try makeFixture()
         let first = fixture.makeHardware()
         let second = fixture.makeHardware()
         await first.start(layout: "default")
@@ -99,8 +102,7 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testStopWhileAgentIsStoppingWaitsForRestoreWithoutLaunching() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         let agentStopping = expectation(description: "agent stop is in flight")
         fixture.agent.onStop = { agentStopping.fulfill() }
@@ -123,8 +125,7 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testRechecksForOtherOwnersAfterAgentStops() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         let agentStopping = expectation(description: "agent stop is in flight")
         fixture.agent.onStop = { agentStopping.fulfill() }
@@ -136,16 +137,32 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertTrue(fixture.driver.layouts.isEmpty)
         XCTAssertEqual(fixture.agent.events, [.stop])
         XCTAssertTrue(hardware.needsRecovery)
-
+        XCTAssertEqual(hardware.status.components(separatedBy: "Quit S8Host").count, 2)
         fixture.probe.competitors = []
         await hardware.recover()
         XCTAssertEqual(fixture.agent.events, [.stop, .restore])
         XCTAssertFalse(hardware.needsRecovery)
     }
 
+    func testEditorReopeningWhileAgentStopsPreventsBridgeLaunch() async throws {
+        let fixture = try makeFixture()
+        let hardware = fixture.makeHardware()
+        let agentStopping = expectation(description: "agent stop is in flight")
+        fixture.agent.onStop = { agentStopping.fulfill() }
+        let starting = Task { await hardware.start(layout: "default") }
+        await fulfillment(of: [agentStopping], timeout: 1)
+
+        fixture.probe.editorRunning = true
+        fixture.agent.releaseStop()
+        await starting.value
+        XCTAssertTrue(hardware.failure?.contains("quit Controller Editor normally") == true)
+        XCTAssertTrue(fixture.driver.layouts.isEmpty)
+        XCTAssertEqual(fixture.agent.events, [.stop, .restore])
+        XCTAssertTrue(fixture.agent.running)
+    }
+
     func testRunningSendsFramesOnlyAfterReadyAndKeepsMappingVisibleOnLEDFailure() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         let left = DeckSnapshot(deck: 1, title: "Left")
         let right = DeckSnapshot(deck: 2, title: "Right")
@@ -156,6 +173,7 @@ final class RigHardwareTests: XCTestCase {
         fixture.driver.line?("INFO MIDI_FULL_READY")
         fixture.driver.line?("WARN S8_LEDS_DISABLED")
         XCTAssertTrue(hardware.isRunning)
+        XCTAssertTrue(hardware.status.contains("Check that the S8 responds"))
         XCTAssertTrue(hardware.status.contains("Deck LEDs are off"))
         XCTAssertTrue(hardware.status.contains("select Kontrol S8 Bridge r9"))
         hardware.present(left: left, right: right)
@@ -166,8 +184,7 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testTerminalScreenFailureKeepsMIDIAliveAndRequiresRestartToResumeFrames() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         let left = DeckSnapshot(deck: 1, title: "Left")
         let right = DeckSnapshot(deck: 2, title: "Right")
@@ -195,45 +212,52 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testUnexpectedExitLeavesFailedRestorePendingForAnotherInstance() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
-        let hardware = fixture.makeHardware()
-        fixture.agent.failRestore = true
-        await hardware.start(layout: "evan")
-        fixture.driver.exit?(7)
-        await hardware.stop()
-        XCTAssertTrue(hardware.status.contains("exited with status 7"))
-        XCTAssertTrue(hardware.status.contains("Could not restore NIHardwareAgent"))
-        XCTAssertTrue(hardware.needsRecovery)
-
-        let reopened = fixture.makeHardware()
-        fixture.agent.failRestore = false
-        fixture.probe.competitors = ["S8Host"]
-        await reopened.recover()
-        XCTAssertTrue(reopened.needsRecovery)
-        XCTAssertEqual(fixture.agent.events, [.stop, .restore])
-
-        fixture.probe.competitors = []
-        await reopened.recover()
-        XCTAssertFalse(reopened.needsRecovery)
-        XCTAssertEqual(fixture.agent.events, [.stop, .restore, .restore])
+        for running in [false, true] {
+            let fixture = try makeFixture()
+            let hardware = fixture.makeHardware()
+            fixture.agent.runningAfterFailedRestore = running
+            await hardware.start(layout: "evan")
+            fixture.driver.exit?(7)
+            await hardware.stop()
+            let expected = running ? "NIHardwareAgent is running" : "Could not restore NIHardwareAgent"
+            XCTAssertTrue(hardware.status.contains("exited with status 7"))
+            XCTAssertTrue(hardware.status.contains(expected))
+            XCTAssertTrue(hardware.needsRecovery)
+            let reopened = fixture.makeHardware()
+            fixture.agent.runningAfterFailedRestore = nil
+            fixture.probe.competitors = ["S8Host"]
+            await reopened.recover()
+            XCTAssertTrue(reopened.needsRecovery)
+            XCTAssertEqual(fixture.agent.events, [.stop, .restore])
+            fixture.probe.competitors = []
+            fixture.agent.running = true
+            await reopened.recover()
+            XCTAssertFalse(reopened.needsRecovery)
+            XCTAssertEqual(fixture.agent.events, [.stop, .restore, .restore])
+        }
     }
 
-    func testLaunchFailureRestoresOnlyAnAgentThatThisRunStopped() async throws {
-        let fixture = try HardwareFixture()
-        defer { fixture.remove() }
+    func testLaunchFailureRestoresAgent() async throws {
+        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         fixture.driver.failLaunch = true
         await hardware.start(layout: "default")
         XCTAssertTrue(hardware.status.contains("Could not start the S8 bridge"))
         XCTAssertEqual(fixture.agent.events, [.stop, .restore])
         XCTAssertFalse(hardware.needsRecovery)
+    }
 
+    func testAlreadyStoppedAgentBlocksStartEvenWithEditorClosed() async throws {
+        let fixture = try makeFixture()
+        let hardware = fixture.makeHardware()
         fixture.agent.running = false
+
         await hardware.start(layout: "default")
-        await hardware.recover()
-        XCTAssertEqual(fixture.agent.events, [.stop, .restore])
-        XCTAssertFalse(fixture.agent.running)
+
+        XCTAssertTrue(hardware.failure?.contains("NIHardwareAgent is not running") == true)
+        XCTAssertTrue(fixture.agent.events.isEmpty)
+        XCTAssertTrue(fixture.driver.layouts.isEmpty)
+        XCTAssertFalse(hardware.needsRecovery)
     }
 }
 
@@ -242,7 +266,7 @@ private final class HardwareFixture {
     let probe = HardwareProbe()
     let agent = HardwareAgent()
     let driver = HardwareDriver()
-    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     private let mappings: RigMappings
 
     init(installed: Bool = true) throws {
@@ -270,17 +294,13 @@ private final class HardwareFixture {
     func destination(_ name: String) -> URL {
         mappings.destination.appendingPathComponent("\(name).djayMidiMapping")
     }
-
-    func remove() {
-        try? FileManager.default.removeItem(at: directory)
-    }
 }
 
 @MainActor
 private final class HardwareProbe: RigProbing {
     var competitors: [String] = []
     var djay = ["original"]
-    var editorRunning = true
+    var editorRunning = false
 
     func competingOwners() -> [String] {
         competitors
@@ -311,7 +331,7 @@ private final class HardwareAgent: AgentControlling {
 
     let isInstalled = true
     var running = true
-    var failRestore = false
+    var runningAfterFailedRestore: Bool?
     var onStop: (() -> Void)?
     private(set) var events: [Event] = []
     private var stopWaiter: CheckedContinuation<Void, Never>?
@@ -339,7 +359,8 @@ private final class HardwareAgent: AgentControlling {
 
     func restore() async throws {
         events.append(.restore)
-        if failRestore {
+        if let runningAfterFailedRestore {
+            running = runningAfterFailedRestore
             throw RigHardwareError("fake restore failure")
         }
         running = true

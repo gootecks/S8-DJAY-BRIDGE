@@ -72,11 +72,12 @@ final class RigHardware: ObservableObject {
     /// Read-only eligibility check before asking the operator to confirm takeover.
     func checkBeforeStart() throws {
         _ = try preflight.check()
+        try preflight.requireAgentRunning()
     }
 
     /// Call only after the operator confirms that DJ Rig should take control of the S8.
     func start(layout: String) async {
-        guard isIdle else { return }
+        guard isIdle, !Task.isCancelled else { return }
         failure = nil
         feedbackAvailable = true
         phase = .preparing
@@ -88,14 +89,9 @@ final class RigHardware: ObservableObject {
             guard let layout = RigLayout(rawValue: layout) else { throw RigHardwareError("Choose an S8 layout.") }
             let lease = try claim()
             self.lease = lease
-            var state = try prepare(layout: layout, lease: lease)
-            if agent.isRunning() {
-                status = "Stopping NIHardwareAgent…"
-                state.restoreAgent = true
-                try lease.save(state)
-                recoveryState = state
-                needsRecovery = true
-                try await agent.stop()
+            let state = try prepare(layout: layout, lease: lease)
+            if !Task.isCancelled {
+                try await stopAgent(lease: lease, state: state)
             }
             guard phase != .stopping, !Task.isCancelled else {
                 await finish()
@@ -104,6 +100,8 @@ final class RigHardware: ObservableObject {
             _ = try preflight.check()
             guard !agent.isRunning() else { throw RigHardwareError("NIHardwareAgent is still running.") }
             try launch(layout: layout)
+        } catch is CancellationError {
+            await finish()
         } catch {
             await finish(failure: error.localizedDescription)
         }
@@ -153,6 +151,7 @@ final class RigHardware: ObservableObject {
             throw RigHardwareError("Restore NIHardwareAgent before starting hardware again.")
         }
         let djay = try preflight.check()
+        try preflight.requireAgentRunning()
         let plan = try mappings.prepare(layout)
         mappingInstruction = plan.selectionInstruction
         let restartMessage = "Restart djay Pro after mapping installation. \(mappingInstruction)"
@@ -170,6 +169,18 @@ final class RigHardware: ObservableObject {
             try lease.save(state)
         }
         return state
+    }
+
+    private func stopAgent(lease: RigLease, state: RigSavedState) async throws {
+        // Recheck after mapping preparation, before recording a recovery obligation.
+        try checkBeforeStart()
+        status = "Stopping NIHardwareAgent…"
+        var pending = state
+        pending.restoreAgent = true
+        try lease.save(pending)
+        recoveryState = pending
+        needsRecovery = true
+        try await agent.stop()
     }
 
     private func launch(layout: RigLayout) throws {
@@ -207,7 +218,7 @@ final class RigHardware: ObservableObject {
         } else {
             return
         }
-        let summary = isRunning ? "Hardware running." : "Starting the S8 bridge…"
+        let summary = isRunning ? "Bridge running. Check that the S8 responds." : "Starting the S8 bridge…"
         let details = [panelFailure, diagnostic].compactMap { $0 }
         status = ([summary, mappingInstruction] + notices + details).joined(separator: " ")
     }
@@ -243,18 +254,12 @@ final class RigHardware: ObservableObject {
     private func finish(failure message: String? = nil) async {
         runID = nil
         failure = message
-        status = message ?? "Hardware off."
         if let lease, let recoveryState {
-            do {
-                try await restoreAgent(lease: lease, state: recoveryState)
-            } catch {
-                let recoveryFailure = "Could not restore NIHardwareAgent: \(error.localizedDescription) "
-                    + "Retry recovery or open NIHardwareAgent manually."
-                let combined = message.map { "\($0) \(recoveryFailure)" } ?? recoveryFailure
-                failure = combined
-                status = combined
-            }
+            phase = .recovering
+            status = "Restoring NIHardwareAgent…"
+            failure = await restoreAgent(lease: lease, state: recoveryState, after: message)
         }
+        status = failure ?? "Hardware off."
         recoveryState = nil
         lease = nil
         phase = .idle
@@ -265,14 +270,24 @@ final class RigHardware: ObservableObject {
         }
     }
 
-    private func restoreAgent(lease: RigLease, state: RigSavedState) async throws {
-        if !agent.isRunning() {
+    private func restoreAgent(lease: RigLease, state: RigSavedState, after message: String?) async -> String? {
+        var attemptedRestore = false
+        do {
             try preflight.requireNoCompetitor()
+            attemptedRestore = true
             try await agent.restore()
+            var cleared = state
+            cleared.restoreAgent = false
+            try lease.save(cleared)
+            needsRecovery = false
+            return message
+        } catch {
+            let summary = attemptedRestore && agent.isRunning()
+                ? "NIHardwareAgent is running, but recovery is still pending."
+                : "Could not restore NIHardwareAgent."
+            let reason = error.localizedDescription
+            return [message, summary, message?.contains(reason) == true ? nil : reason,
+                    "Keep Controller Editor closed and retry recovery."].compactMap { $0 }.joined(separator: " ")
         }
-        var cleared = state
-        cleared.restoreAgent = false
-        try lease.save(cleared)
-        needsRecovery = false
     }
 }

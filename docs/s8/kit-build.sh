@@ -24,7 +24,7 @@ host="$(swift build --package-path macos -c release --show-bin-path)/S8Host"
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-cp "$bridge" "$host" "$stage/"
+cp "$bridge" "$host" docs/s8/ni-handoff.sh "$stage/"
 cp docs/s8/kit-start.sh "$stage/Start S8.command"
 chmod +x "$stage/Start S8.command"
 

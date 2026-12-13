@@ -8,7 +8,7 @@ final class S8RunnerTests: XCTestCase {
     private var host: FakeHost!
     private var folder: TestFolder!
     private var defaults: UserDefaults!
-    private var prompts: [RunnerPrompt] = []
+    private var prompts: [[String]] = []
     private var answer = true
 
     override func setUp() async throws {
@@ -115,33 +115,115 @@ final class S8RunnerTests: XCTestCase {
         host.onExit?(0)
         await settle { runner.state.isIdle }
         guard case let .failed(message) = runner.state else { return XCTFail("not failed") }
-        XCTAssertTrue(message.contains("open -g"))
+        XCTAssertTrue(message.contains("Could not restore NIHardwareAgent"))
+        XCTAssertTrue(message.contains("retry recovery"))
         XCTAssertTrue(runner.agentStoppedByApp)
 
         agent.failRestore = false
         let next = makeRunner()
+        await start(next)
+        XCTAssertTrue(next.agentStoppedByApp)
+        XCTAssertEqual(agent.events, ["stop", "restore"])
         await next.recoverAgent()
         XCTAssertEqual(agent.events, ["stop", "restore", "restore"])
         XCTAssertTrue(agent.running)
         XCTAssertFalse(next.agentStoppedByApp)
     }
 
-    func testDecliningControllerEditorPromptStopsNothing() async throws {
-        probe.controllerEditor = false
-        answer = false
+    func testConfigurationMismatchLeavesRunningAgentAndRecoveryPending() async {
+        let mismatch = CocoaError(.fileReadCorruptFile)
+        agent.stopError = mismatch
+        agent.configurationError = mismatch
         let runner = makeRunner()
-        _ = try runner.installMappings()
         await start(runner)
-        XCTAssertEqual(prompts.last, .controllerEditorClosed)
-        XCTAssertEqual(runner.state, .stopped)
+
+        guard case let .failed(message) = runner.state else { return XCTFail("not failed") }
+        XCTAssertTrue(message.contains("NIHardwareAgent is running"))
+        XCTAssertTrue(message.contains("Keep Controller Editor closed and retry recovery"))
+        XCTAssertEqual(message.components(separatedBy: mismatch.localizedDescription).count, 2)
+        XCTAssertNil(host.arguments)
+        XCTAssertEqual(agent.events, ["stop", "restore"])
+        XCTAssertTrue(agent.running)
+        XCTAssertTrue(runner.agentStoppedByApp)
+    }
+
+    func testOpenControllerEditorBlocksStartWithoutPromptingOrStoppingNI() async {
+        probe.controllerEditor = true
+        let runner = makeRunner()
+        await start(runner)
+        XCTAssertEqual(runner.state, .failed(PreflightIssue.editorOpen.localizedDescription))
+        XCTAssertEqual(prompts, [])
         XCTAssertEqual(agent.events, [])
+        XCTAssertNil(host.arguments)
+        XCTAssertFalse(runner.agentStoppedByApp)
+    }
+
+    func testAlreadyStoppedAgentBlocksStartEvenWithEditorClosed() async {
+        agent.running = false
+        let runner = makeRunner()
+        await start(runner)
+        XCTAssertEqual(runner.state, .failed(PreflightIssue.agentNotRunning.localizedDescription))
+        XCTAssertEqual(agent.events, [])
+        XCTAssertNil(host.arguments)
+        XCTAssertFalse(runner.agentStoppedByApp)
+    }
+
+    func testReopeningEditorDuringMappingPromptBlocksAgentStop() async {
+        let runner = makeRunner()
+        await runner.start(S8Preferences()) { _ in
+            self.probe.controllerEditor = true
+            return true
+        }
+        XCTAssertEqual(runner.state, .failed(PreflightIssue.editorOpen.localizedDescription))
+        XCTAssertEqual(agent.events, [])
+        XCTAssertNil(host.arguments)
+    }
+
+    func testEditorReopeningWhileAgentStopsPreventsHostLaunch() async {
+        let runner = makeRunner()
+        let agentStopping = expectation(description: "agent stop is in flight")
+        agent.onStop = { agentStopping.fulfill() }
+        let starting = Task { await start(runner) }
+        await fulfillment(of: [agentStopping], timeout: 1)
+
+        probe.controllerEditor = true
+        agent.releaseStop()
+        await starting.value
+        XCTAssertEqual(runner.state, .failed(PreflightIssue.editorOpen.localizedDescription))
+        XCTAssertEqual(agent.events, ["stop", "restore"])
+        XCTAssertNil(host.arguments)
+        XCTAssertTrue(agent.running)
+    }
+
+    func testStoppingWhileAgentStopsWaitsForRecoveryWithoutLaunchingHost() async {
+        let runner = makeRunner()
+        let agentStopping = expectation(description: "agent stop is in flight")
+        agent.onStop = { agentStopping.fulfill() }
+        let starting = Task { await start(runner) }
+        await fulfillment(of: [agentStopping], timeout: 1)
+        let stopRequested = expectation(description: "stop accepted during startup")
+        runner.onChange = {
+            if runner.state == .stopping {
+                stopRequested.fulfill()
+            }
+        }
+        let stopping = Task { await runner.stop() }
+        await fulfillment(of: [stopRequested], timeout: 1)
+        agent.releaseStop()
+        await stopping.value
+        await starting.value
+        runner.onChange = nil
+        XCTAssertEqual(runner.state, .stopped)
+        XCTAssertEqual(agent.events, ["stop", "restore"])
+        XCTAssertNil(host.arguments)
+        XCTAssertFalse(runner.agentStoppedByApp)
     }
 
     func testNewMappingAsksForDjayRestart() async {
         answer = false
         let runner = makeRunner()
         await start(runner)
-        XCTAssertEqual(prompts, [.restartDjay(["Kontrol S8 Bridge Evan r4", "Kontrol S8 Bridge r9"])])
+        XCTAssertEqual(prompts, [["Kontrol S8 Bridge Evan r4", "Kontrol S8 Bridge r9"]])
         XCTAssertEqual(agent.events, [])
 
         await start(runner)

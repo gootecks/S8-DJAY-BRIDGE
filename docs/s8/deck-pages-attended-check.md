@@ -66,9 +66,10 @@ reports, no feature reports and nothing to interface 4.
   djay once before it stops anything and refuses when that fails.
 - Run from an interactive terminal: `mise run s8:deck-page`. To continue a run that
   stopped early, name the first step, for example `mise run s8:deck-page b-play`.
-- The runner stops `NIHardwareAgent` with `kill -9`. It relaunches it with `open -g`
-  on every exit path. While it is stopped, the S8's controls reach djay only
-  through the bridge mapping. Start and stop decks in djay's window.
+- Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running. The runner
+  stops `NIHardwareAgent` with `SIGTERM` only and restores it on exit. While it is stopped,
+  the S8's controls reach djay only through the bridge mapping. Start and stop decks in
+  djay's window.
 
 The runner builds the release bridge and `S8Preview`. It writes
 `docs/s8/captures/deck-page-<UTC>/` with these files:
@@ -133,9 +134,10 @@ a step; after Ctrl-C the panels go black.
 
 ### Recovery
 
-The runner relaunches NIHardwareAgent and waits 5 s. It asks what the panels show
-and whether djay reacts to the left PLAY button. If the agent does not come back,
-start it by hand:
+The runner relaunches NIHardwareAgent and asks what the panels show and whether djay
+reacts to left PLAY. Once the agent is back, reopen Controller Editor and verify normal
+labels and deck selection on both sides. If the agent does not come back, keep the editor
+closed and start the agent by hand:
 
 ```sh
 open -g "/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"

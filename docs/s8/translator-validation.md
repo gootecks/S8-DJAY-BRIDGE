@@ -115,10 +115,9 @@ restores NIHardwareAgent when the bridge stops. It keeps an existing
 `Kontrol S8 Bridge` mapping, and writes the bridge log to
 `docs/s8/captures/translator-<UTC time>/`. The manual steps are:
 
-Open Controller Editor first and check that both panels show its labels.
-If the S8 is dark and the panels ask for MIDI mode with SHIFT + BACK, end the
-check with Ctrl-C, open Controller Editor and start again
-([S8 dark at start](#s8-dark-at-start)).
+Before running the check, follow the [safe S8 handoff](user-guide.md#safe-s8-handoff).
+If the S8 goes dark or asks for MIDI mode, stop with Ctrl-C. Do not change mode or
+reopen Controller Editor until NIHardwareAgent has been restored.
 
 ### Setup
 
@@ -130,9 +129,10 @@ check with Ctrl-C, open Controller Editor and start again
    This writes `Kontrol S8 Bridge.djayMidiMapping`. An existing file with that
    name is not overwritten.
 
-2. Stop NIHardwareAgent. While it runs, it also turns S8 input into MIDI.
-   That MIDI is for the Controller Editor template. Djay would then receive
-   two sets of commands. Restore the agent afterwards with
+2. Quit Controller Editor first. Send only `SIGTERM` to NIHardwareAgent.
+   If it stays open, abort the check. Do not force it to quit.
+   With both the agent and bridge running, djay gets each command twice.
+   Restore the agent after the check with
    `open -g "/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"`
    ([agent-stop-validation.md](agent-stop-validation.md)).
 3. Start the bridge:
@@ -176,8 +176,9 @@ Record pass, fail or not run for each row, per side where it applies.
 | 22  | QUANTIZE; SNAP, MIC 2; display buttons, screen encoders                                   | Quantize toggles; SNAP and MIC 2 appear in Djay's MIDI configuration and do nothing; no reaction to the rest                                                                |
 | 23  | Ctrl-C                                                                                    | The bridge stops; the `Kontrol S8 MIDI Full` source disappears                                                                                                              |
 
-After the check, restore NIHardwareAgent. Confirm that the panels show
-Controller Editor labels. Confirm that PLAY works with the existing setup.
+After the check, restore NIHardwareAgent before reopening Controller Editor. Verify
+normal labels and deck selection on both sides, then confirm that PLAY works with
+the existing setup. Stop if anything is wrong.
 
 ## Results
 
@@ -386,5 +387,5 @@ already dark before the script stopped the agent, or what SHIFT + BACK did
 to the S8 apart from ending the bridge's HID read. The fifth check itself
 ran with Controller Editor quit and received input throughout.
 
-`translator-check.sh` now prints a warning when Controller Editor is not
-running. It does not refuse to start.
+The runner then only warned when Controller Editor was not running. The current
+[attended check](#attended-check) requires it to be closed before stopping the agent.

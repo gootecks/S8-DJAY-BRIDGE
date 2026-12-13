@@ -12,20 +12,21 @@ package protocol AgentControlling {
 
 package enum AgentError: LocalizedError, Equatable {
     case notInstalled
+    case editorRunning
     case stopFailed
     case restoreFailed(String)
 
     package var errorDescription: String? {
         switch self {
         case .notInstalled: "NIHardwareAgent is not installed."
-        case .stopFailed: "NIHardwareAgent did not stop."
+        case .editorRunning: "Save your changes and quit Controller Editor normally before starting."
+        case .stopFailed: "Could not safely stop NIHardwareAgent. Check the NI setup before retrying."
         case let .restoreFailed(reason): "NIHardwareAgent did not start again: \(reason)"
         }
     }
 }
 
-/// Stops NIHardwareAgent with SIGKILL and starts it again like `open -g`, as the
-/// kit launcher and the attended S8 runners do.
+/// Never disconnect an open Controller Editor from its agent: it can save an incomplete template.
 @MainActor
 package final class NIAgent: AgentControlling {
     static let bundleURL = URL(
@@ -33,7 +34,15 @@ package final class NIAgent: AgentControlling {
         isDirectory: true
     )
 
+    private let configuration = NIConfiguration()
+
     package init() {}
+
+    package static func isControllerEditorRunning() -> Bool {
+        let identifier = "com.native-instruments.ControllerEditor"
+        return !NSRunningApplication.runningApplications(withBundleIdentifier: identifier).isEmpty
+            || ProcessTable.entries().contains { $0.path.hasSuffix("/Contents/MacOS/Controller Editor") }
+    }
 
     private var executable: String? {
         Bundle(url: Self.bundleURL)?.executableURL?.resolvingSymlinksInPath().path
@@ -49,24 +58,33 @@ package final class NIAgent: AgentControlling {
 
     package func stop() async throws {
         guard isInstalled else { throw AgentError.notInstalled }
-        for pid in processes() {
-            kill(pid, SIGKILL)
+        guard !Self.isControllerEditorRunning() else { throw AgentError.editorRunning }
+        let agents = processes()
+        guard agents.count == 1, let pid = agents.first else { throw AgentError.stopFailed }
+        try configuration.begin()
+        try Task.checkCancellation()
+        guard processes() == agents else { throw AgentError.stopFailed }
+        guard !Self.isControllerEditorRunning() else { throw AgentError.editorRunning }
+        guard kill(pid, SIGTERM) == 0, await wait(until: { !self.isRunning() }) else {
+            throw AgentError.stopFailed
         }
-        guard await wait(until: { !self.isRunning() }) else { throw AgentError.stopFailed }
+        try configuration.verify()
     }
 
     /// LaunchServices reports the start of a background agent only after a 30 s timeout,
     /// so this waits for the process instead of the completion.
     package func restore() async throws {
         guard isInstalled else { throw AgentError.notInstalled }
-        guard !isRunning() else { return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
-        configuration.addsToRecentItems = false
-        NSWorkspace.shared.openApplication(at: Self.bundleURL, configuration: configuration, completionHandler: nil)
-        guard await wait(until: { self.isRunning() }) else {
-            throw AgentError.restoreFailed("it is not running after 10 s.")
+        if !isRunning() {
+            let options = NSWorkspace.OpenConfiguration()
+            options.activates = false
+            options.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: Self.bundleURL, configuration: options, completionHandler: nil)
+            guard await wait(until: { self.isRunning() }) else {
+                throw AgentError.restoreFailed("it is not running after 10 s.")
+            }
         }
+        try configuration.finish()
     }
 
     private func processes() -> [pid_t] {
@@ -79,7 +97,10 @@ package final class NIAgent: AgentControlling {
             if condition() {
                 return true
             }
-            try? await Task.sleep(nanoseconds: 100_000_000)
+            // Once TERM has been sent, cancellation must not skip the wait and race the relaunch.
+            await withCheckedContinuation { resume in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { resume.resume() }
+            }
         }
         return condition()
     }

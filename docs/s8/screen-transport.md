@@ -240,9 +240,9 @@ of this section is the plan, not a result.
   quit; Djay open with no track playing.
 - The user has approved sending frames to the S8. The runner prompts before
   every step and `stop` at any prompt ends the run.
-- `NIHardwareAgent` is stopped by the runner (`kill -9`, as in the other
-  attended runners) and relaunched with `open -g` on every exit path. The
-  bridge itself never stops it (see above).
+- Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running.
+  The runner stops `NIHardwareAgent` with `SIGTERM` only and restores it on
+  exit. The bridge itself never stops it (see above).
 - Run it from an interactive terminal: `mise run s8:screen-transport`. To
   continue a run that stopped early, name the first step to run, for
   example `mise run s8:screen-transport c-alternate-10`. The
@@ -418,9 +418,9 @@ then relaunches NIHardwareAgent with `open -g` and waits 5 s. It asks
 whether the Controller Editor labels are back, then for a left PLAY press
 and whether Djay reacted.
 
-If the labels do not return, relaunch Controller Editor and the agent by
-hand as in `docs/s8/agent-stop-validation.md`. The runner does the relaunch
-on every exit path, including Ctrl-C of the runner itself and `kill`.
+Keep Controller Editor closed until the agent is running again. Then reopen the
+editor and verify normal labels and deck selection on both sides. Stop if anything
+is wrong.
 
 Record per step:
 

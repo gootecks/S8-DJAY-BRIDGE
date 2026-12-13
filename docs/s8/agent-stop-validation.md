@@ -121,13 +121,14 @@ device; this was not tested.
 
 ## Rerunning
 
-From an interactive terminal with someone at the S8:
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
+with someone at the S8:
 
        mise run s8:agent-stop
 
 The script (`docs/s8/agent-stop-check.sh`) checks for one S8 and one
 verified NIHardwareAgent, then starts the recorder. It prompts for presses
-before and after a SIGKILL of the agent and asks for the panel contents. It
+before and after a `SIGTERM` stop of the agent and asks for the panel contents. It
 waits at least 30 seconds and restores the agent. Then it prints per-window
 counts of HID reports and MIDI per port to `target/s8-captures/`.
 

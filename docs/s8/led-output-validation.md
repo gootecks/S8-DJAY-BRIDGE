@@ -44,12 +44,12 @@ the mixer plan, both through `led-check.sh`. Step ids after the command
 select steps, optional ones included. `mise run s8:led-check-plan` prints
 every step with its full wire bytes and opens no device.
 
-The runner does this in order:
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running.
 
 1. It checks for one S8, one genuine NIHardwareAgent and no Traktor, Maschine
    or Komplete Kontrol.
 2. It starts the passive recorder and asks for a left PLAY press.
-3. It stops NIHardwareAgent with SIGKILL and asks for PLAY again.
+3. It stops NIHardwareAgent with `SIGTERM` only and asks for PLAY again.
 4. For each step it sends the writes with `examples/s8-led-probe/`, prints
    the result of each write and asks the step's question.
 5. On every exit it sends all-zero reports and starts NIHardwareAgent again.

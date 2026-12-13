@@ -42,8 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
 
         Task {
+            let needsRecovery = runner.agentStoppedByApp
             await runner.recoverAgent()
-            if preferences.startOnLaunch {
+            // After recovery the operator must check the normal S8 labels before starting again.
+            if preferences.startOnLaunch, !needsRecovery {
                 await start()
             }
         }
@@ -89,15 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func start() async {
-        guard let runner else { return }
-        await runner.start(preferences) { [weak self] prompt in
-            await self?.answer(prompt) ?? false
-        }
-    }
-
-    private func answer(_ prompt: RunnerPrompt) async -> Bool {
-        switch prompt {
-        case let .restartDjay(names):
+        guard let runner, !quitting else { return }
+        await runner.start(preferences) { names in
             let response = Self.alert(
                 "Mapping installed",
                 "Installed \(names.joined(separator: " and ")) in djay's MIDI Mappings folder. "
@@ -106,35 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 buttons: ["Continue", "Cancel"]
             )
             return response == .alertFirstButtonReturn
-        case .controllerEditorClosed:
-            let response = Self.alert(
-                "Controller Editor is not open",
-                "Started without Controller Editor, the S8 was once dark and unusable. "
-                    + "Open it first, or start anyway.",
-                buttons: ["Open Controller Editor", "Start Anyway", "Cancel"]
-            )
-            switch response {
-            case .alertFirstButtonReturn: return await openControllerEditor()
-            case .alertSecondButtonReturn: return true
-            default: return false
-            }
         }
-    }
-
-    private func openControllerEditor() async -> Bool {
-        let workspace = NSWorkspace.shared
-        guard let url = workspace.urlForApplication(withBundleIdentifier: LiveSystem.controllerEditorID) else {
-            Self.alert("Controller Editor not found", "Install the Native Instruments Controller Editor.")
-            return false
-        }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
-        guard await (try? workspace.openApplication(at: url, configuration: configuration)) != nil else {
-            return false
-        }
-        // Give it time to reach the agent before the agent stops.
-        try? await Task.sleep(nanoseconds: 5_000_000_000)
-        return true
     }
 
     @discardableResult
@@ -158,6 +125,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 await runner.stop()
             }
         }
+    }
+
+    @objc func retryRecovery() {
+        guard let runner, !quitting else { return }
+        Task { await runner.recoverAgent() }
     }
 
     @objc func chooseLayout(_ sender: NSMenuItem) {

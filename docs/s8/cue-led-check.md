@@ -14,9 +14,11 @@ Framing, risks and the other `0xF4` commands are in
 This is the hardware test plan for
 [issue #134](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/134).
 Run it only with explicit approval to stop NIHardwareAgent and send the listed reports.
-Connect exactly one S8. Quit any bridge and S8Host, and open Controller Editor with
-the panel labels visible before stopping NIHardwareAgent. Leave Controller Editor open
-and confirm the agent stays stopped during the test. Djay need not run.
+
+Connect exactly one S8 and quit any bridge and S8Host. Before stopping NIHardwareAgent,
+follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). Confirm Controller Editor
+is closed, then stop the agent with `SIGTERM` only. If it does not stop, abort without
+force-quitting it. Djay need not run.
 
 Prebuild with `mise exec -- cargo build --locked --example s8-cue-probe` from the repo root.
 
@@ -62,8 +64,8 @@ zero bytes using
 `mise exec -- cargo run --locked --example s8-cue-probe -- --mask 0x00`.
 Restore the agent even if the clear fails:
 `open -g "/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app"`.
-Confirm that Controller Editor's panel labels and normal CUE behavior return. If they do not,
-power-cycle the S8 and check again.
+Once the agent is running, reopen Controller Editor and check normal labels and deck
+selection on both sides, then check normal CUE behavior. Stop if anything is wrong.
 
 ## Run 2026-11-20
 

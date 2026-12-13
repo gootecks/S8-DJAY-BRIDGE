@@ -181,7 +181,8 @@ record it here before going further.
   timeout. No retries, no loops, no partial frames, no SKIP commands.
 - The passive recorder runs throughout so HID and MIDI side effects are
   logged.
-- Djay stays open but no track is playing.
+- Djay stays open but no track is playing. Complete the
+  [safe S8 handoff](user-guide.md#safe-s8-handoff) before stopping the agent.
 - Stop conditions: any transfer error, timeout or short write; the S8
   disconnecting or its controls freezing; unexpected LED or audio changes.
   On a stop, release the interface and go to recovery.
@@ -192,17 +193,18 @@ record it here before going further.
 2. Relaunch `NIHardwareAgent` (`open` on its app bundle under
    `/Library/Application Support/Native Instruments/Hardware/`), as the S4
    app does.
-3. Check that the displays show Controller Editor labels again and that left
-   PLAY sends ch 1 CC 10.
-4. If not, power-cycle the S8 and check again.
+3. After the agent is back, reopen Controller Editor and check its labels and deck
+   selection on both sides. Check that left PLAY sends ch 1 CC 10.
+4. Stop if anything is wrong.
 
 ### Phase 0: agent stop (no S8 output)
 
-1. Force-quit `NIHardwareAgent` with SIGKILL.
+1. Confirm Controller Editor is closed and stop `NIHardwareAgent` with `SIGTERM` only.
+   If it does not stop, abort without force-quitting it.
 2. Observe: panel contents, whether interface 6 has no client in `ioreg`,
    and whether left PLAY, a CUE button and a pad still send MIDI.
-3. Wait 30 seconds to check whether launchd or Controller Editor relaunches
-   the agent.
+3. With Controller Editor still closed, wait 30 seconds to check whether the agent
+   relaunches.
 4. Run recovery.
 
 Result: MIDI does not survive. Full bridge control or the NI-service route,

@@ -2,7 +2,7 @@
 # Attended deck page check on the S8 (#85): the live djay deck pages through
 # `S8Preview --stream | bridge --device s8 --midi full --s8-screens-stdin`.
 # Plan, pass and fault criteria: docs/s8/deck-pages.md "Attended check on the S8".
-# Stops NIHardwareAgent with SIGKILL and restores it on every exit path. Each
+# Stops NIHardwareAgent with TERM and restores it on every exit path. Each
 # step says what to do in djay, asks for Enter, then streams for a fixed time.
 # A step fails when the S8_SCREEN_STATUS order, the bridge exit status or an
 # answer is wrong; the first failure (or the answer "stop") skips the rest and
@@ -47,13 +47,7 @@ if ! "$stream" --stream left=1 --seconds 1 > /dev/null 2> "$run/precheck.txt"; t
     exit 1
 fi
 
-restore() {
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
-}
-trap restore EXIT
+trap ni_restore EXIT
 trap 'exit 1' TERM HUP
 trap : INT
 
@@ -61,8 +55,8 @@ note "Deck page check. Bridge: $bridge (release). Stream: $stream."
 note "Start and stop decks in djay's window. Ctrl-C ends a step early; the panels then go black."
 [ -z "$from" ] || note "Starting at $from; earlier steps are skipped."
 snap pre
+ni_stop
 mark stop
-kill -9 "$pid"
 sleep 1
 snap "stopped+1s"
 
@@ -149,7 +143,7 @@ steps
 ask "Anything else seen on the panels (flicker, tearing, wrong colours, lag behind djay)? Describe, or Enter."
 
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 ask "After recovery: what do the panels show (Controller Editor labels again)?"

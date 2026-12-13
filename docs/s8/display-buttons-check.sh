@@ -1,7 +1,7 @@
 #!/bin/bash
 # Attended check of the display buttons and screen encoders (#51).
 # Rows: docs/s8/display-buttons-validation.md "Not checked: needs the S8".
-# Sends nothing to the S8. Stops NIHardwareAgent with SIGKILL, runs S8Host
+# Sends nothing to the S8. Stops NIHardwareAgent with TERM, runs S8Host
 # (which runs the bridge with --app-events), asks one question per row and
 # restores the agent on every exit path. Answering "stop" goes to recovery.
 set -euo pipefail
@@ -16,11 +16,8 @@ fifo=""
 
 restore() {
     [ -z "$host_pid" ] || kill -TERM "$host_pid" 2> /dev/null || true
-    [ -z "$fifo" ] || rm -f "$fifo"
-    if [ -z "$(agent_pid)" ]; then
-        note "Restoring NIHardwareAgent."
-        open -g "$bundle"
-    fi
+    [ -z "$fifo" ] || rm -f "$fifo" || true
+    ni_restore
 }
 
 row() {
@@ -34,8 +31,6 @@ pgrep -f 'djay.app/Contents/MacOS/' > /dev/null ||
         echo "Open djay Pro with its library sidebar showing."
         exit 1
     }
-pgrep -f 'Controller Editor.app/Contents/MacOS/Controller Editor' > /dev/null ||
-    echo "Warning: Controller Editor is not running. Started like this, the S8 was once dark and unusable; see docs/s8/translator-validation.md."
 
 cargo build --locked --release --quiet
 swift build --package-path macos --product S8Host
@@ -43,13 +38,14 @@ host="$(swift build --package-path macos --show-bin-path)/S8Host"
 
 screen_init display-buttons
 trap restore EXIT
+trap 'exit 1' TERM HUP
 trap : INT
 snap pre
 note "Display buttons and screen encoders (#51). Host: $host, bridge: $bridge."
 ask "Before the stop: what do the two S8 panels show?"
 
+ni_stop
 mark stop
-kill -9 "$pid"
 sleep 1
 snap "stopped+1s"
 
@@ -115,7 +111,7 @@ snap "host-stopped"
 ask "S8Host stopped, agent still stopped: what do the panels show?"
 
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 ask "After recovery: what do the panels show (Controller Editor labels again)?"

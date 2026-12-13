@@ -6,12 +6,10 @@ issues: [10]
 
 # S8 agent-stopped input capture: checklist
 
-Prerequisite capture for #10 (input) and #12 to #15. This is the plan for the attended
-pass with `NIHardwareAgent` stopped. The pass ran on 2026-11-09; results and corrections
-are in [input-capture.md](input-capture.md#agent-stopped-capture-2026-11-09). The
-`Expected field` column keeps what the sources predicted, not what was seen. The MIDI-mode
-pass had already verified the four CUE buttons, PLAY and the 16 display buttons.
-The recorder is described in [capture-recorder.md](capture-recorder.md).
+For #10 and #12 to #15, we ran this [capture](capture-recorder.md) on 2026-11-09
+with `NIHardwareAgent` stopped. See the [results](input-capture.md#agent-stopped-capture-2026-11-09)
+for corrections. `Expected field` lists predictions, not observations. The MIDI-mode
+pass had verified the four CUE buttons, PLAY and all 16 display buttons.
 
 <?toc
 max-level: 2
@@ -26,6 +24,8 @@ max-level: 2
 
 ## Session flow
 
+Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running the check.
+
 `mise run s8:input-capture [row]` (`docs/s8/input-capture-session.sh`) runs
 steps 1 to 3 from an interactive terminal. It checks for one S8 and one
 verified `NIHardwareAgent`, starts the recorder, stops the agent and asks for a
@@ -39,9 +39,8 @@ continue a stopped session.
    the recorder; the first line per report is `baseline`. The S8 sends HID
    reports only when a control changes, so nothing prints until the first
    motion.
-2. Integrator stops `NIHardwareAgent` (as in
-   [agent-stop-validation.md](agent-stop-validation.md)) and restores it
-   afterwards. The recorder does neither.
+2. Integrator confirms Controller Editor is closed, stops `NIHardwareAgent` with
+   `SIGTERM` only, and restores it afterwards. The recorder does neither.
 3. Work left deck, then mixer, then right deck, top to bottom. One step label
    per row. Do each motion deliberately, with a 1 s pause before the next row.
 4. Per row, write the result in [input-capture.md](input-capture.md): report,

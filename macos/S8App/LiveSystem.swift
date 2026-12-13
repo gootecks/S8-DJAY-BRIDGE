@@ -6,7 +6,6 @@ import S8Agent
 
 @MainActor
 struct LiveSystem: SystemProbe {
-    static let controllerEditorID = "com.native-instruments.ControllerEditor"
     private static let bridgeNames: Set<String> = ["s4mk3-hid-midi-bridge", "S8Host"]
     private static let blockingPrefixes = [
         "com.native-instruments.traktor",
@@ -65,6 +64,6 @@ struct LiveSystem: SystemProbe {
     }
 
     func isControllerEditorRunning() -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: Self.controllerEditorID).isEmpty
+        NIAgent.isControllerEditorRunning()
     }
 }

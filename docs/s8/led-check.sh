@@ -3,7 +3,7 @@
 #   led-check.sh [mixer] [IDS...]        run the deck plan, or with `mixer` the 0x82 plan
 #   led-check.sh dump [mixer]            print every step and its wire bytes; sends nothing
 # Without IDS the non-optional steps run in plan order; IDS may name optional ones.
-# Stops NIHardwareAgent with SIGKILL, sends each step with examples/s8-led-probe,
+# Stops NIHardwareAgent with TERM, sends each step with examples/s8-led-probe,
 # asks the step's question and records the answer. Answering "stop" at any prompt
 # skips to recovery. On every exit the LEDs are cleared and the agent is restored.
 # Raw logs go to docs/s8/captures/led-check-UTC/ so they survive `cargo clean`.
@@ -54,8 +54,12 @@ led_clear() {
         note "Clearing LEDs failed."
 }
 
+led_live=""
 led_exit() {
-    [ -n "$(agent_pid)" ] || led_clear
+    local current
+    if [ -n "$led_live" ] && current=$(ni_agent_pids) && [ -z "$current" ]; then
+        led_clear || true
+    fi
     screen_restore
 }
 
@@ -82,7 +86,7 @@ fi
 screen_start
 trap led_exit EXIT
 
-note "Plan $plan, steps: ${ids[*]}. Djay open, no track playing, Controller Editor open with panel labels visible."
+note "Plan $plan, steps: ${ids[*]}. Djay open, no track playing."
 screen_agent_stop
 
 stopped=""
@@ -94,6 +98,7 @@ for id in "${ids[@]}"; do
     note "Expect: $(step_field "$id" expect)" "$yellow"
     mark "$id"
     status=0
+    led_live=yes
     "$tool" --step "$id" "${probe_args[@]}" > "$run/$id.txt" 2>&1 || status=$?
     if [ "$status" -eq 0 ]; then
         note "$id exit status $status:" "$dim"
@@ -113,9 +118,12 @@ for id in "${ids[@]}"; do
 done
 [ -z "$stopped" ] || note "Stopped: $stopped." "$red"
 
-led_clear
+if [ -n "$led_live" ]; then
+    led_clear
+    led_live=""
+fi
 mark recover
-[ -n "$(agent_pid)" ] || open -g "$bundle"
+ni_restore
 sleep 5
 snap "recovered+5s"
 ask "Are the panel labels and LEDs back?"
