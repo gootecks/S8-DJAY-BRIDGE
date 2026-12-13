@@ -106,7 +106,7 @@ final class RigModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        service = RigService(defaults: defaults)
+        service = RigService()
         let left = defaults.integer(forKey: RigSelection.Side.left.key)
         let right = defaults.integer(forKey: RigSelection.Side.right.key)
         panels = RigPanels(selection: RigSelection(left: left, right: right))
@@ -152,11 +152,6 @@ final class RigModel: ObservableObject {
         panels.selection = selection
         defaults.set(deck, forKey: side.key)
         poll()
-    }
-
-    func configureService(_ url: URL?) {
-        guard phase != .quitting else { return }
-        service.configure(url)
     }
 
     func chooseLayout(_ layout: RigLayout) {
@@ -230,6 +225,7 @@ final class RigModel: ObservableObject {
         )
         if readout != panels.readout {
             panels.readout = readout
+            service.observe(readout)
         }
         guard let pair = output.next(session.selectedPanelPair) else { return }
         hardware.present(left: pair.left, right: pair.right)

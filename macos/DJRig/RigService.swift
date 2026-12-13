@@ -19,63 +19,55 @@ enum RigServicePorts: Equatable, Sendable {
 protocol RigServiceRuntime {
     func acquire() async throws -> (any RigServiceLease)?
     func ports() async -> RigServicePorts
-    func launch(_ executable: URL, holding lease: any RigServiceLease) async throws -> any RigServiceChild
+    func launchBundled(holding lease: any RigServiceLease) async throws -> (any RigServiceChild)?
     func pause(milliseconds: UInt64) async throws
 }
 
-/// Optional producer ownership only. RigFeed remains the sole telemetry subscriber.
+extension RigReadout {
+    var isServiceConnected: Bool {
+        // The feed reports "No telemetry" only after accepting a compatible source baseline.
+        // A replayed baseline proves compatibility, not fresh deck or source observations.
+        source != nil || health == "No telemetry"
+    }
+
+    var hasLiveDeckData: Bool {
+        health == "Live" && deckReadings.values.contains { reading in
+            reading.observationAgeMilliseconds.map { $0 < RigFeedState.maxObservationAge } == true
+        }
+    }
+}
+
+/// Manages only the bundled producer. RigFeed remains the sole telemetry subscriber.
 @MainActor
 final class RigService: ObservableObject {
-    static let preferenceKey = "DJRig.companionExecutablePath"
+    private enum LaunchAttempt {
+        case blocked, missing, started(any RigServiceChild)
+    }
+
     private static let restartDelays: [UInt64] = [250, 500, 1000]
-    private let defaults: UserDefaults
+    private static let recheckDelay: UInt64 = 1000
+    private static let maximumRecheckDelay: UInt64 = 8000
     private let runtime: any RigServiceRuntime
-    private var executable: URL?
     private var active = false
+    private var connected = false
     private var worker: Task<Void, Never>?
     private var child: (any RigServiceChild)?
-    @Published private(set) var status = "Companion service not configured."
+    private var detail = "Checking for djaykit…"
+    @Published private(set) var status = "Checking for djaykit…"
 
-    var configured: Bool {
-        executable != nil
+    convenience init() {
+        self.init(runtime: RigServiceProcess())
     }
 
-    convenience init(defaults: UserDefaults) {
-        self.init(defaults: defaults, runtime: RigServiceProcess())
-    }
-
-    init(defaults: UserDefaults, runtime: any RigServiceRuntime) {
-        self.defaults = defaults
+    init(runtime: any RigServiceRuntime) {
         self.runtime = runtime
-        if let path = defaults.string(forKey: Self.preferenceKey), path.hasPrefix("/") {
-            executable = URL(fileURLWithPath: path, isDirectory: false)
-            setIdleStatus()
-        }
     }
 
-    func configure(_ url: URL?) {
-        let selection: URL?
-        if let url {
-            guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost",
-                  url.path.hasPrefix("/"), url.baseURL == nil
-            else {
-                status = "Choose a local executable using an absolute path."
-                return
-            }
-            selection = URL(fileURLWithPath: url.path, isDirectory: false)
-        } else {
-            selection = nil
-        }
-        if let selection {
-            defaults.set(selection.path, forKey: Self.preferenceKey)
-        } else {
-            defaults.removeObject(forKey: Self.preferenceKey)
-        }
-        if executable != selection {
-            executable = selection
-            worker?.cancel()
-        }
-        schedule()
+    func observe(_ readout: RigReadout) {
+        let connected = readout.isServiceConnected
+        guard connected != self.connected else { return }
+        self.connected = connected
+        publishStatus()
     }
 
     func start() {
@@ -88,20 +80,16 @@ final class RigService: ObservableObject {
         active = false
         worker?.cancel()
         await worker?.value
-        if !active {
-            setIdleStatus()
-        }
+        guard !active else { return }
+        connected = false
+        report(child == nil ? "Service monitoring stopped." : "Bundled djaykit did not stop.")
     }
 
     private func schedule() {
-        guard worker == nil else { return }
-        guard active, let executable else {
-            setIdleStatus()
-            return
-        }
+        guard active, worker == nil else { return }
         worker = Task { [weak self] in
             guard let self else { return }
-            await supervise(executable)
+            await supervise()
             if Task.isCancelled, let child, await child.stop() {
                 self.child = nil
             }
@@ -112,76 +100,108 @@ final class RigService: ObservableObject {
         }
     }
 
-    private func supervise(_ executable: URL) async {
+    private func supervise() async {
         do {
-            // If a previously owned process ignored shutdown, never launch over it.
+            // A previously owned child can still hold the lease after a shutdown timeout.
             if let child {
-                if child.isRunning {
-                    status = "Previous companion service is still stopping."
-                }
+                report("Previous bundled djaykit is still stopping.")
                 while child.isRunning {
                     try await runtime.pause(milliseconds: 500)
                 }
                 self.child = nil
             }
-            try Task.checkCancellation()
-            status = "Checking companion service ports…"
-            let lease = try await runtime.acquire()
-            try Task.checkCancellation()
-            guard let lease else {
-                status = "Another DJ Rig manages the companion service."
-                return
-            }
-            try await supervise(executable, lease: lease)
+            report("Checking for djaykit…")
+            try await monitor()
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            status = "Could not start companion service: \(error.localizedDescription)"
+            report("Could not start bundled djaykit: \(error.localizedDescription)")
         }
     }
 
-    private func supervise(_ executable: URL, lease: any RigServiceLease) async throws {
-        for attempt in 0 ... Self.restartDelays.count {
+    private func monitor() async throws {
+        var restart = 0
+        var recheck = Self.recheckDelay
+        while true {
             try Task.checkCancellation()
-            let ports = await runtime.ports()
-            try Task.checkCancellation()
-            guard ports == .available else {
-                setPortStatus(ports)
-                return
+            if connected {
+                recheck = Self.recheckDelay
+                try await runtime.pause(milliseconds: recheck)
+                continue
             }
-            let launched = try await runtime.launch(executable, holding: lease)
-            child = launched
-            try Task.checkCancellation()
-            status = "Companion service started."
-            while launched.isRunning {
-                try await runtime.pause(milliseconds: 500)
+            switch try await launchIfSafe() {
+            case .blocked:
+                try await runtime.pause(milliseconds: recheck)
+                recheck = min(recheck * 2, Self.maximumRecheckDelay)
+            case .missing:
+                report("Bundled djaykit is missing or not executable. Reinstall DJ Rig to restore it.")
+                return // Keep observing external connections without attempting another launch.
+            case let .started(child):
+                self.child = child
+                try Task.checkCancellation()
+                try await monitorChild(child)
+                guard restart < Self.restartDelays.count else {
+                    report("Bundled djaykit stopped repeatedly. Relaunch DJ Rig to try again.")
+                    return
+                }
+                report("Bundled djaykit exited; retrying…")
+                try await runtime.pause(milliseconds: Self.restartDelays[restart])
+                restart += 1
+                recheck = Self.recheckDelay
             }
-            child = nil
-            guard attempt < Self.restartDelays.count else {
-                status = "Companion service stopped repeatedly; choose it again to retry."
-                return
-            }
-            status = "Companion service exited; retrying…"
-            try await runtime.pause(milliseconds: Self.restartDelays[attempt])
         }
     }
 
-    private func setPortStatus(_ ports: RigServicePorts) {
+    private func monitorChild(_ child: any RigServiceChild) async throws {
+        report("Bundled djaykit started; waiting for a compatible feed.")
+        while child.isRunning {
+            try await runtime.pause(milliseconds: 500)
+        }
+        self.child = nil
+    }
+
+    private func launchIfSafe() async throws -> LaunchAttempt {
+        let lease = try await runtime.acquire()
+        try Task.checkCancellation()
+        guard !connected else { return .blocked }
+        guard let lease else {
+            report("Another DJ Rig owns the service; leaving it alone.")
+            return .blocked
+        }
+        let ports = await runtime.ports()
+        try Task.checkCancellation()
+        guard !connected else { return .blocked }
         switch ports {
-        case .available: break
-        case .telemetryOccupied: status = "Telemetry port is already in use; leaving it alone."
-        case .oscOccupied: status = "OSC port is already in use; leaving it alone."
-        case .unverified: status = "Could not verify companion service ports are free."
+        case .available:
+            if let child = try await runtime.launchBundled(holding: lease) {
+                return .started(child)
+            }
+            try Task.checkCancellation()
+            return .missing
+        case .telemetryOccupied:
+            report("Deck feed port 10002 is in use; waiting for a compatible djaykit feed.")
+        case .oscOccupied:
+            report("OSC port 10000 is in use; leaving the existing receiver alone.")
+        case .unverified:
+            report("Could not verify that the djaykit ports are free; not starting a receiver.")
         }
+        return .blocked
     }
 
-    private func setIdleStatus() {
-        if child?.isRunning == true {
-            status = "Companion service did not stop. No replacement will be started while it is running."
+    private func report(_ detail: String) {
+        self.detail = detail
+        publishStatus()
+    }
+
+    private func publishStatus() {
+        let message = if connected {
+            child == nil ? "Using an existing djaykit service." : "Using bundled djaykit."
         } else {
-            child = nil
-            status = configured ? "Companion service configured." : "Companion service not configured."
+            detail
+        }
+        if status != message {
+            status = message
         }
     }
 }

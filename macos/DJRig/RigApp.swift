@@ -28,23 +28,19 @@ enum RigApp {
 @MainActor
 private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let model = RigModel()
+    private let chrome = RigAppChrome(bundle: .main)
     private var window: NSWindow?
     private var quitting = false
     private var quitTimeout: Timer?
 
     func applicationDidFinishLaunching(_: Notification) {
-        installMenus()
-        let initialSize = NSSize(width: 980, height: 720)
-        let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: initialSize),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
+        let menus = chrome.makeMenus(quitTarget: self, quitAction: #selector(requestQuit))
+        NSApp.mainMenu = menus.main
+        NSApp.windowsMenu = menus.window
+
+        let window = chrome.makeWindow(
+            contentViewController: NSHostingController(rootView: DeckView(model: model, hardware: model.hardware))
         )
-        window.title = "DJ Rig"
-        window.contentViewController = NSHostingController(rootView: DeckView(model: model, hardware: model.hardware))
-        window.contentMinSize = NSSize(width: 720, height: 500)
-        window.setContentSize(initialSize)
         window.delegate = self
         window.center()
         self.window = window
@@ -98,15 +94,44 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         self.quitTimeout = nil
         NSApp.reply(toApplicationShouldTerminate: true)
     }
+}
 
-    private func installMenus() {
-        let mainMenu = NSMenu()
-        let applicationItem = NSMenuItem()
-        let applicationMenu = NSMenu()
-        let quitItem = applicationMenu.addItem(
-            withTitle: "Quit DJ Rig", action: #selector(requestQuit), keyEquivalent: "q"
+@MainActor
+struct RigAppChrome {
+    private let title: String
+
+    init(bundle: Bundle) {
+        let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        if let version, let build {
+            title = "DJ Rig \(version) (\(build))"
+        } else {
+            // SwiftPM can run the executable without an enclosing application bundle.
+            title = "DJ Rig"
+        }
+    }
+
+    func makeWindow(contentViewController: NSViewController) -> NSWindow {
+        let initialSize = NSSize(width: 980, height: 720)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: initialSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
         )
-        quitItem.target = self
+        window.title = title
+        window.contentViewController = contentViewController
+        window.contentMinSize = NSSize(width: 720, height: 500)
+        window.setContentSize(initialSize)
+        return window
+    }
+
+    func makeMenus(quitTarget: AnyObject, quitAction: Selector) -> (main: NSMenu, window: NSMenu) {
+        let mainMenu = NSMenu()
+        let applicationItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let applicationMenu = NSMenu(title: title)
+        let quitItem = applicationMenu.addItem(withTitle: "Quit DJ Rig", action: quitAction, keyEquivalent: "q")
+        quitItem.target = quitTarget
         applicationItem.submenu = applicationMenu
         mainMenu.addItem(applicationItem)
 
@@ -118,7 +143,6 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         )
         windowItem.submenu = windowMenu
         mainMenu.addItem(windowItem)
-        NSApp.mainMenu = mainMenu
-        NSApp.windowsMenu = windowMenu
+        return (mainMenu, windowMenu)
     }
 }

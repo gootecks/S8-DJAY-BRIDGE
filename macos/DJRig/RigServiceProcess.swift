@@ -17,13 +17,32 @@ struct RigServiceProcess: RigServiceRuntime {
         await Task.detached(priority: .utility) { RigServiceSocketCheck.ports() }.value
     }
 
-    func launch(_ executable: URL, holding lease: any RigServiceLease) async throws -> any RigServiceChild {
-        try await Task.detached(priority: .utility) {
+    func launchBundled(holding lease: any RigServiceLease) async throws -> (any RigServiceChild)? {
+        try await Task.detached(priority: .utility) { () -> RigServiceProcessChild? in
+            let files = FileManager.default
+            let executable = Bundle.main.bundleURL.resolvingSymlinksInPath()
+                .appendingPathComponent("Contents/MacOS/djaykit", isDirectory: false)
+            guard executable.resolvingSymlinksInPath().path == executable.path,
+                  files.isExecutableFile(atPath: executable.path),
+                  try executable.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
+            else { return nil }
+
+            let support = try files.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            )
+            let directory = support.appendingPathComponent("DJ Rig", isDirectory: true)
+            try files.createDirectory(
+                at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
+            )
             let process = Process()
             process.executableURL = executable
             process.arguments = [
-                "osc", "--host", RigServiceEndpoint.host, "--ws", String(RigServiceEndpoint.telemetry)
+                "osc", "--host", RigServiceEndpoint.host, "--port", String(RigServiceEndpoint.osc),
+                "--ws", String(RigServiceEndpoint.telemetry)
             ]
+            // Do not inherit djaykit settings, paths, or credentials from the launching shell.
+            process.environment = ["DJAYKIT_DB": directory.appendingPathComponent("djaykit.db").path]
+            process.currentDirectoryURL = directory
             process.standardInput = FileHandle.nullDevice
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice

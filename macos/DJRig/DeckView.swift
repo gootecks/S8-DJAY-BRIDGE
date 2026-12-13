@@ -9,6 +9,10 @@ struct DeckView: View {
     @State private var preflightFailure: String?
 
     var body: some View {
+        let readout = model.panels.readout
+        let connected = readout.isServiceConnected
+        let hasLiveData = readout.hasLiveDeckData
+        let deckStatus = connected && !hasLiveData ? "No telemetry" : readout.health
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
@@ -17,8 +21,8 @@ struct DeckView: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
-                healthRow
-                ServiceView(service: model.service, configure: model.configureService)
+                healthRow(deckStatus: deckStatus, hasLiveData: hasLiveData)
+                ServiceView(service: model.service, connected: connected, hasLiveData: hasLiveData)
                 if model.showingExample {
                     exampleBanner
                 }
@@ -61,19 +65,15 @@ struct DeckView: View {
         }
     }
 
-    private var healthRow: some View {
+    private func healthRow(deckStatus: String, hasLiveData: Bool) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            RigHealth(title: "Deck data", status: model.panels.readout.health, active: isFeedLive)
+            RigHealth(title: "Deck data", status: deckStatus, active: hasLiveData)
             RigHealth(
                 title: "Kontrol S8",
                 status: hardware.failure == nil ? hardware.status : "See the message by Start S8.",
                 active: hardware.isRunning
             )
         }
-    }
-
-    private var isFeedLive: Bool {
-        model.panels.readout.health == "Live"
     }
 
     private var exampleBanner: some View {
