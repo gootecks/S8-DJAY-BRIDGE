@@ -31,7 +31,7 @@ max-level: 2
 | S8 input           | All 191 controls captured and decoded (#10, #12).                                                                                                                          | [S8 input](#s8-input)                                                 |
 | S8 Djay mapping    | Generated, translated and checked in Djay (#14, #15).                                                                                                                      | [S8 Djay mapping](#s8-djay-mapping)                                   |
 | S8 LEDs            | Deck LEDs from Djay with `--s8-leds` checked on the S8 on 2026-11-11 (#22, #23); open rows in #125. Framing and byte map checked (#21); VU, `0xF3` and `0xF4` open (#123). | [mapping.md](mapping.md#led-feedback), [led-output.md](led-output.md) |
-| S8 screens         | Library views and deck pages checked on the S8; the rest is in #105.                                                                                                       | [S8 screens](#s8-screens)                                             |
+| S8 screens         | Library views and deck pages checked on the S8; see the open checks below.                                                                                                 | [S8 screens](#s8-screens)                                             |
 | Motor, jog tension | Not applicable: the S8 has touchstrips, not platters.                                                                                                                      |                                                                       |
 | Clippy gate        | Upstream `main` fails `-D warnings` on Rust 1.99.1 (pinned); tests pass (#28).                                                                                             |                                                                       |
 
@@ -62,9 +62,10 @@ Open Controller Editor before `mise run s8:midi`. Started without it, the S8
 was once dark and unusable
 ([translator-validation.md](translator-validation.md#s8-dark-at-start)). A Mac
 without the repository runs the S8 from `Kontrol S8 Bridge.app`, which
-`mise run s8:app` builds ([app.md](app.md), #16), or from the kit that
-`mise run s8:kit` builds ([kit.md](kit.md), #131). A working Controller Editor
-setup exists ([below](#existing-s8-setup-with-djay)).
+`mise run s8:app` builds ([app.md](app.md), #16). The [V1 kit](kit.md)
+(#131) is historical packaging evidence, not the V2 distribution target.
+A working Controller Editor setup exists
+([below](#existing-s8-setup-with-djay)).
 
 ### S8 screens
 
@@ -87,17 +88,47 @@ buttons and screen encoders drive that sidebar on the S8 (#51,
 `S8Host --screens` draws the library views and one deck page from live djay
 data and sends them to the bridge (#27, [panel-views.md](panel-views.md)).
 One run on the S8 checked it
-([panel-views-validation.md](panel-views-validation.md)). During a fast
-encoder turn the panel jumps to the last row (#90).
+([panel-views-validation.md](panel-views-validation.md)). Two runs compared the
+deck pages with djay's deck data
+([deck-data-validation.md](deck-data-validation.md)).
 
-Two runs on the S8 compared the deck pages with djay's deck data
-([deck-data-validation.md](deck-data-validation.md)). What is left of the
-screens is low priority and collected in #105. It includes a deck page that
-did not return from One Deck view (#93) and a cue colour fix not yet seen on
-the S8 (#101).
+- Fast encoder turns skip the intermediate rows (#90), and cue colours still
+  need comparison on the S8 (#101). Both checks are under panels (#177).
+- The One Deck return check (#93) and the old clock and latency baseline carry
+  forward to the shared-session cutover (#150, #183). Playback progress stalling
+  during sidebar switches is still under investigation (#156).
+- Short attended runs and scripted djay checks (#108) are under the app epic
+  (#174). The second-Mac run and the combined MIDI, deck LED and both-screen
+  check for the V2 bundle are still open (#175).
+- Four-deck performance evidence belongs in
+  [#158](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/158). Keep Browse
+  loading disabled until
+  [#160](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160) proves it loads
+  the exact displayed recording on the named deck.
 
-Issue map: epics and milestones on the
-[Kontrol S8 Bridge](https://github.com/users/gootecks/projects/4) board.
+### DJ Rig V2 (planned)
+
+Build a separate Apple Silicon app alongside the working V1. Replace app
+orchestration, not the proven S8 drivers, mappings, LED output or screen
+transport. The first hands-on milestone is playing an ordinary set without
+touching the laptop once set up, not laptop-free startup or recovery. Keep
+preparing with the current setup independently of V2.
+
+The Bridge owns the native app, controls, rendering, device I/O and the
+performance experience. djaykit owns music intelligence, recording identity,
+analysis, discovery and the single local OSC receiver. V2 consumes versioned
+local WebSocket snapshots and tracks freshness per deck. It rejects stale
+data rather than guessing and does not duplicate the receiver or parsers.
+The dashboard stays an analytics surface; V2 does not recreate it in Swift.
+
+- [App and rollback (#174)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)
+- [Controls and rig profiles (#176)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)
+- [Workspaces and panels (#177)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177)
+- [Audience output (#178)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178)
+
+Track the work on the public
+[Kontrol S8 Bridge board](https://github.com/users/gootecks/projects/4)
+(gootecks project #4).
 
 ## Existing S8 setup with Djay
 
@@ -105,8 +136,7 @@ The S8 already works in Djay without the bridge. NIHardwareAgent runs a
 Controller Editor MIDI template, based on Evan's Traktor Kontrol S8 layout. It
 publishes the control MIDI on its virtual `Traktor Kontrol S8 Input` port. A
 hand-tuned Djay mapping receives it: `Evan's Traktor Kontrol S8 1.1`, with the
-endpoint name `Traktor Kontrol S8`. Both live in a separate, private settings
-repository and are in regular use for sets.
+endpoint name `Traktor Kontrol S8`. This setup is in regular use for sets.
 
 - The bridge must not disturb that setup. Its S8 endpoint
   (`Kontrol S8 MIDI Full`) and mapping file name
@@ -114,7 +144,7 @@ repository and are in regular use for sets.
   this.
 - The bridge's Evan layout follows that mapping, with its own addresses
   ([mapping-evan.md](mapping-evan.md),
-  [#65](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/65)). The generated
+  [#65](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/65)). The generated
   default layout follows the stock S8 functions instead ([mapping.md](mapping.md)).
 
 ## Upstream projects
@@ -124,7 +154,7 @@ flowchart LR
   EU[RufusIbiza/Encdr] -->|fork| EF[gootecks/Encdr<br/>../Encdr, v0.8.4]
   EF -->|git dependency, branch pin/5d7a689-deviceid-default<br/>5d7a689 + 675c70c| BF
   EU -->|git dependency, rev 5d7a689| BU[jtoronto/S4MK3-HID-MIDI-BRIDGE]
-  BU -->|fork| BF[gootecks/S4MK3-HID-MIDI-BRIDGE<br/>this repo]
+  BU -->|fork| BF[gootecks/S8-DJAY-BRIDGE<br/>this repo]
   EF -.->|research, descriptor fixes| BF
 ```
 
@@ -160,9 +190,7 @@ documents.
 
 ## Prior research outside this repo
 
-An earlier passive-capture investigation of S8 screens with Djay lives in a
-separate local research workspace, `djay-pro`. It holds the S8 screen
-investigation, notes on the Djay architecture, an NI frame-format audit and a
-protocol capture plan. Its G1–G10 write gates and display envelope findings
-fed #26. Its `djay-phrase-tool` prototype (Djay deck data and 480×272 page
-layouts) is the starting point for #45.
+An earlier passive-capture investigation of S8 screens with Djay included an
+NI frame-format audit. Its G1–G10 write gates and display envelope findings
+fed #26. A prototype for reading Djay deck data and drawing 480×272 pages
+was the starting point for #45.

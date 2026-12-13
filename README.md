@@ -1,8 +1,8 @@
 # Kontrol S8 and S4 MK3 HID-MIDI Bridge for djay Pro
 
-Use the Native Instruments **Traktor Kontrol S8** with djay Pro on macOS, with every
-control, the deck LEDs and both screens driven from djay. This is the
-[gootecks fork](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE) of
+Use the Native Instruments **Traktor Kontrol S8** with djay Pro on macOS. The bridge
+maps S8 controls to djay and drives deck LEDs and both screens. This is the
+[gootecks fork](https://github.com/gootecks/S8-DJAY-BRIDGE) of
 [jtoronto/S4MK3-HID-MIDI-BRIDGE](https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE), which
 does the same for the Traktor Kontrol S4 MK3. The S4 MK3 support from upstream is kept
 unchanged and described [further down](#kontrol-s4-mk3).
@@ -14,8 +14,10 @@ unchanged and described [further down](#kontrol-s4-mk3).
 
 ## Kontrol S8 with djay
 
-The S8 runs from its own menu-bar app, `Kontrol S8 Bridge.app`, built from source. No
-published download exists yet.
+The current S8 bridge (V1) is the menu-bar app `Kontrol S8 Bridge.app`, built from
+source. There is no published S8 download. **DJ Rig V2 is planned**, not part of these
+instructions. V1 stays available as the fallback while the replacement is verified.
+See the [S8 status and roadmap](docs/s8/README.md#status) for what is still open.
 
 - **Controls:** the bridge reads the S8 over USB and translates its buttons, pads,
   encoders, faders, knobs and touchstrips to MIDI on the virtual port
@@ -64,8 +66,7 @@ published download exists yet.
 
 The first control you move after start only synchronises positions. Master, booth and
 headphone audio stay on the S8's own hardware. Developers can run the bridge from
-Terminal with `mise run s8:midi`, and the [S8 kit](docs/s8/kit.md) runs it on a Mac
-without the repository.
+Terminal with `mise run s8:midi`.
 
 ### How it works
 
@@ -79,8 +80,8 @@ are this fork's work; the rest comes from upstream. The picture is exported from
 The Swift tools reach djay through three modules, "djay access" in the picture:
 
 - `DjayDecks` reads the decks through Accessibility: title, artist, BPM, key, time and
-  play state, with each track's waveform, beats and cue points. It is ported from the
-  djay-phrase-tool prototype, which builds on djay-pro-bridge.
+  play state, with each track's waveform, beats and cue points. It builds on
+  djay-pro-bridge.
 - `DjaySidebar` reads djay's sidebar through Accessibility, switches its tabs and moves
   the selection. It was written for this fork.
 - `DjayLibrary` reads a copy of djay's library database and never writes the live one.
@@ -88,8 +89,8 @@ The Swift tools reach djay through three modules, "djay access" in the picture:
 
 ### What this fork adds
 
-Built on top of upstream, issue by issue, each change checked against djay and then on
-the S8 itself:
+Built on top of upstream. The linked notes describe what was checked and what remains
+open:
 
 - **Device profiles:** a seam in the bridge so one binary serves the S4 MK3 and the S8,
   with S4 MK3 behaviour unchanged.
@@ -110,9 +111,8 @@ the S8 itself:
   [mixer LEDs](docs/s8/led-output-mixer.md)).
 - **Evan's layout:** a second generated mapping that follows Evan's Controller Editor
   layout.
-- **Running it:** the S8 kit for a Mac without the repository, and the
-  `Kontrol S8 Bridge.app` menu-bar app with setup checks, mapping install and agent
-  restore.
+- **Running it:** the `Kontrol S8 Bridge.app` menu-bar app with setup checks, mapping
+  install and agent restore.
 - **Tooling:** attended-check runners that record every answer, capture logs kept in the
   repository, and lint and format gates for the fork's own files.
 
@@ -128,7 +128,7 @@ the S8 itself:
   ([research sources](docs/s8/research-sources.md)).
 - [kyleawayan/djay-pro-bridge](https://github.com/kyleawayan/djay-pro-bridge): reading
   djay's decks through Accessibility.
-- djaykit, a private repository: decoding djay's library database.
+- djaykit: decoding djay's library database.
 - Evan, for the S8 djay layout the second mapping follows.
 
 ## Kontrol S4 MK3

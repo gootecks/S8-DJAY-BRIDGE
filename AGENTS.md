@@ -1,6 +1,9 @@
 # Agent guide
 
-## Project goal
+For S8 and DJ Rig V2 work, start with [the fork rules](#fork-context-gootecks).
+The S4 MK3 instructions describe upstream. Preserve its behaviour.
+
+## Upstream project goal
 
 Use the Native Instruments Traktor Kontrol S4 MK3 with Djay Pro on macOS.
 
@@ -182,20 +185,31 @@ The working tree is shared and can contain user edits and unfinished work.
 
 This section is fork-only. Keep it out of upstream pull requests.
 
-- Repository: <https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE>, a fork of
-  <https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE> (remote `upstream`).
+Keep the current S8 app and gig mapping (V1) available for rollback. Build
+[DJ Rig V2](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174) alongside V1.
+Reuse the Rust driver, mappings, LED and screen transport and capture evidence.
+Ship a separate Swift app (#175). Never run competing HID owners.
+
+- Bridge owns controls and Performance Lock (#176), independent panels (#177) and
+  audience output (#178). Keep private controls off public displays. Require explicit
+  unlock for disruptive changes. A set must not depend on V2 or venue displays.
+- djaykit owns recording identity, analysis, Discovery and the sole OSC receiver.
+  Consume versioned local WebSocket snapshots (#142) in one shared session (#183).
+  Check age per deck. Reject stale data and keep manual controls live on service loss.
+- Compare deck timing and visibility before replacing deck polling (#150). Keep
+  sidebar Accessibility separate. First prove a set without touching the laptop
+  after setup (#158). Block loading until both recording and deck are proven (#160).
+- Start with [S8 status](docs/s8/README.md), `docs/s8/hardware-notes.md` and
+  `docs/s8/s4-coupling-audit.md` for the Kontrol S8 (`0x17CC:0x1370`). See `INDEX.md`.
+
+### Fork workflow
+
+- [gootecks/S8-DJAY-BRIDGE](https://github.com/gootecks/S8-DJAY-BRIDGE) tracks
+  [jtoronto's bridge](https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE) (remote `upstream`).
   Encdr research fork: `../Encdr` (gootecks/Encdr; upstream RufusIbiza/Encdr).
-- Goal: add Traktor Kontrol S8 (`0x17CC:0x1370`) support without changing
-  S4 MK3 behaviour. `INDEX.md` lists every document. Start with `docs/s8/README.md`,
-  `docs/s8/hardware-notes.md` and `docs/s8/s4-coupling-audit.md`. The
-  screens epic (#25) is closed; what is left of it is low priority and
-  collected in #105.
-- Project board: **Kontrol S8 Bridge**, gootecks project #4
-  (<https://github.com/users/gootecks/projects/4>). Use the `gootecks` gh
-  account for issues and the board. A `GH_TOKEN` or `GITHUB_TOKEN` in the
-  environment overrides it: unset both, take the token from
-  `gh auth token --user gootecks`, and pass
-  `-R gootecks/S4MK3-HID-MIDI-BRIDGE` to every command.
+- [Kontrol S8 Bridge board #4](https://github.com/users/gootecks/projects/4):
+  unset `GH_TOKEN` and `GITHUB_TOKEN`, then use `gh auth token --user gootecks`
+  for each command. Pass `-R gootecks/S8-DJAY-BRIDGE` for repo operations.
 - Labels: `feat`, `fix`, `chore`, `docs`, `research`, `epic`,
   `priority:high|medium|low`, `device:s8`, `device:s4mk3`, `upstream:bridge`,
   `upstream:encdr`, `fork-only`, `hardware-write`.
@@ -203,13 +217,9 @@ This section is fork-only. Keep it out of upstream pull requests.
   conventional commits, PR into the fork with `Closes #N`, or `Refs #N`
   while a check from _Verification_ below is still to be recorded. Never
   commit on `main` directly.
-- After a merge: check that the issue closed and move its card to Done.
-  Give each follow-up issue a card. Update status rows in
-  `docs/s8/README.md` that still name the issue as open. GitHub closes
-  neither a parent epic nor a milestone on its own. When the merge closes
-  the last sub-issue of an epic, say so, and close the epic with a summary
-  comment once the user agrees. Close a milestone once it has no open
-  issues.
+- After merging, check issue closure, move closed cards to Done, add follow-up cards
+  and refresh `docs/s8/README.md`. Flag the last closed child. With approval, close
+  the epic with a summary and close any milestone with no open issues.
 - Upstream friendliness: follow `docs/s8/upstream-workflow.md`. Never mix
   fork-only files (`docs/s8/`, `CHANGELOG.md`, `mise.toml`, `hk.pkl`,
   `.mdsmith.yml`, `.gitattributes`, `communique.toml`, `fnox.toml`, this
@@ -224,14 +234,11 @@ This section is fork-only. Keep it out of upstream pull requests.
 - Tooling: `mise tasks` lists named tasks. `mise run check` runs the hk gates
   read-only; `mise run ci` adds the full test suites. Install hooks with
   `mise run hooks:install`. Release notes: `mise run release:notes`.
-- Commits apply fixes: the pre-commit hook runs each step's fixer (cargo fmt,
-  SwiftFormat, shfmt, oxfmt, mdsmith) and stages what it changed. Unstaged
-  edits are set aside under `refs/hk/stash` while it runs and come back
-  afterwards, uncommitted. A finding no fixer can repair blocks the commit.
-- Toolchains: `mise.toml` pins Rust (replacing upstream's
-  `rust-toolchain.toml`), SwiftLint and SwiftFormat. Swift itself comes from
-  Xcode, not mise: the Swift.org toolchain mise installs is separate from the
-  Xcode SDK and XCTest the app needs.
+- Pre-commit stages fixes from cargo fmt, SwiftFormat, shfmt, oxfmt and mdsmith.
+  hk saves unstaged edits under `refs/hk/stash` and restores them uncommitted.
+  Unfixed findings block the commit.
+- `mise.toml` pins Rust, SwiftLint and SwiftFormat. Use Xcode for Swift, the SDK
+  and XCTest, not the standalone Swift.org toolchain.
 - Fork-owned files: a file is the fork's own when it is not in
   `upstream/main`. `docs/s8/upstream-files.txt` lists upstream's Markdown,
   Swift and shell files; `hk.pkl` reads it, `.mdsmith.yml` carries the same
@@ -286,14 +293,10 @@ This section is fork-only. Keep it out of upstream pull requests.
   `docs/s8/*.sh` (`docs/s8/.editorconfig`); shellcheck checks every script.
   oxfmt is the native binary from the oxc GitHub release, so no npm download
   is needed. Upstream Markdown and scripts keep upstream style.
-- What `mdsmith fix` cannot repair (missing `summary`, long lines, link text,
-  broken links) goes to the `repo-markdown-fixer` omp agent
-  (`~/.omp/agent/agents/repo-markdown-fixer.md`, Sonnet) through
-  `docs/s8/mdsmith-fix.sh`, the mdsmith step's fixer. It edits only the
-  notes with findings, and its edits are staged into the commit; hk prints its
-  report. Review them with `git show`. Without omp or the agent file, or with
-  `MDSMITH_AGENT=0`, the commit stays blocked until the findings are fixed by
-  hand. `mise run check` never runs the agent.
+- `docs/s8/mdsmith-fix.sh` sends remaining findings to the `repo-markdown-fixer`
+  omp agent. It edits only affected notes. hk reports and stages the fixes.
+  Review with `git show`. Without omp or the agent, or with `MDSMITH_AGENT=0`,
+  fix findings by hand. `mise run check` never runs the agent.
 
 ### S8 code and commands
 
