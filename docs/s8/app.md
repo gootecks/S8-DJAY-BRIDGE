@@ -219,8 +219,12 @@ remain available separately.
 
 Open djay Pro with PRO access and Controller Editor, and connect one S8. Quit V1
 and any other app or test tool that might claim the S8. Pick Default or Evan, then
-choose **Start S8** and confirm the takeover. Opening the window or showing the example
-does not install mappings, stop NIHardwareAgent or send anything to the S8.
+choose **Start S8**. DJ Rig checks the setup before asking to take control. If it
+reports a problem, correct it and try again.
+
+DJ Rig recognizes the App Store edition of djay.
+The setup check does not install mappings, stop NIHardwareAgent
+or send anything to the S8.
 
 With your confirmation, DJ Rig installs only missing copies of its bundled
 [existing mappings](mappings/README.md), without overwriting any file. If it asks

@@ -160,7 +160,9 @@ Keep V1 for sets.
   start it instead. **Forget service** returns to external mode. See
   [Connect live deck data](app.md#connect-live-deck-data).
 - **With hardware:** only start for an approved check. Open djay Pro and Controller
-  Editor, and quit V1 and any other S8 owner. Choose **Start S8**, then confirm.
+  Editor, and quit V1 and any other S8 owner. Choose **Start S8** to check the setup.
+  If DJ Rig reports a problem, fix it and choose **Start S8** again. Confirm only
+  when you're ready to take control.
   The takeover stops Native Instruments' agent and runs MIDI, LEDs and both panels.
   Only missing bundled mappings are installed. In djay, select `Kontrol S8 MIDI Full`
   and the mapping for your layout.

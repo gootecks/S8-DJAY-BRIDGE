@@ -15,7 +15,9 @@ their detailed notes stay in `docs/release-*.md`.
 - `DJ Rig.app` 0.1.0, a separate Apple Silicon preview alongside `Kontrol S8 Bridge`
   (V1). `mise run rig:app` builds a transferable app and zip. The window shows live
   deck pairs or an opt-in, laptop-only offline example. Starting MIDI, LEDs and both
-  S8 panels requires confirmation. No published download; not a performance build and
+  S8 panels requires confirmation. **Start S8** recognizes the App Store version of
+  djay and reports missing setup before asking to take control.
+  No published download; not a performance build and
   not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
   [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
 
