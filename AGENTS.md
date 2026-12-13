@@ -358,9 +358,8 @@ Read before changing S8 behaviour: `docs/s8/mapping.md`,
 
 ### S8 notes
 
-One line per reference note and procedure. Open a note when the task needs
-it. The root `INDEX.md` lists every document, validation records included.
-`mdsmith fix` writes this list from each note's `summary`; do not edit it.
+Open notes as needed. `INDEX.md` lists all documents, including validation records.
+`mdsmith fix` lists references and procedures by `summary` below; do not edit that list.
 
 <?catalog
 glob: "docs/s8/**/*.md"
@@ -372,6 +371,7 @@ footer: "\n"
 ?>
 
 - [`docs/s8/app.md`](docs/s8/app.md): Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits.
+- [`docs/s8/audience-rehearsal.md`](docs/s8/audience-rehearsal.md): Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table.
 - [`docs/s8/capture-checklist.md`](docs/s8/capture-checklist.md): Recorder usage and the ordered control-by-control checklist for the agent-stopped input capture.
 - [`docs/s8/capture-recorder.md`](docs/s8/capture-recorder.md): Usage and verification status of the read-only S8 input recorder used for the agent-stopped capture.
 - [`docs/s8/cue-led-check.md`](docs/s8/cue-led-check.md): Attended probe of the S8 mixer CUE LEDs through feature report 0xF4 0x26: plan C0-C5, recovery and the 2026-11-20 run.

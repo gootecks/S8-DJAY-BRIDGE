@@ -385,3 +385,59 @@ operator view is
 
 Not built: a macro editor, YAML or TOML files, themes or visuals on the panels,
 scheduled automations, optional sync and any S8 hardware check.
+
+Limits of the controls layer: nothing ran against the S8, djay's MIDI input or a real
+Launchpad. S8 assignments need native mode. There is no macro editor, no YAML or TOML and
+no theme or visual playback. V1 has none of this.
+
+### Audience output (#178)
+
+Source in this fork, not yet on the S8 and not in a download. No display, receiver,
+AirPlay or midnight result has been recorded. V1 is unchanged. The operator view is
+[Audience output](user-guide.md#audience-output) and the unrun
+[rehearsal plan](audience-rehearsal.md) (#187) covers one wireless feed.
+
+- **Surfaces.** The private operator sheet, `AudienceView`, opens from the DJ Rig window
+  and closes with Done. The audience gets a separate black `NSWindow` with no title or
+  chrome whose content is `PublicCanvas`. `PublicCanvas` takes only a `PublicScene`, so
+  it has no diagnostics, no private model and no simulation controls.
+- **Scenes.** `AudienceMode` is Blackout, Now Playing, Countdown or Visual. The
+  `PublicScene` it yields is blackout, now playing (with an optional `PublicTrack` of
+  title and artist), a countdown number, the celebration or the visual scene. Artwork is
+  generated; nothing is fetched and no image path is carried. Visual draws native Swift
+  graphics off the main thread. There is no Syphon or ProjectMilkSyphon input, and none
+  is implied.
+- **Clock.** `AudienceClock` reads wall time against `AudienceSchedule`: a time zone ID
+  and a measured latency in milliseconds. The target is local midnight on 1 January 2027
+  in that zone. The cue is the target minus the latency, which is limited to 0-10000 ms,
+  so a positive latency moves it earlier. Time comes from the system clock, not beats,
+  the network or OSC. A per-target latch gives one celebration (30 seconds), whatever
+  the mode, rearming, clock rollback or schedule change. A first look more than 2
+  seconds after the cue, an expired target, an invalid zone or a target over 7 days
+  away shows black. The countdown number therefore appears only in the last 7 days.
+- **Display.** `AudienceOutput` lists `AudienceDestination`s (display ID and name).
+  `open(display:)` with `nil` opens a windowed preview on the Mac. A display ID is
+  accepted only for a safe secondary display; mirrored or ambiguous targets are rejected
+  and the primary is never replaced. Nothing opens at launch, and the sheet labels a
+  preview differently from real output. On display loss `onLoss` fires and the window
+  blanks and closes before the surface can move to the primary display, with no
+  automatic reconnect.
+- **Arming.** **Arm display** arms the chosen display in any mode, and **Preview window**
+  arms the Mac preview; nothing arms at launch. `locked` is injected by the integration
+  from the Performance Lock. While it is on, arming and schedule changes are refused.
+  Blackout, Resume and Stop stay available, and `shutdown()` closes the window.
+- **Rehearse 35 min.** A private button, available from the armed state in countdown
+  mode, time-shifts the countdown for rehearsal. It does not change the Mac clock. It
+  ends black after one celebration, on display loss or on cancel, and is refused while
+  the Performance Lock is on. After a latency change it must be started over explicitly.
+- **Track.** The manager may be given the current track at any time; only publishing is
+  gated. A title and artist reach the public scene only after the operator turns on a
+  private opt-in to share them, and only for a track the integration reports as fresh,
+  confirmed and playing. Disarming or a display loss revokes the opt-in. The scene reads
+  no Accessibility or other source, and no machine or library path reaches the public
+  side. The manager keeps its own time source, separate from the session.
+- **Not touched.** The audio route, system settings, files, network and screen capture.
+  The audience stays independent of the DJ Rig panels, controls and show files.
+
+Open: no hardware, display or receiver result; no AirPlay discovery; a TV feed is never
+required to perform.

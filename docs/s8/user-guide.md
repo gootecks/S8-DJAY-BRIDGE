@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 176]
+issues: [19, 16, 176, 178]
 ---
 
 # Kontrol S8 user guide
@@ -324,15 +324,9 @@ Change this option before starting the S8 and confirm the change when prompted.
 
 Native mode needs the S8 run through DJ Rig. Changing it applies at the next **Start S8**.
 
-### Screen controls
-
-| Control               | Effect                                                    |
-| --------------------- | --------------------------------------------------------- |
-| Display buttons       | Pages, as in the table above (native mode)                |
-| First screen encoder  | Moves the list highlight one row per detent (native mode) |
-| Other screen encoders | No effect on DJ Rig pages                                 |
-| Browse encoder        | Moves the highlight (native mode only)                    |
-| Browse press          | Closes the overlay, never loads (native mode only)        |
+Screen controls, native mode only: display buttons page as above, the first screen
+encoder moves the list highlight a row per detent, and so does the Browse encoder. A
+Browse press closes the overlay and never loads. Other screen encoders do nothing here.
 
 ### Layouts: edit, preview and share
 
@@ -348,13 +342,12 @@ and says what is wrong.
 
 ### Panel limits
 
-- Not yet on the S8: no panel, button or LED result has been recorded for any of this.
 - No loading from Browse, Up Next, Requests, Parking or Next Up.
 - No Apple Music, SoundCloud or other streaming catalog. Linked browsing shows whatever
   djay shows in its open list, as read through Accessibility, and a live service result
   is never cached as a library.
-- Next Up has no candidates until djaykit supplies them.
-- Coach shows no section, stem or key advice; only the BPM gap and key match.
+- Next Up has no candidates until djaykit supplies them. Coach shows only the BPM gap and
+  key match.
 - A layout file moves two regions and sets one colour for both panels or for each side.
   It cannot add widgets, run code or change controls.
 
@@ -478,13 +471,28 @@ available. Unlocking asks you to confirm, and so does quitting while locked.
 ### Recovery
 
 - **An input is silent or missing.** Check the cable, hub and device mode, then press a
-  pad. Unlock first to pick another input. Assignments stay.
-- **A show did not load.** The Shows tab says so. Restore a revision.
+  pad. Unlock first to pick another input. A show that did not load: restore a revision.
 - **Hardware recovery.** The [recovery steps](app.md#start-stop-and-recover-dj-rig) are
   unchanged. Retrying needs an unlock.
 
-### Controls limits
+Limits: see [DJ Rig controls, shows and lock](app.md#dj-rig-controls-shows-and-lock-176).
 
-Not yet on the S8: nothing here ran against the S8, djay's MIDI input or a real Launchpad.
-S8 assignments need native mode. There is no macro editor, no YAML or TOML and no theme or
-visual playback. V1 has none of this.
+## Audience output
+
+Private audience control (#178), built from source and not yet on the S8. No display,
+receiver or midnight result is recorded. Keep V1 for sets and never depend on video. See
+the unrun [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-output-178).
+
+Choose **Audience…**; **Done** closes the sheet. The audience sees only a separate black
+window with no title or chrome, never the laptop screen.
+
+- **Display.** Make the TV a separate extended display in macOS Displays, not a mirror,
+  and choose it by name. Mirrored, unclear or primary targets are refused. With none
+  chosen, **Preview window** shows a Mac window marked as a preview, not actual output.
+- **Arm display.** Arms the chosen display in any mode, on your click only. Performance
+  Lock blocks arming and schedule changes, never Blackout, Resume or Stop.
+- **Countdown.** Follows venue wall time to local midnight on 1 January 2027, minus the
+  measured display delay in ms. It gives one celebration, then black; a bad zone is black.
+  **Rehearse 35 min** time-shifts it once from armed, without changing the Mac clock.
+- **Now Playing.** Off until you share titles and artists; then only a fresh, confirmed,
+  playing track shows. Disarming or losing the display revokes sharing and closes output.

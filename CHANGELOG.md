@@ -12,6 +12,17 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig audience output
+  ([#178](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178),
+  [#181](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/181)): a private sheet and a
+  separate black audience window with Blackout, Now Playing, Countdown and Visual
+  scenes. The countdown follows venue wall time and a measured display delay to local
+  midnight on 1 January 2027, with one celebration and a safe fallback. Output needs an
+  explicit separate display, never a mirror or the primary, blanks on display loss and
+  does not reconnect. Now Playing shows only an opted-in, fresh, confirmed track. A
+  one-receiver [rehearsal plan](docs/s8/audience-rehearsal.md)
+  ([#187](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/187)) is unrun. Source build
+  only, not yet on the S8, no AirPlay discovery or Syphon input; V1 is unchanged.
 - DJ Rig controls, show files and Performance Lock
   ([#176](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)): a Setup sheet with
   preflight evidence for the chosen MIDI inputs, Learn and assignments with scoped
