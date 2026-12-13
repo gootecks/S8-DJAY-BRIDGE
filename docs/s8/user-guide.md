@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16]
+issues: [19, 16, 176]
 ---
 
 # Kontrol S8 user guide
@@ -357,3 +357,134 @@ and says what is wrong.
 - Coach shows no section, stem or key advice; only the BPM gap and key match.
 - A layout file moves two regions and sets one colour for both panels or for each side.
   It cannot add widgets, run code or change controls.
+
+## DJ Rig controls, shows and Performance Lock
+
+This describes the control layer in DJ Rig (V2, [#176]), with the panel pages from [#177]
+already integrated. It is not yet on the S8: no S8 button, encoder, LED, MIDI or hardware
+result has been recorded for it. V1 is unchanged. Keep V1 for sets.
+
+[#176]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176
+
+Choose **Setup…** in the DJ Rig window. Its tabs are **Devices** (preflight, inputs, Lock),
+**Assignments** (Learn, edit, stage) and **Shows** (import, export, promote, restore).
+
+### Which controls DJ Rig reads
+
+S8 controls count only when the S8 runs through DJ Rig in [native mode](#native-mode);
+otherwise S8 assignments do nothing. External MIDI comes from the inputs you choose on the
+Devices tab, notes and controller changes only. DJ Rig never reads an input named
+`kontrol`, `traktor`, `native instruments`, `nihardware`, `s8 bridge` or `dj rig controls`.
+Learn and the files name controls `left.button.N` (display buttons 1-8), `left.encoder.N`,
+`left.browse`, `left.press`, `left.deck` and, for MIDI, `midi.CH.note.N` or `midi.CH.cc.N`
+(`CH` 1-16, `N` 0-127). Use `right` for the right side.
+
+### Preflight on the Devices tab
+
+Choose an input for **Launchpad (optional)** and for **DAW / MIDI input**; one input cannot
+serve both. DJ Rig opens only those inputs, never the S8 or Native Instruments software.
+Each role reports Not selected, Not available, Connected waiting, Present but sent nothing
+(silent for 10 seconds) or Sending input. Only Sending input is evidence.
+
+A silent device or a djaykit problem is a warning; controls keep working. The summary
+reads Ready, Checking inputs, Partly working or Nothing responding.
+
+**Restore last working inputs** selects the saved inputs again; **Restart MIDI** reopens
+the client.
+
+DJ Rig also opens one virtual MIDI source, `DJ Rig Controls`. Assigned MIDI output goes
+there only, never to the S8 or back into a chosen input. DJ Rig installs no djay mapping
+for it, and none has been tried with djay.
+
+### Assignments: Learn, form and rules
+
+On the Assignments tab, **Learn** waits for the next press or encoder turn on the S8 or the
+chosen MIDI input and fills in the open assignment, or opens a new one. The deck selector
+is not learned. Learn ends on Cancel Learn, Save, Stage or leaving the tab.
+
+Each assignment has a scope plus a native action, a MIDI output or both:
+
+- **Scope.** The first match wins, in this order: modifier, page, workspace, profile,
+  device. Inside one scope an exact match beats `*`. A modifier scope is active while a
+  control assigned `modifier:NAME` is held.
+- **Native action.** `nextPage`, `previousPage`, `close`, `coach`, `deck`, `browser`,
+  `upNext`, `requests`, `parkingLot`, `queue`, `move`, `macro:ID` or `modifier:NAME`. Page
+  actions only move a panel and never load a track.
+- **MIDI out.** `midi.CH.note.N` or `midi.CH.cc.N`.
+
+Give a native action, MIDI out or both. An unassigned S8 control behaves as before. The
+deck selector always reaches the panels.
+
+Display buttons 1 and 4 and the deck selector are protected and need **Override protected
+function**. Two assignments with the same control, scope and match are refused.
+
+**Stage** puts your edits in a preview without touching the live show. Quitting or
+stopping DJ Rig's controls releases everything held.
+
+### Macros
+
+A macro is a short list of steps started by `macro:ID`. It comes from a show file; the
+window has no macro editor.
+
+Use `send` for one MIDI event, `hold` until release or `native` for an app action.
+A `delay` lasts up to 10 seconds. A `wait` ends on a condition or timeout.
+Use `branch` to choose `then` or `otherwise`. A `call` runs another macro, up to 4 deep.
+
+A condition is `playing` or `paused` for deck 1-4, or `page`, `workspace` or `profile`
+equal to a name. Play state counts only while djaykit data is fresh; otherwise both are
+false. A macro runs once at a time, within 15 seconds by default, and releases what it
+holds on timeout, failure or cancel.
+
+### Show files
+
+A show is one local record of assignments, macros, layout, equipment, themes, visuals and
+assets, exported as a `.djrig` JSON file (schema `djrig-show/1`, version 1). YAML and TOML
+are not read. Unknown keys and newer versions are refused, with nothing half applied.
+
+- **Keys.** `schema`, `version`, `name` and each binding's `id`, `control`, `scope`,
+  `match` and `protectedOverride` are required, plus `native`, `midi` or both. `layout`
+  takes a `rig-layout/1` document ([DESIGN.md](DESIGN.md)).
+- **Inheritance.** `base` holds earlier records, at most 3 deep and 16; later ones win.
+- **Limits.** 1.5 MiB per file, 512 assignments, 128 macros, 32 equipment slots and 16
+  PNG or JPEG assets of at most 256 KiB each.
+- **Contents.** Equipment slots are logical names. A show holds no device IDs, secrets,
+  file paths or music. Themes, visuals and assets are stored but not yet applied.
+
+On the Shows tab:
+
+1. **Import…** checks a file and stages it as a preview; the live show does not change.
+   Read the effective assignments and conflicts before you promote.
+2. Map unfamiliar equipment slots to `s8`, `launchpad` or `daw` with **Apply Mapping…**.
+   These are roles; pick the actual MIDI inputs on the Devices tab.
+3. **Promote…** makes the staged show live after you confirm, saving the old one as a
+   revision. **Discard…** drops the preview.
+4. **Restore…** makes a saved revision live, saving the current show first. A revision
+   from a newer DJ Rig is refused.
+5. **Export…** writes the live show, even while locked.
+
+Files are in `~/Library/Application Support/DJRig/Shows/`; the newest 50 revisions are
+kept. If the live file cannot be read, an empty show runs until you restore a revision.
+
+### Performance Lock
+
+Lock the rig once it works; it unlocks on each launch. Choose **Lock performance** in the
+main window, or **Lock for performance** on the Devices tab.
+
+While locked, controls and **Start S8** keep working, because that is how a crashed bridge
+comes back. Stop, S8 layout, Browse mode, Layout Studio, input choice, Learn, assignment
+edits, show import, promotion and restore, and retry actions are paused. Export stays
+available. Unlocking asks you to confirm, and so does quitting while locked.
+
+### Recovery
+
+- **An input is silent or missing.** Check the cable, hub and device mode, then press a
+  pad. Unlock first to pick another input. Assignments stay.
+- **A show did not load.** The Shows tab says so. Restore a revision.
+- **Hardware recovery.** The [recovery steps](app.md#start-stop-and-recover-dj-rig) are
+  unchanged. Retrying needs an unlock.
+
+### Controls limits
+
+Not yet on the S8: nothing here ran against the S8, djay's MIDI input or a real Launchpad.
+S8 assignments need native mode. There is no macro editor, no YAML or TOML and no theme or
+visual playback. V1 has none of this.

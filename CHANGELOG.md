@@ -12,6 +12,12 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig controls, show files and Performance Lock
+  ([#176](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)): a Setup sheet with
+  preflight evidence for the chosen MIDI inputs, Learn and assignments with scoped
+  resolution, macros, a virtual MIDI source `DJ Rig Controls`, `djrig-show/1` JSON show
+  files with staged preview, promotion and 50 revisions, and a Performance Lock that
+  pauses setup changes. Not yet on the S8; no hardware result is recorded. V1 is unchanged.
 - DJ Rig panels have seven pages (Coach, Deck, Browse, Up Next, Requests, Parking, Next
   Up), per-panel deck and page pins, temporary overlays, an independent local browser
   with an optional linked djay source, and a layout composer that imports and exports
