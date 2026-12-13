@@ -12,6 +12,11 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- `S8Preview --live-waveform` shows live deck timing from a local `/v2` feed
+  and scrolls verified waveform exports. Open the laptop preview window or
+  save the latest two panel images without connecting to the S8
+  ([preview guide](macos/S8Views/README.md#live-deck-waveform), #162).
+
 - `S8Preview --waveform` replays recorded deck timing and previews verified local
   waveforms at panel size. It saves frame files and matching images without
   connecting to djay or the S8. Missing analysis falls back to known timing
