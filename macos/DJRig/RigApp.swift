@@ -94,6 +94,8 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard !quitting else { return .terminateLater }
         quitting = true
+        // The public window goes first, before the slower bridge shutdown can leave it showing anything.
+        model.audience.shutdown()
         // Leave room for the bridge's 15 s signal escalation and two 10 s agent recovery attempts.
         let timeout = Timer(
             timeInterval: 40, target: self, selector: #selector(finishQuit), userInfo: nil, repeats: false

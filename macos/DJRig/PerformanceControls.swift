@@ -28,6 +28,7 @@ struct PerformanceControls: View {
                 Button("Setup…") { openSetup(.devices) }
                     .help("Check devices, assign controls and manage shows")
                 LayoutStudioButton(model: model, workspace: model.workspace)
+                AudienceButton(manager: model.audience)
                 if model.canRetryRecovery {
                     Button("Retry recovery", action: model.retryRecovery)
                 }
@@ -107,6 +108,30 @@ struct PerformanceServiceRetry: View {
                 }
             }
         }
+    }
+}
+
+/// Opens the private audience controls. Deliberately never disabled: blanking the public scene must stay
+/// reachable under the performance lock and in every phase.
+struct AudienceButton: View {
+    @ObservedObject var manager: AudienceManager
+    @State private var showing = false
+
+    var body: some View {
+        Button("Audience…") { showing = true }
+            .help("Control the public audience scene: countdown, Now Playing and blackout")
+            .sheet(isPresented: $showing) {
+                VStack(spacing: 0) {
+                    AudienceView(manager: manager)
+                    Divider()
+                    HStack {
+                        Spacer()
+                        Button("Done") { showing = false }
+                            .keyboardShortcut(.defaultAction)
+                    }
+                    .padding(12)
+                }
+            }
     }
 }
 

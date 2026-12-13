@@ -87,6 +87,8 @@ final class RigModel: ObservableObject {
     let preflight: RigPreflightMonitor
     let shows: RigShows
     let controls: RigControls
+    /// The public audience scenes. They never read the private model; only `publishAudience` feeds them.
+    let audience = AudienceManager()
     @Published private(set) var panels: RigPanels
     @Published private(set) var retryingService = false
     @Published private(set) var phase: Phase = .recovering
@@ -127,8 +129,8 @@ final class RigModel: ObservableObject {
         layout = RigLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .standard
         restoreSelection()
         mirrorSelection()
-        // The lock is read live by every guard; nothing caches it.
         shows.isLocked = { [weak preflight] in preflight?.locked ?? false }
+        preflight.$locked.removeDuplicates().assign(to: &audience.$locked)
         controls.attach(workspace: workspace, shows: shows, preflight: preflight)
         controls.confirmedPlaying = { [weak self] deck in self?.confirmedPlaying(deck) }
         hardware.onControl = { [weak controls] line in controls?.handle(line) }
@@ -269,6 +271,7 @@ final class RigModel: ObservableObject {
         phase = .quitting
         monitor?.cancel()
         monitor = nil
+        audience.shutdown()
         controls.cancel()
         preflight.stop()
         session.stop()
@@ -343,6 +346,7 @@ final class RigModel: ObservableObject {
             service.observe(readout)
         }
         preflight.observeService(live: readout.isServiceConnected)
+        publishAudience(now: now)
         render()
     }
 
@@ -373,5 +377,15 @@ final class RigModel: ObservableObject {
             left: workspace.input(.left, decks: decks), right: workspace.input(.right, decks: decks)
         ) else { return }
         hardware.present(left: pair.left, right: pair.right)
+    }
+}
+
+private extension RigModel {
+    func publishAudience(now: TimeInterval) {
+        guard phase == .ready, !showingExample else {
+            audience.update(track: nil)
+            return
+        }
+        audience.update(track: AudienceFeed.track(readout: panels.readout, sampledAt: readoutUptime, now: now))
     }
 }
