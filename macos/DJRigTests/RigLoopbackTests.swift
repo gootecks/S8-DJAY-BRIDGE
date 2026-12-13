@@ -1,0 +1,237 @@
+@testable import DJRig
+import Network
+import XCTest
+
+final class RigLoopbackTests: XCTestCase {
+    func testLoopbackDiscardsDelayedDataAndExpiresSilentSocket() throws {
+        let listenerReady = expectation(description: "loopback listener ready")
+        let connected = expectation(description: "loopback handshake complete")
+        let server = try RigLoopback { index in
+            if index == 0 {
+                connected.fulfill()
+            }
+        }
+        server.start { listenerReady.fulfill() }
+        defer { server.stop() }
+        wait(for: [listenerReady], timeout: 3)
+        let feed = try RigFeed(port: XCTUnwrap(server.port))
+        feed.start()
+        defer { feed.stop() }
+        wait(for: [connected], timeout: 3)
+        awaitRigReadout(feed, "silent peer never identifies a v2 baseline") {
+            $0.health == "No deck-state/2 baseline" && $0.source == nil && $0.deckReadings.isEmpty
+        }
+
+        let now = RigMonotonicClock.now()
+        try server.send([
+            rigSource(1, at: now - 550),
+            rigDeck(2, at: now - 500, elapsed: 11),
+            rigDeck(3, at: now, deck: 4, elapsed: 8, with: ["playing_source": "inferred"])
+        ], to: 0)
+        awaitRigReadout(feed, "fresh estimated right frame after a delayed left frame") {
+            $0.hasLiveDeckData && $0.decks[4]?.elapsed == 8 && $0.decks[3]?.elapsed == nil
+                && $0.decks[4]?.playbackInferred == true && $0.deckReadings[4]?.observedPlaying == nil
+        }
+        try server.send([rigDeck(4, at: RigMonotonicClock.now(), elapsed: 12)], to: 0)
+        awaitRigReadout(feed, "fresh left frame") { $0.decks[3]?.elapsed == 12 }
+        awaitRigReadout(feed, "silent peer loses freshness without closing the socket") {
+            $0.health == "No telemetry" && $0.source?.sessionId == rigSession
+                && $0.decks[3]?.notice == "Deck telemetry stale" && $0.decks[3]?.title == nil
+                && $0.decks[4]?.notice == "Deck telemetry stale" && $0.decks[4]?.elapsed == nil
+        }
+        try server.send([rigDeck(5, at: RigMonotonicClock.now(), elapsed: 14)], to: 0)
+        awaitRigReadout(feed, "same connection resumes with only fresh observations") {
+            $0.decks[3]?.elapsed == 14 && $0.decks[4]?.elapsed == nil
+        }
+    }
+
+    func testLoopbackReconnectsWithoutOldDecksAndQuarantinesIncompatibleSocket() throws {
+        let listenerReady = expectation(description: "loopback listener ready")
+        let first = expectation(description: "first loopback handshake")
+        let second = expectation(description: "second loopback handshake")
+        let server = try RigLoopback { index in
+            if index == 0 {
+                first.fulfill()
+            }
+            if index == 1 {
+                second.fulfill()
+            }
+        }
+        server.start { listenerReady.fulfill() }
+        defer { server.stop() }
+        wait(for: [listenerReady], timeout: 3)
+        let feed = try RigFeed(port: XCTUnwrap(server.port))
+        feed.start()
+        defer { feed.stop() }
+        wait(for: [first], timeout: 3)
+        let now = RigMonotonicClock.now()
+        try server.send([rigSource(1, at: now), rigDeck(2, at: now, deck: 4, with: ["load_generation": 9])], to: 0)
+        awaitRigReadout(feed, "first session deck data") { $0.decks[4]?.elapsed == 7 }
+        server.disconnectFirst()
+        wait(for: [second], timeout: 3)
+        awaitRigReadout(feed, "reconnected socket has no old session") {
+            let waiting = $0.health == "Awaiting deck-state/2 baseline" || $0.health == "No deck-state/2 baseline"
+            return waiting && $0.source == nil && $0.deckReadings.isEmpty
+        }
+        try server.send([
+            rigSource(1, at: now),
+            rigDeck(2, at: now, deck: 4, with: ["load_generation": 9])
+        ], to: 1)
+        awaitRigReadout(feed, "replayed previous baseline and deck cannot restore playback") {
+            $0.health == "No telemetry" && $0.source == nil && $0.deckReadings.isEmpty
+                && $0.decks[4]?.elapsed == nil
+        }
+
+        try assertNewSessionResetsOrdering(server, feed: feed)
+        try server.send([["schema": "deck-state/1"]], to: 1)
+        awaitRigReadout(feed, "incompatible feed clears deck data") {
+            $0.health == "Incompatible deck-state feed" && $0.decks[4]?.elapsed == nil
+        }
+        feed.stop()
+        XCTAssertEqual(feed.snapshot().health, "Offline")
+        XCTAssertNil(feed.snapshot().decks[4]?.elapsed)
+    }
+
+    func testHTTPOnFeedPortIsNotOfflineOrNoTelemetry() throws {
+        let listenerReady = expectation(description: "plain HTTP listener ready")
+        let server = try RigLoopback(upgrade: false) { _ in }
+        server.start { listenerReady.fulfill() }
+        defer { server.stop() }
+        wait(for: [listenerReady], timeout: 3)
+        let feed = try RigFeed(port: XCTUnwrap(server.port))
+        feed.start()
+        defer { feed.stop() }
+        awaitRigReadout(feed, "HTTP endpoint rejected the WebSocket upgrade") {
+            $0.health == "WebSocket upgrade failed" && $0.source == nil && $0.deckReadings.isEmpty
+        }
+
+        let cancelled = expectation(description: "HTTP listener closed")
+        server.stop { cancelled.fulfill() }
+        wait(for: [cancelled], timeout: 3)
+        awaitRigReadout(feed, "endpoint no longer accepts connections") {
+            $0.health == "Offline" && $0.source == nil && $0.deckReadings.isEmpty
+        }
+    }
+
+    private func assertNewSessionResetsOrdering(_ server: RigLoopback, feed: RigFeed) throws {
+        let later = RigMonotonicClock.now()
+        try server.send([
+            rigSource(1, at: later, session: otherRigSession),
+            rigDeck(91, at: later, elapsed: 91),
+            rigDeck(2, at: later, deck: 4, elapsed: 18, with: ["session_id": otherRigSession])
+        ], to: 1)
+        awaitRigReadout(feed, "new session accepts its own sequences and load generations") {
+            $0.source?.sessionId == otherRigSession && $0.decks[4]?.elapsed == 18 && $0.decks[3]?.elapsed == nil
+                && $0.deckReadings[4]?.loadGeneration == 1 && $0.deckReadings[4]?.observedPlaying == true
+        }
+    }
+}
+
+private final class RigLoopback: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "test.dj-rig.websocket")
+    private let listener: NWListener
+    private let upgrade: Bool
+    private let connected: @Sendable (Int) -> Void
+    private var peers: [NWConnection] = []
+
+    var port: UInt16? {
+        listener.port?.rawValue
+    }
+
+    init(upgrade: Bool = true, connected: @escaping @Sendable (Int) -> Void) throws {
+        self.upgrade = upgrade
+        self.connected = connected
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        if upgrade {
+            let options = NWProtocolWebSocket.Options()
+            options.autoReplyPing = true
+            options.setClientRequestHandler(queue) { _, headers in
+                let hasOrigin = headers.contains { $0.name.lowercased() == "origin" }
+                return .init(status: hasOrigin ? .reject : .accept, subprotocol: nil)
+            }
+            parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
+        }
+        listener = try NWListener(using: parameters)
+    }
+
+    func start(ready: @escaping @Sendable () -> Void) {
+        listener.stateUpdateHandler = { state in
+            if case .ready = state {
+                ready()
+            }
+        }
+        listener.newConnectionHandler = { [weak self] peer in
+            guard let self else { return }
+            let index = peers.count
+            peers.append(peer)
+            peer.stateUpdateHandler = { [connected, upgrade, weak peer] state in
+                guard case .ready = state else { return }
+                if upgrade {
+                    connected(index)
+                } else if let peer {
+                    Self.serveHTTP(on: peer)
+                }
+            }
+            peer.start(queue: queue)
+        }
+        listener.start(queue: queue)
+    }
+
+    func send(_ frames: [[String: Any]], to index: Int) throws {
+        try queue.sync {
+            let peer = try XCTUnwrap(peers.indices.contains(index) ? peers[index] : nil)
+            for frame in frames {
+                let payload = try JSONSerialization.data(withJSONObject: frame)
+                let context = NWConnection.ContentContext(
+                    identifier: "deck-state/2", metadata: [NWProtocolWebSocket.Metadata(opcode: .text)]
+                )
+                peer.send(content: payload, contentContext: context, isComplete: true, completion: .contentProcessed {
+                    XCTAssertNil($0)
+                })
+            }
+        }
+    }
+
+    func disconnectFirst() {
+        queue.sync { peers.first?.cancel() }
+    }
+
+    func stop(cancelled: (@Sendable () -> Void)? = nil) {
+        queue.sync {
+            if let cancelled {
+                listener.stateUpdateHandler = { state in
+                    if case .cancelled = state {
+                        cancelled()
+                    }
+                }
+            }
+            listener.cancel()
+            peers.forEach { $0.cancel() }
+        }
+    }
+
+    private static func serveHTTP(on peer: NWConnection) {
+        peer.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak peer] _, _, _, error in
+            guard error == nil, let peer else { return }
+            let response = Data("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+            peer.send(content: response, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+        }
+    }
+}
+
+private func awaitRigReadout(
+    _ feed: RigFeed, _ description: String, matches: @escaping @Sendable (RigReadout) -> Bool
+) {
+    let observed = XCTestExpectation(description: description)
+    let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "test.dj-rig.observation"))
+    timer.schedule(deadline: .now(), repeating: .milliseconds(10))
+    timer.setEventHandler {
+        guard matches(feed.snapshot()) else { return }
+        timer.cancel()
+        observed.fulfill()
+    }
+    timer.resume()
+    defer { timer.cancel() }
+    XCTAssertEqual(XCTWaiter.wait(for: [observed], timeout: 3), .completed, description)
+}

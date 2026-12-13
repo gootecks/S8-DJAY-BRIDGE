@@ -34,6 +34,7 @@ bitmap, a PNG or an `.s8frame` file through `S8Preview`.
   - [Time accuracy](#time-accuracy)
   - [Decks not shown (#93)](#decks-not-shown-93)
   - [Library matching (#94)](#library-matching-94)
+- [V1 baseline and V2 migration (#150, #183)](#v1-baseline-and-v2-migration-150-183)
 - [Preview, stream and attended check](#preview-stream-and-attended-check)
 - [Validation record](#validation-record)
   - [Deck pages on the S8 (#85)](#deck-pages-on-the-s8-85)
@@ -365,6 +366,27 @@ takes the first of them that has an analysis, which may be the wrong one.
 Unit tests cover these cases through `DjayLibrarySnapshot` and `LibraryCatalog`
 with synthetic libraries, and through `DeckMonitor` with fake labels. This was not
 seen in djay.
+
+## V1 baseline and V2 migration (#150, #183)
+
+Keep V1 `S8Preview --deck`, `S8Host --log-deck-polls` and AX replays. No deck AX fallback.
+`RigMigrationTests` uses synthetic `deck-state/2` at historical times, not paired data.
+V2 live latency, views/Spaces, sidebar interference (#156) and S8 re-entry are unmeasured.
+
+- [#81](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/81) showed 0.70 s at zero.
+  [AX replay](deck-pages-time-validation.md#time-inside-djays-second-83): zero, no step back.
+  [AX seeks, rows 5–6](deck-data-validation.md#from-the-stream-logs-of-this-run).
+  V2 holds zero and pause, and resumes from a backward seek.
+- [#87](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/87#issuecomment-7043558803)
+  gives evidence at 8.758/40.003 s, not presses; AX moved at 9.1–9.3/40.2–40.4 s.
+  V2 moves on synthetic positions at +100/+125 ms, by +250 ms; the play flag alone does not.
+- **Views:** [#93 dumps 03–05](captures/one-deck-view-20261111T000921Z/README.md) hide C/D.
+  [File-only check](deck-data-validation.md#checked-against-djay-2026-11-10) saw B return.
+  V2 keeps C's new title and D's paused position through synthetic re-entry.
+- **Gaps:** [#96 poll log](captures/deck-poll-96/deck-polls.txt) shows 664 ms read, 919 ms gap
+  (175 ms AX, 489 ms library). [#154](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/154)
+  measured idle 805/795 ms, burst 948/951 ms, all above AX's 450 ms confirmation cap.
+  At those publication gaps with no transport delay, V2 keeps fresh C while D expires.
 
 ## Preview, stream and attended check
 

@@ -3,19 +3,19 @@ import Darwin
 import Foundation
 
 @MainActor
-protocol AgentControlling {
+package protocol AgentControlling {
     var isInstalled: Bool { get }
     func isRunning() -> Bool
     func stop() async throws
     func restore() async throws
 }
 
-enum AgentError: LocalizedError, Equatable {
+package enum AgentError: LocalizedError, Equatable {
     case notInstalled
     case stopFailed
     case restoreFailed(String)
 
-    var errorDescription: String? {
+    package var errorDescription: String? {
         switch self {
         case .notInstalled: "NIHardwareAgent is not installed."
         case .stopFailed: "NIHardwareAgent did not stop."
@@ -27,25 +27,27 @@ enum AgentError: LocalizedError, Equatable {
 /// Stops NIHardwareAgent with SIGKILL and starts it again like `open -g`, as the
 /// kit launcher and the attended S8 runners do.
 @MainActor
-final class NIAgent: AgentControlling {
+package final class NIAgent: AgentControlling {
     static let bundleURL = URL(
         fileURLWithPath: "/Library/Application Support/Native Instruments/Hardware/NIHardwareAgent.app",
         isDirectory: true
     )
 
+    package init() {}
+
     private var executable: String? {
         Bundle(url: Self.bundleURL)?.executableURL?.resolvingSymlinksInPath().path
     }
 
-    var isInstalled: Bool {
+    package var isInstalled: Bool {
         executable.map { FileManager.default.isExecutableFile(atPath: $0) } ?? false
     }
 
-    func isRunning() -> Bool {
+    package func isRunning() -> Bool {
         !processes().isEmpty
     }
 
-    func stop() async throws {
+    package func stop() async throws {
         guard isInstalled else { throw AgentError.notInstalled }
         for pid in processes() {
             kill(pid, SIGKILL)
@@ -55,7 +57,7 @@ final class NIAgent: AgentControlling {
 
     /// LaunchServices reports the start of a background agent only after a 30 s timeout,
     /// so this waits for the process instead of the completion.
-    func restore() async throws {
+    package func restore() async throws {
         guard isInstalled else { throw AgentError.notInstalled }
         guard !isRunning() else { return }
         let configuration = NSWorkspace.OpenConfiguration()
@@ -83,13 +85,13 @@ final class NIAgent: AgentControlling {
     }
 }
 
-enum ProcessTable {
-    struct Entry {
-        let pid: pid_t
-        let path: String
+package enum ProcessTable {
+    package struct Entry {
+        package let pid: pid_t
+        package let path: String
     }
 
-    static func entries() -> [Entry] {
+    package static func entries() -> [Entry] {
         let count = proc_listallpids(nil, 0)
         var identifiers = [pid_t](repeating: 0, count: max(0, Int(count)) * 2)
         let found = identifiers.withUnsafeMutableBytes {

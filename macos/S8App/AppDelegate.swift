@@ -1,4 +1,5 @@
 import AppKit
+import S8Agent
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {

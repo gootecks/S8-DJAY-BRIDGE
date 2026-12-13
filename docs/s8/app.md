@@ -6,6 +6,22 @@ issues: [16, 17, 18, 19]
 
 # Kontrol S8 Bridge app
 
+<?toc
+max-level: 2
+?>
+
+- [Packaging decision](#packaging-decision)
+- [Contents](#contents)
+- [Build](#build)
+- [Transfer and first start](#transfer-and-first-start)
+- [What Start does](#what-start-does)
+- [Menu](#menu)
+- [Verification](#verification)
+- [Limits](#limits)
+- [DJ Rig 0.1.0 (V2)](#dj-rig-010-v2)
+
+<?/toc?>
+
 `Kontrol S8 Bridge.app` runs the S8 with djay Pro from the menu bar. It does what the
 [kit](kit.md) launcher does, without Terminal: checks, mappings, NIHardwareAgent stop,
 `S8Host` with the bridge, and the agent's restore on every way out.
@@ -146,3 +162,116 @@ The app has the limits of the [kit](kit.md#limits). Also:
 
 - Not notarized until a Developer ID certificate exists.
 - Display buttons 1 and 4 belong to Native Instruments' agent and do nothing during a run.
+
+## DJ Rig 0.1.0 (V2)
+
+[DJ Rig](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175) is a separate Apple Silicon
+app, not an update to the menu-bar app (V1). It is a source-build preview, not a
+performance build. There is no published download. Keep V1 and your gig mapping for
+sets and rollback. The DJ Rig hardware and clean second-Mac checks are still open.
+
+### Build, transfer and open DJ Rig
+
+On the build Mac, set `DJAYKIT_SOURCE` to a local copy of
+[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/6395b4298cfc578a5d15ed345f0e5b70ffbd147c).
+It needs access to that private project and uv. Do not publish the private source
+or archive. Run `mise run rig:app`. It writes
+`dist/DJ Rig 0.1.0 <commit>/DJ Rig.app` and the adjacent `dist/DJ Rig 0.1.0 <commit>.zip`.
+Signing uses the [same policy and variables as `s8:app`](#signing).
+
+Quit DJ Rig, then run `mise run rig:install` to install the current commit.
+Open **DJ Rig** from your home folder's **Applications** folder, not from `dist`.
+The app menu and window show the version and build. The installer keeps the
+previous build and prints its backup path.
+
+1. Copy the zip to a clean Apple Silicon Mac on macOS 12 or later. In Finder, unzip
+   it, move `DJ Rig.app` to Applications, and double-click it. The receiving Mac
+   does not need the repository, mise, Xcode, Swift, Rust, Cargo, or Python to open DJ Rig.
+2. If macOS blocks a trusted build because it is not notarized, try opening it once,
+   then use **Open Anyway** in Privacy & Security if available. If macOS reports
+   damage or policy blocks the app, stop and ask the builder for a fresh signed
+   archive. Do not weaken system security.
+3. Check that a regular window opens with the S8 stopped. Choose **Show example**
+   for an explicitly offline sample on the laptop only. This check needs no S8,
+   djay, Controller Editor, or live deck service.
+
+The live window shows one deck per side: A or C on the left and B or D on the right.
+It shows the source and observation age for each deck separately. The window and
+both running S8 panels show a neutral deck when that deck's data is missing or stale.
+**Back to live** and **Start S8** don't make old data fresh again.
+
+### Connect live deck data
+
+DJ Rig uses one subscription to one local djaykit producer: `deck-state/2` at
+`ws://127.0.0.1:10002/v2`. It starts its bundled service when both ports are free.
+If a compatible service already runs, DJ Rig uses it and leaves it running on quit.
+A different app using the ports can block startup. Quit that app only if you own it.
+
+In djay Pro, open **Settings → Advanced → Enable OSC**. Send to `127.0.0.1` on
+port `10000`. Load a different track on each side. **Connected** describes the
+service, not the decks. If **No telemetry** persists, stop and start OSC in djay
+so it resends the loaded tracks.
+
+The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
+DJ Rig does not enable submission or relay. djaykit receives
+OSC; DJ Rig doesn't listen for it or fall back to reading djay's decks through
+Accessibility. V1's [deck poll diagnostics](../../macos/S8Host/README.md#deck-poll-log)
+remain available separately.
+
+### Before opening a DJ Rig pull request
+
+Build and install the commit under review. Quit external receivers, then open
+`~/Applications/DJ Rig.app` with the S8 stopped. Check the menu and window version.
+In djay's two-deck layout, load two different tracks with short, readable titles.
+Display A and B in DJ Rig and keep both windows on screen.
+
+Run `mise run rig:smoke "Left title" "Right title"` with the actual titles.
+The check compares the visible text on each side of both windows and verifies
+the installed build and bundled service. It needs Accessibility and Screen Recording.
+If a title is cut off or hard to read, pick another track and retry.
+
+For a deck change, check the transitions too. With both tracks paused, load a
+replacement on A, play it, pause it and replace it again. Repeat on B. Check the
+opposite deck stays put. At each step, use the actual titles and a new step name:
+
+```sh
+bash docs/s8/rig-smoke.sh "Left title" "Right title" left-play PLAYING PAUSED
+```
+
+The last two arguments are the expected states on A and B. The check reads both
+titles in djay and DJ Rig and both transport labels in DJ Rig. Compare time and
+playback against djay in `docs/s8/captures/rig-transitions-<commit>/<step>/`.
+An estimated label is not direct confirmation from djay. Check the physical panels
+separately with the [attended plan](user-guide.md#attended-dj-rig-check).
+
+Inspect both images in `docs/s8/captures/rig-live-<commit>/`. Embed the DJ Rig window
+on the linked issue with the commit, version, build and both track titles. Link that
+comment in the PR. Do not open or mark the PR ready without that evidence. A replay,
+a panel preview or a picture from another commit does not count.
+
+### Start, stop and recover DJ Rig
+
+Open djay Pro with PRO access and Controller Editor, and connect one S8. Quit V1
+and any other app or test tool that might claim the S8. Pick Default or Evan, then
+choose **Start S8**. DJ Rig checks the setup before asking to take control. If it
+reports a problem, correct it and try again.
+
+DJ Rig recognizes the App Store edition of djay.
+The setup check does not install mappings, stop NIHardwareAgent
+or send anything to the S8.
+
+With your confirmation, DJ Rig installs only missing copies of its bundled
+[existing mappings](mappings/README.md), without overwriting any file. If it asks
+for a restart after installing mappings, restart djay before trying again. Select
+`Kontrol S8 MIDI Full` and the matching bridge mapping in djay. DJ Rig stops
+NIHardwareAgent to run MIDI, deck LED feedback and both panels together. Manual
+controls and LEDs driven by djay's MIDI feedback don't depend on live deck data.
+
+Stop or quit DJ Rig to release the S8 and restore NIHardwareAgent if DJ Rig stopped it.
+After an interruption, reopen DJ Rig: it checks for pending recovery automatically.
+If recovery remains pending, **Start S8** stays disabled and **Retry recovery** appears.
+
+If recovery still fails, quit DJ Rig and restart the Mac. Confirm the bridge is gone
+and Controller Editor responds before switching back to V1 or the original NI setup.
+Restore your original djay mapping selection without deleting mappings or templates.
+Use the [approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.

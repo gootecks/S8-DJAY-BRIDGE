@@ -2,6 +2,7 @@ import AppKit
 import DjaySidebar
 import Foundation
 import IOKit
+import S8Agent
 
 @MainActor
 struct LiveSystem: SystemProbe {

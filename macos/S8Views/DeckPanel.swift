@@ -57,7 +57,8 @@ public enum DeckPanelRenderer {
         let state = TextStyle(
             size: 12, bold: true, color: snapshot.playing ? Palette.key : Palette.dim, align: .right
         )
-        canvas.text(snapshot.playing ? "PLAYING" : "PAUSED", at: CGPoint(x: 468, y: 22), state)
+        let status = snapshot.playing ? "PLAYING" : "PAUSED"
+        canvas.text(snapshot.playbackInferred ? "\(status) (EST.)" : status, at: CGPoint(x: 468, y: 22), state)
     }
 
     private static func drawTitle(_ canvas: Canvas, _ snapshot: DeckSnapshot) {

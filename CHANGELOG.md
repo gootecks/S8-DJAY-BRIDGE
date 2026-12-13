@@ -12,6 +12,28 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- `DJ Rig.app` 0.1.0, a separate Apple Silicon preview alongside `Kontrol S8 Bridge`
+  (V1). `mise run rig:app` builds a transferable app and zip. The window shows live
+  deck pairs or an opt-in, laptop-only offline example. Starting MIDI, LEDs and both
+  S8 panels requires confirmation. **Start S8** recognizes the App Store version of
+  djay and reports missing setup before asking to take control.
+  No published download; not a performance build and
+  not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
+  [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
+
+- DJ Rig keeps the new track's title and time on both deck views when djaykit
+  estimates play or pause. The transport label says **(EST.)** in that case.
+  Accented titles such as **É o Bonde** display correctly when djay sends a
+  single escaped Latin-1 byte. The window explains how to turn the panels on
+  ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183), not yet on the S8).
+- DJ Rig uses one local djaykit feed for the window and panels, without an
+  Accessibility deck fallback. Each deck shows only current data; manual MIDI and
+  djay's feedback LEDs still work without the feed. DJ Rig starts bundled djaykit or
+  uses a compatible service already running. `mise run rig:install` installs the
+  current build in `~/Applications`. The app menu and window show its version and build
+  ([live deck setup](docs/s8/app.md#connect-live-deck-data),
+  [#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+
 - `S8Preview --waveform` replays recorded deck timing and previews verified local
   waveforms at panel size. It saves frame files and matching images without
   connecting to djay or the S8. Missing analysis falls back to known timing

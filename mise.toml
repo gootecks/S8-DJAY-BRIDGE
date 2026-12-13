@@ -198,6 +198,22 @@ run = "bash docs/s8/kit-build.sh"
 description = "Build Kontrol S8 Bridge.app in dist/: menu-bar app with the release bridge, S8Host and the frozen mappings, signed (#16); sends nothing"
 run = "bash docs/s8/app-build.sh"
 
+[tasks."rig:app"]
+description = "Build DJ Rig with the pinned djaykit source, bridge and frozen mappings; verify the extracted archive"
+run = "bash docs/s8/app-build.sh rig"
+
+[tasks."rig:install"]
+description = "Install the signed DJ Rig archive for this commit in ~/Applications; preserve the previous build"
+run = "bash docs/s8/rig-install.sh"
+
+[tasks."rig:smoke"]
+description = "Check the installed build and capture the live two-track window before a DJ Rig PR"
+usage = '''
+arg "<left>" help="Exact visible left track title"
+arg "<right>" help="Exact visible right track title"
+'''
+run = 'bash docs/s8/rig-smoke.sh "$usage_left" "$usage_right"'
+
 [tasks."hooks:install"]
 description = "Install hk Git hooks and the mdsmith merge driver"
 run = [

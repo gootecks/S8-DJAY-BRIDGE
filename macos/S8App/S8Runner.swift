@@ -1,4 +1,5 @@
 import Foundation
+import S8Agent
 
 enum RunState: Equatable {
     case stopped
