@@ -14,7 +14,7 @@ struct ServiceView: View {
             Text(service.status).font(.callout).foregroundStyle(.secondary)
             if connected, !hasLiveData {
                 Text(
-                    "Set djay’s OSC destination to 127.0.0.1:10000, then restart OSC in djay to resend loaded tracks."
+                    "Load a track in djay. Already loaded? Set OSC to 127.0.0.1:10000 and restart OSC in djay."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)

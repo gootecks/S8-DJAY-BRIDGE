@@ -31,15 +31,8 @@ struct RigDeckReading: Equatable {
     let loadGeneration: UInt64
     let observationAgeMilliseconds: Double?
     let observedPlaying: Bool?
-    let state: HubFrame.DeckState
 
-    init(
-        loadGeneration: UInt64,
-        observationAgeMilliseconds: Double?,
-        observedPlaying: Bool? = nil,
-        state: HubFrame.DeckState = .unknown
-    ) {
-        self.state = state
+    init(loadGeneration: UInt64, observationAgeMilliseconds: Double?, observedPlaying: Bool? = nil) {
         self.loadGeneration = loadGeneration
         self.observationAgeMilliseconds = observationAgeMilliseconds
         self.observedPlaying = observedPlaying
@@ -318,7 +311,7 @@ struct RigFeedState {
                     ? slot.reading?.observedPlaying : nil
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
-                    observedPlaying: observedPlaying, state: slot.reading?.state ?? .unknown
+                    observedPlaying: observedPlaying
                 )
             }
         }

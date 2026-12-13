@@ -54,6 +54,7 @@ final class RigSessionTests: XCTestCase {
             deckReadings: [1: Self.reading(1), 2: Self.reading(1)]
         )
         let initial = session.sample(running: false, selection: RigSelection())
+        XCTAssertTrue(initial.hasLiveDeckData)
         XCTAssertEqual(initial.decks[1]?.title, "First")
         XCTAssertEqual(initial.deckReadings[1]?.observedPlaying, true)
         XCTAssertEqual(session.state.decks[1]?.track?.identity, .init(source: "producer-a", deck: 1, generation: 1))
@@ -66,6 +67,7 @@ final class RigSessionTests: XCTestCase {
             deckReadings: [1: Self.reading(2, playing: false)]
         )
         let replaced = session.sample(running: false, selection: RigSelection())
+        XCTAssertTrue(replaced.hasLiveDeckData, "A confirmed paused deck is still live.")
         XCTAssertNil(replaced.decks[1]?.title)
         XCTAssertEqual(replaced.deckReadings[1]?.observedPlaying, false)
         XCTAssertEqual(session.state.decks[1]?.track?.identity, .init(source: "producer-a", deck: 1, generation: 2))
