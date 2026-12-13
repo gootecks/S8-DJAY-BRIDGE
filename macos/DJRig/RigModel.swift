@@ -92,6 +92,7 @@ final class RigModel: ObservableObject {
 
     let hardware = RigHardware()
     let service: RigService
+    let sessionDetails = SessionDetailsStore()
     @Published private(set) var panels: RigPanels
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
@@ -223,6 +224,7 @@ final class RigModel: ObservableObject {
         let readout = session.sample(
             running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable
         )
+        sessionDetails.observe(readout, at: ProcessInfo.processInfo.systemUptime)
         if readout != panels.readout {
             panels.readout = readout
             service.observe(readout)

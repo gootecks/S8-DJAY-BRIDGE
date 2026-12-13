@@ -32,6 +32,7 @@ struct DeckView: View {
                 }
                 Divider()
                 hardwareControls
+                SessionDetails(store: model.sessionDetails)
             }
             .padding(24)
             .frame(maxWidth: 1180)
@@ -125,10 +126,16 @@ struct DeckView: View {
         let age = reading?.observationAgeMilliseconds.map {
             "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
         } ?? "Unavailable"
-        return Text("Source: \(source) · Age: \(age)")
-            .font(.caption)
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("Source: \(source) · Age: \(age)")
+                .monospacedDigit()
+            if let guidance = readout.metadataGuidance(for: deck) {
+                Text(guidance)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 
     private func picker(on side: RigSelection.Side, title: String) -> some View {
@@ -243,7 +250,7 @@ private struct DeckPicture: View, Equatable {
     }
 }
 
-private func deckLetter(_ deck: Int) -> String {
+func deckLetter(_ deck: Int) -> String {
     switch deck {
     case 1: "A"
     case 2: "B"

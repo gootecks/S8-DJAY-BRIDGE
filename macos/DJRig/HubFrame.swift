@@ -53,12 +53,24 @@ struct HubFrame: Decodable {
             let elapsed = Self.safeTime(time).flatMap { time in
                 safeDuration.map { time <= $0 } == false ? nil : time
             }
+            // Only this frame's own fields are shown; a missing field is never filled from an earlier frame.
+            let shownTitle = title.map(Self.displayText).flatMap(Self.visible)
+            let shownArtist = artist.map(Self.displayText).flatMap(Self.visible)
+            let notice: String? = switch (shownTitle, shownArtist) {
+            case (nil, nil): "Track metadata unavailable"
+            case (nil, _): "Track title unavailable"
+            default: nil
+            }
             return DeckSnapshot(
-                deck: deck, title: title.map(Self.displayText), artist: artist.map(Self.displayText),
+                deck: deck, title: shownTitle, artist: shownArtist,
                 elapsed: elapsed, duration: safeDuration,
                 playing: state == .playing, playbackInferred: playingSource != .observed,
-                notice: title == nil && artist == nil ? "Track metadata unavailable" : nil
+                notice: notice
             )
+        }
+
+        private static func visible(_ text: String) -> String? {
+            text.allSatisfy(\.isWhitespace) ? nil : text
         }
 
         /// djaykit decodes UTF-8 sequences, but djay also sends single Latin-1 bytes as octal.

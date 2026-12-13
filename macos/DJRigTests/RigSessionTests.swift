@@ -213,6 +213,40 @@ final class RigSessionTests: XCTestCase {
         XCTAssertNil(session.selectedPanelPair?.left.title)
     }
 
+    @MainActor
+    func testMetadataGuidanceSurvivesSessionAndNeverClaimsStaleOrStoppedDecks() {
+        let feed = FakeRigFeed()
+        let session = RigSession(feed: feed)
+        session.start()
+        let untitled = DeckSnapshot(deck: 1, elapsed: 12, playing: true, notice: "Track metadata unavailable")
+        feed.readout = RigReadout(
+            health: "Live",
+            decks: [1: untitled, 2: DeckSnapshot(deck: 2, title: "Known", playing: true)],
+            source: Self.source("producer-a"),
+            deckReadings: [1: Self.reading(1), 2: Self.reading(1)]
+        )
+        let live = session.sample(running: false, selection: RigSelection())
+        XCTAssertEqual(live.decks[1]?.notice, "Track metadata unavailable")
+        XCTAssertEqual(live.decks[1]?.elapsed, 12)
+        let advice = live.metadataGuidance(for: 1)
+        XCTAssertTrue(advice?.contains("Deck A") == true)
+        XCTAssertTrue(advice?.contains("Deck B has its title") == true)
+        XCTAssertNil(live.metadataGuidance(for: 2))
+        XCTAssertNil(live.metadataGuidance(for: 3))
+
+        feed.readout = RigReadout(
+            health: "Live", decks: [1: untitled], source: Self.source("producer-a"),
+            deckReadings: [1: Self.reading(1, age: RigFeedState.maxObservationAge)]
+        )
+        XCTAssertNil(session.sample(running: false, selection: RigSelection()).metadataGuidance(for: 1))
+
+        feed.readout = RigReadout(
+            health: "No telemetry", decks: [1: untitled], source: Self.source("producer-a"),
+            deckReadings: [1: Self.reading(1)]
+        )
+        XCTAssertNil(session.sample(running: false, selection: RigSelection()).metadataGuidance(for: 1))
+    }
+
     private static func source(_ identifier: String, age: Double = 20) -> RigSourceReading {
         RigSourceReading(sessionId: identifier, state: .receiving, observationAgeMilliseconds: age)
     }
