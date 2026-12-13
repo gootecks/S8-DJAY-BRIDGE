@@ -48,7 +48,7 @@ func readText(_ image: CGImage, region: CGRect) throws -> [String] {
 }
 
 let args = CommandLine.arguments
-guard args.count == 5, !args[3].isEmpty, !args[4].isEmpty,
+guard args.count == 5 || args.count == 8, !args[3].isEmpty, !args[4].isEmpty,
       args[3].caseInsensitiveCompare(args[4]) != .orderedSame else { fail("Supply two distinct visible titles.") }
 let rig = application(["com.gootecks.dj-rig"])
 let djay = application(["com.algoriddim.djay-iphone-free", "com.algoriddim.djay-iphone-pro"])
@@ -75,9 +75,17 @@ guard labels.contains("Live"), labels.contains(where: { $0.contains("Using bundl
 for (side, track) in args[3...4].enumerated() {
     let x = Double(side) / 2
     let deck = try readText(window, region: CGRect(x: x, y: 0.08, width: 0.5, height: 0.56))
-    let original = try readText(source, region: CGRect(x: x, y: 0.76, width: 0.5, height: 0.24))
+    // With enlarged waveforms, djay moves the track headers below the overview.
+    let original = try readText(source, region: CGRect(x: x, y: 0.66, width: 0.5, height: 0.34))
     guard deck.contains(track), original.contains(track) else {
         fail("Expected \(track) on side \(side + 1) in both apps. DJ Rig: \(deck); djay: \(original)")
+    }
+    if args.count == 8 {
+        let expected = args[6 + side]
+        guard deck.contains(where: { $0 == expected || $0.hasPrefix(expected + " (") }) else {
+            fail("\(args[5]): expected \(expected) on side \(side + 1). DJ Rig: \(deck)")
+        }
+        print("\(args[5]): \(track) \(expected)")
     }
 }
 print("\(title): left \(args[3]), right \(args[4]); inspect screenshots before signing off.")

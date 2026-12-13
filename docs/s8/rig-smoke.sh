@@ -2,8 +2,8 @@
 # Read only: no launching hardware, changing djay, or posting evidence.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-[ "$#" -eq 2 ] || {
-    echo 'Usage: mise run rig:smoke "Left title" "Right title"' >&2
+[ "$#" -eq 2 ] || [ "$#" -eq 5 ] || {
+    echo 'Usage: rig-smoke.sh "Left title" "Right title" [step PLAYING|PAUSED PLAYING|PAUSED]' >&2
     exit 1
 }
 app="$HOME/Applications/DJ Rig.app"
@@ -22,10 +22,17 @@ owner=$(lsof -nP -t -iUDP:10000 || true)
     exit 1
 }
 output="docs/s8/captures/rig-live-$revision"
-mkdir -p docs/s8/captures
+if [ "$#" -eq 5 ]; then
+    [[ $3 =~ ^[a-z][a-z0-9-]*$ ]] && [[ $4 =~ ^(PLAYING|PAUSED)$ ]] && [[ $5 =~ ^(PLAYING|PAUSED)$ ]] || {
+        echo 'Use a lowercase step name and the expected transport on each side.' >&2
+        exit 1
+    }
+    output="docs/s8/captures/rig-transitions-$revision/$3"
+fi
+mkdir -p "$(dirname "$output")"
 stage=$(mktemp -d docs/s8/captures/.rig-smoke.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
-swift docs/s8/rig-smoke.swift "$app" "$stage" "$1" "$2"
+swift docs/s8/rig-smoke.swift "$app" "$stage" "$@"
 [ ! -e "$output" ] || {
     echo "Review the existing capture at $output before replacing it." >&2
     exit 1

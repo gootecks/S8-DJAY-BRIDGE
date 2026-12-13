@@ -230,6 +230,20 @@ The check compares the visible text on each side of both windows and verifies
 the installed build and bundled service. It needs Accessibility and Screen Recording.
 If a title is cut off or hard to read, pick another track and retry.
 
+For a deck change, check the transitions too. With both tracks paused, load a
+replacement on A, play it, pause it and replace it again. Repeat on B. Check the
+opposite deck stays put. At each step, use the actual titles and a new step name:
+
+```sh
+bash docs/s8/rig-smoke.sh "Left title" "Right title" left-play PLAYING PAUSED
+```
+
+The last two arguments are the expected states on A and B. The check reads both
+titles in djay and DJ Rig and both transport labels in DJ Rig. Compare time and
+playback against djay in `docs/s8/captures/rig-transitions-<commit>/<step>/`.
+An estimated label is not direct confirmation from djay. Check the physical panels
+separately with the [attended plan](user-guide.md#attended-dj-rig-check).
+
 Inspect both images in `docs/s8/captures/rig-live-<commit>/`. Embed the DJ Rig window
 on the linked issue with the commit, version, build and both track titles. Link that
 comment in the PR. Do not open or mark the PR ready without that evidence. A replay,

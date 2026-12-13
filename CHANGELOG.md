@@ -21,6 +21,10 @@ their detailed notes stay in `docs/release-*.md`.
   not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
   [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
 
+- DJ Rig keeps the new track's title and time on both deck views when djaykit
+  estimates play or pause. The transport label says **(EST.)** in that case.
+  The window explains how to turn the panels on
+  ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183), not yet on the S8).
 - DJ Rig uses one local djaykit feed for the window and panels, without an
   Accessibility deck fallback. Each deck shows only current data; manual MIDI and
   djay's feedback LEDs still work without the feed. DJ Rig starts bundled djaykit or

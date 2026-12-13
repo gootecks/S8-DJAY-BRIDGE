@@ -156,13 +156,15 @@ or window title before a test. Do not launch an older copy from a build folder.
   stop Native Instruments' agent, or send anything to the S8.
 - **Live deck views:** choose A or C for the left side and B or D for the right.
   DJ Rig shows each deck's source and data age. A deck with missing or stale data
-  shows no old track on the laptop or S8. You can still use the S8 controls and get
-  djay's MIDI-driven LED feedback during a run.
+  shows no old track on the laptop or S8. **(EST.)** means djaykit estimated play or
+  pause from the track's movement. The title and time still update. You can still use
+  the S8 controls and get djay's MIDI-driven LED feedback during a run.
 - **Live deck service:** DJ Rig starts djaykit automatically or uses a compatible
   service already running. In djay Pro, enable **Settings → Advanced → Enable OSC**
   and send to `127.0.0.1` on port `10000`. If the service connects but shows no
   tracks, restart OSC in djay. See [Connect live deck data](app.md#connect-live-deck-data).
-- **With hardware:** only start for an approved check. Open djay Pro and Controller
+- **With hardware:** **Panels off** means DJ Rig is only displaying decks on the Mac.
+  Only start for an approved check. Open djay Pro and Controller
   Editor, and quit V1 and any other S8 owner. Choose **Start S8** to check the setup.
   If DJ Rig reports a problem, fix it and choose **Start S8** again. Confirm only
   when you're ready to take control.
