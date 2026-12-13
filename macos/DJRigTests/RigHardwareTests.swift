@@ -137,7 +137,7 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertTrue(fixture.driver.layouts.isEmpty)
         XCTAssertEqual(fixture.agent.events, [.stop])
         XCTAssertTrue(hardware.needsRecovery)
-
+        XCTAssertEqual(hardware.status.components(separatedBy: "Quit S8Host").count, 2)
         fixture.probe.competitors = []
         await hardware.recover()
         XCTAssertEqual(fixture.agent.events, [.stop, .restore])
@@ -212,28 +212,29 @@ final class RigHardwareTests: XCTestCase {
     }
 
     func testUnexpectedExitLeavesFailedRestorePendingForAnotherInstance() async throws {
-        let fixture = try makeFixture()
-        let hardware = fixture.makeHardware()
-        fixture.agent.failRestore = true
-        await hardware.start(layout: "evan")
-        fixture.driver.exit?(7)
-        await hardware.stop()
-        XCTAssertTrue(hardware.status.contains("exited with status 7"))
-        XCTAssertTrue(hardware.status.contains("Could not restore NIHardwareAgent"))
-        XCTAssertTrue(hardware.needsRecovery)
-
-        let reopened = fixture.makeHardware()
-        fixture.agent.failRestore = false
-        fixture.probe.competitors = ["S8Host"]
-        await reopened.recover()
-        XCTAssertTrue(reopened.needsRecovery)
-        XCTAssertEqual(fixture.agent.events, [.stop, .restore])
-
-        fixture.probe.competitors = []
-        fixture.agent.running = true
-        await reopened.recover()
-        XCTAssertFalse(reopened.needsRecovery)
-        XCTAssertEqual(fixture.agent.events, [.stop, .restore, .restore])
+        for running in [false, true] {
+            let fixture = try makeFixture()
+            let hardware = fixture.makeHardware()
+            fixture.agent.runningAfterFailedRestore = running
+            await hardware.start(layout: "evan")
+            fixture.driver.exit?(7)
+            await hardware.stop()
+            let expected = running ? "NIHardwareAgent is running" : "Could not restore NIHardwareAgent"
+            XCTAssertTrue(hardware.status.contains("exited with status 7"))
+            XCTAssertTrue(hardware.status.contains(expected))
+            XCTAssertTrue(hardware.needsRecovery)
+            let reopened = fixture.makeHardware()
+            fixture.agent.runningAfterFailedRestore = nil
+            fixture.probe.competitors = ["S8Host"]
+            await reopened.recover()
+            XCTAssertTrue(reopened.needsRecovery)
+            XCTAssertEqual(fixture.agent.events, [.stop, .restore])
+            fixture.probe.competitors = []
+            fixture.agent.running = true
+            await reopened.recover()
+            XCTAssertFalse(reopened.needsRecovery)
+            XCTAssertEqual(fixture.agent.events, [.stop, .restore, .restore])
+        }
     }
 
     func testLaunchFailureRestoresAgent() async throws {
@@ -330,7 +331,7 @@ private final class HardwareAgent: AgentControlling {
 
     let isInstalled = true
     var running = true
-    var failRestore = false
+    var runningAfterFailedRestore: Bool?
     var onStop: (() -> Void)?
     private(set) var events: [Event] = []
     private var stopWaiter: CheckedContinuation<Void, Never>?
@@ -358,7 +359,8 @@ private final class HardwareAgent: AgentControlling {
 
     func restore() async throws {
         events.append(.restore)
-        if failRestore {
+        if let runningAfterFailedRestore {
+            running = runningAfterFailedRestore
             throw RigHardwareError("fake restore failure")
         }
         running = true

@@ -130,6 +130,23 @@ final class S8RunnerTests: XCTestCase {
         XCTAssertFalse(next.agentStoppedByApp)
     }
 
+    func testConfigurationMismatchLeavesRunningAgentAndRecoveryPending() async {
+        let mismatch = CocoaError(.fileReadCorruptFile)
+        agent.stopError = mismatch
+        agent.configurationError = mismatch
+        let runner = makeRunner()
+        await start(runner)
+
+        guard case let .failed(message) = runner.state else { return XCTFail("not failed") }
+        XCTAssertTrue(message.contains("NIHardwareAgent is running"))
+        XCTAssertTrue(message.contains("Keep Controller Editor closed and retry recovery"))
+        XCTAssertEqual(message.components(separatedBy: mismatch.localizedDescription).count, 2)
+        XCTAssertNil(host.arguments)
+        XCTAssertEqual(agent.events, ["stop", "restore"])
+        XCTAssertTrue(agent.running)
+        XCTAssertTrue(runner.agentStoppedByApp)
+    }
+
     func testOpenControllerEditorBlocksStartWithoutPromptingOrStoppingNI() async {
         probe.controllerEditor = true
         let runner = makeRunner()

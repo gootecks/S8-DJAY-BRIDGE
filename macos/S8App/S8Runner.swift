@@ -216,13 +216,7 @@ final class S8Runner {
         var failure = message
         if agentStoppedByApp {
             state = .recovering
-            do {
-                try await restoreAgent()
-            } catch {
-                let recoveryFailure = "Could not restore NIHardwareAgent: \(error.localizedDescription) "
-                    + "Keep Controller Editor closed and retry recovery."
-                failure = message.map { "\($0) \(recoveryFailure)" } ?? recoveryFailure
-            }
+            failure = await restoreAgent(after: message)
         }
         detail = ""
         state = failure.map(RunState.failed) ?? .stopped
@@ -231,11 +225,23 @@ final class S8Runner {
         waiters.forEach { $0.resume() }
     }
 
-    private func restoreAgent() async throws {
-        let others = probe.otherBridgeProcesses()
-        guard others.isEmpty else { throw PreflightIssue.otherBridge(others) }
-        try await agent.restore()
-        defaults.set(false, forKey: Self.agentStoppedKey)
+    private func restoreAgent(after message: String?) async -> String? {
+        var attemptedRestore = false
+        do {
+            let others = probe.otherBridgeProcesses()
+            guard others.isEmpty else { throw PreflightIssue.otherBridge(others) }
+            attemptedRestore = true
+            try await agent.restore()
+            defaults.set(false, forKey: Self.agentStoppedKey)
+            return message
+        } catch {
+            let summary = attemptedRestore && agent.isRunning()
+                ? "NIHardwareAgent is running, but recovery is still pending."
+                : "Could not restore NIHardwareAgent."
+            let reason = error.localizedDescription
+            return [message, summary, message?.contains(reason) == true ? nil : reason,
+                    "Keep Controller Editor closed and retry recovery."].compactMap { $0 }.joined(separator: " ")
+        }
     }
 
     nonisolated static func isNotable(_ line: String) -> Bool {

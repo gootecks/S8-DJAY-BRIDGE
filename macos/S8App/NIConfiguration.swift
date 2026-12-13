@@ -39,14 +39,54 @@ struct NIConfiguration {
         }
         // A hard link publishes only a complete snapshot and cannot clobber a prior handoff.
         try manager.linkItem(at: archive, to: pending)
-        try verify()
+        guard try readSource() == data else {
+            throw Problem("S8 configuration changed before takeover. Compare the backup at \(pending.path).")
+        }
     }
 
     func verify() throws {
         let saved = try Data(contentsOf: pending)
-        guard !saved.isEmpty, (try? readSource()) == saved else {
+        guard !saved.isEmpty, let live = try? readSource(), Self.sameMappings(saved, live) else {
             throw Problem("S8 configuration changed or missing. Compare the backup at \(pending.path).")
         }
+    }
+
+    private static func sameMappings(_ saved: Data, _ live: Data) -> Bool {
+        if saved == live {
+            return true
+        }
+        guard let original = try? mappingData(saved) else { return false }
+        return (try? mappingData(live)) == original
+    }
+
+    /// NI writes page selection and control feedback on exit. Compare in memory only;
+    /// both the live file and the private archive must retain their original bytes.
+    private static func mappingData(_ data: Data) throws -> Data {
+        let document = try parse(data)
+        let templates = "/ni-controller-midi-map/midi-map[@type='TraktorKontrolS8']"
+        let banks = "\(templates)/*[self::pageSet1Section1 or self::pageSet1Section3]"
+        for case let bank as XMLElement in try document.nodes(forXPath: banks) {
+            let count = bank.elements(forName: "pageSet1").count
+            for index in bank.elements(forName: "current_index") {
+                normalize(index, limit: count)
+            }
+        }
+        let groups = "(\(templates)/controls | \(banks)/pageSet1)"
+        let controls = "\(groups)/*[self::button or self::led or self::wheel or self::knob]"
+        let fields = try document.nodes(forXPath: "\(controls)/*[self::last or self::lastExt]")
+        for case let field as XMLElement in fields {
+            normalize(field, limit: 128)
+        }
+        return document.xmlData
+    }
+
+    private static func normalize(_ field: XMLElement, limit: Int) {
+        guard field.attributes?.isEmpty != false, field.childCount == 1,
+              let text = field.child(at: 0), text.kind == .text,
+              let digits = text.stringValue, digits.utf8.allSatisfy({ (48 ... 57).contains($0) }),
+              let value = Int(digits), value < limit
+        else { return }
+        text.stringValue = "0"
     }
 
     func finish() throws {
@@ -67,19 +107,22 @@ struct NIConfiguration {
         return try Data(contentsOf: source)
     }
 
+    private static func parse(_ data: Data) throws -> XMLDocument {
+        let options: XMLNode.Options = [.nodeLoadExternalEntitiesNever, .nodePreserveWhitespace]
+        let document = try XMLDocument(data: data, options: options)
+        guard document.dtd == nil, document.rootElement()?.name == "ni-controller-midi-map" else {
+            throw Problem("Unexpected S8 configuration format.")
+        }
+        return document
+    }
+
     private func validate(_ data: Data) throws {
-        let document = try XMLDocument(data: data, options: .nodeLoadExternalEntitiesNever)
-        let maps = document.rootElement()?.elements(forName: "midi-map") ?? []
-        let templates = maps.filter { $0.attribute(forName: "type")?.stringValue == "TraktorKontrolS8" }
-        // Global FX assignments survive the loss of deck pages, so check the page banks themselves.
-        for bank in ["pageSet1Section1", "pageSet1Section3"] {
-            guard templates.contains(where: { template in
-                template.elements(forName: bank).contains { section in
-                    section.elements(forName: "pageSet1").contains { $0.childCount > 0 }
-                }
-            }) else {
-                throw Problem("S8 deck pages are missing. Check both sides in Controller Editor first.")
-            }
+        let document = try Self.parse(data)
+        // Global FX assignments survive the loss of deck pages. Require both banks in the same template.
+        let templates = "/ni-controller-midi-map/midi-map[@type='TraktorKontrolS8']"
+        let banks = "[pageSet1Section1/pageSet1/* and pageSet1Section3/pageSet1/*]"
+        guard try !document.nodes(forXPath: templates + banks).isEmpty else {
+            throw Problem("S8 deck pages are missing. Check both sides in Controller Editor first.")
         }
     }
 

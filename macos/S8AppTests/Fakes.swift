@@ -45,6 +45,8 @@ final class FakeProbe: SystemProbe {
 final class FakeAgent: AgentControlling {
     var running = true
     var failRestore = false
+    var stopError: Error?
+    var configurationError: Error?
     var events: [String] = []
     var onStop: (() -> Void)?
     private var stopWaiter: CheckedContinuation<Void, Never>?
@@ -66,6 +68,9 @@ final class FakeAgent: AgentControlling {
             }
         }
         running = false
+        if let stopError {
+            throw stopError
+        }
     }
 
     func releaseStop() {
@@ -79,6 +84,9 @@ final class FakeAgent: AgentControlling {
             throw AgentError.restoreFailed("test")
         }
         running = true
+        if let configurationError {
+            throw configurationError
+        }
     }
 }
 

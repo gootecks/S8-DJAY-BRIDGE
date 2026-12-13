@@ -257,13 +257,7 @@ final class RigHardware: ObservableObject {
         if let lease, let recoveryState {
             phase = .recovering
             status = "Restoring NIHardwareAgent…"
-            do {
-                try await restoreAgent(lease: lease, state: recoveryState)
-            } catch {
-                let recoveryFailure = "Could not restore NIHardwareAgent: \(error.localizedDescription) "
-                    + "Keep Controller Editor closed and retry recovery."
-                failure = message.map { "\($0) \(recoveryFailure)" } ?? recoveryFailure
-            }
+            failure = await restoreAgent(lease: lease, state: recoveryState, after: message)
         }
         status = failure ?? "Hardware off."
         recoveryState = nil
@@ -276,12 +270,24 @@ final class RigHardware: ObservableObject {
         }
     }
 
-    private func restoreAgent(lease: RigLease, state: RigSavedState) async throws {
-        try preflight.requireNoCompetitor()
-        try await agent.restore()
-        var cleared = state
-        cleared.restoreAgent = false
-        try lease.save(cleared)
-        needsRecovery = false
+    private func restoreAgent(lease: RigLease, state: RigSavedState, after message: String?) async -> String? {
+        var attemptedRestore = false
+        do {
+            try preflight.requireNoCompetitor()
+            attemptedRestore = true
+            try await agent.restore()
+            var cleared = state
+            cleared.restoreAgent = false
+            try lease.save(cleared)
+            needsRecovery = false
+            return message
+        } catch {
+            let summary = attemptedRestore && agent.isRunning()
+                ? "NIHardwareAgent is running, but recovery is still pending."
+                : "Could not restore NIHardwareAgent."
+            let reason = error.localizedDescription
+            return [message, summary, message?.contains(reason) == true ? nil : reason,
+                    "Keep Controller Editor closed and retry recovery."].compactMap { $0 }.joined(separator: " ")
+        }
     }
 }
