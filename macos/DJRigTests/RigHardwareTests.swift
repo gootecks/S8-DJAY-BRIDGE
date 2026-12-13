@@ -228,8 +228,6 @@ extension RigHardwareTests {
 
     func testNativeStartForwardsOnlyControlLinesOfTheCurrentRun() async throws {
         let fixture = try makeFixture()
-        let fixture = try makeFixture()
-        let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         var lines: [String] = []
         hardware.onControl = { lines.append($0) }
@@ -247,8 +245,6 @@ extension RigHardwareTests {
         XCTAssertTrue(hardware.isRunning)
         XCTAssertFalse(hardware.status.contains("S8_RIG"))
         await hardware.stop()
-        await hardware.start(layout: "default")
-        await hardware.start(layout: "default")
         await hardware.start(layout: "default")
         stale("S8_RIG browse left 1")
         XCTAssertEqual(lines.count, 3)
