@@ -83,6 +83,62 @@ final class RigSessionTests: XCTestCase {
     }
 
     @MainActor
+    func testBothSelectedPanelsFollowEstimatedPlayPauseAndTrackReplacement() throws {
+        let feed = FakeRigFeed()
+        let session = RigSession(feed: feed)
+        session.start()
+        let selection = RigSelection(left: 3, right: 4)
+        let phases: [PanelPhase] = [
+            .init(generation: 1, position: 0, leftPlaying: false, rightPlaying: false, estimated: false),
+            .init(generation: 1, position: 1, leftPlaying: true, rightPlaying: false, estimated: true),
+            .init(generation: 1, position: 2, leftPlaying: false, rightPlaying: true, estimated: true),
+            .init(generation: 1, position: 3, leftPlaying: false, rightPlaying: false, estimated: true),
+            .init(generation: 2, position: 0, leftPlaying: false, rightPlaying: false, estimated: true)
+        ]
+        for phase in phases {
+            let left = DeckSnapshot(
+                deck: 3, title: "Left \(phase.generation)", artist: "Left artist",
+                elapsed: phase.position, duration: 300, playing: phase.leftPlaying, playbackInferred: phase.estimated
+            )
+            let right = DeckSnapshot(
+                deck: 4, title: "Right \(phase.generation)", artist: "Right artist",
+                elapsed: phase.position + 10, duration: 240, playing: phase.rightPlaying,
+                playbackInferred: phase.estimated
+            )
+            let leftObserved = phase.estimated ? nil : phase.leftPlaying
+            let rightObserved = phase.estimated ? nil : phase.rightPlaying
+            feed.readout = RigReadout(
+                health: "Live", decks: [3: left, 4: right], source: Self.source("producer-a"),
+                deckReadings: [3: Self.reading(phase.generation, playing: leftObserved),
+                               4: Self.reading(phase.generation, playing: rightObserved)]
+            )
+
+            let readout = session.sample(running: true, selection: selection)
+            XCTAssertTrue(readout.hasLiveDeckData)
+            XCTAssertEqual(readout.decks[3], left)
+            XCTAssertEqual(readout.decks[4], right)
+            XCTAssertEqual(session.selectedPanelPair?.left, left)
+            XCTAssertEqual(session.selectedPanelPair?.right, right)
+            XCTAssertEqual(readout.deckReadings[3]?.observedPlaying, leftObserved)
+            XCTAssertEqual(readout.deckReadings[4]?.observedPlaying, rightObserved)
+            XCTAssertEqual(session.state.decks[3]?.track?.identity.generation, phase.generation)
+            XCTAssertEqual(session.state.decks[4]?.track?.identity.generation, phase.generation)
+        }
+
+        let stale = try XCTUnwrap(feed.readout.decks[3])
+        let unloaded = DeckSnapshot(deck: 4, notice: "No track loaded")
+        feed.readout = RigReadout(
+            health: "Live", decks: [3: stale, 4: unloaded], source: Self.source("producer-a"),
+            deckReadings: [3: Self.reading(2, age: RigFeedState.maxObservationAge, playing: nil),
+                           4: Self.reading(2, hasLoadedTrack: false, playing: nil)]
+        )
+        let notLive = session.sample(running: true, selection: selection)
+        XCTAssertFalse(notLive.hasLiveDeckData)
+        XCTAssertEqual(session.selectedPanelPair?.left, DeckSnapshot(deck: 3, notice: "Deck telemetry stale"))
+        XCTAssertEqual(session.selectedPanelPair?.right, unloaded)
+    }
+
+    @MainActor
     func testSelectionAndAgesDoNotInventPlaybackOrChangeUnchangedPanelContent() {
         let feed = FakeRigFeed()
         let session = RigSession(feed: feed)
@@ -93,7 +149,7 @@ final class RigSessionTests: XCTestCase {
         let unconfirmed = DeckSnapshot(deck: 3, title: "Not evidence", playing: true, notice: "Playback unconfirmed")
         feed.readout = RigReadout(
             health: "Live", decks: [1: observed, 3: unconfirmed], source: source,
-            deckReadings: [1: Self.reading(1), 3: Self.reading(1, playing: nil)]
+            deckReadings: [1: Self.reading(1), 3: Self.reading(1, hasLoadedTrack: false, playing: nil)]
         )
         let readout = session.sample(running: true, selection: RigSelection())
         XCTAssertEqual(readout.source, source)
@@ -102,7 +158,7 @@ final class RigSessionTests: XCTestCase {
 
         feed.readout = RigReadout(
             health: "Live", decks: [1: observed, 3: unconfirmed], source: source,
-            deckReadings: [1: Self.reading(1, age: 150), 3: Self.reading(1, playing: nil)]
+            deckReadings: [1: Self.reading(1, age: 150), 3: Self.reading(1, hasLoadedTrack: false, playing: nil)]
         )
         let aged = session.sample(running: true, selection: RigSelection())
         XCTAssertEqual(aged.deckReadings[1]?.observationAgeMilliseconds, 150)
@@ -161,8 +217,21 @@ final class RigSessionTests: XCTestCase {
         RigSourceReading(sessionId: identifier, state: .receiving, observationAgeMilliseconds: age)
     }
 
-    private static func reading(_ generation: UInt64, age: Double = 50, playing: Bool? = true) -> RigDeckReading {
-        RigDeckReading(loadGeneration: generation, observationAgeMilliseconds: age, observedPlaying: playing)
+    private static func reading(
+        _ generation: UInt64, age: Double = 50, hasLoadedTrack: Bool = true, playing: Bool? = true
+    ) -> RigDeckReading {
+        RigDeckReading(
+            loadGeneration: generation, observationAgeMilliseconds: age,
+            hasLoadedTrack: hasLoadedTrack, observedPlaying: playing
+        )
+    }
+
+    private struct PanelPhase {
+        let generation: UInt64
+        let position: Double
+        let leftPlaying: Bool
+        let rightPlaying: Bool
+        let estimated: Bool
     }
 }
 

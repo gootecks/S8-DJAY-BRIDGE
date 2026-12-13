@@ -29,6 +29,10 @@ struct HubFrame: Decodable {
             }
         }
 
+        var hasLoadedTrack: Bool {
+            state == .playing || state == .paused
+        }
+
         var observedPlaying: Bool? {
             guard playingSource == .observed else { return nil }
             switch state {
@@ -45,16 +49,14 @@ struct HubFrame: Decodable {
             case .unknown: return blank("Deck state unknown")
             case .playing, .paused: break
             }
-            // DeckSnapshot renders false as PAUSED when a title or artist is present.
-            // A producer inference is not confirmation of either playback state.
-            guard let observedPlaying else { return blank("Playback unconfirmed") }
             let safeDuration = Self.safeTime(duration).flatMap { $0 > 0 ? $0 : nil }
             let elapsed = Self.safeTime(time).flatMap { time in
                 safeDuration.map { time <= $0 } == false ? nil : time
             }
             return DeckSnapshot(
                 deck: deck, title: title, artist: artist, elapsed: elapsed, duration: safeDuration,
-                playing: observedPlaying, notice: title == nil && artist == nil ? "Track metadata unavailable" : nil
+                playing: state == .playing, playbackInferred: playingSource != .observed,
+                notice: title == nil && artist == nil ? "Track metadata unavailable" : nil
             )
         }
 

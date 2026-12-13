@@ -165,6 +165,35 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertEqual(fixture.driver.frames, [[left, right]])
     }
 
+    func testTerminalScreenFailureKeepsMIDIAliveAndRequiresRestartToResumeFrames() async throws {
+        let fixture = try HardwareFixture()
+        defer { fixture.remove() }
+        let hardware = fixture.makeHardware()
+        let left = DeckSnapshot(deck: 1, title: "Left")
+        let right = DeckSnapshot(deck: 2, title: "Right")
+
+        await hardware.start(layout: "default")
+        fixture.driver.line?("INFO MIDI_FULL_READY")
+        hardware.present(left: left, right: right)
+        fixture.driver.line?("S8_SCREEN_STATUS failed could not claim interface 6")
+        fixture.driver.line?("Error: later bridge diagnostic")
+        hardware.present(left: DeckSnapshot(deck: 1, title: "Next"), right: right)
+
+        XCTAssertTrue(hardware.isRunning)
+        XCTAssertTrue(hardware.feedbackAvailable)
+        XCTAssertTrue(hardware.status.contains("S8 panels stopped: could not claim interface 6"))
+        XCTAssertTrue(hardware.status.contains("Restart hardware to retry"))
+        XCTAssertEqual(fixture.driver.frames, [[left, right]])
+        await hardware.stop()
+
+        await hardware.start(layout: "default")
+        fixture.driver.line?("INFO MIDI_FULL_READY")
+        hardware.present(left: left, right: right)
+        XCTAssertFalse(hardware.status.contains("S8 panels stopped"))
+        XCTAssertEqual(fixture.driver.frames, [[left, right], [left, right]])
+        await hardware.stop()
+    }
+
     func testUnexpectedExitLeavesFailedRestorePendingForAnotherInstance() async throws {
         let fixture = try HardwareFixture()
         defer { fixture.remove() }

@@ -86,21 +86,19 @@ final class RigSession {
         live.reserveCapacity(max(readout.decks.count, readout.deckReadings.count))
         for (deck, snapshot) in readout.decks {
             let reading = readout.deckReadings[deck]
+            let evidence: SessionState.TrackEvidence? = if let reading, reading.hasLoadedTrack {
+                SessionState.TrackEvidence(snapshot: snapshot, observedPlaying: reading.observedPlaying)
+            } else {
+                nil
+            }
             let input = SessionState.DeckInput(
-                reading: reading.map(SessionState.DeckReading.init),
-                observation: reading?.observedPlaying.map { playing in
-                    SessionState.TrackObservation(
-                        playing: playing, title: snapshot.title, artist: snapshot.artist,
-                        elapsed: snapshot.elapsed, duration: snapshot.duration
-                    )
-                },
-                notice: snapshot.notice
+                reading: reading.map(SessionState.DeckReading.init), evidence: evidence, notice: snapshot.notice
             )
             live[deck] = SessionState.Deck(deck, input: input, source: source, maxObservationAge: maxAge)
         }
         for (deck, reading) in readout.deckReadings where live[deck] == nil {
             let input = SessionState.DeckInput(
-                reading: SessionState.DeckReading(reading), observation: nil, notice: nil
+                reading: SessionState.DeckReading(reading), evidence: nil, notice: nil
             )
             live[deck] = SessionState.Deck(deck, input: input, source: source, maxObservationAge: maxAge)
         }
@@ -144,7 +142,7 @@ private extension SessionState {
             if let reading = live.reading {
                 readings[deck] = RigDeckReading(
                     loadGeneration: reading.generation, observationAgeMilliseconds: reading.ageMilliseconds,
-                    observedPlaying: live.track?.observation.playing
+                    hasLoadedTrack: live.track != nil, observedPlaying: live.track?.evidence.observedPlaying
                 )
             }
         }
@@ -157,12 +155,7 @@ private extension SessionState {
     }
 
     private func snapshot(_ number: Int, live: Deck) -> DeckSnapshot {
-        let notice = live.revoked ? "Deck telemetry stale" : live.notice
-        guard let track = live.track else { return DeckSnapshot(deck: number, notice: notice) }
-        let observation = track.observation
-        return DeckSnapshot(
-            deck: track.identity.deck, title: observation.title, artist: observation.artist,
-            elapsed: observation.elapsed, duration: observation.duration, playing: observation.playing, notice: notice
-        )
+        live.track?.evidence.snapshot
+            ?? DeckSnapshot(deck: number, notice: live.revoked ? "Deck telemetry stale" : live.notice)
     }
 }

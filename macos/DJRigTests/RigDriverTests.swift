@@ -45,6 +45,54 @@ final class RigDriverTests: XCTestCase {
     }
 
     @MainActor
+    func testSelectedDeckLoadsWriteBothPanelsThenOnlyTheChangedSide() async throws {
+        let fixture = try FrameFixture()
+        defer { fixture.cleanUp() }
+        let initial = expectation(description: "the two selected tracks reached the child")
+        let reloaded = expectation(description: "both replacement tracks reached the child")
+        let changed = expectation(description: "only the right replacement reached the child")
+        let driver = fixture.driverCapturingLoads()
+        var exits: [Int32] = []
+        try driver.launch(layout: "default", onLine: { line in
+            switch line {
+            case "initial": initial.fulfill()
+            case "reloaded": reloaded.fulfill()
+            case "changed": changed.fulfill()
+            default: break
+            }
+        }, onExit: { exits.append($0) })
+
+        let feed = PanelTestFeed()
+        let session = RigSession(feed: feed)
+        session.start()
+        var output = RigPanelOutput()
+        func present() throws {
+            _ = session.sample(running: true, selection: RigSelection(left: 3, right: 2))
+            let pair = try XCTUnwrap(output.next(session.selectedPanelPair))
+            driver.present(left: pair.left, right: pair.right)
+        }
+
+        try feed.receive([
+            rigSource(1, at: 1000),
+            rigDeck(2, at: 1000, deck: 1, with: ["title": "Not selected"]),
+            rigDeck(3, at: 1000, with: ["title": "First left"]),
+            rigDeck(4, at: 1000, deck: 2, with: ["title": "First right"])
+        ])
+        try present()
+        await fulfillment(of: [initial], timeout: 3)
+        try feed.receive(Self.inferredLoads)
+        try present()
+        await fulfillment(of: [reloaded], timeout: 3)
+        try feed.receive([Self.reloadedRight])
+        try present()
+        await fulfillment(of: [changed], timeout: 3)
+        await driver.stop()
+
+        XCTAssertEqual(exits, [0])
+        try assertFrames(fixture.capture, Self.selectedFrames)
+    }
+
+    @MainActor
     func testClosedStdinReportsFailureAndStopWaitsForEscalatedExit() async throws {
         let driver = shellDriver("""
         trap '' INT TERM
@@ -95,6 +143,37 @@ final class RigDriverTests: XCTestCase {
         XCTAssertEqual(exits, [23])
     }
 
+    private static let inferredLoads = [
+        rigDeck(5, at: 1000, elapsed: 24, with: [
+            "title": "Next left", "load_generation": 2, "playing_source": "inferred"
+        ]),
+        rigDeck(6, at: 1000, deck: 2, elapsed: 11, with: [
+            "title": "Next right", "load_generation": 2, "state": "paused",
+            "playing": false, "playing_source": "inferred"
+        ])
+    ]
+
+    private static let reloadedRight = rigDeck(7, at: 1000, deck: 2, elapsed: 31.524187, with: [
+        "title": "La Noche 2", "load_generation": 3, "state": "paused", "playing": false, "playing_source": "inferred"
+    ])
+
+    private static let selectedFrames: [(PanelSide, DeckSnapshot)] = [
+        (.left, DeckSnapshot(deck: 3, title: "First left", artist: "Artist", elapsed: 7, duration: 300, playing: true)),
+        (.right, DeckSnapshot(
+            deck: 2, title: "First right", artist: "Artist", elapsed: 7, duration: 300, playing: true
+        )),
+        (.left, DeckSnapshot(
+            deck: 3, title: "Next left", artist: "Artist", elapsed: 24, duration: 300,
+            playing: true, playbackInferred: true
+        )),
+        (.right, DeckSnapshot(
+            deck: 2, title: "Next right", artist: "Artist", elapsed: 11, duration: 300, playbackInferred: true
+        )),
+        (.right, DeckSnapshot(
+            deck: 2, title: "La Noche 2", artist: "Artist", elapsed: 31.524187, duration: 300, playbackInferred: true
+        ))
+    ]
+
     private func assertFrames(_ file: URL, _ frames: [(PanelSide, DeckSnapshot)]) throws {
         let recorded = try Data(contentsOf: file)
         XCTAssertEqual(recorded.count, frames.count * S8Record.size)
@@ -107,6 +186,27 @@ final class RigDriverTests: XCTestCase {
             let expected = try XCTUnwrap(S8Record.make(panel: frame.0, bitmap: DeckPanelRenderer.render(frame.1)))
             XCTAssertTrue(record.elementsEqual(expected), "Wrong rendered RGB565 bytes in panel record \(index)")
         }
+    }
+}
+
+@MainActor
+private final class PanelTestFeed: RigFeeding {
+    private let decoder = HubFrame.makeDecoder()
+    private var state = RigFeedState(phase: .open)
+
+    func start() {}
+    func stop() {}
+
+    func receive(_ objects: [[String: Any]]) throws {
+        for object in objects {
+            let data = try JSONSerialization.data(withJSONObject: object)
+            let frame = try decoder.decode(HubFrame.self, from: data)
+            state.receive(frame, at: 1000)
+        }
+    }
+
+    func snapshot() -> RigReadout {
+        state.snapshot(at: 1000)
     }
 }
 
@@ -141,6 +241,20 @@ private struct FrameFixture {
     func cleanUp() {
         try? gateHandle.close()
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    @MainActor
+    func driverCapturingLoads() -> RigDriver {
+        shellDriver("""
+        set -e
+        /usr/bin/head -c \(2 * S8Record.size) > "$1"
+        printf 'initial\\n'
+        /usr/bin/head -c \(2 * S8Record.size) >> "$1"
+        printf 'reloaded\\n'
+        /usr/bin/head -c \(S8Record.size) >> "$1"
+        printf 'changed\\n'
+        exec /bin/cat >> "$1"
+        """, arguments: [capture.path])
     }
 
     @MainActor

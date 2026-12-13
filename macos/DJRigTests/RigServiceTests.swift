@@ -248,9 +248,13 @@ final class RigServiceTests: XCTestCase {
         XCTAssertTrue(waiting.isServiceConnected)
         XCTAssertFalse(waiting.hasLiveDeckData)
 
-        let deck = try JSONSerialization.data(withJSONObject: rigDeck(3, at: 5010))
+        let deck = try JSONSerialization.data(withJSONObject: rigDeck(3, at: 5010, with: [
+            "state": "paused", "playing": false, "playing_source": "inferred", "load_generation": 1
+        ]))
         try state.receive(decoder.decode(HubFrame.self, from: deck), at: 5010)
-        XCTAssertTrue(state.snapshot(at: 5010).hasLiveDeckData)
+        let loaded = state.snapshot(at: 5010)
+        XCTAssertTrue(loaded.hasLiveDeckData)
+        XCTAssertNil(loaded.deckReadings[3]?.observedPlaying)
         let stale = state.snapshot(at: 6010)
         XCTAssertTrue(stale.isServiceConnected)
         XCTAssertFalse(stale.hasLiveDeckData)

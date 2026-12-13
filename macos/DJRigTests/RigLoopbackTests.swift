@@ -26,10 +26,11 @@ final class RigLoopbackTests: XCTestCase {
         try server.send([
             rigSource(1, at: now - 550),
             rigDeck(2, at: now - 500, elapsed: 11),
-            rigDeck(3, at: now, deck: 4, elapsed: 8)
+            rigDeck(3, at: now, deck: 4, elapsed: 8, with: ["playing_source": "inferred"])
         ], to: 0)
-        awaitRigReadout(feed, "fresh right frame after a delayed left frame") {
-            $0.health == "Live" && $0.decks[4]?.elapsed == 8 && $0.decks[3]?.elapsed == nil
+        awaitRigReadout(feed, "fresh estimated right frame after a delayed left frame") {
+            $0.hasLiveDeckData && $0.decks[4]?.elapsed == 8 && $0.decks[3]?.elapsed == nil
+                && $0.decks[4]?.playbackInferred == true && $0.deckReadings[4]?.observedPlaying == nil
         }
         try server.send([rigDeck(4, at: RigMonotonicClock.now(), elapsed: 12)], to: 0)
         awaitRigReadout(feed, "fresh left frame") { $0.decks[3]?.elapsed == 12 }

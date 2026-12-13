@@ -31,9 +31,10 @@ extension RigReadout {
     }
 
     var hasLiveDeckData: Bool {
-        health == "Live" && deckReadings.values.contains { reading in
-            reading.observedPlaying != nil &&
-                reading.observationAgeMilliseconds.map { $0 < RigFeedState.maxObservationAge } == true
+        guard health == "Live", source?.state == .receiving else { return false }
+        return deckReadings.values.contains { reading in
+            guard reading.hasLoadedTrack, let age = reading.observationAgeMilliseconds else { return false }
+            return age >= 0 && age < RigFeedState.maxObservationAge
         }
     }
 }

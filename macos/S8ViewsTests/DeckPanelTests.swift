@@ -7,6 +7,7 @@ final class DeckSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.deck, 2)
         XCTAssertEqual(snapshot.title, "Soma")
         XCTAssertFalse(snapshot.playing)
+        XCTAssertFalse(snapshot.playbackInferred)
         XCTAssertNil(snapshot.analysis)
         XCTAssertEqual(snapshot.cues, [])
         XCTAssertTrue(snapshot.hasTrack)
@@ -27,6 +28,26 @@ final class DeckSnapshotTests: XCTestCase {
             deck: 1, title: "A", artist: "B", bpm: "120.0", key: "8A", elapsed: 1, remaining: 2, duration: 3,
             playing: true, analysis: analysis, cues: [.init(time: 1.5, name: "Drop", color: "#FF0000")]
         )
+        XCTAssertEqual(try DeckSnapshot.decode(source.encoded()), source)
+    }
+
+    func testLegacyPlaybackEncodingDoesNotAddAField() throws {
+        let source = DeckSnapshot(deck: 2, title: "Soma", playing: true)
+        XCTAssertEqual(try source.encoded(), Data("""
+        {
+          "cues" : [
+
+          ],
+          "deck" : 2,
+          "playing" : true,
+          "schema" : 1,
+          "title" : "Soma"
+        }
+        """.utf8))
+    }
+
+    func testRoundTripKeepsEstimatedPause() throws {
+        let source = DeckSnapshot(deck: 2, title: "La Noche 2", elapsed: 31.524187, playbackInferred: true)
         XCTAssertEqual(try DeckSnapshot.decode(source.encoded()), source)
     }
 
@@ -73,11 +94,49 @@ final class DeckPanelTests: XCTestCase {
         XCTAssertEqual(bitmap.height, Metrics.height)
     }
 
+    func testEstimatedPlaybackUpdatesOnlyTheStatus() {
+        for playing in [false, true] {
+            let observed = DeckSnapshot(
+                deck: 2, title: "La Noche 2", elapsed: 31.524187, duration: 180, playing: playing
+            )
+            let inferred = DeckSnapshot(
+                deck: 2, title: "La Noche 2", elapsed: 31.524187, duration: 180,
+                playing: playing, playbackInferred: true
+            )
+            let observedBitmap = DeckPanelRenderer.render(observed)
+            let inferredBitmap = DeckPanelRenderer.render(inferred)
+            let status = playing ? "PLAYING" : "PAUSED"
+            let color = playing ? Palette.key : Palette.dim
+            assertStatus(status, color: color, in: observedBitmap)
+            assertStatus("\(status) (EST.)", color: color, in: inferredBitmap)
+            let bodyOffset = 32 * Metrics.width * 4
+            XCTAssertTrue(observedBitmap.rgba[bodyOffset...].elementsEqual(inferredBitmap.rgba[bodyOffset...]))
+        }
+    }
+
+    private func assertStatus(_ text: String, color: RGB, in bitmap: Bitmap) {
+        let canvas = Canvas()
+        let style = TextStyle(size: 12, bold: true, color: color, align: .right)
+        let left = 328
+        let right: CGFloat = 468
+        XCTAssertLessThanOrEqual(canvas.measure(text, style), right - CGFloat(left))
+
+        canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), Palette.background)
+        canvas.text(text, at: CGPoint(x: right, y: 22), style)
+        let expected = canvas.bitmap
+        let statusMatches = (0 ..< 32).allSatisfy { row in
+            let range = (row * Metrics.width + left) * 4 ..< ((row + 1) * Metrics.width) * 4
+            return bitmap.rgba[range].elementsEqual(expected.rgba[range])
+        }
+        XCTAssertTrue(statusMatches, "Expected \(text) to fit in the status area")
+    }
+
     func testNoTrackIsExplicitEmptyState() {
         let bitmap = DeckPanelRenderer.render(DeckSnapshot(deck: 3))
         XCTAssertGreaterThan(differing(bitmap, rows: 130 ..< 160, from: background), 100)
         XCTAssertEqual(differing(bitmap, rows: 170 ..< 266, from: background), 0)
         XCTAssertNotEqual(bitmap, DeckPanelRenderer.render(DeckSnapshot(deck: 3, notice: "djay is not running")))
+        XCTAssertEqual(bitmap, DeckPanelRenderer.render(DeckSnapshot(deck: 3, playbackInferred: true)))
     }
 
     func testTrackWithoutAnalysisShowsNoAnalysisBox() {

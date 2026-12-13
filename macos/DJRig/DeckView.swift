@@ -70,10 +70,20 @@ struct DeckView: View {
             RigHealth(title: "Deck data", status: deckStatus, active: hasLiveData)
             RigHealth(
                 title: "Kontrol S8",
-                status: hardware.failure == nil ? hardware.status : "See the message by Start S8.",
+                status: hardwareStatus,
                 active: hardware.isRunning
             )
         }
+    }
+
+    private var hardwareStatus: String {
+        if hardware.failure != nil {
+            return "See the message by Start S8."
+        }
+        if hardware.isIdle, !hardware.needsRecovery {
+            return "Panels off. Open Controller Editor, then choose Start S8."
+        }
+        return hardware.status
     }
 
     private var exampleBanner: some View {
@@ -227,7 +237,8 @@ private struct DeckPicture: View, Equatable {
         guard let snapshot else { return "No example on this side" }
         let track = [snapshot.title, snapshot.artist].compactMap { $0 }.joined(separator: " – ")
         let playback = snapshot.playing ? "Playing" : "Paused"
-        let detail = track.isEmpty ? snapshot.notice ?? "No track" : "\(track), \(playback)"
+        let transport = snapshot.playbackInferred ? "\(playback) (estimated)" : playback
+        let detail = track.isEmpty ? snapshot.notice ?? "No track" : "\(track), \(transport)"
         return "Deck \(deckLetter(snapshot.deck)), \(detail)"
     }
 }

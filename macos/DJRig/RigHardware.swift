@@ -44,6 +44,7 @@ final class RigHardware: ObservableObject {
     private var runID: UUID?
     private var mappingInstruction = ""
     private var notices: [String] = []
+    private var panelFailure: String?
     private var diagnostic: String?
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
@@ -80,6 +81,7 @@ final class RigHardware: ObservableObject {
         feedbackAvailable = true
         phase = .preparing
         status = "Checking hardware…"
+        panelFailure = nil
         diagnostic = nil
         notices.removeAll()
         do {
@@ -140,7 +142,7 @@ final class RigHardware: ObservableObject {
     }
 
     func present(left: DeckSnapshot, right: DeckSnapshot) {
-        guard isRunning else { return }
+        guard isRunning, panelFailure == nil else { return }
         driver.present(left: left, right: right)
     }
 
@@ -188,7 +190,11 @@ final class RigHardware: ObservableObject {
 
     private func handleLine(_ line: String, id: UUID) {
         guard runID == id, phase == .starting || isRunning else { return }
-        if line.contains("MIDI_FULL_READY") {
+        let screenFailed = "S8_SCREEN_STATUS failed "
+        if line.hasPrefix(screenFailed) {
+            let reason = line.dropFirst(screenFailed.count).prefix(160)
+            panelFailure = "S8 panels stopped: \(reason). Restart hardware to retry."
+        } else if line.contains("MIDI_FULL_READY") {
             phase = .running
         } else if line.contains("S8_LEDS_DISABLED") {
             feedbackAvailable = false
@@ -202,12 +208,12 @@ final class RigHardware: ObservableObject {
             return
         }
         let summary = isRunning ? "Hardware running." : "Starting the S8 bridge…"
-        status = ([summary, mappingInstruction] + notices + [diagnostic].compactMap { $0 }).joined(separator: " ")
+        let details = [panelFailure, diagnostic].compactMap { $0 }
+        status = ([summary, mappingInstruction] + notices + details).joined(separator: " ")
     }
 
     private func isBridgeError(_ line: String) -> Bool {
-        line.contains("S8_SCREEN_STATUS failed") || line.contains(" ERROR ")
-            || line.hasPrefix("Error:") || line.hasPrefix("error:")
+        line.contains(" ERROR ") || line.hasPrefix("Error:") || line.hasPrefix("error:")
     }
 
     private func addNotice(_ notice: String) {
@@ -219,7 +225,7 @@ final class RigHardware: ObservableObject {
     private func handleExit(_ code: Int32, id: UUID) {
         guard runID == id, phase == .starting || isRunning else { return }
         markStopping()
-        let reason = diagnostic.map { " \($0)" } ?? ""
+        let reason = (panelFailure ?? diagnostic).map { " \($0)" } ?? ""
         let message = "The S8 bridge exited with status \(code).\(reason) "
             + "Check the S8 connection and quit any other S8 controller app before trying again."
         Task { await finish(failure: message) }

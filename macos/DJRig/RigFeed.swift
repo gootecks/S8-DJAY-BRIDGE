@@ -30,13 +30,8 @@ struct RigSourceReading: Equatable {
 struct RigDeckReading: Equatable {
     let loadGeneration: UInt64
     let observationAgeMilliseconds: Double?
+    let hasLoadedTrack: Bool
     let observedPlaying: Bool?
-
-    init(loadGeneration: UInt64, observationAgeMilliseconds: Double?, observedPlaying: Bool? = nil) {
-        self.loadGeneration = loadGeneration
-        self.observationAgeMilliseconds = observationAgeMilliseconds
-        self.observedPlaying = observedPlaying
-    }
 }
 
 /// The producer's CPython time.monotonic() uses mach_absolute_time() on Darwin.
@@ -307,11 +302,10 @@ struct RigFeedState {
             decks[number] = deckSnapshot(number, slot: slot, active: active, health: health, at: now)
             if let slot {
                 let slotAge = age(slot.observation, at: now)
-                let observedPlaying = active && slotAge.map { $0 < Self.maxObservationAge } == true
-                    ? slot.reading?.observedPlaying : nil
+                let freshDeck = active && slotAge.map { $0 < Self.maxObservationAge } == true ? slot.reading : nil
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
-                    observedPlaying: observedPlaying
+                    hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying
                 )
             }
         }

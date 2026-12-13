@@ -1,3 +1,5 @@
+import S8Views
+
 struct SessionCapabilities: OptionSet {
     let rawValue: Int
 
@@ -27,17 +29,14 @@ struct SessionState {
         let generation: UInt64
     }
 
-    struct TrackObservation {
-        let playing: Bool
-        let title: String?
-        let artist: String?
-        let elapsed: Double?
-        let duration: Double?
+    struct TrackEvidence {
+        let snapshot: DeckSnapshot
+        let observedPlaying: Bool?
     }
 
     struct Track {
         let identity: TrackIdentity
-        let observation: TrackObservation
+        let evidence: TrackEvidence
     }
 
     struct Deck {
@@ -50,7 +49,7 @@ struct SessionState {
             reading = input.reading
             notice = input.notice
             track = Self.track(for: deck, input: input, source: source, maxObservationAge: maxObservationAge)
-            revoked = track == nil && input.observation != nil
+            revoked = track == nil && input.evidence != nil
         }
 
         private static func track(
@@ -59,20 +58,20 @@ struct SessionState {
             // Fresh deck evidence, not a repeated source baseline, establishes this deck's state.
             guard let source, source.status == .receiving, let reading = input.reading,
                   let age = reading.ageMilliseconds, age >= 0, age < maxObservationAge,
-                  let observation = input.observation
+                  let evidence = input.evidence
             else {
                 return nil
             }
             return Track(
                 identity: TrackIdentity(source: source.identifier, deck: deck, generation: reading.generation),
-                observation: observation
+                evidence: evidence
             )
         }
     }
 
     struct DeckInput {
         let reading: DeckReading?
-        let observation: TrackObservation?
+        let evidence: TrackEvidence?
         let notice: String?
     }
 

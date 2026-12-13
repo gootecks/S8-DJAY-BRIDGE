@@ -53,14 +53,22 @@ public struct DeckSnapshot: Equatable, Codable {
     public let remaining: Double?
     public let duration: Double?
     public let playing: Bool
+    /// Marks the presented playback state as an estimate.
+    public let playbackInferred: Bool
     public let notice: String?
     public let analysis: Analysis?
     public let cues: [Cue]
 
+    private enum CodingKeys: String, CodingKey {
+        case schema, deck, capturedAt, title, artist, bpm, key, elapsed, remaining, duration
+        case playing, playbackInferred, notice, analysis, cues
+    }
+
     public init(
         deck: Int, capturedAt: String? = nil, title: String? = nil, artist: String? = nil, bpm: String? = nil,
         key: String? = nil, elapsed: Double? = nil, remaining: Double? = nil, duration: Double? = nil,
-        playing: Bool = false, notice: String? = nil, analysis: Analysis? = nil, cues: [Cue] = []
+        playing: Bool = false, playbackInferred: Bool = false, notice: String? = nil, analysis: Analysis? = nil,
+        cues: [Cue] = []
     ) {
         schema = Self.supportedSchema
         self.deck = deck
@@ -73,6 +81,7 @@ public struct DeckSnapshot: Equatable, Codable {
         self.remaining = remaining
         self.duration = duration
         self.playing = playing
+        self.playbackInferred = playbackInferred
         self.notice = notice
         self.analysis = analysis
         self.cues = cues
@@ -91,9 +100,31 @@ public struct DeckSnapshot: Equatable, Codable {
         remaining = try container.decodeIfPresent(Double.self, forKey: .remaining)
         duration = try container.decodeIfPresent(Double.self, forKey: .duration)
         playing = try container.decodeIfPresent(Bool.self, forKey: .playing) ?? false
+        playbackInferred = try container.decodeIfPresent(Bool.self, forKey: .playbackInferred) ?? false
         notice = try container.decodeIfPresent(String.self, forKey: .notice)
         analysis = try container.decodeIfPresent(Analysis.self, forKey: .analysis)
         cues = try container.decodeIfPresent([Cue].self, forKey: .cues) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schema, forKey: .schema)
+        try container.encode(deck, forKey: .deck)
+        try container.encodeIfPresent(capturedAt, forKey: .capturedAt)
+        try container.encodeIfPresent(title, forKey: .title)
+        try container.encodeIfPresent(artist, forKey: .artist)
+        try container.encodeIfPresent(bpm, forKey: .bpm)
+        try container.encodeIfPresent(key, forKey: .key)
+        try container.encodeIfPresent(elapsed, forKey: .elapsed)
+        try container.encodeIfPresent(remaining, forKey: .remaining)
+        try container.encodeIfPresent(duration, forKey: .duration)
+        try container.encode(playing, forKey: .playing)
+        if playbackInferred {
+            try container.encode(playbackInferred, forKey: .playbackInferred)
+        }
+        try container.encodeIfPresent(notice, forKey: .notice)
+        try container.encodeIfPresent(analysis, forKey: .analysis)
+        try container.encode(cues, forKey: .cues)
     }
 
     public var hasTrack: Bool {

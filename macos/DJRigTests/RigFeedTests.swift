@@ -3,7 +3,7 @@ import Foundation
 import XCTest
 
 final class RigFeedTests: XCTestCase {
-    func testProducerFixturesOnlyExposeConfirmedState() throws {
+    func testProducerFixturesPreservePlaybackProvenance() throws {
         let url = try XCTUnwrap(Bundle.module.url(
             forResource: "deck-state-v2.fixtures", withExtension: "json", subdirectory: "Fixtures"
         ))
@@ -53,7 +53,7 @@ final class RigFeedTests: XCTestCase {
         XCTAssertEqual(fresh.deckReadings[3]?.observedPlaying, true)
     }
 
-    func testPauseSeekAndResumeRequireObservedPlayback() throws {
+    func testPauseSeekAndResumePreserveInferredPlaybackWithoutObservation() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)
         try deliver(rigDeck(2, at: 5010), to: &state)
@@ -70,13 +70,33 @@ final class RigFeedTests: XCTestCase {
 
         try deliver(rigDeck(5, at: 5040, elapsed: 3, with: ["playing_source": "inferred"]), to: &state)
         let inferred = state.snapshot(at: 5040)
-        XCTAssertEqual(inferred.decks[3]?.notice, "Playback unconfirmed")
-        XCTAssertNil(inferred.decks[3]?.elapsed)
+        XCTAssertNil(inferred.decks[3]?.notice)
+        XCTAssertEqual(inferred.decks[3]?.title, "Fixture")
+        XCTAssertEqual(inferred.decks[3]?.elapsed, 3)
+        XCTAssertEqual(inferred.decks[3]?.playing, true)
+        XCTAssertEqual(inferred.decks[3]?.playbackInferred, true)
         XCTAssertNil(inferred.deckReadings[3]?.observedPlaying)
 
         try deliver(rigDeck(6, at: 5050, elapsed: 4), to: &state)
-        XCTAssertEqual(state.snapshot(at: 5050).decks[3]?.elapsed, 4)
-        XCTAssertEqual(state.snapshot(at: 5050).deckReadings[3]?.observedPlaying, true)
+        let resumed = state.snapshot(at: 5050)
+        XCTAssertEqual(resumed.decks[3]?.elapsed, 4)
+        XCTAssertEqual(resumed.decks[3]?.playbackInferred, false)
+        XCTAssertEqual(resumed.deckReadings[3]?.observedPlaying, true)
+    }
+
+    func testLoadedDeckWithoutPlaybackSourceStillHasEstimatedTransport() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        var paused = rigDeck(2, at: 5010, with: ["state": "paused", "playing": false])
+        paused.removeValue(forKey: "playing_source")
+        try deliver(paused, to: &state)
+        let readout = state.snapshot(at: 5010)
+        XCTAssertTrue(readout.hasLiveDeckData)
+        XCTAssertEqual(readout.decks[3]?.title, "Fixture")
+        XCTAssertEqual(readout.decks[3]?.elapsed, 7)
+        XCTAssertEqual(readout.decks[3]?.playing, false)
+        XCTAssertEqual(readout.decks[3]?.playbackInferred, true)
+        XCTAssertNil(readout.deckReadings[3]?.observedPlaying)
     }
 
     func testLoadingEjectAndReplacementDoNotRetainOldPlayback() throws {
@@ -85,26 +105,39 @@ final class RigFeedTests: XCTestCase {
         try deliver(rigDeck(2, at: 5010), to: &state)
         XCTAssertEqual(state.snapshot(at: 5010).decks[3]?.title, "Fixture")
 
-        let loading: [String: Any] = ["state": "unknown", "load_generation": 2, "loaded": NSNull()]
+        let loading: [String: Any] = [
+            "state": "unknown", "load_generation": 2, "loaded": NSNull(), "playing_source": "inferred"
+        ]
         try deliver(rigDeck(3, at: 5020, with: loading), to: &state)
         let pending = state.snapshot(at: 5020)
         XCTAssertEqual(pending.decks[3]?.notice, "Deck state unknown")
         XCTAssertNil(pending.decks[3]?.title)
+        XCTAssertEqual(pending.decks[3]?.playbackInferred, false)
         XCTAssertNil(pending.deckReadings[3]?.observedPlaying)
 
-        let eject: [String: Any] = ["state": "unloaded", "load_generation": 2, "loaded": false]
+        let eject: [String: Any] = [
+            "state": "unloaded", "load_generation": 2, "loaded": false, "playing_source": "inferred"
+        ]
         try deliver(rigDeck(4, at: 5030, with: eject), to: &state)
         let ejected = state.snapshot(at: 5030)
         XCTAssertEqual(ejected.decks[3]?.notice, "No track loaded")
         XCTAssertNil(ejected.decks[3]?.elapsed)
+        XCTAssertEqual(ejected.decks[3]?.playbackInferred, false)
         XCTAssertNil(ejected.deckReadings[3]?.observedPlaying)
 
-        try deliver(rigDeck(5, at: 5040, elapsed: 1, with: ["title": "Replacement", "load_generation": 3]), to: &state)
-        let replaced = state.snapshot(at: 5040)
+        let replacement: [String: Any] = [
+            "title": "Replacement", "load_generation": 3, "state": "paused", "playing": false,
+            "playing_source": "inferred"
+        ]
+        try deliver(rigDeck(5, at: 5040, elapsed: 1, with: replacement), to: &state)
+        try deliver(rigDeck(6, at: 5050, elapsed: 8, with: ["load_generation": 2]), to: &state)
+        let replaced = state.snapshot(at: 5050)
         XCTAssertEqual(replaced.decks[3]?.title, "Replacement")
         XCTAssertEqual(replaced.decks[3]?.elapsed, 1)
+        XCTAssertEqual(replaced.decks[3]?.playing, false)
+        XCTAssertEqual(replaced.decks[3]?.playbackInferred, true)
         XCTAssertEqual(replaced.deckReadings[3]?.loadGeneration, 3)
-        XCTAssertEqual(replaced.deckReadings[3]?.observedPlaying, true)
+        XCTAssertNil(replaced.deckReadings[3]?.observedPlaying)
     }
 
     func testOrderingIsPerDeckAndFencedBySessionAndLoad() throws {
@@ -133,7 +166,7 @@ final class RigFeedTests: XCTestCase {
         try deliver(rigDeck(2, at: 5010, with: ["load_generation": 3]), to: &state)
         let eject = rigDeck(3, at: 5060, with: ["load_generation": 3, "state": "unloaded", "loaded": false])
         try deliver(eject, to: &state, now: 5310)
-        try deliver(rigDeck(4, at: 5320, with: ["load_generation": 3]), to: &state)
+        try deliver(rigDeck(4, at: 5320, with: ["load_generation": 3, "playing_source": "inferred"]), to: &state)
         let ejected = state.snapshot(at: 5320)
         XCTAssertNil(ejected.decks[3]?.title)
         XCTAssertNil(ejected.decks[3]?.elapsed)
@@ -157,12 +190,14 @@ final class RigFeedTests: XCTestCase {
     func testFreshDeckCannotKeepAnotherDecksPlaybackAlive() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)
-        try deliver(rigDeck(2, at: 5010), to: &state)
+        try deliver(rigDeck(2, at: 5010, with: ["playing_source": "inferred"]), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5010).decks[3]?.playbackInferred, true)
         try deliver(rigDeck(3, at: 6010, deck: 4), to: &state)
         let split = state.snapshot(at: 6010)
         XCTAssertEqual(split.health, "Live")
         XCTAssertEqual(split.decks[3]?.notice, "Deck telemetry stale")
         XCTAssertNil(split.decks[3]?.title)
+        XCTAssertEqual(split.decks[3]?.playbackInferred, false)
         XCTAssertNil(split.deckReadings[3]?.observedPlaying)
         XCTAssertEqual(split.deckReadings[3]?.observationAgeMilliseconds, 1000)
         XCTAssertEqual(split.decks[4]?.elapsed, 7)
@@ -195,7 +230,9 @@ final class RigFeedTests: XCTestCase {
         XCTAssertNil(state.snapshot(at: 5020).decks[3]?.elapsed)
         XCTAssertEqual(state.snapshot(at: 5020).decks[3]?.duration, 300)
     }
+}
 
+extension RigFeedTests {
     private func assertFixture(_ sequence: UInt64, session: String, _ readout: RigReadout) {
         let deck = readout.decks[4]
         switch sequence {
@@ -208,8 +245,14 @@ final class RigFeedTests: XCTestCase {
             XCTAssertEqual(deck?.duration, 300)
             XCTAssertEqual(deck?.playing, false)
         case 11:
-            XCTAssertEqual(deck?.notice, "Playback unconfirmed")
-            XCTAssertNil(deck?.title)
+            XCTAssertNil(deck?.notice)
+            XCTAssertEqual(deck?.title, "Écho – 雪")
+            XCTAssertEqual(deck?.artist, "Artist")
+            XCTAssertEqual(deck?.elapsed, 30.21)
+            XCTAssertEqual(deck?.duration, 300)
+            XCTAssertEqual(deck?.playing, true)
+            XCTAssertEqual(deck?.playbackInferred, true)
+            XCTAssertNil(readout.deckReadings[4]?.observedPlaying)
         case 13:
             XCTAssertEqual(readout.decks[3]?.playing, true)
             XCTAssertEqual(deck?.notice, "Deck telemetry stale")
