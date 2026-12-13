@@ -212,7 +212,9 @@ final class RigSessionTests: XCTestCase {
         XCTAssertNil(disconnected.deckReadings[1]?.observedPlaying)
         XCTAssertNil(session.selectedPanelPair?.left.title)
     }
+}
 
+extension RigSessionTests {
     @MainActor
     func testMetadataGuidanceSurvivesSessionAndNeverClaimsStaleOrStoppedDecks() {
         let feed = FakeRigFeed()
@@ -245,6 +247,29 @@ final class RigSessionTests: XCTestCase {
             deckReadings: [1: Self.reading(1)]
         )
         XCTAssertNil(session.sample(running: false, selection: RigSelection()).metadataGuidance(for: 1))
+    }
+
+    @MainActor
+    func testUnknownLoadSurvivesSessionRoundTripAsTypedState() {
+        let feed = FakeRigFeed()
+        let session = RigSession(feed: feed)
+        session.start()
+        var unknown = Self.reading(1, hasLoadedTrack: false, playing: nil)
+        unknown.loadUnknown = true
+        feed.readout = RigReadout(
+            health: "Live", decks: [1: DeckSnapshot(deck: 1, notice: "Loading")], source: Self.source("producer-a"),
+            deckReadings: [1: unknown, 2: Self.reading(1, hasLoadedTrack: false, playing: nil)]
+        )
+        let readout = session.sample(running: false, selection: RigSelection())
+        XCTAssertEqual(readout.deckReadings[1], unknown)
+        XCTAssertEqual(readout.deckReadings[1]?.loadUnknown, true)
+        XCTAssertEqual(readout.deckReadings[2]?.loadUnknown, false)
+        XCTAssertEqual(session.state.decks[1]?.reading?.loadUnknown, true)
+
+        feed.readout = RigReadout(
+            health: "Live", decks: [:], source: Self.source("producer-a"), deckReadings: [3: unknown]
+        )
+        XCTAssertEqual(session.sample(running: false, selection: RigSelection()).deckReadings[3]?.loadUnknown, true)
     }
 
     private static func source(_ identifier: String, age: Double = 20) -> RigSourceReading {

@@ -7,10 +7,11 @@ import S8Views
 protocol RigDriving: AnyObject {
     func launch(
         layout: String,
+        native: Bool,
         onLine: @escaping @MainActor (String) -> Void,
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws
-    func present(left: DeckSnapshot, right: DeckSnapshot)
+    func present(left: RigPageInput, right: RigPageInput)
     func stop() async
 }
 
@@ -25,6 +26,8 @@ final class RigHardware: ObservableObject {
     @Published private(set) var failure: String?
     @Published private(set) var needsRecovery = false
     private(set) var feedbackAvailable = true
+    /// Receives each `S8_CONTROL` and `S8_RIG` stdout line while the bridge runs, on the main actor.
+    var onControl: ((String) -> Void)?
 
     var isIdle: Bool {
         phase == .idle
@@ -75,7 +78,7 @@ final class RigHardware: ObservableObject {
     }
 
     /// Call only after the operator confirms that DJ Rig should take control of the S8.
-    func start(layout: String) async {
+    func start(layout: String, native: Bool = false) async {
         guard isIdle else { return }
         failure = nil
         feedbackAvailable = true
@@ -103,7 +106,7 @@ final class RigHardware: ObservableObject {
             }
             _ = try preflight.check()
             guard !agent.isRunning() else { throw RigHardwareError("NIHardwareAgent is still running.") }
-            try launch(layout: layout)
+            try launch(layout: layout, native: native)
         } catch {
             await finish(failure: error.localizedDescription)
         }
@@ -141,7 +144,7 @@ final class RigHardware: ObservableObject {
         }
     }
 
-    func present(left: DeckSnapshot, right: DeckSnapshot) {
+    func present(left: RigPageInput, right: RigPageInput) {
         guard isRunning, panelFailure == nil else { return }
         driver.present(left: left, right: right)
     }
@@ -172,7 +175,7 @@ final class RigHardware: ObservableObject {
         return state
     }
 
-    private func launch(layout: RigLayout) throws {
+    private func launch(layout: RigLayout, native: Bool) throws {
         let id = UUID()
         runID = id
         phase = .starting
@@ -180,6 +183,7 @@ final class RigHardware: ObservableObject {
         do {
             try driver.launch(
                 layout: layout.rawValue,
+                native: native,
                 onLine: { [weak self] in self?.handleLine($0, id: id) },
                 onExit: { [weak self] in self?.handleExit($0, id: id) }
             )
@@ -190,6 +194,10 @@ final class RigHardware: ObservableObject {
 
     private func handleLine(_ line: String, id: UUID) {
         guard runID == id, phase == .starting || isRunning else { return }
+        if line.hasPrefix("S8_CONTROL ") || line.hasPrefix("S8_RIG ") {
+            onControl?(line)
+            return
+        }
         let screenFailed = "S8_SCREEN_STATUS failed "
         if line.hasPrefix(screenFailed) {
             let reason = line.dropFirst(screenFailed.count).prefix(160)

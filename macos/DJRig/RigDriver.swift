@@ -20,8 +20,18 @@ final class RigDriver: RigDriving {
         self.stopGrace = stopGrace
     }
 
+    /// Bridge arguments. Only `native` adds `--app-events --s8-rig-controls`; the standard launch is unchanged.
+    static func arguments(layout: String, native: Bool) -> [String] {
+        let base = [
+            "--device", "s8", "--midi", "full", "--until-stopped", "--s8-layout", layout,
+            "--s8-leds", "--s8-screens-stdin"
+        ]
+        return native ? base + ["--app-events", "--s8-rig-controls"] : base
+    }
+
     func launch(
         layout: String,
+        native: Bool,
         onLine: @escaping @MainActor (String) -> Void,
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws {
@@ -33,10 +43,7 @@ final class RigDriver: RigDriving {
         let errors = Pipe()
         let process = Process()
         process.executableURL = executable
-        process.arguments = testArguments ?? [
-            "--device", "s8", "--midi", "full", "--until-stopped", "--s8-layout", layout,
-            "--s8-leds", "--s8-screens-stdin"
-        ]
+        process.arguments = testArguments ?? Self.arguments(layout: layout, native: native)
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors
@@ -57,7 +64,7 @@ final class RigDriver: RigDriving {
         run.output.read(errors.fileHandleForReading)
     }
 
-    func present(left: DeckSnapshot, right: DeckSnapshot) {
+    func present(left: RigPageInput, right: RigPageInput) {
         child?.panels.present(left: left, right: right)
     }
 
@@ -160,7 +167,8 @@ private final class RigChild {
 }
 
 private final class RigChildOutput: @unchecked Sendable {
-    private static let pendingLimit = 64
+    private static let pendingLimit = 512
+    private static let controlPrefixes = ["S8_CONTROL ", "S8_RIG "]
     let readers = DispatchGroup()
     private let onLine: @MainActor (String) -> Void
     private let lock = NSLock()
@@ -204,7 +212,11 @@ private final class RigChildOutput: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if pending.count == Self.pendingLimit {
-            pending.removeFirst()
+            // Shed the oldest diagnostic first so a burst of diagnostics cannot drop control events.
+            let shed = pending.firstIndex { line in
+                !Self.controlPrefixes.contains { line.hasPrefix($0) }
+            } ?? 0
+            pending.remove(at: shed)
         }
         pending.append(line)
         guard !scheduled else { return }

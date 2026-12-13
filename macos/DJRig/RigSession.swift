@@ -128,7 +128,10 @@ private extension SessionState.Source {
 
 private extension SessionState.DeckReading {
     init(_ reading: RigDeckReading) {
-        self.init(generation: reading.loadGeneration, ageMilliseconds: reading.observationAgeMilliseconds)
+        self.init(
+            generation: reading.loadGeneration, ageMilliseconds: reading.observationAgeMilliseconds,
+            loadUnknown: reading.loadUnknown
+        )
     }
 }
 
@@ -142,7 +145,8 @@ private extension SessionState {
             if let reading = live.reading {
                 readings[deck] = RigDeckReading(
                     loadGeneration: reading.generation, observationAgeMilliseconds: reading.ageMilliseconds,
-                    hasLoadedTrack: live.track != nil, observedPlaying: live.track?.evidence.observedPlaying
+                    hasLoadedTrack: live.track != nil, observedPlaying: live.track?.evidence.observedPlaying,
+                    loadUnknown: reading.loadUnknown
                 )
             }
         }

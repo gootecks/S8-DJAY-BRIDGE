@@ -164,6 +164,39 @@ final class SessionMonitorTests: XCTestCase {
         XCTAssertEqual(kinds(monitor, deck: 1), [.stalledPlayback])
     }
 
+    func testResumeAfterLongSamplingGapDoesNotReportAnImmediateStall() {
+        var monitor = SessionMonitor()
+        monitor.observe(readout(decks: [1: Deck(position: 10)]), at: 0)
+        monitor.observe(readout(decks: [1: Deck(position: 10.5)]), at: 0.5)
+        for time in [60.0, 61, 62] {
+            monitor.observe(readout(decks: [1: Deck(position: 10.5)]), at: time)
+        }
+        XCTAssertEqual(kinds(monitor, deck: 1), [], "Unobserved stillness is not a stall.")
+        XCTAssertEqual(monitor.sampling.gaps, 1)
+        monitor.observe(readout(decks: [1: Deck(position: 10.5)]), at: 63)
+        XCTAssertEqual(kinds(monitor, deck: 1), [.stalledPlayback], "Stalls are measured from the resume.")
+    }
+
+    func testStallIsNotRepeatedAfterPauseAndResumeUntilItPersistsAgain() {
+        var monitor = SessionMonitor()
+        func sample(_ time: Double, playing: Bool) {
+            monitor.observe(readout(decks: [1: Deck(position: 10, playing: playing)]), at: time)
+        }
+        for time in 0 ... 3 {
+            sample(Double(time), playing: true)
+        }
+        sample(4, playing: false)
+        sample(5, playing: false)
+        sample(6, playing: true)
+        XCTAssertEqual(kinds(monitor, deck: 1), [.stalledPlayback, .paused, .resumed])
+        sample(7, playing: true)
+        sample(8, playing: true)
+        XCTAssertEqual(kinds(monitor, deck: 1).filter { $0 == .stalledPlayback }.count, 1)
+        sample(9, playing: true)
+        sample(10, playing: true)
+        XCTAssertEqual(kinds(monitor, deck: 1).filter { $0 == .stalledPlayback }.count, 2)
+    }
+
     func testEventsAreBoundedAndResetClearsEverything() {
         var monitor = SessionMonitor()
         for step in 0 ..< (SessionMonitor.eventCapacity * 2) {

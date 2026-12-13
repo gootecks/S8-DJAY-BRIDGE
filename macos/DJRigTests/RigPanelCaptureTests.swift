@@ -23,13 +23,36 @@ final class RigPanelCaptureTests: XCTestCase {
         XCTAssertEqual(inferred.pair.right.elapsed, 30.21)
         XCTAssertNil(inferred.readout.deckReadings[4]?.observedPlaying)
 
-        let pausedFrames = try capture(paused.pair)
-        let inferredFrames = try capture(inferred.pair)
-        let bothFrames = try capture(both.pair)
+        let pausedFrames = try capture(paused.pair.pages)
+        let inferredFrames = try capture(inferred.pair.pages)
+        let bothFrames = try capture(both.pair.pages)
         XCTAssertEqual(pausedFrames[.left]?.digest, inferredFrames[.left]?.digest)
         XCTAssertNotEqual(pausedFrames[.right]?.digest, inferredFrames[.right]?.digest)
         XCTAssertNotEqual(inferredFrames[.left]?.digest, bothFrames[.left]?.digest)
         XCTAssertEqual(inferredFrames[.right]?.digest, bothFrames[.right]?.digest)
+    }
+
+    func testPageRecordsAreTheRendererBytesForEachSideAndPage() throws {
+        let deck = DeckSnapshot(
+            deck: 3, title: "Left title", artist: "Artist", elapsed: 12, duration: 200, playing: true
+        )
+        let partner = DeckSnapshot(deck: 1, title: "Partner", elapsed: 30, duration: 100)
+        let list = RigList(source: "Local", rows: [
+            RigListRow(id: "a", title: "One", subtitle: "Artist"),
+            RigListRow(id: "b", title: "Two", subtitle: "Artist")
+        ], selection: 1, message: nil)
+        let left = RigPageInput(page: .deck, deck: deck, partner: partner)
+        let right = RigPageInput(page: .browser, deck: DeckSnapshot(deck: 4), list: list)
+        let records = try capture((left: left, right: right))
+        for (side, input) in [(PanelSide.left, left), (PanelSide.right, right)] {
+            let record = try XCTUnwrap(records[side])
+            let expected = try XCTUnwrap(S8Record.make(panel: side, bitmap: RigPageRenderer.render(input)))
+            XCTAssertEqual(record.digest, SHA256.hash(data: expected).map { String(format: "%02x", $0) }.joined())
+        }
+        // The browser page must differ from the same deck's deck page, or the page input was ignored.
+        let deckAgain = try capture((left: left, right: RigPageInput(page: .deck, deck: DeckSnapshot(deck: 4))))
+        XCTAssertNotEqual(records[.right]?.digest, deckAgain[.right]?.digest)
+        XCTAssertEqual(records[.left]?.digest, deckAgain[.left]?.digest)
     }
 
     @MainActor
@@ -52,8 +75,64 @@ final class RigPanelCaptureTests: XCTestCase {
         }
         let frames = try readNDJSON(URL(fileURLWithPath: input))
         let result = try replay(frames, through: sequence, selection: RigSelection())
-        let records = try capture(result.pair)
-        try save(records, from: result, to: URL(fileURLWithPath: output, isDirectory: true))
+        let records = try capture(result.pair.pages)
+        let folder = URL(fileURLWithPath: output, isDirectory: true)
+        try save(records, from: result, to: folder)
+        let pair = result.pair
+        let coach = RigPageInput(page: .coach, deck: pair.left, partner: pair.right)
+        let requests = RigPageInput(
+            page: .requests, deck: pair.right,
+            list: RigList(source: "Requests", rows: [], selection: nil, message: "No requests")
+        )
+        let pages = try capture((left: coach, right: requests))
+        for (side, name) in [(PanelSide.left, "coach"), (.right, "requests")] {
+            let record = try XCTUnwrap(pages[side])
+            XCTAssertTrue(record.bitmap.writePNG(to: folder.appendingPathComponent("\(name).png")))
+        }
+    }
+}
+
+@MainActor
+extension RigPanelCaptureTests {
+    func testRapidReversalRestoresTheHighlightWithoutChangingThePartner() async throws {
+        let tracks = (0 ..< 4096).map { index in
+            BrowserTrack(
+                id: String(index), title: String(format: "Recording %04d", index),
+                artist: "Library", genre: "", bpm: nil, key: nil
+            )
+        }
+        let library = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: [], history: [], historyMissing: 0)
+        let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: { library })
+        browser.open()
+        await browser.settle()
+        let partner = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 2, title: "Partner", playing: true))
+        var previous: [PanelSide: CapturedRecord]?
+        var last = DispatchTime.now().uptimeNanoseconds
+        var times = [UInt64]()
+        var gaps = [UInt64]()
+        var cursor = 0
+        for delta in [1, 1, 1, 1, 1, 1, 1, 1, -1, 1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1] {
+            let start = DispatchTime.now().uptimeNanoseconds
+            browser.move(delta, on: .browser)
+            let list = browser.list(for: .browser)
+            let page = RigPageInput(page: .browser, deck: DeckSnapshot(deck: 1), list: list)
+            let frames = try capture((left: page, right: partner))
+            let finish = DispatchTime.now().uptimeNanoseconds
+            times.append(finish - start)
+            gaps.append(finish - last)
+            last = finish
+            cursor += delta
+            let selected = try XCTUnwrap(list.selection)
+            XCTAssertEqual(list.rows[selected].title, String(format: "Recording %04d", cursor))
+            if let previous {
+                XCTAssertNotEqual(previous[.left]?.digest, frames[.left]?.digest)
+                XCTAssertEqual(previous[.right]?.digest, frames[.right]?.digest)
+            }
+            previous = frames
+        }
+        times.sort()
+        let worst = try XCTUnwrap(gaps.max())
+        print("Local move to pair pipe readback (ns): p50 \(times[9]), p95 \(times[18]), max pair gap \(worst)")
     }
 }
 
@@ -181,7 +260,13 @@ private struct CapturedRecord {
     }
 }
 
-private func capture(_ pair: RigDeckPair) throws -> [PanelSide: CapturedRecord] {
+private extension RigDeckPair {
+    var pages: (left: RigPageInput, right: RigPageInput) {
+        (RigPageInput(page: .deck, deck: left), RigPageInput(page: .deck, deck: right))
+    }
+}
+
+private func capture(_ pair: (left: RigPageInput, right: RigPageInput)) throws -> [PanelSide: CapturedRecord] {
     let pipe = Pipe()
     let reader = pipe.fileHandleForReading
     let writer = try PanelOutput(input: pipe.fileHandleForWriting) { error in

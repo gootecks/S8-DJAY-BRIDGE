@@ -69,13 +69,11 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: custom), Data("user mapping".utf8))
         let installed = fixture.destination("Kontrol S8 Bridge r9")
         XCTAssertEqual(try Data(contentsOf: installed), Data("frozen mapping".utf8))
-
         let reopened = fixture.makeHardware()
         await reopened.start(layout: "evan")
         XCTAssertTrue(reopened.status.contains("Restart djay Pro"))
         XCTAssertTrue(fixture.agent.events.isEmpty)
         XCTAssertTrue(fixture.driver.layouts.isEmpty)
-
         fixture.probe.djay = ["replacement"]
         await reopened.start(layout: "evan")
         XCTAssertEqual(fixture.driver.layouts, ["evan"])
@@ -136,7 +134,6 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertTrue(fixture.driver.layouts.isEmpty)
         XCTAssertEqual(fixture.agent.events, [.stop])
         XCTAssertTrue(hardware.needsRecovery)
-
         fixture.probe.competitors = []
         await hardware.recover()
         XCTAssertEqual(fixture.agent.events, [.stop, .restore])
@@ -147,8 +144,7 @@ final class RigHardwareTests: XCTestCase {
         let fixture = try HardwareFixture()
         defer { fixture.remove() }
         let hardware = fixture.makeHardware()
-        let left = DeckSnapshot(deck: 1, title: "Left")
-        let right = DeckSnapshot(deck: 2, title: "Right")
+        let (left, right) = (fixture.left, fixture.right)
         hardware.present(left: left, right: right)
         await hardware.start(layout: "default")
         hardware.present(left: left, right: right)
@@ -169,28 +165,51 @@ final class RigHardwareTests: XCTestCase {
         let fixture = try HardwareFixture()
         defer { fixture.remove() }
         let hardware = fixture.makeHardware()
-        let left = DeckSnapshot(deck: 1, title: "Left")
-        let right = DeckSnapshot(deck: 2, title: "Right")
-
+        let (left, right) = (fixture.left, fixture.right)
         await hardware.start(layout: "default")
         fixture.driver.line?("INFO MIDI_FULL_READY")
         hardware.present(left: left, right: right)
         fixture.driver.line?("S8_SCREEN_STATUS failed could not claim interface 6")
         fixture.driver.line?("Error: later bridge diagnostic")
-        hardware.present(left: DeckSnapshot(deck: 1, title: "Next"), right: right)
-
+        hardware.present(left: RigPageInput(page: .deck, deck: DeckSnapshot(deck: 1, title: "Next")), right: right)
         XCTAssertTrue(hardware.isRunning)
         XCTAssertTrue(hardware.feedbackAvailable)
         XCTAssertTrue(hardware.status.contains("S8 panels stopped: could not claim interface 6"))
         XCTAssertTrue(hardware.status.contains("Restart hardware to retry"))
         XCTAssertEqual(fixture.driver.frames, [[left, right]])
         await hardware.stop()
-
         await hardware.start(layout: "default")
         fixture.driver.line?("INFO MIDI_FULL_READY")
         hardware.present(left: left, right: right)
         XCTAssertFalse(hardware.status.contains("S8 panels stopped"))
         XCTAssertEqual(fixture.driver.frames, [[left, right], [left, right]])
+        await hardware.stop()
+    }
+
+    func testNativeStartForwardsOnlyControlLinesOfTheCurrentRun() async throws {
+        let fixture = try HardwareFixture()
+        defer { fixture.remove() }
+        let hardware = fixture.makeHardware()
+        var lines: [String] = []
+        hardware.onControl = { lines.append($0) }
+        await hardware.start(layout: "default", native: true)
+        XCTAssertEqual(fixture.driver.natives, [true])
+        let stale = try XCTUnwrap(fixture.driver.line)
+        fixture.driver.line?("S8_RIG deck left 3")
+        fixture.driver.line?("INFO MIDI_FULL_READY")
+        fixture.driver.line?("S8_CONTROL display_button left 2 down")
+        fixture.driver.line?("S8_RIG press right up")
+        fixture.driver.line?("S8_RIGHT not a control")
+        XCTAssertEqual(lines, [
+            "S8_RIG deck left 3", "S8_CONTROL display_button left 2 down", "S8_RIG press right up"
+        ])
+        XCTAssertTrue(hardware.isRunning)
+        XCTAssertFalse(hardware.status.contains("S8_RIG"))
+        await hardware.stop()
+        stale("S8_RIG browse left 1")
+        XCTAssertEqual(lines.count, 3)
+        await hardware.start(layout: "default")
+        XCTAssertEqual(fixture.driver.natives, [true, false])
         await hardware.stop()
     }
 
@@ -205,14 +224,12 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertTrue(hardware.status.contains("exited with status 7"))
         XCTAssertTrue(hardware.status.contains("Could not restore NIHardwareAgent"))
         XCTAssertTrue(hardware.needsRecovery)
-
         let reopened = fixture.makeHardware()
         fixture.agent.failRestore = false
         fixture.probe.competitors = ["S8Host"]
         await reopened.recover()
         XCTAssertTrue(reopened.needsRecovery)
         XCTAssertEqual(fixture.agent.events, [.stop, .restore])
-
         fixture.probe.competitors = []
         await reopened.recover()
         XCTAssertFalse(reopened.needsRecovery)
@@ -228,7 +245,6 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertTrue(hardware.status.contains("Could not start the S8 bridge"))
         XCTAssertEqual(fixture.agent.events, [.stop, .restore])
         XCTAssertFalse(hardware.needsRecovery)
-
         fixture.agent.running = false
         await hardware.start(layout: "default")
         await hardware.recover()
@@ -242,6 +258,8 @@ private final class HardwareFixture {
     let probe = HardwareProbe()
     let agent = HardwareAgent()
     let driver = HardwareDriver()
+    let left = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 1, title: "Left"))
+    let right = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 2, title: "Right"))
     private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     private let mappings: RigMappings
 
@@ -349,13 +367,15 @@ private final class HardwareAgent: AgentControlling {
 @MainActor
 private final class HardwareDriver: RigDriving {
     private(set) var layouts: [String] = []
-    private(set) var frames: [[DeckSnapshot]] = []
+    private(set) var frames: [[RigPageInput]] = []
+    private(set) var natives: [Bool] = []
     private(set) var line: (@MainActor (String) -> Void)?
     private(set) var exit: (@MainActor (Int32) -> Void)?
     var failLaunch = false
 
     func launch(
         layout: String,
+        native: Bool,
         onLine: @escaping @MainActor (String) -> Void,
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws {
@@ -363,11 +383,12 @@ private final class HardwareDriver: RigDriving {
             throw RigHardwareError("fake launch failure")
         }
         layouts.append(layout)
+        natives.append(native)
         line = onLine
         exit = onExit
     }
 
-    func present(left: DeckSnapshot, right: DeckSnapshot) {
+    func present(left: RigPageInput, right: RigPageInput) {
         frames.append([left, right])
     }
 

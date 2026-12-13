@@ -21,6 +21,8 @@ struct SessionState {
     struct DeckReading {
         let generation: UInt64
         let ageMilliseconds: Double?
+        /// The source has not yet said whether this deck holds a track.
+        var loadUnknown = false
     }
 
     struct TrackIdentity: Equatable {

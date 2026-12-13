@@ -74,13 +74,13 @@ let package = Package(
         .testTarget(name: "S8AppTests", dependencies: ["S8App", "S8Agent"], path: "S8AppTests"),
         .executableTarget(
             name: "DJRig",
-            dependencies: ["S8Views", "S8Agent"],
+            dependencies: ["S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary"],
             path: "DJRig",
             exclude: ["Info.plist"]
         ),
         .testTarget(
             name: "DJRigTests",
-            dependencies: ["DJRig", "S8Views", "S8Agent"],
+            dependencies: ["DJRig", "S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary"],
             path: "DJRigTests",
             resources: [.copy("Fixtures")]
         ),

@@ -96,61 +96,7 @@ struct DeckView: View {
     }
 
     private func deck(on side: RigSelection.Side, title: String) -> some View {
-        let snapshot = model.panels.laptopDeck(on: side)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                if model.showingExample {
-                    if let snapshot {
-                        Text("Deck \(deckLetter(snapshot.deck)) · Example")
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    picker(on: side, title: title)
-                }
-            }
-            if !model.showingExample {
-                deckReading(model.panels.selection[side])
-            }
-            DeckPicture(snapshot: snapshot)
-                .equatable()
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func deckReading(_ deck: Int) -> some View {
-        let readout = model.panels.readout
-        let reading = readout.deckReadings[deck]
-        let source = readout.source != nil && reading != nil ? "djaykit" : "Unavailable"
-        let age = reading?.observationAgeMilliseconds.map {
-            "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
-        } ?? "Unavailable"
-        return VStack(alignment: .leading, spacing: 2) {
-            Text("Source: \(source) · Age: \(age)")
-                .monospacedDigit()
-            if let guidance = readout.metadataGuidance(for: deck) {
-                Text(guidance)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-    }
-
-    private func picker(on side: RigSelection.Side, title: String) -> some View {
-        let selection = Binding(
-            get: { model.panels.selection[side] },
-            set: { model.select($0, on: side) }
-        )
-        return Picker(title, selection: selection) {
-            ForEach(side.decks, id: \.self) { deck in
-                Text(deckLetter(deck)).tag(deck)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(width: 94)
+        WorkspaceDeck(model: model, workspace: model.workspace, side: side, title: title)
     }
 
     private var hardwareControls: some View {
@@ -168,6 +114,7 @@ struct DeckView: View {
                 .fixedSize()
                 .disabled(!model.canChangeLayout)
                 Spacer()
+                LayoutStudioButton(model: model, workspace: model.workspace)
                 if model.canRetryRecovery {
                     Button("Retry recovery", action: model.retryRecovery)
                 }
@@ -176,6 +123,9 @@ struct DeckView: View {
                 Button("Start S8", action: requestStart)
                     .buttonStyle(.borderedProminent)
                     .disabled(!model.canStart)
+            }
+            if model.canChangeLayout {
+                NativeBrowseToggle(workspace: model.workspace)
             }
             if let failure = preflightFailure ?? hardware.failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
@@ -194,6 +144,164 @@ struct DeckView: View {
         } catch {
             preflightFailure = error.localizedDescription
         }
+    }
+}
+
+/// One side: header, reading, the panel preview the bridge would draw, and its workspace controls.
+@MainActor
+private struct WorkspaceDeck: View {
+    @ObservedObject var model: RigModel
+    @ObservedObject var workspace: RigWorkspace
+    let side: RigSelection.Side
+    let title: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            if model.showingExample {
+                // The bundled example is a Mac-only snapshot, never routed through the workspace pages.
+                DeckPicture(snapshot: model.panels.laptopDeck(on: side))
+                    .equatable()
+            } else {
+                reading(workspace.deck(side.panel))
+                PagePicture(input: workspace.input(side.panel, decks: model.panels.readout.decks))
+                    .equatable()
+                WorkspaceBar(workspace: workspace, side: side.panel)
+            }
+        }
+        .frame(minWidth: 420, maxWidth: .infinity)
+    }
+
+    private var header: some View {
+        HStack {
+            Text(title).font(.headline)
+            Spacer()
+            if model.showingExample {
+                if let snapshot = model.panels.laptopDeck(on: side) {
+                    Text("Deck \(deckLetter(snapshot.deck)) · Example")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                picker
+            }
+        }
+    }
+
+    private var picker: some View {
+        let selection = Binding(
+            get: { workspace.deck(side.panel) },
+            set: { model.select($0, on: side) }
+        )
+        return Picker(title, selection: selection) {
+            ForEach(side.decks, id: \.self) { deck in
+                Text(deckLetter(deck)).tag(deck)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 94)
+        .accessibilityLabel("\(title) deck")
+    }
+
+    private func reading(_ deck: Int) -> some View {
+        let readout = model.panels.readout
+        let reading = readout.deckReadings[deck]
+        let source = readout.source != nil && reading != nil ? "djaykit" : "Unavailable"
+        let age = reading?.observationAgeMilliseconds.map {
+            "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
+        } ?? "Unavailable"
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("Source: \(source) · Age: \(age)")
+                .monospacedDigit()
+            if let guidance = readout.metadataGuidance(for: deck) {
+                Text(guidance)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}
+
+private struct LayoutStudioButton: View {
+    @ObservedObject var model: RigModel
+    @ObservedObject var workspace: RigWorkspace
+    @State private var showing = false
+
+    var body: some View {
+        Button("Layout Studio…") { showing = true }
+            .help("Edit how pages are laid out on the S8 panels")
+            .sheet(isPresented: $showing) {
+                LayoutStudio(
+                    document: $workspace.layoutDocument,
+                    sample: workspace.input(.left, decks: model.panels.readout.decks)
+                )
+            }
+    }
+}
+
+/// Opt-in: the bridge consumes Browse and display presses itself. Changeable only while the S8 is stopped.
+private struct NativeBrowseToggle: View {
+    @ObservedObject var workspace: RigWorkspace
+    @State private var confirming = false
+
+    var body: some View {
+        let binding = Binding(
+            get: { workspace.native },
+            set: { enabled in
+                if enabled {
+                    confirming = true
+                } else {
+                    workspace.native = false
+                }
+            }
+        )
+        return VStack(alignment: .leading, spacing: 4) {
+            Toggle("Native Browse on S8", isOn: binding)
+            Text("Off: the S8 keeps its normal djay mapping. On: the next Start S8 uses the Browse knob "
+                + "and display buttons only to move through DJ Rig lists. It never loads a track.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .alert("Turn on native Browse?", isPresented: $confirming) {
+            Button("Cancel", role: .cancel) {}
+            Button("Turn On") { workspace.native = true }
+        } message: {
+            Text("When you next start the S8, DJ Rig takes over the Browse knob, its press, and the display "
+                + "buttons for panel lists. djay will no longer receive them. "
+                + "Nothing changes until you choose Start S8.")
+        }
+    }
+}
+
+/// The panel image the bridge would draw, rendered from the same input.
+private struct PagePicture: View, Equatable {
+    let input: RigPageInput
+
+    var body: some View {
+        let image = RigPageRenderer.render(input).cgImage
+        Color.black
+            .aspectRatio(480.0 / 272.0, contentMode: .fit)
+            .overlay {
+                if let image {
+                    Image(image, scale: 1, label: Text(description))
+                        .resizable()
+                        .interpolation(.high)
+                } else {
+                    Text("Panel image unavailable")
+                        .font(.callout)
+                        .foregroundStyle(.white)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var description: String {
+        let deck = input.deck
+        let track = [deck.title, deck.artist].compactMap { $0 }.joined(separator: " – ")
+        let detail = track.isEmpty ? deck.notice ?? "No track" : track
+        return "\(input.page.title) page, deck \(deckLetter(deck.deck)), \(detail)"
     }
 }
 

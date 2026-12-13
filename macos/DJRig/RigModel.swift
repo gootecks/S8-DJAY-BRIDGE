@@ -2,9 +2,13 @@ import Combine
 import Foundation
 import S8Views
 
-struct RigSelection {
+struct RigSelection: Equatable {
     enum Side {
         case left, right
+
+        var panel: PanelSide {
+            self == .left ? .left : .right
+        }
 
         private static let leftDecks = [1, 3]
         private static let rightDecks = [2, 4]
@@ -84,6 +88,25 @@ struct RigPanelOutput {
     }
 }
 
+/// Sends only changed page pairs to the hardware: a changed page, list, layout or deck snapshot counts,
+/// even when the physical deck pair is the same.
+struct RigPageOutput {
+    private var last: (left: RigPageInput, right: RigPageInput)?
+
+    mutating func next(left: RigPageInput, right: RigPageInput) -> (left: RigPageInput, right: RigPageInput)? {
+        if let last, last.left == left, last.right == right {
+            return nil
+        }
+        last = (left, right)
+        return (left, right)
+    }
+
+    /// Forgets what was sent so the next allowed render is delivered again.
+    mutating func reset() {
+        last = nil
+    }
+}
+
 @MainActor
 final class RigModel: ObservableObject {
     enum Phase: Equatable {
@@ -93,25 +116,32 @@ final class RigModel: ObservableObject {
     let hardware = RigHardware()
     let service: RigService
     let sessionDetails = SessionDetailsStore()
+    let workspace: RigWorkspace
     @Published private(set) var panels: RigPanels
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
     @Published private(set) var exampleError: String?
 
     private static let layoutKey = "DJRig.layout"
+    private static let migratedKey = "DJRig.pinsMigrated"
     private let defaults: UserDefaults
     private let session = RigSession()
     private var monitor: Task<Void, Never>?
     private var operation: Task<Void, Never>?
-    private var output = RigPanelOutput()
+    private var output = RigPageOutput()
+    private var workspaceChanges: AnyCancellable?
+    private var pollScheduled = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         service = RigService()
-        let left = defaults.integer(forKey: RigSelection.Side.left.key)
-        let right = defaults.integer(forKey: RigSelection.Side.right.key)
-        panels = RigPanels(selection: RigSelection(left: left, right: right))
+        workspace = RigWorkspace(defaults: defaults)
+        panels = RigPanels()
         layout = RigLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .standard
+        restoreSelection()
+        mirrorSelection()
+        hardware.onControl = { [weak self] line in self?.workspace.handle(line) }
+        workspaceChanges = workspace.objectWillChange.sink { [weak self] _ in self?.schedulePoll() }
     }
 
     var showingExample: Bool {
@@ -147,12 +177,9 @@ final class RigModel: ObservableObject {
     }
 
     func select(_ deck: Int, on side: RigSelection.Side) {
-        guard !showingExample else { return }
-        var selection = panels.selection
-        guard selection.select(deck, on: side) else { return }
-        panels.selection = selection
-        defaults.set(deck, forKey: side.key)
-        poll()
+        guard !showingExample, side.decks.contains(deck) else { return }
+        workspace.select(deck, on: side.panel)
+        render()
     }
 
     func chooseLayout(_ layout: RigLayout) {
@@ -181,7 +208,8 @@ final class RigModel: ObservableObject {
     func startConfirmed() {
         guard canStart else { return }
         let selectedLayout = layout.rawValue
-        perform(.starting) { await $0.start(layout: selectedLayout) }
+        let native = workspace.native
+        perform(.starting) { await $0.start(layout: selectedLayout, native: native) }
     }
 
     func stop() {
@@ -219,7 +247,43 @@ final class RigModel: ObservableObject {
         }
     }
 
-    private func poll() {
+    /// One-time migration of the legacy per-side deck choice. Only C/D choices become pins, since A/B is the
+    /// default; an existing workspace pin wins. Legacy keys are removed, so a later unpin persists.
+    private func restoreSelection() {
+        guard !defaults.bool(forKey: Self.migratedKey) else { return }
+        for side in [RigSelection.Side.left, .right] {
+            let deck = defaults.integer(forKey: side.key)
+            defaults.removeObject(forKey: side.key)
+            guard workspace.pinnedDeck(side.panel) == nil, side.decks.last == deck else { continue }
+            workspace.select(deck, on: side.panel)
+        }
+        defaults.set(true, forKey: Self.migratedKey)
+    }
+
+    /// The selection shown by the app is the workspace's displayed deck.
+    private func mirrorSelection() {
+        let selection = RigSelection(left: workspace.deck(.left), right: workspace.deck(.right))
+        if selection != panels.selection {
+            panels.selection = selection
+        }
+    }
+
+    /// Coalesces workspace changes into one render on the next main run-loop turn.
+    private func schedulePoll() {
+        guard !pollScheduled else { return }
+        pollScheduled = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            pollScheduled = false
+            if phase != .quitting {
+                render()
+            }
+        }
+    }
+
+    /// Samples the session and renders. Called by the periodic monitor and phase changes only.
+    func poll() {
+        mirrorSelection()
         let running = phase == .ready && hardware.isRunning
         let readout = session.sample(
             running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable
@@ -229,7 +293,20 @@ final class RigModel: ObservableObject {
             panels.readout = readout
             service.observe(readout)
         }
-        guard let pair = output.next(session.selectedPanelPair) else { return }
+        render()
+    }
+
+    /// Renders the workspace from the latest readout without sampling the session or feed.
+    func render() {
+        mirrorSelection()
+        guard session.allowsPanels else {
+            output.reset()
+            return
+        }
+        let decks = panels.readout.decks
+        guard let pair = output.next(
+            left: workspace.input(.left, decks: decks), right: workspace.input(.right, decks: decks)
+        ) else { return }
         hardware.present(left: pair.left, right: pair.right)
     }
 }

@@ -10,6 +10,7 @@ mod led_state;
 pub mod leds;
 mod mapping;
 pub mod output;
+mod rig_events;
 pub mod screens;
 mod strip;
 mod translator;

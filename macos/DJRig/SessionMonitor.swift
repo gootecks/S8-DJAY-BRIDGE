@@ -248,10 +248,17 @@ struct SessionMonitor: Equatable {
             current.reportedStall = false
         } else {
             current.motion = .still
-            current.lastMotion = previous.lastMotion ?? now
+            guard current.evidence == .confirmedPlaying, previous.evidence == .confirmedPlaying else {
+                // Time spent not confirmed playing never counts toward a stall, and resuming starts a new one.
+                current.lastMotion = now
+                current.reportedStall = false
+                return
+            }
+            // Stillness across a sampling gap is unobserved: the stall timer restarts instead of firing on resume.
+            current.lastMotion = wall > samplingGapThreshold ? now : (previous.lastMotion ?? now)
             current.reportedStall = previous.reportedStall
             let stalled = now - (current.lastMotion ?? now) >= stalledAfter
-            if current.evidence == .confirmedPlaying, !current.reportedStall, stalled {
+            if !current.reportedStall, stalled {
                 current.reportedStall = true
                 pending.append(.stalledPlayback)
             }

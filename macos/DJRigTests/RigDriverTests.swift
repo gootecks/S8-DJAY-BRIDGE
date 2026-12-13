@@ -14,7 +14,7 @@ final class RigDriverTests: XCTestCase {
         let changed = expectation(description: "changed right panel received")
         var exits: [Int32] = []
         let driver = fixture.driver()
-        try driver.launch(layout: "default", onLine: { line in
+        try driver.launch(layout: "default", native: false, onLine: { line in
             switch line {
             case "blocked": blocked.fulfill()
             case "latest": latest.fulfill()
@@ -24,16 +24,20 @@ final class RigDriverTests: XCTestCase {
         }, onExit: { exits.append($0) })
 
         let first = DeckSnapshot(deck: 1, title: "First")
-        driver.present(left: first, right: DeckSnapshot(deck: 2, title: "Obsolete"))
+        driver.present(left: deckPage(first), right: deckPage(DeckSnapshot(deck: 2, title: "Obsolete")))
         await fulfillment(of: [blocked], timeout: 3)
-        driver.present(left: DeckSnapshot(deck: 1, title: "Skip me"), right: DeckSnapshot(deck: 2))
+        driver.present(
+            left: deckPage(DeckSnapshot(deck: 1, title: "Skip me")), right: deckPage(DeckSnapshot(deck: 2))
+        )
         let lastLeft = DeckSnapshot(deck: 1, title: "Left")
         let lastRight = DeckSnapshot(deck: 2, title: "Right")
-        driver.present(left: lastLeft, right: lastRight)
+        driver.present(left: deckPage(lastLeft), right: deckPage(lastRight))
         try fixture.release()
         await fulfillment(of: [latest], timeout: 3)
         let changedRight = DeckSnapshot(deck: 2, title: "Next")
-        driver.present(left: DeckSnapshot(deck: 1, capturedAt: "later", title: "Left"), right: changedRight)
+        driver.present(
+            left: deckPage(DeckSnapshot(deck: 1, capturedAt: "later", title: "Left")), right: deckPage(changedRight)
+        )
         await fulfillment(of: [changed], timeout: 3)
         await driver.stop()
 
@@ -53,7 +57,7 @@ final class RigDriverTests: XCTestCase {
         let changed = expectation(description: "only the right replacement reached the child")
         let driver = fixture.driverCapturingLoads()
         var exits: [Int32] = []
-        try driver.launch(layout: "default", onLine: { line in
+        try driver.launch(layout: "default", native: false, onLine: { line in
             switch line {
             case "initial": initial.fulfill()
             case "reloaded": reloaded.fulfill()
@@ -69,7 +73,7 @@ final class RigDriverTests: XCTestCase {
         func present() throws {
             _ = session.sample(running: true, selection: RigSelection(left: 3, right: 2))
             let pair = try XCTUnwrap(output.next(session.selectedPanelPair))
-            driver.present(left: pair.left, right: pair.right)
+            driver.present(left: deckPage(pair.left), right: deckPage(pair.right))
         }
 
         try feed.receive([
@@ -103,7 +107,7 @@ final class RigDriverTests: XCTestCase {
         let ready = expectation(description: "child closed stdin")
         let failure = expectation(description: "broken pipe reported")
         var exits: [Int32] = []
-        try driver.launch(layout: "evan", onLine: { line in
+        try driver.launch(layout: "evan", native: false, onLine: { line in
             if line == "ready" {
                 ready.fulfill()
             }
@@ -112,7 +116,7 @@ final class RigDriverTests: XCTestCase {
             }
         }, onExit: { exits.append($0) })
         await fulfillment(of: [ready], timeout: 3)
-        driver.present(left: DeckSnapshot(deck: 1), right: DeckSnapshot(deck: 2))
+        driver.present(left: deckPage(DeckSnapshot(deck: 1)), right: deckPage(DeckSnapshot(deck: 2)))
         await fulfillment(of: [failure], timeout: 3)
         async let firstStop: Void = driver.stop()
         async let secondStop: Void = driver.stop()
@@ -131,7 +135,7 @@ final class RigDriverTests: XCTestCase {
         var exits: [Int32] = []
         let exited = expectation(description: "unrequested child exit")
         exited.assertForOverFulfill = true
-        try driver.launch(layout: "default", onLine: { lines.append($0) }, onExit: {
+        try driver.launch(layout: "default", native: false, onLine: { lines.append($0) }, onExit: {
             exits.append($0)
             XCTAssertTrue(lines.contains("started"))
             XCTAssertTrue(lines.contains("last error"))
@@ -141,6 +145,33 @@ final class RigDriverTests: XCTestCase {
         await fulfillment(of: [exited], timeout: 3)
         await driver.stop()
         XCTAssertEqual(exits, [23])
+    }
+
+    @MainActor
+    func testOnlyNativeLaunchAddsAppEventsAndRigControls() {
+        let standard = RigDriver.arguments(layout: "evan", native: false)
+        XCTAssertFalse(standard.contains("--app-events"))
+        XCTAssertFalse(standard.contains("--s8-rig-controls"))
+        let native = RigDriver.arguments(layout: "evan", native: true)
+        XCTAssertEqual(Array(native.dropLast(2)), standard)
+        XCTAssertEqual(Array(native.suffix(2)), ["--app-events", "--s8-rig-controls"])
+    }
+
+    @MainActor
+    func testNativeControlLinesReachTheCallbackAlongsideDiagnostics() async throws {
+        let driver = shellDriver("""
+        printf 'S8_RIG deck left 3\\nnoise\\nS8_CONTROL screen_encoder right 2 -1\\nS8_RIG press left down\\n'
+        """)
+        var lines: [String] = []
+        let exited = expectation(description: "child exit")
+        try driver.launch(layout: "default", native: true, onLine: { lines.append($0) }, onExit: { _ in
+            exited.fulfill()
+        })
+        await fulfillment(of: [exited], timeout: 3)
+        await driver.stop()
+        XCTAssertEqual(lines, [
+            "S8_RIG deck left 3", "noise", "S8_CONTROL screen_encoder right 2 -1", "S8_RIG press left down"
+        ])
     }
 
     private static let inferredLoads = [
@@ -183,10 +214,16 @@ final class RigDriverTests: XCTestCase {
             let record = recorded[offset ..< offset + S8Record.size]
             let header: [UInt8] = [0x53, 0x38, 0x46, 0x52, frame.0.rawValue, 0, 0, 0, 0, 0xFC, 3, 0]
             XCTAssertEqual(Array(record.prefix(12)), header)
-            let expected = try XCTUnwrap(S8Record.make(panel: frame.0, bitmap: DeckPanelRenderer.render(frame.1)))
+            let expected = try XCTUnwrap(S8Record.make(
+                panel: frame.0, bitmap: RigPageRenderer.render(deckPage(frame.1))
+            ))
             XCTAssertTrue(record.elementsEqual(expected), "Wrong rendered RGB565 bytes in panel record \(index)")
         }
     }
+}
+
+private func deckPage(_ snapshot: DeckSnapshot) -> RigPageInput {
+    RigPageInput(page: .deck, deck: snapshot)
 }
 
 @MainActor

@@ -112,7 +112,7 @@ struct RigAppChrome {
     }
 
     func makeWindow(contentViewController: NSViewController) -> NSWindow {
-        let initialSize = NSSize(width: 980, height: 720)
+        let initialSize = NSSize(width: 980, height: 748)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -121,7 +121,7 @@ struct RigAppChrome {
         )
         window.title = title
         window.contentViewController = contentViewController
-        window.contentMinSize = NSSize(width: 720, height: 500)
+        window.contentMinSize = NSSize(width: 940, height: 560)
         window.setContentSize(initialSize)
         return window
     }

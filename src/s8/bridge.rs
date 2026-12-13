@@ -60,6 +60,21 @@ fn announce_open(leds: bool) {
     }
 }
 
+fn emit_rig_events(translator: &mut Translator) -> bool {
+    translator
+        .drain_rig_events()
+        .any(|event| emit_line(&event.line()))
+}
+
+fn open_translator(layout: Layout, native: bool) -> (Translator, bool) {
+    let mut translator = Translator::with_layout(layout);
+    if native {
+        translator.enable_native_rig();
+    }
+    let reader_gone = emit_rig_events(&mut translator);
+    (translator, reader_gone)
+}
+
 pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::Result<()> {
     let (stop_tx, stop_rx) = stop_signal()?;
     let _screens = args
@@ -75,7 +90,7 @@ pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::R
         .map_err(|error| anyhow::anyhow!("create S8 MIDI source: {error}"))?;
     info!(port = S8.full_endpoint, "MIDI_FULL_READY");
     announce_open(args.s8_leds);
-    let mut translator = Translator::with_layout(layout);
+    let (mut translator, mut reader_gone) = open_translator(layout, args.s8_rig_controls);
     let mut counts = ProbeCounts::default();
     let mut screen_encoders = ScreenEncoders::default();
     let mut seen = Vec::with_capacity(S8.input_reports.len());
@@ -83,8 +98,9 @@ pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::R
     let mut events = Vec::with_capacity(128);
     let mut messages = Vec::with_capacity(32);
     let started = Instant::now();
-    let mut reader_gone = false;
-    while args.until_stopped || started.elapsed() < Duration::from_secs(args.seconds.get()) {
+    while !reader_gone
+        && (args.until_stopped || started.elapsed() < Duration::from_secs(args.seconds.get()))
+    {
         match stop_rx.try_recv() {
             Ok(()) => break,
             Err(crossbeam_channel::TryRecvError::Empty) => {}
@@ -144,6 +160,7 @@ pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::R
             }
         }
         translator.end_report(&mut messages);
+        reader_gone |= emit_rig_events(&mut translator);
         for message in &messages {
             midi.send(message)
                 .map_err(|error| anyhow::anyhow!("send S8 MIDI: {error}"))?;
@@ -151,9 +168,6 @@ pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::R
         counts.midi_messages = counts
             .midi_messages
             .saturating_add(u64::try_from(messages.len())?);
-        if reader_gone {
-            break;
-        }
     }
     if let Some(mut feedback) = feedback
         && let Some(output) = feedback.output.as_mut()

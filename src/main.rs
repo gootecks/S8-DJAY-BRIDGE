@@ -94,6 +94,11 @@ struct Args {
     #[arg(long, requires = "midi", conflicts_with_all = ["list", "generate_mapping"])]
     app_events: bool,
 
+    /// Kontrol S8 only, with --app-events: the Browse encoders and presses
+    /// become `S8_RIG` lines instead of MIDI, and decks are reported.
+    #[arg(long = "s8-rig-controls", requires = "app_events")]
+    s8_rig_controls: bool,
+
     /// Kontrol S8 only: write the deck LED reports 0x80 and 0x81 from Djay feedback.
     #[arg(long = "s8-leds", requires = "midi", conflicts_with_all = ["list", "generate_mapping"])]
     s8_leds: bool,
@@ -259,6 +264,10 @@ fn open_and_run(
     ensure!(
         !args.app_events || profile.device == Device::S8,
         "--app-events applies to the Kontrol S8 only"
+    );
+    ensure!(
+        !args.s8_rig_controls || profile.device == Device::S8,
+        "--s8-rig-controls applies to the Kontrol S8 only"
     );
     ensure!(
         !args.s8_leds || profile.device == Device::S8,
@@ -779,6 +788,16 @@ mod tests {
         assert!(report_probe_counts(&continuous, &device::S4_MK3, &ProbeCounts::default()).is_ok());
         let bounded = Args::try_parse_from(["probe", "--midi", "full", "--seconds", "60"])?;
         assert!(report_probe_counts(&bounded, &device::S4_MK3, &ProbeCounts::default()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn rig_controls_are_off_by_default_and_need_app_events() -> anyhow::Result<()> {
+        let base = ["probe", "--device", "s8", "--midi", "full"];
+        assert!(!Args::try_parse_from(base)?.s8_rig_controls);
+        assert!(Args::try_parse_from([base.as_slice(), &["--s8-rig-controls"]].concat()).is_err());
+        let both = [base.as_slice(), &["--app-events", "--s8-rig-controls"]].concat();
+        assert!(Args::try_parse_from(both)?.s8_rig_controls);
         Ok(())
     }
 
