@@ -11,6 +11,21 @@ Renders djay Pro's right-hand sidebar onto the two Kontrol S8 panels
 Nothing here talks to the S8 or to djay: it consumes sidebar snapshot JSON
 (schema 1) and produces bitmaps and frame buffers.
 
+<?toc?>
+
+- [Pieces](#pieces)
+- [Panel content](#panel-content)
+- [Selection model](#selection-model)
+- [Display-button mapping](#display-button-mapping)
+- [Frame format](#frame-format)
+- [S8Preview](#s8preview)
+  - [Live deck waveform](#live-deck-waveform)
+  - [Offline deck waveform](#offline-deck-waveform)
+- [Fixtures](#fixtures)
+- [Tests](#tests)
+
+<?/toc?>
+
 ## Pieces
 
 | File                     | Role                                                                                                                                                                  |
@@ -101,6 +116,68 @@ first file sorted by name is shown first). Keys:
 writes matching PNGs, for every snapshot in the library at startup.
 `--no-window` exits after writing.
 
+### Live deck waveform
+
+Run the OSC producer with WebSocket output enabled on the same Mac. Then run:
+
+```sh
+swift run --package-path macos S8Preview --live-waveform --window \
+  --port 10002 --left-deck 3 --right-deck 4
+```
+
+The preview only reads the producer's `ws://127.0.0.1:10002/v2` feed. It opens
+neither djay nor the S8 and controls nothing. `--window` shows the scrolling
+panels side by side. Use `--output-dir preview` to save or replace `left.png`
+and `right.png` as they change, with or without the window.
+
+Decks C and D are the defaults. `--zoom-seconds` sets the detail span (default 8); `--seconds`
+stops the preview after a set time. Otherwise, close the window or press Ctrl-C.
+
+Timing works without a recording. The centered viewport follows reported
+positions through pauses, seeks and loop wraps. The preview does not guess
+playback speed or interpolate. If a deck stops reporting positions, its time
+becomes stale within one second, even if another deck is still reporting.
+It discards delayed messages and reconnects automatically if the socket closes.
+
+To opt into peaks, pass `--proof proof.json`. This separate, trusted manifest
+must bind the feed's resolved `track_id` to the exact local recording and
+file revision. Verify the file's SHA-256 and independently check that the
+recording's decoded frame zero equals deck time zero and the durations agree.
+Do not copy a tile's self-reported digest as proof or rely on a title match.
+
+```json
+{
+  "version": 1,
+  "bindings": [
+    {
+      "session_id": "00000000000000000000000000000001",
+      "deck": 3,
+      "load_generation": 7,
+      "track_id": "library-track-id",
+      "recording_id": "library-track-id",
+      "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "deck_duration_seconds": 16,
+      "origin_seconds": 0,
+      "tiles": ["peaks/part-1.json", "peaks/part-2.json"]
+    }
+  ]
+}
+```
+
+The `recording_id` must equal the feed's resolved `track_id`.
+Export each tile for the same session, generation and recording ID. Tile
+paths are relative to the manifest. Each tile covers `480 × stride_frames`
+frames; to continue where one ends, add that number to the next tile's origin.
+Tiles of the same sample grid can cover one viewport together. If the zoom
+range has a gap, the overview stays visible but the detail does not fill it.
+
+After a new track load or feed restart, export tiles under new file names and
+replace the manifest atomically. The preview picks up a replacement within
+about half a second and loads the exports in the background. It does not
+reuse proof for another deck, load, session or track. Missing, mismatched or
+unverified data leaves timing only. Keep proof files, exports and private
+recordings outside the repository.
+
 ### Offline deck waveform
 
 ```sh
@@ -156,9 +233,9 @@ stride on the decoded sample clock. The origin can be negative and must align
 to the stride. Each bin is a signed PCM16 `[min, max]` pair, or `null` if it
 contains no frames.
 
-The detail view chooses the finest tile that covers the in-track part of the
-requested span. The playhead stays centered; space outside the recording stays
-blank. The default span is 8 seconds. Set `--zoom-seconds` or add a numeric
+The detail view chooses the finest set of neighboring tiles that covers the
+in-track part of the requested span. The playhead stays centered; space outside
+the recording stays blank. The default span is 8 seconds. Set `--zoom-seconds` or add a numeric
 `zoom_seconds` to a replay snapshot (0.25–120 seconds).
 
 With no covering detail tile, the overview remains. With no verified waveform,
