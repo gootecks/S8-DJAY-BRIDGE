@@ -358,9 +358,8 @@ Read before changing S8 behaviour: `docs/s8/mapping.md`,
 
 ### S8 notes
 
-One line per reference note and procedure. Open a note when the task needs
-it. The root `INDEX.md` lists every document, validation records included.
-`mdsmith fix` writes this list from each note's `summary`; do not edit it.
+Open notes as needed. `INDEX.md` lists all documents, including validation records.
+`mdsmith fix` lists references and procedures by `summary` below; do not edit that list.
 
 <?catalog
 glob: "docs/s8/**/*.md"
@@ -372,11 +371,13 @@ footer: "\n"
 ?>
 
 - [`docs/s8/app.md`](docs/s8/app.md): Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits.
+- [`docs/s8/audience-rehearsal.md`](docs/s8/audience-rehearsal.md): Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table.
 - [`docs/s8/capture-checklist.md`](docs/s8/capture-checklist.md): Recorder usage and the ordered control-by-control checklist for the agent-stopped input capture.
 - [`docs/s8/capture-recorder.md`](docs/s8/capture-recorder.md): Usage and verification status of the read-only S8 input recorder used for the agent-stopped capture.
 - [`docs/s8/cue-led-check.md`](docs/s8/cue-led-check.md): Attended probe of the S8 mixer CUE LEDs through feature report 0xF4 0x26: plan C0-C5, recovery and the 2026-11-20 run.
 - [`docs/s8/deck-pages-attended-check.md`](docs/s8/deck-pages-attended-check.md): Preview and stream commands for deck pages, and the plan for the attended check on the S8.
 - [`docs/s8/deck-pages.md`](docs/s8/deck-pages.md): Deck page data from Accessibility and the analysis cache, snapshot fields, limits, preview commands and live validation.
+- [`docs/s8/DESIGN.md`](docs/s8/DESIGN.md): Design system of the DJ Rig panel pages: 480x272 grid, tokens, shared components, the rig-layout/1 sharing format and its validation.
 - [`docs/s8/display-buttons.md`](docs/s8/display-buttons.md): Display buttons and screen encoders switching djay's sidebar tabs and moving the selection (S8Host).
 - [`docs/s8/djay-sidebar-access.md`](docs/s8/djay-sidebar-access.md): Reading and switching djay Pro's sidebar tabs through Accessibility, with a probe and fixtures.
 - [`docs/s8/driverkit-evaluation.md`](docs/s8/driverkit-evaluation.md): DriverKit, USB, HID, audio and MIDI driver extensions for a more native S8 setup: verdicts, entitlement cost and driverless polish.

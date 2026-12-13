@@ -2,38 +2,6 @@ import Darwin
 import Foundation
 import S8Views
 
-struct RigReadout: Equatable {
-    let health: String
-    let decks: [Int: DeckSnapshot]
-    let source: RigSourceReading?
-    let deckReadings: [Int: RigDeckReading]
-
-    init(
-        health: String,
-        decks: [Int: DeckSnapshot],
-        source: RigSourceReading? = nil,
-        deckReadings: [Int: RigDeckReading] = [:]
-    ) {
-        self.health = health
-        self.decks = decks
-        self.source = source
-        self.deckReadings = deckReadings
-    }
-}
-
-struct RigSourceReading: Equatable {
-    let sessionId: String
-    let state: HubFrame.SourceState
-    let observationAgeMilliseconds: Double?
-}
-
-struct RigDeckReading: Equatable {
-    let loadGeneration: UInt64
-    let observationAgeMilliseconds: Double?
-    let hasLoadedTrack: Bool
-    let observedPlaying: Bool?
-}
-
 /// The producer's CPython time.monotonic() uses mach_absolute_time() on Darwin.
 enum RigMonotonicClock {
     private static let millisecondsPerTick: Double = {
@@ -305,7 +273,8 @@ struct RigFeedState {
                 let freshDeck = active && slotAge.map { $0 < Self.maxObservationAge } == true ? slot.reading : nil
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
-                    hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying
+                    hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying,
+                    loadUnknown: freshDeck == nil || freshDeck?.state == .unknown
                 )
             }
         }

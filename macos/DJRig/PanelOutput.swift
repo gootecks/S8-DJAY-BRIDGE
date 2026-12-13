@@ -5,12 +5,12 @@ import S8Views
 /// One record may be in flight while newer snapshots replace each panel's pending work.
 final class PanelOutput: @unchecked Sendable {
     private struct Frame {
-        let snapshot: DeckSnapshot
+        let input: RigPageInput
         let bitmap: Bitmap
     }
 
     private enum Work {
-        case draw(PanelSide, DeckSnapshot)
+        case draw(PanelSide, RigPageInput)
         case close
         case idle
     }
@@ -20,7 +20,7 @@ final class PanelOutput: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dj-rig.panels", qos: .userInitiated)
     private let lock = NSLock()
     // The lock protects the mailbox. Only the writer queue touches the handle and frame cache.
-    private var pending: [PanelSide: DeckSnapshot] = [:]
+    private var pending: [PanelSide: RigPageInput] = [:]
     private var preferredSide: PanelSide = .left
     private var scheduled = false
     private var closing = false
@@ -35,7 +35,7 @@ final class PanelOutput: @unchecked Sendable {
         self.onError = onError
     }
 
-    func present(left: DeckSnapshot, right: DeckSnapshot) {
+    func present(left: RigPageInput, right: RigPageInput) {
         lock.lock()
         defer { lock.unlock() }
         guard !closing else { return }
@@ -69,9 +69,9 @@ final class PanelOutput: @unchecked Sendable {
         }
         let otherSide: PanelSide = preferredSide == .left ? .right : .left
         let side = pending[preferredSide] == nil ? otherSide : preferredSide
-        if let snapshot = pending.removeValue(forKey: side) {
+        if let input = pending.removeValue(forKey: side) {
             preferredSide = side == .left ? .right : .left
-            return .draw(side, snapshot)
+            return .draw(side, input)
         }
         scheduled = false
         return .idle
@@ -81,8 +81,8 @@ final class PanelOutput: @unchecked Sendable {
         do {
             while true {
                 switch next() {
-                case let .draw(side, snapshot):
-                    try send(snapshot, side: side)
+                case let .draw(side, page):
+                    try send(page, side: side)
                 case .close:
                     try? input.close()
                     return
@@ -98,10 +98,10 @@ final class PanelOutput: @unchecked Sendable {
         }
     }
 
-    private func send(_ snapshot: DeckSnapshot, side: PanelSide) throws {
-        guard previous[side]?.snapshot != snapshot else { return }
-        let bitmap = DeckPanelRenderer.render(snapshot)
-        let last = previous.updateValue(Frame(snapshot: snapshot, bitmap: bitmap), forKey: side)
+    private func send(_ page: RigPageInput, side: PanelSide) throws {
+        guard previous[side]?.input != page else { return }
+        let bitmap = RigPageRenderer.render(page)
+        let last = previous.updateValue(Frame(input: page, bitmap: bitmap), forKey: side)
         guard last?.bitmap != bitmap, let record = S8Record.make(panel: side, bitmap: bitmap) else { return }
         lock.lock()
         let shouldWrite = !closing

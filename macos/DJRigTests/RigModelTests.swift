@@ -2,6 +2,99 @@
 import S8Views
 import XCTest
 
+@MainActor
+final class RigModelWorkspaceTests: XCTestCase {
+    private func defaults() throws -> UserDefaults {
+        let name = "RigModelWorkspaceTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    func testPhysicalSelectionMirrorsWithoutPinning() throws {
+        let model = try RigModel(defaults: defaults())
+        model.hardware.onControl?("S8_RIG deck left 3")
+        model.poll()
+        XCTAssertEqual(model.workspace.deck(.left), 3)
+        XCTAssertNil(model.workspace.pinnedDeck(.left))
+        XCTAssertEqual(model.panels.selection.left, 3)
+        XCTAssertEqual(model.panels.selection.right, 2)
+        XCTAssertNil(model.workspace.pinnedDeck(.right))
+    }
+
+    func testSelectPinsThroughWorkspaceAndSurvivesPhysicalChange() throws {
+        let store = try defaults()
+        let model = RigModel(defaults: store)
+        model.select(4, on: .right)
+        XCTAssertEqual(model.workspace.pinnedDeck(.right), 4)
+        XCTAssertNil(model.workspace.pinnedDeck(.left))
+        model.hardware.onControl?("S8_RIG deck right 2")
+        model.poll()
+        XCTAssertEqual(model.panels.selection.right, 4)
+        XCTAssertEqual(store.integer(forKey: RigWorkspace.pinKeys[.right] ?? ""), 4)
+    }
+
+    func testLegacyChoiceMigratesOnceAndUnpinSticks() throws {
+        let fresh = try RigModel(defaults: defaults())
+        XCTAssertNil(fresh.workspace.pinnedDeck(.left))
+        XCTAssertNil(fresh.workspace.pinnedDeck(.right))
+
+        let store = try defaults()
+        store.set(3, forKey: RigSelection.Side.left.key)
+        store.set(2, forKey: RigSelection.Side.right.key)
+        let migrated = RigModel(defaults: store)
+        XCTAssertEqual(migrated.workspace.pinnedDeck(.left), 3)
+        XCTAssertNil(migrated.workspace.pinnedDeck(.right))
+
+        migrated.workspace.unpinDeck(on: .left)
+        let relaunched = RigModel(defaults: store)
+        XCTAssertNil(relaunched.workspace.pinnedDeck(.left))
+    }
+
+    func testMissingAndMalformedControlsChangeNothing() throws {
+        let model = try RigModel(defaults: defaults())
+        let before = model.workspace.surfaces
+        let lines = [
+            "", "S8_RIG", "S8_RIG deck left 2", "S8_RIG deck left x",
+            "S8_RIG browse middle 1", "S8_RIG press left sideways"
+        ]
+        for line in lines {
+            model.hardware.onControl?(line)
+        }
+        XCTAssertEqual(model.workspace.surfaces, before)
+    }
+
+    func testNativeOffIgnoresBrowseAndPress() throws {
+        let model = try RigModel(defaults: defaults())
+        model.workspace.native = false
+        let original = model.workspace.page(.left)
+        model.hardware.onControl?("S8_RIG browse left 1")
+        model.hardware.onControl?("S8_RIG press right down")
+        XCTAssertEqual(model.workspace.page(.left), original)
+        XCTAssertFalse(model.workspace.isPressed(.right))
+    }
+
+    func testPageOutputResendsChangedSnapshotsAndSkipsIdenticalFrames() {
+        var output = RigPageOutput()
+        let first = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 1, title: "One"))
+        let second = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 2, title: "Two"))
+        XCTAssertNotNil(output.next(left: first, right: second))
+        XCTAssertNil(output.next(left: first, right: second))
+
+        let changed = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 1, title: "One", playing: true))
+        XCTAssertEqual(output.next(left: changed, right: second)?.left, changed)
+        output.reset()
+        XCTAssertNotNil(output.next(left: changed, right: second))
+    }
+
+    func testPollDoesNotDriveHardwareWhileNotRunning() throws {
+        let model = try RigModel(defaults: defaults())
+        model.poll()
+        XCTAssertFalse(model.hardware.isRunning)
+        XCTAssertEqual(model.workspace.input(.left, decks: [:]).deck.deck, 1)
+    }
+}
+
 final class RigModelTests: XCTestCase {
     func testOfflineExampleIsOptInAndNeverSentToPanels() {
         var panels = RigPanels()

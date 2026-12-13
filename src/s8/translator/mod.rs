@@ -1,6 +1,7 @@
 //! Kontrol S8 events to the MIDI messages of the S8 catalog.
 
 mod lookup;
+mod rig;
 
 #[cfg(test)]
 mod evan_tests;
@@ -10,6 +11,8 @@ mod led_tests;
 mod mixer_tests;
 #[cfg(test)]
 mod replay_tests;
+#[cfg(test)]
+mod rig_tests;
 #[cfg(test)]
 mod tests;
 
@@ -21,6 +24,7 @@ use super::catalog::{
     PadMode, Scope, UNBOUND, feedback_number,
 };
 use super::feedback::FeedbackState;
+use super::rig_events::RigEvent;
 use super::strip::{self, Owner, Strip};
 
 const FILTER_KNOBS: [&str; 4] = [
@@ -108,6 +112,7 @@ pub struct Translator {
     assign_changed: bool,
     strips: [Strip; 2],
     strip_position: [Option<u8>; 2],
+    rig: rig::Rig,
 }
 
 impl Default for Translator {
@@ -139,7 +144,19 @@ impl Translator {
             assign_changed: false,
             strips: [Strip::default(), Strip::default()],
             strip_position: [None; 2],
+            rig: rig::Rig::default(),
         }
+    }
+
+    /// Hands the Browse encoders and their presses to the app and reports the
+    /// current decks. Off by default; the MIDI of everything else is unchanged.
+    pub fn enable_native_rig(&mut self) {
+        self.rig.enable(self.decks);
+    }
+
+    /// The native rig events since the last call, in the order they happened.
+    pub fn drain_rig_events(&mut self) -> std::vec::Drain<'_, RigEvent> {
+        self.rig.drain()
     }
 
     pub const fn layout(&self) -> Layout {
@@ -177,7 +194,11 @@ impl Translator {
                 self.button(name, pressed, resting, feedback, out);
             }
             Event::Touch { name, touched, .. } => self.touch(name, touched, resting, out),
-            Event::Encoder { name, delta, .. } => self.encoder(name, delta, resting, out),
+            Event::Encoder { name, delta, .. } => {
+                if !self.rig.encoder(name, delta, resting) {
+                    self.encoder(name, delta, resting, out);
+                }
+            }
             Event::Slider { name, value, .. } => self.slider(name, value, resting, out),
             _ => {}
         }
@@ -249,6 +270,9 @@ impl Translator {
         feedback: Option<&FeedbackState>,
         out: &mut Vec<[u8; 3]>,
     ) {
+        if self.rig.button(name, pressed, resting) {
+            return;
+        }
         if let Some((channel, bit)) = lookup::assign_position(name) {
             let switch = &mut self.assign[channel];
             match bit {
@@ -349,6 +373,7 @@ impl Translator {
         let deck = self.decks[side];
         let next = if deck > 2 { deck - 2 } else { deck + 2 };
         self.decks[side] = next;
+        self.rig.deck(side, next);
         let row = DECK_SELECT[usize::from(next - 1)];
         self.hold(name, row.channel(0), row.number, out);
     }

@@ -1,0 +1,187 @@
+import Foundation
+import S8Views
+
+/// Live and staged show configuration. `active` is what performs; `staged` is a preview that only
+/// `promote()` can make live. Importing, staging and restoring never apply anything by themselves.
+@MainActor
+final class RigShows: ObservableObject {
+    @Published private(set) var active: ShowDocument {
+        didSet { resolved = active.effective }
+    }
+
+    /// `active` with inheritance applied. Recomputed only when `active` changes; runtime uses this.
+    private(set) var resolved: ShowDocument
+    @Published private(set) var staged: ShowDocument?
+    @Published private(set) var unresolvedEquipment: [String] = []
+    @Published private(set) var revisions: [ShowRevision] = []
+    @Published private(set) var loadIssues: [String] = []
+
+    /// Set by the app; true while Performance Lock is on.
+    var isLocked: () -> Bool = { false }
+    /// Logical equipment roles package slots can be mapped onto.
+    var knownEquipment: Set<String> = ShowDocument.builtInRoles
+    /// Called with the resolved live show after it changes. Never called for staging.
+    var onPromote: ((ShowDocument) -> Void)?
+
+    private let store: ShowArchiveStore
+    private let now: () -> Date
+
+    init(store: ShowArchiveStore = .standard, now: @escaping () -> Date = Date.init) {
+        self.store = store
+        self.now = now
+        var issues: [String] = []
+        var live = ShowDocument()
+        do {
+            if let stored = try store.loadLive() {
+                live = stored
+            }
+        } catch {
+            issues.append("Live show not loaded (\(error.localizedDescription)). Restore a revision to recover.")
+        }
+        active = live
+        resolved = live.effective
+        do {
+            if let pending = try store.loadStaged() {
+                staged = pending
+                // Recorded slots plus anything the document still names that is not local: never
+                // trust a missing or damaged sidecar to allow promotion.
+                let open = Set(store.loadUnresolved())
+                    .union(ShowArchive.openSlots(pending, known: knownEquipment))
+                unresolvedEquipment = open.sorted()
+            }
+        } catch {
+            issues.append("Staged show discarded: \(error.localizedDescription)")
+        }
+        loadIssues = issues
+        revisions = store.revisions()
+    }
+
+    // MARK: Preview
+
+    var conflicts: [String] {
+        conflicts(of: staged ?? active)
+    }
+
+    var previewSummary: [String] {
+        previewSummary(of: staged ?? active)
+    }
+
+    func conflicts(of document: ShowDocument) -> [String] {
+        document.conflictLines()
+    }
+
+    func previewSummary(of document: ShowDocument) -> [String] {
+        document.previewLines()
+    }
+
+    // MARK: Staging
+
+    private func guardUnlocked() throws {
+        if isLocked() {
+            throw ShowError.locked
+        }
+    }
+
+    private func put(_ document: ShowDocument, unresolved: [String]) throws {
+        let found = document.problems()
+        guard found.isEmpty else { throw ShowError.invalid(found) }
+        try store.saveStaged(document, unresolved: unresolved)
+        staged = document
+        unresolvedEquipment = unresolved
+    }
+
+    func stage(bindings: [RigBinding], macros: [RigMacro], layout: RigLayoutDocument?) throws {
+        try guardUnlocked()
+        var next = staged ?? active
+        next.bindings = bindings
+        next.macros = macros
+        next.layout = layout
+        try put(next, unresolved: staged == nil ? [] : unresolvedEquipment)
+    }
+
+    func discardStaged() throws {
+        try guardUnlocked()
+        try store.removeStaged()
+        staged = nil
+        unresolvedEquipment = []
+    }
+
+    func resolveEquipment(_ map: [String: String]) throws {
+        try guardUnlocked()
+        guard let staged else { throw ShowError.noStaged }
+        let result = try ShowArchive.resolve(staged, equipment: map, known: knownEquipment)
+        try put(result.document, unresolved: result.unresolved)
+    }
+
+    // MARK: Promotion and revisions
+
+    /// Makes the staged show live. The current live show is kept as a revision first; on any failure
+    /// nothing changes, in memory or on disk.
+    func promote(note: String = "") throws {
+        try guardUnlocked()
+        guard let next = staged else { throw ShowError.noStaged }
+        let open = Set(unresolvedEquipment).union(ShowArchive.openSlots(next, known: knownEquipment)).sorted()
+        guard open.isEmpty else { throw ShowError.unresolvedEquipment(open) }
+        try install(next, before: note.isEmpty ? "Before promoting \(next.name)" : note)
+        try? store.removeStaged()
+        staged = nil
+        unresolvedEquipment = []
+    }
+
+    func restore(revision id: String) throws {
+        try guardUnlocked()
+        let (revision, document) = try store.document(revision: id)
+        try install(document, before: "Before restoring revision \(revision.id)")
+    }
+
+    private func install(_ document: ShowDocument, before note: String) throws {
+        let found = document.problems()
+        guard found.isEmpty else { throw ShowError.invalid(found) }
+        let saved = try store.saveRevision(active, note: note, date: now())
+        do {
+            try store.saveLive(document)
+        } catch {
+            store.deleteRevision(saved.id)
+            throw error
+        }
+        active = document
+        revisions = store.revisions()
+        onPromote?(resolved)
+    }
+
+    // MARK: Import and export
+
+    func packageData(of document: ShowDocument) throws -> Data {
+        try ShowArchive.encode(document)
+    }
+
+    /// Exports the live show. Read-only, so it is allowed while locked.
+    func exportPackage(to url: URL) throws {
+        let data = try packageData(of: active)
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            throw ShowError.ioFailure("Could not write the package: \(error.localizedDescription)")
+        }
+    }
+
+    func importPackage(from url: URL, equipment: [String: String] = [:]) throws -> ShowImportReport {
+        try guardUnlocked()
+        return try importPackage(data: ShowArchive.read(url), equipment: equipment)
+    }
+
+    /// Validates and stages a package. Live state is untouched; promotion stays explicit.
+    func importPackage(data: Data, equipment: [String: String] = [:]) throws -> ShowImportReport {
+        try guardUnlocked()
+        let parsed = try ShowArchive.decode(data)
+        let result = try ShowArchive.resolve(parsed, equipment: equipment, known: knownEquipment)
+        var warnings = conflicts(of: result.document)
+        if !result.unresolved.isEmpty {
+            warnings.append("Equipment not yet mapped: \(result.unresolved.joined(separator: ", ")).")
+        }
+        try put(result.document, unresolved: result.unresolved)
+        return ShowImportReport(
+            document: result.document, unresolvedEquipment: result.unresolved, warnings: warnings
+        )
+    }
+}

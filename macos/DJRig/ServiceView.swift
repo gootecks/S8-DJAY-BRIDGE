@@ -14,7 +14,8 @@ struct ServiceView: View {
             Text(service.status).font(.callout).foregroundStyle(.secondary)
             if connected, !hasLiveData {
                 Text(
-                    "Load a track in djay. Already loaded? Set OSC to 127.0.0.1:10000 and restart OSC in djay."
+                    "No fresh deck data. Set djay's OSC to 127.0.0.1:10000, then stop and start OSC so it "
+                        + "resends loaded tracks. Wait for fresh metadata; don't reload a playing deck."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
