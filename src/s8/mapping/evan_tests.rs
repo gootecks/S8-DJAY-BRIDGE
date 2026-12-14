@@ -28,6 +28,12 @@ fn assert_actions(
 fn assert_evan_bindings(rows: &BTreeMap<(Address, String), bool>) {
     for channel in 0..4 {
         let deck = channel + 1;
+        assert_actions(
+            rows,
+            (channel, 1, 22),
+            (channel < 2).then(|| (format!("turntable{deck}.downBeat"), false)),
+        );
+        assert_actions(rows, (channel + 8, 1, 22), []);
         for (note, action) in [(56, "pitchPlus"), (57, "pitchMinus")] {
             assert_actions(
                 rows,
@@ -111,6 +117,36 @@ fn default_mapping_is_byte_identical_to_the_frozen_r9() -> Result<()> {
     assert_eq!(
         actual.as_slice(),
         include_bytes!("../../../docs/s8/mappings/Kontrol S8 Bridge r9 2026-11-20.djayMidiMapping")
+    );
+    Ok(())
+}
+
+#[test]
+fn evan_candidate_differs_from_the_frozen_r4_only_by_deck_a_downbeat() -> Result<()> {
+    let mut candidate = generate(Layout::Evan)?;
+    let controls = candidate
+        .as_dictionary_mut()
+        .and_then(|root| root.get_mut("controls"))
+        .and_then(Value::as_array_mut)
+        .context("controls array")?;
+    let deck_a_downbeat = controls
+        .iter()
+        .position(|row| {
+            row.as_dictionary()
+                .and_then(|row| row.get("keyPath"))
+                .and_then(Value::as_string)
+                == Some("turntable1.downBeat")
+        })
+        .context("deck A downbeat binding")?;
+    controls.remove(deck_a_downbeat);
+
+    let mut actual = Vec::new();
+    candidate.to_writer_xml(&mut actual)?;
+    assert_eq!(
+        actual.as_slice(),
+        include_bytes!(
+            "../../../docs/s8/mappings/Kontrol S8 Bridge Evan r4 2026-11-20.djayMidiMapping"
+        )
     );
     Ok(())
 }

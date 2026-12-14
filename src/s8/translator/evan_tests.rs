@@ -8,6 +8,28 @@ use crate::s8::led_state::{Local, present};
 use crate::s8::leds::{Level, Side};
 
 #[test]
+fn evan_capture_sends_note_22_only_on_decks_a_and_b() {
+    let mut t = Translator::with_layout(Layout::Evan);
+    assert_eq!(
+        run(&mut t, &[button("left_capture", true)]),
+        [[0x90, 22, 127]]
+    );
+    tap(&mut t, "left_deck");
+    assert_eq!(
+        run(&mut t, &[button("left_capture", false)]),
+        [[0x80, 22, 0]]
+    );
+    assert!(tap(&mut t, "left_capture").is_empty());
+
+    assert_eq!(
+        tap(&mut t, "right_capture"),
+        [[0x91, 22, 127], [0x81, 22, 0]]
+    );
+    tap(&mut t, "right_deck");
+    assert!(tap(&mut t, "right_capture").is_empty());
+}
+
+#[test]
 fn evan_pad_modes_do_not_take_over_the_ni_buttons() {
     let mut t = Translator::with_layout(Layout::Evan);
     assert_eq!(tap(&mut t, "left_pad_1"), [[0x90, 40, 127], [0x80, 40, 0]]);
