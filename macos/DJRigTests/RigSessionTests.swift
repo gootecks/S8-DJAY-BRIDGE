@@ -232,7 +232,8 @@ extension RigSessionTests {
         XCTAssertEqual(live.decks[1]?.elapsed, 12)
         let advice = live.metadataGuidance(for: 1)
         XCTAssertTrue(advice?.contains("Deck A") == true)
-        XCTAssertTrue(advice?.contains("Deck B has its title") == true)
+        XCTAssertTrue(live.needsTitleRecovery)
+        XCTAssertEqual(live.recoveryStatus(for: 2), "Known")
         XCTAssertNil(live.metadataGuidance(for: 2))
         XCTAssertNil(live.metadataGuidance(for: 3))
 

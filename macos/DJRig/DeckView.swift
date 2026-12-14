@@ -13,7 +13,6 @@ struct DeckView: View {
 
     var body: some View {
         let readout = model.panels.readout
-        let connected = readout.isServiceConnected
         let hasLiveData = readout.hasLiveDeckData
         let deckStatus = readout.health == "Live" && !hasLiveData ? "Waiting for deck state" : readout.health
         ScrollView {
@@ -25,7 +24,7 @@ struct DeckView: View {
                         .foregroundStyle(.red)
                 }
                 healthRow(deckStatus: deckStatus, hasLiveData: hasLiveData)
-                ServiceView(service: model.service, connected: connected, hasLiveData: hasLiveData)
+                ServiceView(service: model.service, readout: readout)
                 PerformanceServiceRetry(model: model)
                 if model.showingExample {
                     exampleBanner
