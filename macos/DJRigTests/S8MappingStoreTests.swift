@@ -256,3 +256,91 @@ final class S8MappingStoreTests: XCTestCase {
         return (target, S8MappingActions(documents: installed.map(\.document)))
     }
 }
+
+extension S8MappingStoreTests {
+    func testRefusesReplacementWhenBackupPathIsBlocked() throws {
+        let store = try makeStore()
+        let target = try writeEditable(in: store)
+        let (mapping, catalog) = try load(target, from: store)
+        let original = try Data(contentsOf: target)
+        let blocker = Data("existing file".utf8)
+        try blocker.write(to: store.backupDirectory)
+
+        XCTAssertThrowsError(try store.save(mapping, input: 0, action: newAction, catalog: catalog) { safe }) {
+            XCTAssertEqual($0 as? S8MappingError, .unsafePath)
+        }
+        XCTAssertEqual(try Data(contentsOf: target), original)
+        XCTAssertEqual(try Data(contentsOf: store.backupDirectory), blocker)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: store.mappingDirectory.path), [target.lastPathComponent]
+        )
+    }
+
+    func testRealR9CopyReopensWithOnlyTheSelectedRowChanged() throws {
+        let store = try makeStore()
+        let fileManager = FileManager.default
+        let frozen = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/s8/mappings/Kontrol S8 Bridge r9 2026-11-20.djayMidiMapping")
+        let target = store.mappingDirectory.appendingPathComponent("Disposable r9.djayMidiMapping")
+        try fileManager.copyItem(at: frozen, to: target)
+        try fileManager.setAttributes([.posixPermissions: 0o640], ofItemAtPath: target.path)
+        let original = try Data(contentsOf: target)
+        let (mapping, catalog) = try load(target, from: store)
+        let row = try XCTUnwrap(mapping.document.inputs.first {
+            $0.action == "turntable1.playPause" && $0.address == "Ch 1 · Note 0 · No djay modifier"
+        })
+        let replacement = "turntable1.gotoZero"
+        let backup = try store.save(mapping, input: row.id, action: replacement, catalog: catalog) { safe }
+
+        let (reopened, _) = try load(target, from: store)
+        let savedRow = try XCTUnwrap(reopened.document.inputs.first { $0.id == row.id })
+        XCTAssertEqual(savedRow.address, row.address)
+        XCTAssertEqual(savedRow.action, replacement)
+        var format = PropertyListSerialization.PropertyListFormat.binary
+        let result = try PropertyListSerialization.propertyList(from: Data(contentsOf: target), format: &format)
+        XCTAssertEqual(format, .xml)
+        let plist = try PropertyListSerialization.propertyList(from: original, format: nil)
+        var expected = try XCTUnwrap(plist as? [String: Any])
+        var controls = try XCTUnwrap(expected["controls"] as? [[String: Any]])
+        controls[row.id]["keyPath"] = replacement
+        expected["controls"] = controls
+        XCTAssertEqual(result as? NSDictionary, expected as NSDictionary)
+        XCTAssertEqual(try Data(contentsOf: backup), original)
+        XCTAssertEqual(try Data(contentsOf: frozen), original)
+        let targetMode = try fileManager.attributesOfItem(atPath: target.path)[.posixPermissions] as? Int
+        let backupMode = try fileManager.attributesOfItem(atPath: backup.path)[.posixPermissions] as? Int
+        XCTAssertEqual(targetMode, 0o640)
+        XCTAssertEqual(backupMode, 0o600)
+    }
+
+    func testRejectsDirectoryReplacementAfterStagingDespiteIdenticalTarget() throws {
+        let store = try makeStore()
+        let target = try writeEditable(in: store)
+        let (mapping, catalog) = try load(target, from: store)
+        let original = try Data(contentsOf: target)
+        let files = FileManager.default
+        let renamed = store.mappingDirectory.deletingLastPathComponent().appendingPathComponent("Renamed")
+        var firstCheck = true
+        XCTAssertThrowsError(try store.save(mapping, input: 0, action: newAction, catalog: catalog) {
+            defer { firstCheck = false }
+            if !firstCheck {
+                do {
+                    try files.moveItem(at: store.mappingDirectory, to: renamed)
+                    try files.createDirectory(at: store.mappingDirectory, withIntermediateDirectories: false)
+                    try original.write(to: target)
+                } catch {
+                    XCTFail("Could not replace the directory: \(error)")
+                }
+            }
+            return safe
+        }) {
+            XCTAssertEqual($0 as? S8MappingError, .stale)
+        }
+        for directory in [store.mappingDirectory, renamed] {
+            XCTAssertEqual(try files.contentsOfDirectory(atPath: directory.path), [target.lastPathComponent])
+            XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent(target.lastPathComponent)), original)
+        }
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: store.backupDirectory.path), [])
+    }
+}
