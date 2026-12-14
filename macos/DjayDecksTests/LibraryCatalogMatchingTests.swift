@@ -41,7 +41,8 @@ final class LibraryCatalogMatchingTests: XCTestCase {
         let snapshot = DjayLibrarySnapshot(collections: ["mediaItems": rows, "mediaArtists": artists])
         return LibraryCatalog(
             databaseURL: directory.appendingPathComponent("MediaLibrary.db"),
-            store: AnalysisStore(root: directory), loader: { _ in snapshot }
+            store: AnalysisStore(legacyRoot: directory, currentRoot: directory.appendingPathComponent("current")),
+            loader: { _ in snapshot }
         )
     }
 
@@ -110,6 +111,8 @@ final class LibraryCatalogMatchingTests: XCTestCase {
             Item(id: "first", artist: "Alpha", duration: 180), Item(id: "second", artist: "Alpha", duration: 180.5)
         ])
         XCTAssertEqual(library.entry(title: "Cheeni", artist: "Other", length: nil)?.trackID, "first")
+        try DeckFixtures.djmd.write(to: directory.appendingPathComponent("a/first.djayMetadata"))
+        XCTAssertEqual(library.entry(title: "Cheeni", artist: "Other", length: nil)?.analysisSource, .unsupportedV6)
         try FileManager.default.copyItem(
             at: DeckFixtures.url(), to: directory.appendingPathComponent("a/second.djayMetadata")
         )

@@ -118,14 +118,16 @@ enum KeyedArchive {
             case 0x1:
                 let size = 1 << nibble
                 let raw = Self.unsigned(bytes, pos, min(size, 8))
-                return .scalar(.int(size == 8 ? Int64(bitPattern: UInt64(raw)) : Int64(raw)))
+                return .scalar(.int(Int64(raw)))
             case 0x2:
                 let size = 1 << nibble
                 let raw = Self.unsigned(bytes, pos, size)
-                let value = size == 4 ? Double(Float(bitPattern: UInt32(raw))) : Double(bitPattern: UInt64(raw))
+                let value = size == 4
+                    ? Double(Float(bitPattern: UInt32(raw)))
+                    : Double(bitPattern: UInt64(truncatingIfNeeded: raw))
                 return .scalar(.double(value))
             case 0x3:
-                let seconds = Double(bitPattern: UInt64(Self.unsigned(bytes, pos, 8)))
+                let seconds = Double(bitPattern: UInt64(truncatingIfNeeded: Self.unsigned(bytes, pos, 8)))
                 return .scalar(.date(Date(timeIntervalSinceReferenceDate: seconds)))
             case 0x4:
                 let count = length(&pos, nibble)

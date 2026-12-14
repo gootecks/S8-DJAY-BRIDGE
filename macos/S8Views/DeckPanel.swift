@@ -45,7 +45,9 @@ public enum DeckPanelRenderer {
             DeckWaveform.draw(canvas, snapshot, analysis, total: total)
         } else {
             let style = TextStyle(size: 15, bold: true, color: Palette.faint, align: .center, maxWidth: 440)
-            canvas.text("No analysis for this track", at: CGPoint(x: 240, y: 200), style)
+            let message = snapshot.analysisSource == .unsupportedV6
+                ? "djay Pro 6 analysis not supported" : "No analysis for this track"
+            canvas.text(message, at: CGPoint(x: 240, y: 200), style)
         }
         return canvas.bitmap
     }
@@ -64,8 +66,19 @@ public enum DeckPanelRenderer {
     private static func drawTitle(_ canvas: Canvas, _ snapshot: DeckSnapshot) {
         let title = TextStyle(size: 22, bold: true, color: Palette.text, maxWidth: 456)
         canvas.text(snapshot.title ?? "Unknown title", at: CGPoint(x: 12, y: 50), title)
+        let sourceNotice: String? = switch snapshot.analysisSource {
+        case .legacy: "Legacy analysis"
+        case .staleLegacy: "Legacy analysis (may be stale)"
+        default: nil
+        }
+        var artistWidth: CGFloat = 456
+        if let sourceNotice {
+            let style = TextStyle(size: 12, bold: true, color: Palette.amber, align: .right)
+            canvas.text(sourceNotice, at: CGPoint(x: 468, y: 72), style)
+            artistWidth -= canvas.measure(sourceNotice, style) + 12
+        }
         if let artist = snapshot.artist {
-            let style = TextStyle(size: 15, color: Palette.dim, maxWidth: 456)
+            let style = TextStyle(size: 15, color: Palette.dim, maxWidth: artistWidth)
             canvas.text(artist, at: CGPoint(x: 12, y: 72), style)
         }
     }

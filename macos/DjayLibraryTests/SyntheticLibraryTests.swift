@@ -138,6 +138,18 @@ final class SyntheticLibraryTests: XCTestCase {
         XCTAssertThrowsError(try DjayBlob.decode(Data("TSAF".utf8) + Data(repeating: 1, count: 30)))
     }
 
+    func testKeyedArchivePreservesNegativeScalars() throws {
+        let date = Date(timeIntervalSinceReferenceDate: -1)
+        let fields: [String: Any] = ["index": -1, "gain": -0.5, "date": date]
+        let archive = try PropertyListSerialization.data(
+            fromPropertyList: ["$objects": ["$null", fields] as [Any]], format: .binary, options: 0
+        )
+        let value = try XCTUnwrap(DjayBlob.decode(archive))
+        XCTAssertEqual(value["index"], .int(-1))
+        XCTAssertEqual(value["gain"], .double(-0.5))
+        XCTAssertEqual(value["date"], .date(date))
+    }
+
     func testKeyedArchiveDecodes() throws {
         let when = Date(timeIntervalSinceReferenceDate: 12345)
         let archive = try NSKeyedArchiver.archivedData(

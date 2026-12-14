@@ -88,7 +88,7 @@ public struct DeckTracker {
             deck: deck, capturedAt: Self.stamp(now), title: reading.title, artist: reading.artist,
             bpm: reading.bpm, key: reading.key, elapsed: interpolator.interpolatedElapsed(now: now),
             remaining: interpolator.interpolatedRemaining(now: now), duration: knownDuration, playing: playing,
-            analysis: analysis, cues: cues
+            analysis: analysis, cues: cues, analysisSource: entry?.analysisSource
         )
     }
 
