@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 176, 178]
+issues: [19, 16, 141, 146, 147, 176, 178]
 ---
 
 # Kontrol S8 user guide
@@ -116,14 +116,20 @@ djay. The tempo encoder changes the selected deck's tempo; pressing it resets it
 QUANTIZE toggles quantize. MAIN, BOOTH and the headphone controls set the S8's own audio
 outputs.
 
-The full list, with every MIDI address, is [the S8 mapping](mapping.md). The Evan layout
-is described in [mapping-evan.md](mapping-evan.md).
+See [all MIDI addresses](mapping.md). In [Evan r4](mapping-evan.md), CAPTURE sets
+the downbeat on B only. The [test export](mapping-evan.md#capture-candidate) adds A.
+Keep r4 selected for a set.
 
 ## Screens and screen buttons
 
 With Panels on, the left screen shows the list in djay's sidebar. The right screen shows
-the selected track, or one deck if Right Panel names it: title, artist, BPM, key, time,
-waveform and cue points.
+the selected track, or one deck if Right Panel names it: title, artist, BPM, key, time
+and, when the bridge has enough data, a waveform with cue markers.
+
+**Legacy analysis** means the waveform and beat grid come from the older cache.
+If it says **may be stale**, use djay's grid instead. With missing or unsupported
+[djay Pro 6 analysis](deck-pages.md#analysis-file), the title and available times
+still show without a waveform.
 
 The buttons beside the screens switch djay's sidebar:
 
@@ -162,7 +168,7 @@ Open Run Log in the menu shows what happened in the current run.
 ## Limits
 
 - The touchstrip registers broad scrubbing only.
-- CAPTURE has no visible result in djay; SNAP and MIC 2 are not assigned.
+- In the Default layout, CAPTURE has no visible result in djay. SNAP and MIC 2 are not assigned.
 - The booth output was not checked.
 - The app was checked on the development Mac only, not yet on a second Mac. See
   [app.md](app.md#verification) for what was checked.
@@ -273,17 +279,10 @@ The workspace bar under each panel in the window has these controls:
 
 ### Coach
 
-COACH uses a fixed mix pair, A on the left and B on the right, and not the decks the
-panels follow. Evidence is limited to what the two decks report on screen:
-
-- The BPM gap, when both decks report a BPM.
-- Whether the keys match, or the two keys.
-- "Pair evidence needs both decks loaded" when a deck is empty, and a note when a deck
-  has no BPM or key.
-
-Coach does not score the pair, name sections, show stems or suggest a mix. Those need
-the djaykit deck-state feed ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146))
-and are not built. A footer with the partner deck stays visible on DECK.
+COACH compares A (left) and B (right), regardless of which decks the panels follow.
+With tags on both tracks it shows the BPM gap or the Camelot key relationship from
+this panel to its partner. The live V2 feed lacks those tags. Coach leaves comparisons
+unavailable and never guesses audibility or phrase alignment. DECK keeps a partner footer.
 
 ### Browsing
 
@@ -349,8 +348,7 @@ and says what is wrong.
 - No Apple Music, SoundCloud or other streaming catalog. Linked browsing shows whatever
   djay shows in its open list, as read through Accessibility, and a live service result
   is never cached as a library.
-- Next Up has no candidates until djaykit supplies them. Coach shows only the BPM gap and
-  key match.
+- Next Up has no candidates until djaykit supplies them.
 - A layout file moves two regions and sets one colour for both panels or for each side.
   It cannot add widgets, run code or change controls.
 

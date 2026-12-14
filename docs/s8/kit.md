@@ -16,14 +16,14 @@ also sends LED reports. Both need the user's go-ahead on this Mac (see _Approval
 
 ## Contents
 
-| File                                     | Source                                                  |
-| ---------------------------------------- | ------------------------------------------------------- |
-| `s4mk3-hid-midi-bridge`                  | Release build of the Rust bridge.                       |
-| `S8Host`                                 | Release build of `macos/S8Host`.                        |
-| `Start S8.command`                       | `docs/s8/kit-start.sh`.                                 |
-| `Kontrol S8 Bridge rN.djayMidiMapping`   | Checked default mapping.                                |
-| `Kontrol S8 Bridge Evan.djayMidiMapping` | Checked Evan mapping, the newest `Evan rN` frozen copy. |
-| `README.txt`                             | `docs/s8/kit-readme.txt` with commit and names filled.  |
+| File                                     | Source                                                 |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `s4mk3-hid-midi-bridge`                  | Release build of the Rust bridge.                      |
+| `S8Host`                                 | Release build of `macos/S8Host`.                       |
+| `Start S8.command`                       | `docs/s8/kit-start.sh`.                                |
+| `Kontrol S8 Bridge r9.djayMidiMapping`   | Checked Default r9 mapping.                            |
+| `Kontrol S8 Bridge Evan.djayMidiMapping` | Checked Evan r4 mapping.                               |
+| `README.txt`                             | `docs/s8/kit-readme.txt` with commit and names filled. |
 
 Both programs are signed ad hoc, not with a Developer ID, and are not notarized.
 
@@ -42,8 +42,9 @@ The build stops when:
 - a program links a library outside `/System/Library` and `/usr/lib`.
 - the generated default mapping differs from the newest frozen default revision in
   [mappings](mappings/README.md). Check the new default on the S8 and freeze it first.
-- the generated Evan mapping is not a valid plist. The kit offers it as an opt-in layout;
-  it has no frozen revision or attended S8 check.
+
+The kit copies checked Evan r4. The [CAPTURE candidate](mapping-evan.md#capture-candidate)
+is a separate export for testing, not a kit mapping.
 
 ## Transfer and first start
 

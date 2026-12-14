@@ -50,13 +50,13 @@ profile.
 
 ## Contents
 
-| Path in `Contents/`           | Source                                                     |
-| ----------------------------- | ---------------------------------------------------------- |
-| `MacOS/S8App`                 | `macos/S8App`, the menu-bar app.                           |
-| `MacOS/S8Host`                | Release build of `macos/S8Host`.                           |
-| `MacOS/s4mk3-hid-midi-bridge` | Release build of the Rust bridge.                          |
-| `Resources/Mappings/`         | Default and Evan mappings under their newest frozen names. |
-| `Resources/AppIcon.icns`      | `macos/Assets/AppIcon.png`.                                |
+| Path in `Contents/`           | Source                                   |
+| ----------------------------- | ---------------------------------------- |
+| `MacOS/S8App`                 | `macos/S8App`, the menu-bar app.         |
+| `MacOS/S8Host`                | Release build of `macos/S8Host`.         |
+| `MacOS/s4mk3-hid-midi-bridge` | Release build of the Rust bridge.        |
+| `Resources/Mappings/`         | Checked Default r9 and Evan r4 mappings. |
+| `Resources/AppIcon.icns`      | `macos/Assets/AppIcon.png`.              |
 
 ## Build
 
@@ -66,8 +66,10 @@ mise run s8:app
 
 It sends nothing. Output: `dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app` and
 `dist/Kontrol S8 Bridge <commit>.zip`. `<commit>` ends in `-dirty` when tracked files have
-uncommitted changes. The build stops when that output exists, or when a generated mapping
-differs from its newest frozen revision in [mappings](mappings/README.md).
+uncommitted changes. The build stops when that output exists, or when the generated
+Default mapping differs from its newest frozen revision in [mappings](mappings/README.md).
+Both app builds copy checked Evan r4, not the
+[CAPTURE candidate](mapping-evan.md#capture-candidate).
 
 ### Signing
 

@@ -8,7 +8,9 @@ issues: []
 
 Frozen copies of Djay mappings that were checked on the S8. They keep a
 known-working layout available when the catalog and the generator change.
-They are not regenerated, and no test compares them with the generator.
+The app and kit bundle Default r9 and Evan r4. Tests check that the Default export
+matches r9 byte for byte, and that the [Evan CAPTURE candidate](../mapping-evan.md#capture-candidate)
+differs from r4 only by the deck A assignment.
 
 | File                                                   | Source                                                                                                                                                                                                     | Checked                                                                                                                                                    |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
