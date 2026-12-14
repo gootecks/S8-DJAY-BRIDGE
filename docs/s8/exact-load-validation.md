@@ -7,9 +7,10 @@ issues: [160]
 # Exact recording load: validation
 
 **Keep independent browsing read-only.** On djay Pro 6.0.2 for Mac, one
-pre-existing My Collection row resolved to one exact local file. No load
-command ran. This does not prove that a particular recording will load on
-a particular deck or that a Browse press can safely request it.
+pre-existing My Collection row and two same-title My Files rows resolved
+to their exact local files. No load command ran. This does not prove that
+a particular recording will load on a particular deck or that a Browse
+press can safely request it.
 
 ## Sources and destinations
 
@@ -21,7 +22,7 @@ browse-only; a hidden or unknown deck is always blocked.
 | ------------------------------- | ------------------------------------------------------------------------------- | --------- | -------------------------------------------- | --------- | --------- | --------------- |
 | My Collection                   | Collection item and revision bound to its exact file or provider item           | Unproven  | Local row-to-file proved once; load unproven | Unproven  | Unproven  | Block           |
 | Crates or playlists             | Exact collection item plus playlist occurrence and revision                     | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
-| My Files, including short clips | Canonical file URL and content revision; shared titles are not unique           | Unproven  | Fixture picker did not commit                | Unproven  | Unproven  | Block           |
+| My Files, including short clips | Canonical file URL and content revision; shared titles are not unique           | Unproven  | Two same-title edits resolved; load unproven | Unproven  | Unproven  | Block           |
 | Local Music                     | Persistent Music item ID and exact readable on-disk asset                       | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
 | Apple Music                     | Exact provider item and namespace; catalog and personal library IDs differ      | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
 | SoundCloud                      | Exact provider track ID and access to that recording                            | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
@@ -46,28 +47,42 @@ show why a highlighted sidebar row cannot stand in for main-table context.
   read for its content digest. The normalized row title and artist also
   matched. It was a unique title in this test. Title and artist were
   corroboration, not the file locator.
-- **Duplicate-title experiment stopped before load:** A fixture set
-  contained two silent same-title edits of different durations, a
-  three-second clip and a decoy. The My Files folder picker showed the
-  exact fixture directory in its input and breadcrumb. Neither the
-  suggestion's accessibility Open action nor the validated Return
-  advanced the picker. No folder was added and no fixture row was exposed.
-- **Target and settings:** B had blank title/artist, zero duration and no
-  reliable accessibility transport value. This did not prove B safe to
-  load. The baseline Song Loading settings were **Pause** and **Protect
-  active deck** off. No load was attempted or retried.
-- **Restoration:** The selected row and collection selection, A and B
-  accessibility fingerprints, Two Decks layout, settings and main-table
-  focus matched the original state. The Finder reveal window was closed;
-  the original Finder windows, order and selection matched. The original
+- **Same title, different files:** The native folder dialog exposed a
+  disposable folder in My Files without importing it into My Collection.
+  Its expanded result list showed two silent edits with the same title and
+  artist, one 23 seconds and the other 37 seconds, plus a three-second
+  clip and a decoy. A fingerprint covered the complete ordered result
+  list. Each selected edit's **Show in Finder** returned a single readable
+  file. Each URL matched the independently known canonical fixture URL,
+  and each file's stat and content digest matched its own fixture revision.
+  The two locators and digests differed. Duration helped select the row; it
+  was not the file witness.
+- **Refusal checks:** The read-only row check refused a stale result
+  fingerprint, a different selected occurrence and the focus change to
+  Finder. The stale fingerprint was supplied to the checker; the result
+  list itself was not edited. The offline tests cover a changed target;
+  no target-switch or load action was sent to djay.
+- **Target and settings:** With Two Decks visible, Deck 2's **Eject** was
+  disabled and loaded Deck 1's was enabled. B also showed a blank deck
+  with its visible Play/Pause control disabled. This supports an empty B
+  in that snapshot, independently of the missing transport value.
+  Song Loading was **Pause** with **Protect active deck** off. There was
+  no explicit, uninterrupted confirmation. No load was attempted.
+- **Restoration:** The temporary browser shortcut was removed and the
+  folder dialog's original location restored. The selected row and
+  collection selection, A/B fingerprints, Two Decks layout, settings pane
+  and main-table focus matched. The reveal windows were closed; the
+  original Finder windows, order and selection matched. The original
   foreground app and focused window were restored. No playback, controller
   traffic, mapping, audio or OSC changes were made.
 
 A reveal does not lock a row in place: Finder changes focus, and search or
-selection can still change while away. No duplicate-title selection,
-provider identity, short-clip load, named deck load, or exact loaded-file
-acknowledgment was observed. The local source result does not extend to
-other rows, playlists or library providers.
+selection can still change while away. The result fingerprints identify
+these snapshots; they do not prove uninterrupted focus or detect every
+change followed by a return to the same result. No provider identity,
+short-clip load, named deck load or exact loaded-file acknowledgment was
+observed. The local results do not extend to other rows, playlists or
+library providers.
 
 ## Offline proof check
 
@@ -85,11 +100,13 @@ Its elapsed time must precede the deadline, even for an exact match.
 A timeout, a failure or an unclear result cannot authorize a retry.
 The tool never falls back to another deck.
 
-The actual preflight had a bound file but no confirmed action. It had no
-result revision or continuous focus witness. The tool refused: B was not
-proven empty, and Protect was off. [Focused checks][tests] cover changes
-to the row, results, focus, deck and file. They also cover failed, late
-or mismatched load results.
+The first preflight bound a file but lacked a result revision, a continuous
+focus witness and evidence that B was empty. The follow-up bound the
+fixture file and result snapshot and observed an empty B. The classifier
+still refused: there was no confirmation or continuous focus witness, and
+Protect was off. [Focused checks][tests] cover changes to the row,
+results, focus, deck and file. They also cover failed, late or mismatched
+load results.
 
 ## Before enabling hardware dispatch
 
