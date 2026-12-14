@@ -242,7 +242,7 @@ private func replay(_ frames: [HubFrame], through cutoff: UInt64?, selection: Ri
     return try ReplayResult(timing: last, now: feed.now, readout: XCTUnwrap(readout), pair: pair)
 }
 
-private struct CapturedRecord {
+struct CapturedRecord {
     let bitmap: Bitmap
     let digest: String
 
@@ -266,7 +266,7 @@ private extension RigDeckPair {
     }
 }
 
-private func capture(_ pair: (left: RigPageInput, right: RigPageInput)) throws -> [PanelSide: CapturedRecord] {
+func capture(_ pair: (left: RigPageInput, right: RigPageInput)) throws -> [PanelSide: CapturedRecord] {
     let pipe = Pipe()
     let reader = pipe.fileHandleForReading
     let writer = try PanelOutput(input: pipe.fileHandleForWriting) { error in
