@@ -12,6 +12,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig **Recover track titles** shows when each deck gets fresh data after you
+  restart OSC in djay. It warns about playback on either hidden deck too
+  ([#205](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/205)). Mac window only.
 - DJ Rig audience output
   ([#178](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178),
   [#181](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/181)): a private sheet and a
@@ -328,14 +331,14 @@ their detailed notes stay in `docs/release-*.md`.
 ### Changed
 
 - Pressing the DJ Rig Browse knob now returns that panel from unpinned Browse to Deck.
-  An expansion or overlay closes first. Not yet on the S8
+  An expansion or overlay closes first. The left return passed on the S8
   ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)).
 
 - DJ Rig always listens for the six usable buttons on each panel. Configure them in
   **Assignments** and keep both Browse knobs in djay, or route just one to DJ Rig.
   On upgrade, both knobs start in djay, where a press can load a track. **Bridge preset**
   replaces **S8 layout**. **djay Mapping** shows installed S8 files and lets you change
-  actions with djay closed and the bridge stopped. Not yet on the S8
+  actions with djay closed and the bridge stopped. Both split routes passed on the S8
   ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202),
   [#203](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/203)).
 
@@ -350,6 +353,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- DJ Rig keeps reading the djay preferences file you chose when you refresh or save
+  in **djay Mapping**. This shows the saved choice, not the active MIDI mapping
+  ([#203](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/203)).
 - Kontrol S8 Bridge deck pages distinguish unsupported djay Pro 6 analysis from missing
   analysis. Readable legacy waveforms and beat grids still appear, with a warning if
   there's a matching file in the newer cache. The warning updates while the track

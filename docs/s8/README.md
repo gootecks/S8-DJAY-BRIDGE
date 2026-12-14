@@ -133,8 +133,9 @@ LED feedback ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
 
 **Session details** lists source age, generation and transport evidence for all
 four decks. Gaps are sampling gaps, not display latency. After OSC is restored,
-DJ Rig waits for fresh metadata and never reloads a playing deck
-([#174](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)).
+[Recover track titles](app.md#connect-live-deck-data) shows fresh details for each
+deck without reloading a track
+([#205](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/205)).
 
 DJ Rig [starts its bundled service](app.md#connect-live-deck-data) unless a service
 is already running.
@@ -142,7 +143,9 @@ is already running.
 DJ Rig has independent panel pages, pins, local and linked browsing and a layout
 composer ([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Panel buttons
 work independently of the [Browse knobs](user-guide.md#browse-knobs). Keep both in
-djay or route one to its panel. The new routing is not yet checked on the S8.
+djay or route one to its panel. Both splits and the left Browse return passed
+[attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202).
+The right return and left temporary list still need a physical check.
 
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
