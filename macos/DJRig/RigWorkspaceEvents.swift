@@ -92,7 +92,7 @@ extension RigWorkspace {
             }
         case let .press(side, down):
             if browseRoute.owns(side) {
-                press(down: down, on: side)
+                handleBrowsePress(down: down, on: side)
             }
         }
     }
@@ -107,14 +107,5 @@ extension RigWorkspace {
         let detents = Self.clampedDetents(delta)
         guard encoder == 1, detents != 0, page(side).showsList else { return }
         browser(side).move(detents, on: page(side))
-    }
-
-    /// A press cancels and returns to the base page. It never loads a track.
-    private func press(down: Bool, on side: S8Views.PanelSide) {
-        let wasPressed = isPressed(side)
-        setPressed(down, on: side)
-        if down, !wasPressed {
-            close(side)
-        }
     }
 }

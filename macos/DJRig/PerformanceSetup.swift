@@ -91,8 +91,9 @@ private struct BrowseRoutingPicker: View {
             }
             .fixedSize()
             .disabled(!model.canChangeLayout)
-            Text("Applies at Start S8. Turn and press travel together. A DJ Rig press closes the overlay; "
-                + "a djay press can load a track. Panel buttons work either way.")
+            Text("Applies at Start S8. Turn and press stay together. In DJ Rig, press to close an overlay "
+                + "or return from unpinned Browse to Deck. In djay, pressing can load a track. "
+                + "Panel buttons work either way.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

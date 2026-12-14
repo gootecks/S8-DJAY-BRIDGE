@@ -12,7 +12,11 @@ final class RigBrowseRouteTests: XCTestCase {
     }
 
     private func makeWorkspace(browseRoute: RigBrowseRoute = .none) -> RigWorkspace {
-        let workspace = RigWorkspace(defaults: makeDefaults())
+        let workspace = RigWorkspace(
+            defaults: makeDefaults(),
+            left: RigBrowser(queues: RigQueues(), linked: nil, loader: { .empty }),
+            right: RigBrowser(queues: RigQueues(), linked: nil, loader: { .empty })
+        )
         workspace.browseRoute = browseRoute
         return workspace
     }
@@ -50,6 +54,78 @@ final class RigBrowseRouteTests: XCTestCase {
             XCTAssertEqual(workspace.page(side), .deck)
             workspace.handle("S8_RIG press \(side.workspaceName) up")
             XCTAssertFalse(workspace.isPressed(side))
+        }
+    }
+
+    func testOwnedBrowsePressReturnsOnlyTheCurrentPanelAndDeckToDeck() {
+        for (route, side, linked) in [(RigBrowseRoute.left, PanelSide.left, false), (.right, .right, true)] {
+            let workspace = makeWorkspace(browseRoute: route)
+            let other = side.workspaceOpposite
+            workspace.physical(side.workspaceDecks[1], on: side)
+            workspace.show(.coach, on: side)
+            workspace.physical(side.workspaceDecks[0], on: side)
+            workspace.setLinked(linked)
+            workspace.show(.browser, on: side)
+            if !linked {
+                workspace.show(.requests, on: other)
+            }
+
+            workspace.close(side)
+            XCTAssertEqual(workspace.page(side), .browser, "Generic close is only for overlays and expansion")
+            workspace.handle("S8_RIG press \(side.workspaceName) down")
+            XCTAssertEqual(workspace.page(side), .deck)
+            XCTAssertEqual(workspace.page(other), linked ? .browser : .requests)
+            XCTAssertEqual(workspace.linked, linked)
+
+            workspace.physical(side.workspaceDecks[1], on: side)
+            XCTAssertEqual(workspace.page(side), .coach)
+            workspace.handle("S8_RIG press \(side.workspaceName) up")
+            workspace.handle("S8_RIG press \(side.workspaceName) down")
+            XCTAssertEqual(workspace.page(side), .coach, "An unrelated page is not dismissed")
+        }
+    }
+
+    func testOwnedBrowsePressRestoresThenClosesThenLeavesOrdinaryBrowse() {
+        let workspace = makeWorkspace(browseRoute: .left)
+        workspace.show(.browser, on: .left)
+        workspace.overlay(.coach, on: .left)
+        workspace.overlay(.requests, on: .right)
+        workspace.expand(from: .left)
+
+        workspace.handle("S8_RIG press left down")
+        XCTAssertFalse(workspace.expanded)
+        workspace.handle("S8_RIG press left down")
+        XCTAssertEqual(workspace.overlayPage(.left), .coach)
+        XCTAssertEqual(workspace.overlayPage(.right), .requests)
+
+        workspace.handle("S8_RIG press left up")
+        workspace.handle("S8_RIG press left down")
+        XCTAssertNil(workspace.overlayPage(.left))
+        workspace.handle("S8_RIG press left down")
+        XCTAssertEqual(workspace.page(.left), .browser)
+
+        workspace.handle("S8_RIG press left up")
+        workspace.handle("S8_RIG press left down")
+        XCTAssertEqual(workspace.page(.left), .deck)
+        XCTAssertEqual(workspace.overlayPage(.right), .requests)
+    }
+
+    func testOwnedBrowsePressLeavesPinnedBrowseAndOtherPinsIntact() {
+        let workspace = makeWorkspace(browseRoute: .left)
+        for pinned in [RigPage.browser, .coach] {
+            workspace.show(pinned, on: .left)
+            workspace.setPagePinned(true, on: .left)
+            workspace.overlay(.requests, on: .left)
+
+            workspace.handle("S8_RIG press left down")
+            XCTAssertNil(workspace.overlayPage(.left))
+            XCTAssertEqual(workspace.page(.left), pinned)
+
+            workspace.handle("S8_RIG press left up")
+            workspace.handle("S8_RIG press left down")
+            XCTAssertEqual(workspace.page(.left), pinned)
+            XCTAssertEqual(workspace.pinnedPage(.left), pinned)
+            workspace.handle("S8_RIG press left up")
         }
     }
 

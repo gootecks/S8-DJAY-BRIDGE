@@ -289,6 +289,19 @@ final class RigWorkspace: ObservableObject {
         update(side) { $0.pressed = pressed }
     }
 
+    /// A Browse press dismisses one layer without changing pins or mirroring a page choice.
+    func handleBrowsePress(down: Bool, on side: PanelSide) {
+        let wasPressed = isPressed(side)
+        setPressed(down, on: side)
+        guard down, !wasPressed else { return }
+
+        if expanded || overlayPage(side) != nil {
+            close(side)
+        } else if pinnedPage(side) == nil, basePage(side) == .browser {
+            place(.deck, on: side)
+        }
+    }
+
     /// Stops the linked djay reads on both panels, for example while the rig is stopped.
     func suspend() {
         setActive(false)
