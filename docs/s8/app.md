@@ -224,8 +224,15 @@ Never reload a playing deck to force it.
 
 Reloading the same track can leave a deck with timing but no title. djay can send
 the unload, duration and load without repeating the title or artist. DJ Rig clears
-old track details on unload rather than showing a previous track. When safe, turn
-**Enable OSC** off and back on to request fresh details for all decks.
+old track details on unload rather than showing a previous track.
+
+Expand **Recover track titles** under **djaykit service**. Leave it open to watch
+all four decks, including those not on the panels. A missing title is different
+from a deck waiting for data. Check playback in djay, not just in DJ Rig.
+
+Outside a set, with playback stopped, turn **Enable OSC** off and back on in djay.
+This interrupts data for all decks. DJ Rig does not change the setting for you.
+Compare each fresh title with djay. A title on another deck is not a match.
 
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
 DJ Rig does not enable submission or relay. djaykit receives
@@ -353,7 +360,8 @@ Use **Assignments** for panel buttons and for routing the knobs.
    djay**. This is a saved preference, not a reading of unsaved changes. If it says
    **Unknown**, macOS may have blocked access. Use **Choose djay Preferences…** to
    select djay’s own preferences file, or check **MIDI → Configure Kontrol S8 MIDI Full**
-   in djay. DJ Rig never writes to that preferences file.
+   in djay. DJ Rig reads the chosen file again when you refresh or save a mapping
+   in this inspector session. It never writes to that preferences file.
 2. Choose the **Installed Mapping File** under `~/Music/djay/MIDI Mappings/`. The
    editor reads files for `Kontrol S8 MIDI Full`, not the Controller Editor template.
    If you saved changes in djay, quit it and choose **Refresh Installed Files**.

@@ -50,7 +50,7 @@ extension RigFeedTests {
         let advice = try XCTUnwrap(restored.metadataGuidance(for: 3))
         XCTAssertTrue(advice.contains("Deck C"))
         XCTAssertTrue(advice.contains("no title or artist"))
-        XCTAssertTrue(advice.contains("don't reload a playing deck"))
+        XCTAssertTrue(restored.recoveryInstructions.contains("Playback detected"))
         XCTAssertNil(restored.metadataGuidance(for: 4))
 
         // Late metadata replaces the notice; losing it again does not bring the title back from memory.
@@ -75,7 +75,7 @@ extension RigFeedTests {
         XCTAssertNil(readout.metadataGuidance(for: 3))
     }
 
-    func testOneDeckWithMetadataIsNamedAndNeverGetsAdvice() throws {
+    func testRecoveryReportsTitlesOnlyForFreshDecksAndWarnsAboutHiddenPlayback() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)
         try deliver(rigDeck(2, at: 5010, with: ["title": "Fine"]), to: &state)
@@ -84,8 +84,50 @@ extension RigFeedTests {
         XCTAssertNil(readout.metadataGuidance(for: 3))
         let advice = try XCTUnwrap(readout.metadataGuidance(for: 4))
         XCTAssertTrue(advice.contains("Deck D"))
-        XCTAssertTrue(advice.contains("Deck C has its title"))
+        XCTAssertEqual(readout.recoveryStatus(for: 3), "Fine — Artist")
+        XCTAssertEqual(readout.recoveryStatus(for: 4), "Waiting for title")
+        XCTAssertEqual(readout.recoveryStatus(for: 1), "Waiting for deck data")
+        XCTAssertTrue(readout.needsTitleRecovery)
         XCTAssertNil(readout.metadataGuidance(for: 1), "A deck without a reading has no advice")
+    }
+
+    func testSameTrackReloadWaitsForFreshMetadataOnItsOwnDeck() throws {
+        var state = RigFeedState(phase: .open)
+        let track: [String: Any] = [
+            "title": "La Noche 2", "artist": "Skrillex", "duration": 144.56694,
+            "load_generation": 3, "playing": false, "state": "paused"
+        ]
+        try deliver(rigSource(1, at: 5000), to: &state)
+        try deliver(rigDeck(2, at: 5010, deck: 1, with: track), to: &state)
+        try deliver(rigDeck(3, at: 5020, deck: 3, with: track), to: &state)
+        let eject: [String: Any] = ["load_generation": 3, "state": "unloaded", "loaded": false]
+        try deliver(rigDeck(4, at: 5030, deck: 1, with: eject), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5030).recoveryStatus(for: 1), "No track loaded")
+
+        let reload = track.merging(untitledDeck(4)) { $1 }
+        try deliver(rigDeck(5, at: 5040, deck: 1, with: reload), to: &state)
+        try deliver(rigDeck(6, at: 5050, deck: 1, with: track), to: &state)
+        let missing = state.snapshot(at: 5050)
+        XCTAssertTrue(missing.needsTitleRecovery)
+        XCTAssertNil(missing.decks[1]?.title)
+        XCTAssertNil(missing.decks[1]?.artist)
+        XCTAssertEqual(missing.recoveryStatus(for: 1), "Waiting for title")
+        XCTAssertEqual(missing.recoveryStatus(for: 3), "La Noche 2 — Skrillex")
+        XCTAssertTrue(missing.recoveryInstructions.contains("Enable OSC"))
+        try deliver(rigDeck(7, at: 5060, deck: 4), to: &state)
+        XCTAssertTrue(state.snapshot(at: 5060).recoveryInstructions.contains("Playback detected"))
+
+        try deliver(rigSource(8, at: 5070, state: "stale"), to: &state)
+        XCTAssertEqual(state.snapshot(at: 5070).recoveryStatus(for: 3), "Waiting for deck data")
+        try deliver(rigSource(9, at: 6100), to: &state)
+        let refresh = track.merging(["load_generation": 5]) { $1 }
+        try deliver(rigDeck(10, at: 6110, deck: 1, with: refresh), to: &state)
+        let recovered = state.snapshot(at: 6110)
+        XCTAssertEqual(recovered.recoveryStatus(for: 1), "La Noche 2 — Skrillex")
+        XCTAssertFalse(recovered.needsTitleRecovery)
+        XCTAssertFalse(recovered.recoveryInstructions.contains("Enable OSC"))
+        XCTAssertEqual(recovered.recoveryStatus(for: 3), "Waiting for deck data")
+        XCTAssertEqual(state.snapshot(at: 7110).recoveryStatus(for: 1), "Waiting for deck data")
     }
 
     func testPartialAndBlankMetadataAreReportedPrecisely() throws {

@@ -24,18 +24,44 @@ struct RigReadout: Equatable {
         guard freshlyLoaded(deck), let snapshot = decks[deck], snapshot.title == nil else { return nil }
         let name = Self.deckName(deck)
         let missing = snapshot.artist == nil ? "no title or artist" : "no title"
-        let others = (1 ... 4).filter { $0 != deck && freshlyLoaded($0) && decks[$0]?.title != nil }
-            .map(Self.deckName)
-        let context = others.first.map { " \($0) has its title." } ?? ""
-        return "\(name): loaded, but \(missing) received.\(context) Restart OSC in djay and wait; "
-            + "don't reload a playing deck."
+        return "\(name): loaded, but \(missing) received. See Recover track titles above."
+    }
+
+    var needsTitleRecovery: Bool {
+        (1 ... 4).contains { freshlyLoaded($0) && decks[$0]?.title == nil }
+    }
+
+    var recoveryInstructions: String {
+        guard isServiceConnected else { return "Waiting for the djaykit connection." }
+        if hasLiveDeckData, !needsTitleRecovery {
+            return "Compare the fresh titles below with djay. Decks still waiting for data are unverified."
+        }
+        if (1 ... 4).contains(where: { freshlyLoaded($0) && decks[$0]?.playing == true }) {
+            return "Playback detected. Wait until the set is over. Restarting OSC interrupts data for all decks."
+        }
+        return "Check all four decks in djay first. Outside a set, with playback stopped, open djay → Settings "
+            + "→ Advanced. Turn Enable OSC off, then back on (127.0.0.1:10000). Wait for fresh titles below. "
+            + "Don't reload a playing deck."
+    }
+
+    func recoveryStatus(for deck: Int) -> String {
+        guard let reading = freshReading(deck), !reading.loadUnknown, let snapshot = decks[deck] else {
+            return "Waiting for deck data"
+        }
+        guard reading.hasLoadedTrack else { return "No track loaded" }
+        guard let title = snapshot.title else { return "Waiting for title" }
+        return snapshot.artist.map { "\(title) — \($0)" } ?? title
     }
 
     private func freshlyLoaded(_ deck: Int) -> Bool {
+        freshReading(deck)?.hasLoadedTrack == true
+    }
+
+    private func freshReading(_ deck: Int) -> RigDeckReading? {
         guard health == "Live", source?.state == .receiving, let reading = deckReadings[deck],
-              reading.hasLoadedTrack, let age = reading.observationAgeMilliseconds
-        else { return false }
-        return age >= 0 && age < RigFeedState.maxObservationAge
+              let age = reading.observationAgeMilliseconds, age >= 0, age < RigFeedState.maxObservationAge
+        else { return nil }
+        return reading
     }
 
     private static func deckName(_ deck: Int) -> String {
