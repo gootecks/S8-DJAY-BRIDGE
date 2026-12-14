@@ -206,11 +206,11 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   **(EST.)** means play or pause was inferred from movement. An unavailable deck
   feed does not disable MIDI controls or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
-  **Settings → Advanced** and send to `127.0.0.1:10000`. Reloading the same track
-  can leave the title blank. Expand **Recover track titles** under **djaykit service**.
-  Check all four decks in djay. Outside a set, with playback stopped, turn OSC off
-  and back on and watch for [fresh titles](app.md#connect-live-deck-data). Never
-  reload a playing deck.
+  **Settings → Advanced** and send to `127.0.0.1:10000`. If titles are missing after
+  opening DJ Rig, check all four decks in djay, including hidden ones. Outside a set,
+  with all decks and the S8 stopped, unlock and choose **Refresh titles…**. Confirm
+  to restart djay's OSC sender. This interrupts data for every deck. Watch for
+  [fresh titles](app.md#connect-live-deck-data). Never reload a playing deck.
 - **Session details** shows age, generation and transport evidence for all four decks.
   A gap measures sampling, not display latency.
 - **Panels off** means Mac only. For an approved run, open djay, quit V1 and other
@@ -298,7 +298,7 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
    **Browser options**, choose **Sort**, set a BPM range, **Key** or **Genre**, or
    choose **Clear filters**. Press Return or click **Apply** to keep the changes.
    Press Esc in Search or click **Cancel** to restore the previous source, options,
-   highlight and scroll position.
+   highlight and scroll position. A request added during the search stays in **REQUESTS**.
 3. Use **Previous row** / **Next row** or **Previous page** / **Next page** in
    **Browser options** to move the highlight. With the S8 running, the first encoder
    beneath that screen also scrolls a list by default. Each local source remembers
@@ -306,8 +306,9 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
    after a reload, move the highlight to select a new one.
 
 To follow djay instead, choose **Linked · djay**, then **djay sidebar** or
-**djay main list** under **Follow**. Grant DJ Rig Accessibility access and keep
-the list open in djay. Click the main list in djay to focus it. For djay's Queue or
+**djay main list** under **Follow**. Allow DJ Rig to control djay Pro in Privacy &
+Security. On macOS 27.3 use **System & App Protection Override → Choose Apps** and
+choose **djay Pro**. Click a row in the open track list. For djay's Queue or
 Match, open it in djay and follow the sidebar.
 
 Linked movement changes djay's selection, not the track on a deck.
@@ -376,7 +377,8 @@ set up the controls you need and stage the changes.
 
 In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers
 or review your staged edits. Check the effective assignments and conflicts, map any
-missing equipment roles, then choose **Promote…** and confirm. To go back, choose
+missing equipment roles, then choose **Promote…** and confirm. The live counts include
+controls and macros inherited from layers, counting an override once. To go back, choose
 **Preview** beside a saved revision, review it, then choose **Restore…** and confirm.
 **Export…** saves the live show, even while locked.
 

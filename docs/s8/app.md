@@ -213,10 +213,17 @@ Reloading the same track can leave a deck with timing but no title. djay can sen
 the unload, duration and load without repeating the title or artist. DJ Rig clears
 old track details on unload rather than showing a previous track.
 
-Expand **Recover track titles** under **djaykit service** to watch all four decks.
-Outside a set, with playback stopped, turn djay's **Enable OSC** off and back on.
-This interrupts data for all decks. Compare each fresh title and playback with
-the same deck in djay; a missing title is not the same as waiting for data.
+A new receiver may miss titles for tracks already loaded in djay. Outside a set,
+check that all four decks are stopped, including hidden decks. With DJ Rig unlocked
+and the S8 stopped, choose **Refresh titles…** under **djaykit service**. Confirm
+only after checking djay. This briefly turns **Enable OSC** off and back on in djay,
+interrupting data for every deck. It never changes the destination or loads a track.
+
+Allow DJ Rig to control djay Pro in macOS Privacy & Security. Close any djay dialogs
+before refreshing. If DJ Rig cannot find the English settings or verify the sender,
+use **Settings → Advanced** in djay to check the address and restart OSC manually.
+Expand **Recover track titles** to compare each fresh title with djay. Waiting for
+data does not mean a deck is empty or paused.
 
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
 DJ Rig does not enable submission or relay. djaykit receives

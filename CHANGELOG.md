@@ -368,6 +368,15 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- DJ Rig can [refresh missing titles](docs/s8/app.md#connect-live-deck-data) after
+  opening with tracks already loaded. Confirm that all four decks are stopped first.
+  Linked Browse recognises djay's main track list, cancelling a local search restores
+  the sort and scroll position, and the live show counts controls and macros after
+  combining layers. Mac window checks only, not yet on the S8
+  ([#142](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/142),
+  [#155](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/155),
+  [#185](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/185),
+  [#180](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/180)).
 - DJ Rig keeps reading the djay preferences file you chose when you refresh or save
   in **djay Mapping**. This shows the saved choice, not the active MIDI mapping
   ([#203](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/203)).
