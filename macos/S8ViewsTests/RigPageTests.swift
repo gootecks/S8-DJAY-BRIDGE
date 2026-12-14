@@ -11,14 +11,30 @@ final class RigPageTests: XCTestCase {
     )
 
     func testEvidenceUsesOnlyFactsPresentOnBothDecks() {
-        XCTAssertEqual(RigPageContent.evidence(playing, nil), ["Pair evidence needs both decks loaded"])
-        let unloaded = DeckSnapshot(deck: 2)
-        XCTAssertEqual(RigPageContent.evidence(playing, unloaded), ["Pair evidence needs both decks loaded"])
-        XCTAssertEqual(RigPageContent.evidence(playing, partner), ["BPM gap 2.0", "Keys 8A / 9A"])
-        let sameKey = DeckSnapshot(deck: 2, title: "X", bpm: "124 BPM", key: "8A")
-        XCTAssertEqual(RigPageContent.evidence(playing, sameKey), ["BPM gap 0.0", "Same key 8A"])
-        let bare = DeckSnapshot(deck: 2, title: "No tags")
-        XCTAssertEqual(RigPageContent.evidence(playing, bare), ["Pair evidence needs BPM or key on both decks"])
+        let missing = ["Pair evidence needs track data on both decks"]
+        XCTAssertEqual(RigPageContent.evidence(playing, nil), missing)
+        XCTAssertEqual(RigPageContent.evidence(playing, DeckSnapshot(deck: 2)), missing)
+        XCTAssertEqual(RigPageContent.evidence(playing, partner), ["BPM gap 2.0", "Key 8A → 9A: +1"])
+        let onlyTempo = DeckSnapshot(deck: 2, bpm: "124 BPM", key: "A minor")
+        XCTAssertEqual(RigPageContent.evidence(playing, onlyTempo), ["BPM gap 0.0"])
+        let onlyKey = DeckSnapshot(deck: 2, bpm: "126?", key: "8A")
+        XCTAssertEqual(RigPageContent.evidence(playing, onlyKey), ["Key 8A → 8A: SAME"])
+    }
+
+    func testCamelotEvidenceWrapsInBothDirectionsAndDoesNotImplyAnAudibleClash() {
+        let upper = DeckSnapshot(deck: 1, key: "12A")
+        let lower = DeckSnapshot(deck: 2, key: "1A")
+        let relative = DeckSnapshot(deck: 2, key: "12B")
+        let outsideSteps = DeckSnapshot(deck: 2, key: "11B")
+        XCTAssertEqual(RigPageContent.evidence(upper, lower), ["Key 12A → 1A: +1"])
+        XCTAssertEqual(RigPageContent.evidence(lower, upper), ["Key 1A → 12A: −1"])
+        XCTAssertEqual(RigPageContent.evidence(upper, relative), ["Key 12A → 12B: RELATIVE"])
+        XCTAssertEqual(RigPageContent.evidence(upper, outsideSteps), ["Key 12A → 11B: NO SIMPLE STEP"])
+        let malformed = DeckSnapshot(deck: 2, bpm: "0", key: "01A")
+        XCTAssertEqual(
+            RigPageContent.evidence(upper, malformed),
+            ["Pair evidence needs BPM or Camelot keys on both decks"]
+        )
     }
 
     func testDeckWithoutMetadataStaysLoadedWhenOtherFactsExist() {

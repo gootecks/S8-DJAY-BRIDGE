@@ -51,12 +51,22 @@ public struct TrackAnalysis: Equatable {
         return abs(ratio - count) <= 0.25 ? Int(count) : 1
     }
 
+    private static let djmdMagic: [UInt8] = [0x44, 0x4A, 0x4D, 0x44]
+
     public static func load(url: URL) throws -> TrackAnalysis {
-        let data = try Data(contentsOf: url)
-        return try decode(data)
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        if try file.read(upToCount: djmdMagic.count)?.elementsEqual(djmdMagic) == true {
+            throw AnalysisError.unsupportedDJMD
+        }
+        try file.seek(toOffset: 0)
+        return try decode(file.readToEnd() ?? Data())
     }
 
     public static func decode(_ data: Data) throws -> TrackAnalysis {
+        if data.starts(with: djmdMagic) {
+            throw AnalysisError.unsupportedDJMD
+        }
         guard let root = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
             throw AnalysisError.notADictionary
         }
@@ -108,4 +118,5 @@ public struct TrackAnalysis: Equatable {
 
 public enum AnalysisError: Error, Equatable {
     case notADictionary
+    case unsupportedDJMD
 }

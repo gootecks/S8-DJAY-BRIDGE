@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 176, 178]
+issues: [19, 16, 141, 146, 147, 176, 178]
 ---
 
 # Kontrol S8 user guide
@@ -116,14 +116,20 @@ djay. The tempo encoder changes the selected deck's tempo; pressing it resets it
 QUANTIZE toggles quantize. MAIN, BOOTH and the headphone controls set the S8's own audio
 outputs.
 
-The full list, with every MIDI address, is [the S8 mapping](mapping.md). The Evan layout
-is described in [mapping-evan.md](mapping-evan.md).
+See [all MIDI addresses](mapping.md). In [Evan r4](mapping-evan.md), CAPTURE sets
+the downbeat on B only. The [test export](mapping-evan.md#capture-candidate) adds A.
+Keep r4 selected for a set.
 
 ## Screens and screen buttons
 
 With Panels on, the left screen shows the list in djay's sidebar. The right screen shows
-the selected track, or one deck if Right Panel names it: title, artist, BPM, key, time,
-waveform and cue points.
+the selected track, or one deck if Right Panel names it: title, artist, BPM, key, time
+and, when the bridge has enough data, a waveform with cue markers.
+
+**Legacy analysis** means the waveform and beat grid come from the older cache.
+If it says **may be stale**, use djay's grid instead. With missing or unsupported
+[djay Pro 6 analysis](deck-pages.md#analysis-file), the title and available times
+still show without a waveform.
 
 The buttons beside the screens switch djay's sidebar:
 
@@ -162,7 +168,7 @@ Open Run Log in the menu shows what happened in the current run.
 ## Limits
 
 - The touchstrip registers broad scrubbing only.
-- CAPTURE has no visible result in djay; SNAP and MIC 2 are not assigned.
+- In the Default layout, CAPTURE has no visible result in djay. SNAP and MIC 2 are not assigned.
 - The booth output was not checked.
 - The app was checked on the development Mac only, not yet on a second Mac. See
   [app.md](app.md#verification) for what was checked.
@@ -180,16 +186,17 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   the track on both displays. **(EST.)** means djaykit inferred play or pause from
   movement. Title, time, MIDI controls and LED feedback still work.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
-  **Settings → Advanced** and send to `127.0.0.1:10000`. If titles are missing,
-  even after loading the same track, restart OSC and wait for
+  **Settings → Advanced** and send to `127.0.0.1:10000`. Reloading the same track
+  can leave the title blank. When safe, turn OSC off and back on and wait for
   [fresh data](app.md#connect-live-deck-data). Never reload a playing deck.
 - **Session details** shows age, generation and transport evidence for all four decks.
   A gap measures sampling, not display latency.
 - **Panels off** means Mac only. For an approved run, open djay, quit V1 and other
   S8 owners, then follow the [safe handoff](#safe-s8-handoff). **Start S8** checks
   setup before confirmation. Confirming stops NI and starts MIDI, LEDs and both panels.
-  DJ Rig installs only missing mappings. Select `Kontrol S8 MIDI Full` and your layout
-  in djay.
+  DJ Rig installs only missing mappings. **Bridge preset** chooses the MIDI messages
+  the bridge sends. It does not change what djay has selected. In djay, choose
+  `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r4.
 - **Stop** or quit to finish. After an interruption, reopen DJ Rig and recover first.
   Wait for NI, then [verify both sides](#safe-s8-handoff) before using V1 or NI.
 
@@ -237,8 +244,9 @@ Each panel shows one page. The page strip at the top names them. There are seven
 DECK is the page every deck shows until you choose another. The page you pick is
 remembered per deck, so A and C can show different pages on the left panel.
 
-The display buttons page the panels. They do so only when the bridge reports its
-controls to DJ Rig, which the standard launch does not; that is native mode (below).
+**Start S8** enables the display buttons on both panels, even when both Browse knobs
+stay in djay. On each panel, count 1–4 down the left edge and 5–8 down the right.
+These are the defaults before any [assignments](#assignments-learn-form-and-rules):
 
 | Button | Effect                                             |
 | ------ | -------------------------------------------------- |
@@ -247,17 +255,14 @@ controls to DJ Rig, which the standard launch does not; that is native mode (bel
 | 5, 8   | Previous and next page, wrapping around all seven  |
 | 1, 4   | Native Instruments' colour and template; no change |
 
-Pages can always be chosen with the page menu in the window.
-
-Only four pages have a direct button. REQUESTS, PARKING and NEXT UP are reached with
-the arrows or the page menu in the window. Choosing a page ends a temporary overlay.
+Use the arrows or the window's page menu for any page, including REQUESTS, PARKING
+and NEXT UP. Choosing a page ends a temporary overlay.
 
 ### Follow or pin
 
 By default each panel follows the physical selector: A or C on the left, B or D on the
 right. Switching the selector never moves, starts, stops or reloads a track. The
-selector report comes from the bridge only in native mode; otherwise the left panel
-shows deck A and the right deck B until you pin a deck in the window.
+bridge reports selectors regardless of where the Browse knobs go.
 
 The workspace bar under each panel in the window has these controls:
 
@@ -273,17 +278,10 @@ The workspace bar under each panel in the window has these controls:
 
 ### Coach
 
-COACH uses a fixed mix pair, A on the left and B on the right, and not the decks the
-panels follow. Evidence is limited to what the two decks report on screen:
-
-- The BPM gap, when both decks report a BPM.
-- Whether the keys match, or the two keys.
-- "Pair evidence needs both decks loaded" when a deck is empty, and a note when a deck
-  has no BPM or key.
-
-Coach does not score the pair, name sections, show stems or suggest a mix. Those need
-the djaykit deck-state feed ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146))
-and are not built. A footer with the partner deck stays visible on DECK.
+COACH compares A (left) and B (right), regardless of which decks the panels follow.
+With tags on both tracks it shows the BPM gap or the Camelot key relationship from
+this panel to its partner. The live V2 feed lacks those tags. Coach leaves comparisons
+unavailable and never guesses audibility or phrase alignment. DECK keeps a partner footer.
 
 ### Browsing
 
@@ -298,7 +296,7 @@ They are your notes; nothing in them is sent to djay.
 - **Linked**: optional. It follows djay's sidebar or, when it has focus, djay's main
   list. It needs Accessibility access for DJ Rig and a visible, open list in djay;
   without them the panel says why and local browsing keeps working. It reads djay only
-  while the BROWSE page is shown. Turning the screen encoder or Browse encoder moves
+  while the BROWSE page is shown. Turning the screen encoder or a DJ Rig Browse knob moves
   the highlight at once and djay catches up in batches. There is no stable row identity
   in djay, so a linked highlight is a position, not a recording.
 - Duplicate titles keep separate rows. After a search, a reload or a missing row, the
@@ -310,26 +308,20 @@ options popover.
 
 [#160]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160
 
-### Native mode
+### Browse knobs
 
-Native mode is off by default and is a saved preference. When on, DJ Rig starts the
-bridge with `--app-events --s8-rig-controls`; the standard launch is unchanged.
-Change this option before starting the S8 and confirm the change when prompted.
+With the S8 stopped, open **Assignments… → Browse knobs**. Both knobs start in djay,
+even after upgrading from Native Browse. Keep both there or give one to its panel.
+The other stays in djay. DJ Rig remembers the choice for the next **Start S8**.
+The first encoder below each panel can always scroll its list.
 
-- Off: the S8 works as before. The Browse encoders and their presses go to djay as MIDI,
-  and Browse can load a track in djay as it does today.
-- On: the Browse encoders and their presses, shifted or not, go to DJ Rig instead and
-  send no MIDI. **Browse suppresses load**: turning Browse moves the panel highlight, and
-  a press only closes an overlay and returns to the page below it. Nothing loads. Other
-  controls and the mapping are unchanged.
-- In native mode, turning Browse on a panel that is not showing a list opens BROWSE as a
-  temporary overlay, unless that panel's page is pinned.
+Turning, pressing and Shift all follow the same choice. On the DJ Rig side, turning
+moves the highlight or opens a temporary BROWSE list unless the page is pinned.
+Press to close a temporary list or undo a two-panel expansion. If you opened BROWSE
+with button 6, press the knob to return that side to DECK. A pinned page stays put.
 
-Native mode needs the S8 run through DJ Rig. Changing it applies at the next **Start S8**.
-
-Screen controls, native mode only: display buttons page as above, the first screen
-encoder moves the list highlight a row per detent, and so does the Browse encoder. A
-Browse press closes the overlay and never loads. Other screen encoders do nothing here.
+DJ Rig never loads a track. On the djay side a press **can load a track**. Changing
+pages does not change which app gets the knob.
 
 ### Layouts: edit, preview and share
 
@@ -349,29 +341,27 @@ and says what is wrong.
 - No Apple Music, SoundCloud or other streaming catalog. Linked browsing shows whatever
   djay shows in its open list, as read through Accessibility, and a live service result
   is never cached as a library.
-- Next Up has no candidates until djaykit supplies them. Coach shows only the BPM gap and
-  key match.
+- Next Up has no candidates until djaykit supplies them.
 - A layout file moves two regions and sets one colour for both panels or for each side.
   It cannot add widgets, run code or change controls.
 
 ## DJ Rig controls, shows and Performance Lock
 
-This describes the control layer in DJ Rig (V2, [#176]), with the panel pages from [#177]
-already integrated. It is not yet on the S8: no S8 button, encoder, LED, MIDI or hardware
-result has been recorded for it. V1 is unchanged. Keep V1 for sets.
+DJ Rig controls ([#176]) and panels ([#177]) still need an attended S8 check.
+Keep V1 for sets.
 
 [#176]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176
 
-Choose **Setup…** in the DJ Rig window. Its tabs are **Devices** (preflight, inputs, Lock),
-**Assignments** (Learn, edit, stage) and **Shows** (import, export, promote, restore).
+**Setup…** has four tabs: **Devices**, **Assignments**,
+[**djay Mapping**](app.md#editing-an-s8-mapping-in-djay-mapping) and **Shows**.
 
 ### Which controls DJ Rig reads
 
-S8 controls count only when the S8 runs through DJ Rig in [native mode](#native-mode);
-otherwise S8 assignments do nothing. External MIDI comes from the inputs you choose on the
-Devices tab, notes and controller changes only. DJ Rig never reads an input named
+DJ Rig receives panel buttons, screen encoders and deck selectors at every **Start S8**.
+It receives a [Browse knob](#browse-knobs) only if you route it to DJ Rig.
+On **Devices**, choose external MIDI inputs for notes and controller changes. DJ Rig skips
 `kontrol`, `traktor`, `native instruments`, `nihardware`, `s8 bridge` or `dj rig controls`.
-Learn and the files name controls `left.button.N` (display buttons 1-8), `left.encoder.N`,
+Learn and the files name controls `left.button.N` (buttons 2, 3, 5–8), `left.encoder.N`,
 `left.browse`, `left.press`, `left.deck` and, for MIDI, `midi.CH.note.N` or `midi.CH.cc.N`
 (`CH` 1-16, `N` 0-127). Use `right` for the right side.
 
@@ -394,6 +384,10 @@ for it, and none has been tried with djay.
 
 ### Assignments: Learn, form and rules
 
+In **Assignments…**, choose a panel button, set its action and select **Stage**.
+Review it in **Shows**, then promote it. Button actions belong to the show, not to
+djay's mapping. **Layout Studio…** changes the appearance of the pages instead.
+
 On the Assignments tab, **Learn** waits for the next press or encoder turn on the S8 or the
 chosen MIDI input and fills in the open assignment, or opens a new one. The deck selector
 is not learned. Learn ends on Cancel Learn, Save, Stage or leaving the tab.
@@ -411,11 +405,11 @@ Each assignment has a scope plus a native action, a MIDI output or both:
 Give a native action, MIDI out or both. An unassigned S8 control behaves as before. The
 deck selector always reaches the panels.
 
-Display buttons 1 and 4 and the deck selector are protected and need **Override protected
-function**. Two assignments with the same control, scope and match are refused.
+Buttons 1 and 4 are reserved for Native Instruments. The deck selector needs
+**Override protected function**. Two assignments with the same control, scope and
+match are refused.
 
-**Stage** puts your edits in a preview without touching the live show. Quitting or
-stopping DJ Rig's controls releases everything held.
+Quitting or stopping DJ Rig's controls releases everything held.
 
 ### Macros
 
@@ -467,8 +461,8 @@ Lock the rig once it works; it unlocks on each launch. Choose **Lock performance
 main window, or **Lock for performance** on the Devices tab.
 
 While locked, controls and **Start S8** keep working, because that is how a crashed bridge
-comes back. Stop, S8 layout, Browse mode, Layout Studio, input choice, Learn, assignment
-edits, show import, promotion and restore, and retry actions are paused. Export stays
+comes back. Stop, bridge preset, Browse routing, mapping edits, Layout Studio, Learn, input
+choice, assignment edits, show import, promotion, restore and retries are paused. Export stays
 available. Unlocking asks you to confirm, and so does quitting while locked.
 
 ### Recovery

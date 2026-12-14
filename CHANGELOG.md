@@ -32,15 +32,16 @@ their detailed notes stay in `docs/release-*.md`.
 - DJ Rig panels have seven pages (Coach, Deck, Browse, Up Next, Requests, Parking, Next
   Up), per-panel deck and page pins, temporary overlays, an independent local browser
   with an optional linked djay source, and a layout composer that imports and exports
-  validated `rig-layout/1` files. An opt-in native mode (`--app-events
-  --s8-rig-controls`) takes the Browse encoders and presses from djay, so Browse never
-  loads a track. Coach shows only the fixed A/B pair's BPM gap and key. Not yet on the
-  S8; V1 is unchanged ([guide](docs/s8/user-guide.md#dj-rig-panels-pages-and-browsing),
+  validated `rig-layout/1` files. Not yet on the S8; V1 is unchanged
+  ([guide](docs/s8/user-guide.md#dj-rig-panels-pages-and-browsing),
   [DESIGN.md](docs/s8/DESIGN.md),
   [#177](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177),
   [#184](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/184),
   [#185](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/185),
   [#186](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/186)).
+- DJ Rig Coach compares Camelot key tags directionally when both decks supply them.
+  The live V2 feed still lacks the data for key, BPM, audibility and phrase comparisons.
+  Not yet on the S8 ([Coach](docs/s8/user-guide.md#coach), #146).
 - `DJ Rig.app` 0.1.0, a separate Apple Silicon preview alongside `Kontrol S8 Bridge`
   (V1). `mise run rig:app` builds a transferable app and zip. The window shows live
   deck pairs or an opt-in, laptop-only offline example. Starting MIDI, LEDs and both
@@ -74,6 +75,16 @@ their detailed notes stay in `docs/release-*.md`.
   current build in `~/Applications`. The app menu and window show its version and build
   ([live deck setup](docs/s8/app.md#connect-live-deck-data),
   [#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+
+- `S8Preview --live-waveform` shows live C/D timing from a local `/v2` feed
+  and scrolls verified waveform exports. Open the laptop preview window or
+  save the latest two panel images without connecting to the S8
+  ([preview guide](macos/S8Views/README.md#live-deck-waveform), #162).
+
+- The Evan mapping export adds **Set Downbeat** on deck A's CAPTURE button for testing.
+  CAPTURE on B is unchanged; C and D stay unassigned. The apps and kit still ship checked
+  Evan r4 and Default r9. The candidate is not yet on the S8
+  ([CAPTURE candidate](docs/s8/mapping-evan.md#capture-candidate), #147).
 
 - `S8Preview --waveform` replays recorded deck timing and previews verified local
   waveforms at panel size. It saves frame files and matching images without
@@ -316,6 +327,18 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Changed
 
+- Pressing the DJ Rig Browse knob now returns that panel from unpinned Browse to Deck.
+  An expansion or overlay closes first. Not yet on the S8
+  ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)).
+
+- DJ Rig always listens for the six usable buttons on each panel. Configure them in
+  **Assignments** and keep both Browse knobs in djay, or route just one to DJ Rig.
+  On upgrade, both knobs start in djay, where a press can load a track. **Bridge preset**
+  replaces **S8 layout**. **djay Mapping** shows installed S8 files and lets you change
+  actions with djay closed and the bridge stopped. Not yet on the S8
+  ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202),
+  [#203](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/203)).
+
 - README and `AGENTS.md` describe the fork, its project board and S8 hardware
   boundaries.
 - Clippy passes on Rust 1.99.1. Four findings are fixed in code; the new
@@ -326,6 +349,14 @@ their detailed notes stay in `docs/release-*.md`.
   does not stop it from finding the S4 MK3.
 
 ### Fixed
+
+- Kontrol S8 Bridge deck pages distinguish unsupported djay Pro 6 analysis from missing
+  analysis. Readable legacy waveforms and beat grids still appear, with a warning if
+  there's a matching file in the newer cache. The warning updates while the track
+  stays loaded ([deck pages](docs/s8/deck-pages.md#analysis-file), #141).
+  Not yet on the S8.
+- Opening a djay library no longer crashes the Swift reader when an archived record
+  has negative numbers or dates before 2001 (#145).
 
 - DJ Rig's **Blackout** now clears the audience picture instead of leaving the countdown
   visible. **Resume scene** returns to the current countdown

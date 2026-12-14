@@ -1,15 +1,13 @@
 ---
 summary: "Deck page data from Accessibility and the analysis cache, snapshot fields, limits, preview commands and live validation."
 type: reference
-issues: [45]
+issues: [45, 141]
 ---
 
 # Deck pages
 
-A 480×272 page for one djay deck. It shows title, artist, BPM, key, elapsed and
-remaining time, play state, the overview waveform with a playhead, bar and beat
-ticks, and cue markers. Nothing here is sent to the S8. The page renders to a
-bitmap, a PNG or an `.s8frame` file through `S8Preview`.
+A 480×272 page shows one deck's track, time, play state, waveform, beat grid and cue
+markers. `S8Preview` renders it to a bitmap, PNG or `.s8frame` without using the S8.
 
 <?toc?>
 
@@ -103,8 +101,18 @@ derive elapsed when only remaining is shown.
 
 ### Analysis file
 
-The file is a binary plist at `~/Library/Group Containers/VJXTL73S8G.com.algoriddim.userdata/`
-`Library/Application Support/Algoriddim/Metadata/**/<trackID>.djayMetadata`.
+The bridge looks for `<trackID>.djayMetadata` at the root or in a shard folder:
+
+- Current: `~/Library/Containers/com.algoriddim.djay-iphone-free/Data/Library/`
+  `Application Support/djay Pro/Metadata`.
+- Legacy: `~/Library/Group Containers/VJXTL73S8G.com.algoriddim.userdata/Library/`
+  `Application Support/Algoriddim/Metadata`.
+
+A readable current plist wins, regardless of file dates. The bridge recognizes the
+`DJMD` signature (`DJMD 01 01` in djay Pro 6.0.2 build 72438) but does not decode
+its payload ([djaykit #101][djaykit-analysis]).
+
+For a plist, the decoder reads:
 
 - Amplitude: zlib bytes at `lowRateWaveFinalSampleRate`.
 - Bands: zlib, bfloat16 triples at `lowRateSampleRate`, normalised by the global
@@ -112,19 +120,20 @@ The file is a binary plist at `~/Library/Group Containers/VJXTL73S8G.com.algorid
 - Beats: zlib big-endian float32 seconds.
 - Bars: every 4th beat counting from `firstDownBeatIndex` (see Limits for gaps).
 
-## `DeckSnapshot` (schema 1, `S8Views`)
+[djaykit-analysis]: https://github.com/prime-optimal/djaykit/issues/101
 
-The fields are:
+## `DeckSnapshot` (schema 1, `S8Views`)
 
 - `schema`, `deck`, `capturedAt`, `title`, `artist`
 - `bpm` and `key`, both as strings as djay shows them
 - `elapsed`, `remaining` and `duration`, in seconds
-- `playing` and `notice`
+- `playing`, `playbackInferred` (for estimated state) and `notice`
 - `analysis`: `amplitude` (0–255), `amplitudeRate`, `bands` (three 0–255
   channels), `bandRate`, `beats`, `bars` and `bpm`
 - `cues`: `time`, `name` and `color`
+- `analysisSource`: `current`, `legacy`, `staleLegacy`, `unsupportedV6` or `missing`
 
-Optional fields are omitted when unknown.
+Older snapshots without `analysisSource` still render as before.
 
 ### Empty states
 
@@ -133,20 +142,18 @@ Optional fields are omitted when unknown.
   (#93).
 - Other notices are, for example, "djay is not running" or "Accessibility
   permission needed".
-- A track without analysis shows its header and "No analysis for this track".
+- A track without usable analysis shows its header and "No analysis for this track".
+- If DJMD was found with no readable plist, it says "djay Pro 6 analysis not supported".
+- Legacy-only waveforms show "Legacy analysis". A fallback with a matching current file
+  shows "Legacy analysis (may be stale)". Both still display the legacy beat grid.
 
 Beat ticks are drawn only when beats are at least 5 px apart. Bar ticks always are.
 
 ## Layout and dependencies
 
-`S8Views` holds `DeckSnapshot` and `DeckPanelRenderer`. It stays free of
-Accessibility and file access.
-
-`DjayDecks` depends on `S8Views` and `DjayLibrary`. It builds snapshots directly,
-so no adapter type is needed.
-
-Attribution for ported files is in `macos/DjayDecks/NOTICE`. The ported and new
-files are listed in `macos/DjayDecks/README.md`.
+`DjayDecks` uses `DjayLibrary` and builds `S8Views` snapshots directly. The
+snapshot and renderer do not use Accessibility or file access. See
+[`macos/DjayDecks`](../../macos/DjayDecks/README.md) for file origins and attribution.
 
 ## Limits
 
@@ -246,28 +253,17 @@ data. On the S8 the flags of two tracks were compared with djay's cue points by 
 
 ### Reload while a track stays loaded
 
-Cue points and analysis are read again while the track stays on the deck, as
-issues #92 and #95 changed it. Before that they were read once per track. A cue
-point set later got no flag on the S8 (row 11 of the same record).
+Every 5 s the monitor asks the catalog for cues and analysis again (#92, #95, #141).
+It reuses an unchanged plist. A file that appears, disappears or is replaced can
+change the notice without a database reload. Live djay Pro 6 and S8 checks are pending.
 
-Every 5 s per deck with a track, the monitor asks the catalog again. A look costs:
+At most every 5 s the catalog checks the date and size of `MediaLibrary.db` and its
+`-wal` file. Only the first load blocks the poll; later copies run in the background
+after a change. A failed reload keeps the old library and retries at the next check.
+A refreshed entry for the same track leaves position and play state alone.
 
-- a directory listing
-- until the file is found, one plist read for the analysis (kept once found)
-- two `stat` calls, at most once per 5 s: the modification date and size of
-  `MediaLibrary.db` and `MediaLibrary.db-wal`
-
-The database is copied only when those changed since the last load. The copy runs
-on the catalog's own background queue, so the 0.25 s deck poll never waits for it.
-The first load is synchronous. A failed reload keeps the previous library and is
-tried again at the next check. Adopting a refreshed entry for the same track does
-not touch the position or the play state.
-
-From the write of a change to the page takes at most about 10 s:
-
-- up to 5 s until the files are checked
-- the reload, about 0.4 s measured for a 34.5 MB database
-- up to 5 s until the next look
+A database change takes about 10 s at most to reach the page: up to 5 s until the
+check, the reload (0.4 s for a 34.5 MB database), and up to 5 s until the next look.
 
 Seen against djay once ([captures](captures/djay-check-20261111T003350Z/README.md)):
 
@@ -352,8 +348,8 @@ A title-only match gives no entry in either of these cases:
 - No entry fits the length.
 - The entries that fit differ by more than 2 s in stored duration.
 
-The same track twice in the library (durations within 2 s) still gives the first
-entry that has an analysis, else the first.
+Duplicate matches (durations within 2 s) prefer the first readable analysis, then
+the first recognized DJMD file, then the first entry.
 
 A deck whose track cannot be told apart shows its djay labels with "No analysis for
 this track" and no cue flags. This avoids showing another track's length, cues and

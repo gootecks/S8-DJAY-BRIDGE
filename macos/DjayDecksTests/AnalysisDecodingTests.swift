@@ -3,6 +3,7 @@ import XCTest
 
 enum DeckFixtures {
     static let trackID = "13bce5297cd61df2a4cebfd2f779ceba"
+    static let djmd = Data([0x44, 0x4A, 0x4D, 0x44, 0x01, 0x01, 0xE3, 0xB7])
 
     static func url() throws -> URL {
         try XCTUnwrap(Bundle.module.url(forResource: trackID, withExtension: "djayMetadata", subdirectory: "Fixtures"))
@@ -50,7 +51,15 @@ final class AnalysisDecodingTests: XCTestCase {
     }
 
     func testRejectsNonPropertyList() {
-        XCTAssertThrowsError(try TrackAnalysis.decode(Data("not a plist".utf8)))
+        XCTAssertThrowsError(try TrackAnalysis.decode(Data("not a plist".utf8))) {
+            XCTAssertNotEqual($0 as? AnalysisError, .unsupportedDJMD)
+        }
+    }
+
+    func testRecognizesDJMDWithoutInterpretingThePayload() {
+        XCTAssertThrowsError(try TrackAnalysis.decode(DeckFixtures.djmd)) {
+            XCTAssertEqual($0 as? AnalysisError, .unsupportedDJMD)
+        }
     }
 
     func testMissingSectionsDecodeAsEmpty() throws {
@@ -97,19 +106,5 @@ final class AnalysisDecodingTests: XCTestCase {
     func testTempoChangeWithoutGapDoesNotInsertBeats() {
         let beats = steady(8) + steady(8, from: 3.875, interval: 0.375)
         XCTAssertEqual(analysis(beats: beats, firstDownBeat: 0).bars, [0, 2, 3.875, 5.375])
-    }
-
-    func testStoreFindsFileInShardDirectory() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let shard = root.appendingPathComponent("ab")
-        try FileManager.default.createDirectory(at: shard, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.copyItem(
-            at: DeckFixtures.url(), to: shard.appendingPathComponent(DeckFixtures.trackID + ".djayMetadata")
-        )
-        let store = AnalysisStore(root: root)
-        XCTAssertNotNil(store.url(for: DeckFixtures.trackID))
-        XCTAssertEqual(store.analysis(for: DeckFixtures.trackID)?.name, "Soma")
-        XCTAssertNil(store.url(for: "missing"))
     }
 }

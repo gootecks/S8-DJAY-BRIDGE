@@ -64,14 +64,17 @@ final class RigModelWorkspaceTests: XCTestCase {
         XCTAssertEqual(model.workspace.surfaces, before)
     }
 
-    func testNativeOffIgnoresBrowseAndPress() throws {
+    func testDefaultRoutesBrowseToDjayButKeepsSelectorAndDisplayControls() throws {
         let model = try RigModel(defaults: defaults())
-        model.workspace.native = false
         let original = model.workspace.page(.left)
         model.hardware.onControl?("S8_RIG browse left 1")
         model.hardware.onControl?("S8_RIG press right down")
         XCTAssertEqual(model.workspace.page(.left), original)
         XCTAssertFalse(model.workspace.isPressed(.right))
+        model.hardware.onControl?("S8_RIG deck right 4")
+        model.hardware.onControl?("S8_CONTROL display_button left 6 down")
+        XCTAssertEqual(model.workspace.deck(.right), 4)
+        XCTAssertEqual(model.workspace.page(.left), .browser)
     }
 
     func testPageOutputResendsChangedSnapshotsAndSkipsIdenticalFrames() {

@@ -14,7 +14,7 @@ final class RigDriverTests: XCTestCase {
         let changed = expectation(description: "changed right panel received")
         var exits: [Int32] = []
         let driver = fixture.driver()
-        try driver.launch(layout: "default", native: false, onLine: { line in
+        try driver.launch(layout: "default", browseRoute: .none, onLine: { line in
             switch line {
             case "blocked": blocked.fulfill()
             case "latest": latest.fulfill()
@@ -57,7 +57,7 @@ final class RigDriverTests: XCTestCase {
         let changed = expectation(description: "only the right replacement reached the child")
         let driver = fixture.driverCapturingLoads()
         var exits: [Int32] = []
-        try driver.launch(layout: "default", native: false, onLine: { line in
+        try driver.launch(layout: "default", browseRoute: .none, onLine: { line in
             switch line {
             case "initial": initial.fulfill()
             case "reloaded": reloaded.fulfill()
@@ -107,7 +107,7 @@ final class RigDriverTests: XCTestCase {
         let ready = expectation(description: "child closed stdin")
         let failure = expectation(description: "broken pipe reported")
         var exits: [Int32] = []
-        try driver.launch(layout: "evan", native: false, onLine: { line in
+        try driver.launch(layout: "evan", browseRoute: .none, onLine: { line in
             if line == "ready" {
                 ready.fulfill()
             }
@@ -135,7 +135,7 @@ final class RigDriverTests: XCTestCase {
         var exits: [Int32] = []
         let exited = expectation(description: "unrequested child exit")
         exited.assertForOverFulfill = true
-        try driver.launch(layout: "default", native: false, onLine: { lines.append($0) }, onExit: {
+        try driver.launch(layout: "default", browseRoute: .none, onLine: { lines.append($0) }, onExit: {
             exits.append($0)
             XCTAssertTrue(lines.contains("started"))
             XCTAssertTrue(lines.contains("last error"))
@@ -148,30 +148,46 @@ final class RigDriverTests: XCTestCase {
     }
 
     @MainActor
-    func testOnlyNativeLaunchAddsAppEventsAndRigControls() {
-        let standard = RigDriver.arguments(layout: "evan", native: false)
-        XCTAssertFalse(standard.contains("--app-events"))
-        XCTAssertFalse(standard.contains("--s8-rig-controls"))
-        let native = RigDriver.arguments(layout: "evan", native: true)
-        XCTAssertEqual(Array(native.dropLast(2)), standard)
-        XCTAssertEqual(Array(native.suffix(2)), ["--app-events", "--s8-rig-controls"])
+    func testEveryLaunchPassesControlFlagsAndExplicitBrowseOwnershipToTheProcess() async throws {
+        let driver = RigDriver(executable: URL(fileURLWithPath: "/bin/echo"))
+        let base = "--device s8 --midi full --until-stopped --s8-layout evan --s8-leds --s8-screens-stdin"
+        for (route, flag) in [(RigBrowseRoute.none, "none"), (.left, "left"), (.right, "right")] {
+            var lines: [String] = []
+            let exited = expectation(description: "child echoed \(flag) arguments")
+            try driver.launch(layout: "evan", browseRoute: route, onLine: { lines.append($0) }, onExit: { status in
+                XCTAssertEqual(status, 0)
+                exited.fulfill()
+            })
+            await fulfillment(of: [exited], timeout: 3)
+            await driver.stop()
+            XCTAssertEqual(lines, ["\(base) --app-events --s8-rig-controls --s8-rig-browse \(flag)"])
+        }
     }
 
     @MainActor
-    func testNativeControlLinesReachTheCallbackAlongsideDiagnostics() async throws {
+    func testControlLinesReachTheCallbackBeforeTheProcessExits() async throws {
         let driver = shellDriver("""
-        printf 'S8_RIG deck left 3\\nnoise\\nS8_CONTROL screen_encoder right 2 -1\\nS8_RIG press left down\\n'
+        printf 'S8_RIG deck left 3\\nnoise\\nS8_CONTROL screen_encoder right 2 -1\\nS8_RIG browse left 2\\n'
+        printf 'S8_RIG press left down\\nS8_RIG press left up\\n'
+        exec /bin/cat > /dev/null
         """)
         var lines: [String] = []
-        let exited = expectation(description: "child exit")
-        try driver.launch(layout: "default", native: true, onLine: { lines.append($0) }, onExit: { _ in
-            exited.fulfill()
-        })
-        await fulfillment(of: [exited], timeout: 3)
-        await driver.stop()
+        var exits: [Int32] = []
+        let received = expectation(description: "control lines arrive while child is running")
+        try driver.launch(layout: "default", browseRoute: .left, onLine: { line in
+            lines.append(line)
+            if line == "S8_RIG press left up" {
+                received.fulfill()
+            }
+        }, onExit: { exits.append($0) })
+        await fulfillment(of: [received], timeout: 3)
+        XCTAssertTrue(exits.isEmpty)
         XCTAssertEqual(lines, [
-            "S8_RIG deck left 3", "noise", "S8_CONTROL screen_encoder right 2 -1", "S8_RIG press left down"
+            "S8_RIG deck left 3", "noise", "S8_CONTROL screen_encoder right 2 -1",
+            "S8_RIG browse left 2", "S8_RIG press left down", "S8_RIG press left up"
         ])
+        await driver.stop()
+        XCTAssertEqual(exits, [0])
     }
 
     private static let inferredLoads = [

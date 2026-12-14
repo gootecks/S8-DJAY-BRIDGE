@@ -1,26 +1,29 @@
-//! Native rig mode: Browse turns and presses go to the app, not to MIDI.
+//! Native rig mode: report decks and route selected Browse controls to the app.
 
 use super::lookup;
-use crate::s8::rig_events::{RigEvent, RigSide};
+use crate::s8::{
+    RigBrowse,
+    rig_events::{RigEvent, RigSide},
+};
 
 #[derive(Default)]
 pub(super) struct Rig {
-    enabled: bool,
+    browse: Option<RigBrowse>,
     /// Sides whose Browse press went down after the resting report.
     pressed: [bool; 2],
     events: Vec<RigEvent>,
 }
 
 impl Rig {
-    pub(super) fn enable(&mut self, decks: [u8; 2]) {
-        self.enabled = true;
+    pub(super) fn enable(&mut self, browse: RigBrowse, decks: [u8; 2]) {
+        self.browse = Some(browse);
         for (side, deck) in decks.into_iter().enumerate() {
             self.deck(side, deck);
         }
     }
 
     pub(super) fn deck(&mut self, side: usize, deck: u8) {
-        if self.enabled {
+        if self.browse.is_some() {
             self.events.push(RigEvent::Deck {
                 side: RigSide::from_index(side),
                 deck,
@@ -28,13 +31,26 @@ impl Rig {
         }
     }
 
-    /// True when the Browse press is the app's: no MIDI, with or without Shift.
-    /// The release of a press seen at rest, or of a repeated down, is swallowed.
-    pub(super) fn button(&mut self, name: &str, pressed: bool, resting: bool) -> bool {
-        if !self.enabled {
-            return false;
+    fn browse_side(&self, name: &str, control: &str) -> Option<usize> {
+        let browse = self.browse?;
+        if browse == RigBrowse::None {
+            return None;
         }
-        let Some((side, "browse_encoder_press")) = lookup::side(name) else {
+        let (side, suffix) = lookup::side(name)?;
+        (suffix == control
+            && matches!(
+                (browse, side),
+                (RigBrowse::Both, _)
+                    | (RigBrowse::Left, lookup::LEFT)
+                    | (RigBrowse::Right, lookup::RIGHT)
+            ))
+        .then_some(side)
+    }
+
+    /// True when the Browse press is the app's: no MIDI, with or without Shift.
+    /// A resting press (and its release) or a repeated transition is swallowed.
+    pub(super) fn button(&mut self, name: &str, pressed: bool, resting: bool) -> bool {
+        let Some(side) = self.browse_side(name, "browse_encoder_press") else {
             return false;
         };
         if pressed == self.pressed[side] || (resting && pressed) {
@@ -50,10 +66,7 @@ impl Rig {
 
     /// True when the Browse turn is the app's; the resting report and zero turns are dropped.
     pub(super) fn encoder(&mut self, name: &str, delta: i32, resting: bool) -> bool {
-        if !self.enabled {
-            return false;
-        }
-        let Some((side, "browse_encoder")) = lookup::side(name) else {
+        let Some(side) = self.browse_side(name, "browse_encoder") else {
             return false;
         };
         if !resting && delta != 0 {

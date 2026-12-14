@@ -6,6 +6,18 @@ package enum WaveformPanel {
     private static let overview = CGRect(x: 12, y: 212, width: 456, height: 37)
 
     package static func render(_ snapshot: WaveformSnapshot, tiles: [WaveformTile], zoomSeconds: Double) -> Bitmap {
+        render(snapshot, verified: tiles.filter(snapshot.matches), zoomSeconds: zoomSeconds)
+    }
+
+    package static func render(
+        _ live: LiveWaveformReading, verified tiles: [WaveformTile], zoomSeconds: Double
+    ) -> Bitmap {
+        render(live.snapshot, verified: tiles, zoomSeconds: zoomSeconds)
+    }
+
+    private static func render(
+        _ snapshot: WaveformSnapshot, verified tiles: [WaveformTile], zoomSeconds: Double
+    ) -> Bitmap {
         let canvas = Canvas()
         canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), Palette.background)
         drawHeader(canvas, snapshot)
@@ -13,26 +25,13 @@ package enum WaveformPanel {
         drawLane(canvas, overview)
 
         let viewport = snapshot.viewport(seconds: zoomSeconds)
-        var overviewTile: WaveformTile?
-        var detailTile: (WaveformTile, WaveformTile.Zoom)?
-        var bestResolution = Double.infinity
-        for tile in tiles where snapshot.matches(tile) {
-            if overviewTile == nil {
-                overviewTile = tile
-            }
-            guard let viewport, let zoom = tile.zoom(in: viewport), let rate = tile.sampleRate else { continue }
-            let resolution = Double(zoom.strideFrames) / Double(rate)
-            guard resolution < bestResolution else { continue }
-            detailTile = (tile, zoom)
-            bestResolution = resolution
-        }
+        let overviewTile = tiles.first
 
         let overviewLabel = overviewTile == nil ? "TRACK PROGRESS" : "TRACK OVERVIEW"
         drawCaption(canvas, overviewLabel, y: 206)
         if let tile = overviewTile {
             drawOverview(canvas, tile)
-            if let (tile, zoom) = detailTile, let viewport {
-                drawDetail(canvas, tile, zoom, viewport: viewport)
+            if let viewport, drawDetail(canvas, tiles, viewport: viewport) {
                 let seconds = viewport.upperBound - viewport.lowerBound
                 let label = seconds.formatted(.number.precision(.fractionLength(0 ... 2)))
                 drawCaption(canvas, "DETAIL  ·  \(label) s", y: 81)
@@ -80,31 +79,109 @@ package enum WaveformPanel {
         }
     }
 
+    private struct Span {
+        let zoom: WaveformTile.Zoom
+        let rate: Int
+        let frames: Int
+        let bounds: Range<Double>
+
+        init?(_ tile: WaveformTile, near viewport: Range<Double>) {
+            guard let rate = tile.sampleRate, let frames = tile.frameCount, let zoom = tile.zoom,
+                  let end = zoom.endFrame() else { return nil }
+            let start = Double(zoom.originFrame) / Double(rate)
+            let stop = Double(end) / Double(rate)
+            guard start < stop, start < viewport.upperBound, stop > viewport.lowerBound else { return nil }
+            self.zoom = zoom
+            self.rate = rate
+            self.frames = frames
+            bounds = start ..< stop
+        }
+
+        static func finer(_ lhs: Span, _ rhs: Span) -> Bool {
+            let leftResolution = Double(lhs.zoom.strideFrames) / Double(lhs.rate)
+            let rightResolution = Double(rhs.zoom.strideFrames) / Double(rhs.rate)
+            if leftResolution != rightResolution {
+                return leftResolution < rightResolution
+            }
+            if lhs.rate != rhs.rate {
+                return lhs.rate < rhs.rate
+            }
+            if lhs.frames != rhs.frames {
+                return lhs.frames < rhs.frames
+            }
+            return lhs.bounds.lowerBound < rhs.bounds.lowerBound
+        }
+
+        func sharesGrid(with other: Span) -> Bool {
+            zoom.strideFrames == other.zoom.strideFrames && rate == other.rate && frames == other.frames
+        }
+    }
+
+    private static func drawDetail(_ canvas: Canvas, _ tiles: [WaveformTile], viewport: Range<Double>) -> Bool {
+        let spans = tiles.compactMap { Span($0, near: viewport) }.sorted(by: Span.finer)
+        var remaining = spans[...]
+        while let first = remaining.first {
+            let grid = remaining.prefix { first.sharesGrid(with: $0) }
+            remaining = remaining.dropFirst(grid.count)
+            let start = max(0, viewport.lowerBound)
+            let end = min(Double(first.frames) / Double(first.rate), viewport.upperBound)
+            guard start < end else { continue }
+            var covered = start
+            for span in grid {
+                guard span.bounds.lowerBound <= covered else { break }
+                covered = max(covered, span.bounds.upperBound)
+                if covered >= end {
+                    drawDetail(canvas, grid, inTrack: start ..< end, viewport: viewport)
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     private static func drawDetail(
-        _ canvas: Canvas, _ tile: WaveformTile, _ zoom: WaveformTile.Zoom, viewport: Range<Double>
+        _ canvas: Canvas, _ spans: ArraySlice<Span>, inTrack track: Range<Double>, viewport: Range<Double>
     ) {
-        guard let rate = tile.sampleRate, let frames = tile.frameCount else { return }
         let scale = detail.width / (viewport.upperBound - viewport.lowerBound)
         canvas.context.saveGState()
         canvas.context.clip(to: detail)
         canvas.fill(detail, Palette.background)
-        let start = max(viewport.lowerBound, 0)
-        let end = min(viewport.upperBound, Double(frames) / Double(rate))
-        let startX = (start - viewport.lowerBound) * scale
-        let endX = (end - viewport.lowerBound) * scale
+        let startX = (track.lowerBound - viewport.lowerBound) * scale
+        let endX = (track.upperBound - viewport.lowerBound) * scale
         canvas.fill(CGRect(x: detail.minX + startX, y: detail.minY, width: endX - startX, height: detail.height),
                     Palette.surface)
-        for (column, peak) in zoom.extrema.enumerated() {
-            guard let peak else { continue }
-            let first = zoom.originFrame + column * zoom.strideFrames
-            let lower = max(start, Double(first) / Double(rate))
-            let upper = min(end, Double(first + zoom.strideFrames) / Double(rate))
-            guard lower < upper else { continue }
-            drawPeak(canvas, peak, lane: detail,
-                     from: (lower - viewport.lowerBound) * scale, to: (upper - viewport.lowerBound) * scale)
+        var start = track.lowerBound
+        for span in spans {
+            let end = min(track.upperBound, span.bounds.upperBound)
+            guard start < end else { continue }
+            drawSpan(canvas, span, in: start ..< end, viewportStart: viewport.lowerBound, scale: scale)
+            start = end
+            if start >= track.upperBound {
+                break
+            }
         }
         canvas.fill(CGRect(x: detail.midX - 1, y: detail.minY, width: 2, height: detail.height), Palette.text)
         canvas.context.restoreGState()
+    }
+
+    private static func drawSpan(
+        _ canvas: Canvas, _ span: Span, in visible: Range<Double>, viewportStart: Double, scale: Double
+    ) {
+        let strideSeconds = Double(span.zoom.strideFrames) / Double(span.rate)
+        let count = Double(span.zoom.extrema.count)
+        let firstBin = (visible.lowerBound - span.bounds.lowerBound) / strideSeconds
+        let endBin = (visible.upperBound - span.bounds.lowerBound) / strideSeconds
+        let firstColumn = Int(min(count, max(0, firstBin).rounded(.down)))
+        let endColumn = Int(min(count, max(0, endBin).rounded(.up)))
+        for column in firstColumn ..< endColumn {
+            guard let peak = span.zoom.extrema[column] else { continue }
+            let first = span.zoom.originFrame + column * span.zoom.strideFrames
+            let lower = max(visible.lowerBound, Double(first) / Double(span.rate))
+            let upper = min(visible.upperBound, Double(first + span.zoom.strideFrames) / Double(span.rate))
+            guard lower < upper else { continue }
+            drawPeak(canvas, peak, lane: detail,
+                     from: (lower - viewportStart) * scale, to: (upper - viewportStart) * scale)
+        }
     }
 
     private static func drawPeak(

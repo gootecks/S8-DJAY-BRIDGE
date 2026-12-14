@@ -50,13 +50,13 @@ profile.
 
 ## Contents
 
-| Path in `Contents/`           | Source                                                     |
-| ----------------------------- | ---------------------------------------------------------- |
-| `MacOS/S8App`                 | `macos/S8App`, the menu-bar app.                           |
-| `MacOS/S8Host`                | Release build of `macos/S8Host`.                           |
-| `MacOS/s4mk3-hid-midi-bridge` | Release build of the Rust bridge.                          |
-| `Resources/Mappings/`         | Default and Evan mappings under their newest frozen names. |
-| `Resources/AppIcon.icns`      | `macos/Assets/AppIcon.png`.                                |
+| Path in `Contents/`           | Source                                   |
+| ----------------------------- | ---------------------------------------- |
+| `MacOS/S8App`                 | `macos/S8App`, the menu-bar app.         |
+| `MacOS/S8Host`                | Release build of `macos/S8Host`.         |
+| `MacOS/s4mk3-hid-midi-bridge` | Release build of the Rust bridge.        |
+| `Resources/Mappings/`         | Checked Default r9 and Evan r4 mappings. |
+| `Resources/AppIcon.icns`      | `macos/Assets/AppIcon.png`.              |
 
 ## Build
 
@@ -66,8 +66,10 @@ mise run s8:app
 
 It sends nothing. Output: `dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app` and
 `dist/Kontrol S8 Bridge <commit>.zip`. `<commit>` ends in `-dirty` when tracked files have
-uncommitted changes. The build stops when that output exists, or when a generated mapping
-differs from its newest frozen revision in [mappings](mappings/README.md).
+uncommitted changes. The build stops when that output exists, or when the generated
+Default mapping differs from its newest frozen revision in [mappings](mappings/README.md).
+Both app builds copy checked Evan r4, not the
+[CAPTURE candidate](mapping-evan.md#capture-candidate).
 
 ### Signing
 
@@ -220,6 +222,11 @@ service, not the decks. If **No telemetry** persists, stop and start OSC in djay
 so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
 Never reload a playing deck to force it.
 
+Reloading the same track can leave a deck with timing but no title. djay can send
+the unload, duration and load without repeating the title or artist. DJ Rig clears
+old track details on unload rather than showing a previous track. When safe, turn
+**Enable OSC** off and back on to request fresh details for all decks.
+
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
 DJ Rig does not enable submission or relay. djaykit receives
 OSC; DJ Rig doesn't listen for it or fall back to reading djay's decks through
@@ -312,12 +319,14 @@ layout format is [DESIGN.md](DESIGN.md).
   2, 3, 6 and 7 pick the first four directly; 5 and 8 step through all seven and wrap.
   Buttons 1 and 4 stay with Native Instruments. Coach draws the fixed pair A and B, and
   only the BPM gap and key match when both decks report them.
-- **Native mode.** A saved preference. Native launches the bridge with `--app-events
-  --s8-rig-controls`: the translator sends no MIDI for the Browse encoders or their
-  presses (shifted or not) and prints `S8_RIG browse|press|deck` lines instead, next to
-  the `S8_CONTROL` display events. So Browse cannot load a track in native mode. Off, the
-  launch arguments and the mapping are unchanged. Without `--app-events` the app receives
-  no control lines at all.
+- **Panel controls.** DJ Rig always passes `--app-events --s8-rig-controls` for
+  `S8_CONTROL` display events and `S8_RIG deck` reports. It also passes `--s8-rig-browse`
+  with `none` (default), `left` or `right`. Only the chosen knob sends `S8_RIG browse`
+  and `press` events instead of MIDI, including with Shift held. The other knob keeps
+  its preset's MIDI. Older CLI callers that pass `--s8-rig-controls` alone still take
+  both knobs. DJ Rig never requests that combination.
+  Press the DJ Rig knob to undo an expansion, close an overlay or return from an
+  unpinned Browse page to Deck. It never loads a track.
 - **Browsing.** Each panel owns a `RigBrowser`: a read-only snapshot of djay's library
   database, loaded off the main thread, with search, sort and filter kept per source and a
   cursor that returns to the same row id. Up Next, Requests and Parking are one shared,
@@ -333,6 +342,31 @@ layout format is [DESIGN.md](DESIGN.md).
 The lists cannot load tracks. Next Up has no source and Coach shows pair evidence only.
 There are no streaming catalogs, agent-written layout edits or executable extensions.
 
+### Editing an S8 mapping in djay Mapping
+
+**Bridge preset** selects how the bridge turns physical controls into MIDI. It does
+not rewrite a file or select anything inside djay. For example, a Browse knob routed
+to DJ Rig sends no Browse MIDI, so changing the djay action cannot redirect that knob.
+Use **Assignments** for panel buttons and for routing the knobs.
+
+1. Open **djay Mapping…**. Compare the preset recommendation with **Last saved by
+   djay**. This is a saved preference, not a reading of unsaved changes. If it says
+   **Unknown**, macOS may have blocked access. Use **Choose djay Preferences…** to
+   select djay’s own preferences file, or check **MIDI → Configure Kontrol S8 MIDI Full**
+   in djay. DJ Rig never writes to that preferences file.
+2. Choose the **Installed Mapping File** under `~/Music/djay/MIDI Mappings/`. The
+   editor reads files for `Kontrol S8 MIDI Full`, not the Controller Editor template.
+   If you saved changes in djay, quit it and choose **Refresh Installed Files**.
+3. Search for an input or action. Check the channel, message type and number. A single
+   input can trigger several actions. Select the row and a replacement action. This
+   changes what djay does with that input, not which messages the S8 bridge sends.
+4. Stop the S8, unlock DJ Rig and quit djay before saving. Check the file and the old
+   and new actions under **Review and Save…**. **Save Mapping** updates that file in
+   place. The original goes to `~/Library/Application Support/DJRig/Mapping Backups/`.
+   It does not change the copy inside the app.
+5. Reopen djay and check the mapping selection. To undo, quit djay, keep a copy of
+   the edited file elsewhere and restore the backup under the original filename.
+
 ### DJ Rig controls, shows and lock (#176)
 
 Source on the #176 branch, with #177 integrated. Not yet on the S8 and not in a build you
@@ -340,8 +374,10 @@ can download. No S8, djay MIDI or Launchpad result has been recorded. V1 is unch
 operator view is
 [DJ Rig controls, shows and Performance Lock](user-guide.md#dj-rig-controls-shows-and-performance-lock).
 
-- **Setup sheet.** **Setup…** opens `PerformanceSetup` with three tabs: Devices
-  (`PreflightView`), Assignments (`AssignmentView`) and Shows (`ShowView`).
+- **Setup sheet.** **Setup…** opens `PerformanceSetup` with Devices (`PreflightView`),
+  Assignments (`AssignmentView`), djay Mapping (`S8MappingView`) and Shows (`ShowView`).
+  The bridge preset (`DJRig.layout`) and Browse routing are app preferences. A show
+  stores button assignments and page layouts, not djay's mapping or the bridge preset.
 - **Preflight monitor.** `RigPreflightMonitor` is named for its first job. It also holds
   the Performance Lock and owns the CoreMIDI client, so it is the one place that connects
   inputs and sends output. `RigCoreMIDI` opens a client, one input port and one virtual
@@ -358,12 +394,12 @@ operator view is
   `~/Library/Application Support/DJ Rig/preflight.json`.
 - **Control routing.** `RigControls` takes bridge control lines and the monitor's MIDI
   input. Both become one canonical name: `left.button.N`, `left.encoder.N`, `left.browse`,
-  `left.press`, `left.deck`, or `midi.CH.note.N` and `midi.CH.cc.N`. S8 lines exist only in
-  native mode, which starts the bridge with `--app-events --s8-rig-controls`. Unbound S8
-  events reach `RigWorkspace` as before. Unbound MIDI is ignored.
+  `left.press`, `left.deck`, or `midi.CH.note.N` and `midi.CH.cc.N`. Only a knob routed
+  to DJ Rig is available to Learn or assignments. Unbound S8 events reach `RigWorkspace`.
+  Unbound external MIDI is ignored.
 - **Resolution.** `RigResolver` picks the first match in the order modifier, page,
   workspace, profile, device, then exact match before `*`, then declaration order.
-  Display buttons 1 and 4 and the deck selector need `protectedOverride`. `RigDispatcher`
+  Buttons 1 and 4 stay with NI. The deck selector needs `protectedOverride`. `RigDispatcher`
   records what each held control started, so a release undoes only that. It ignores a
   repeated down and counts holds per MIDI address. Learn takes the next press once,
   swallows its release, and is refused while locked.
@@ -387,8 +423,9 @@ operator view is
   inputs, not serial numbers. Choose the actual MIDI sources on the Devices tab.
 - **Lock.** `locked` is memory only and starts off. `RigShows`, `AssignmentModel`,
   `RigControls.beginLearn`, `RigPreflightMonitor` and `RigModel` read it live. It blocks
-  Stop, layout, native Browse, Layout Studio, the example, input choice, MIDI restart,
-  Learn, assignment and show edits, recovery retry and djaykit retry. It does not block
+  Stop, bridge preset, Browse routing, mapping edits, Layout Studio, the example,
+  input choice, MIDI restart, Learn, assignment and show edits, recovery retry and
+  djaykit retry. It does not block
   controls, **Start S8**, export or locking. Unlock asks for confirmation on the Devices
   tab. Quit asks first while locked. `RigModel.shutdown` still calls `controls.cancel()`,
   stops the monitor and recovers NIHardwareAgent.
@@ -400,7 +437,7 @@ Not built: a macro editor, YAML or TOML files, themes or visuals on the panels,
 scheduled automations, optional sync and any S8 hardware check.
 
 Limits of the controls layer: nothing ran against the S8, djay's MIDI input or a real
-Launchpad. S8 assignments need native mode. There is no macro editor, no YAML or TOML and
+Launchpad. There is no macro editor, no YAML or TOML and
 no theme or visual playback. V1 has none of this.
 
 ### Audience output (#178)

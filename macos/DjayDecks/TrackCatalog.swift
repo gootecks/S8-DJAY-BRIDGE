@@ -1,17 +1,23 @@
 import DjayLibrary
 import Foundation
+import S8Views
 
 public struct CatalogEntry {
     public let trackID: String
     public let duration: Double?
     public let cues: [DjayCuePoint]
     public let analysis: TrackAnalysis?
+    public let analysisSource: DeckSnapshot.AnalysisSource?
 
-    public init(trackID: String, duration: Double? = nil, cues: [DjayCuePoint] = [], analysis: TrackAnalysis? = nil) {
+    public init(
+        trackID: String, duration: Double? = nil, cues: [DjayCuePoint] = [], analysis: TrackAnalysis? = nil,
+        analysisSource: DeckSnapshot.AnalysisSource? = nil
+    ) {
         self.trackID = trackID
         self.duration = duration
         self.cues = cues
         self.analysis = analysis
+        self.analysisSource = analysisSource
     }
 }
 
@@ -20,27 +26,118 @@ public protocol TrackCatalog {
 }
 
 public struct AnalysisStore {
-    public static var defaultRoot: URL {
+    public static var defaultLegacyRoot: URL {
         let support = "Library/Group Containers/VJXTL73S8G.com.algoriddim.userdata/Library/Application Support"
         return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("\(support)/Algoriddim/Metadata")
     }
 
-    public let root: URL
-
-    public init(root: URL = AnalysisStore.defaultRoot) {
-        self.root = root
+    public static var defaultCurrentRoot: URL {
+        let container = "Library/Containers/com.algoriddim.djay-iphone-free/Data/Library/Application Support"
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("\(container)/djay Pro/Metadata")
     }
 
-    public func url(for trackID: String) -> URL? {
+    private let legacyRoot: URL
+    private let currentRoot: URL
+
+    public init(
+        legacyRoot: URL = AnalysisStore.defaultLegacyRoot, currentRoot: URL = AnalysisStore.defaultCurrentRoot
+    ) {
+        self.legacyRoot = legacyRoot
+        self.currentRoot = currentRoot
+    }
+
+    fileprivate enum Contents {
+        case plist(TrackAnalysis)
+        case djmd
+        case unreadable
+    }
+
+    fileprivate struct FileVersion: Equatable {
+        let url: URL
+        let modified: Date?
+        let size: UInt64?
+        let inode: UInt64?
+
+        init?(_ url: URL) {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
+            self.url = url
+            modified = attributes[.modificationDate] as? Date
+            size = (attributes[.size] as? NSNumber)?.uint64Value
+            inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value
+        }
+
+        func read() -> Contents {
+            do {
+                return try .plist(TrackAnalysis.load(url: url))
+            } catch AnalysisError.unsupportedDJMD {
+                return .djmd
+            } catch {
+                return .unreadable
+            }
+        }
+    }
+
+    fileprivate struct File {
+        let version: FileVersion
+        let contents: Contents
+    }
+
+    fileprivate struct Lookup {
+        let current: File?
+        let legacy: File?
+        let analysis: TrackAnalysis?
+        let source: DeckSnapshot.AnalysisSource
+    }
+
+    private func version(of name: String, in root: URL, cached: FileVersion?) -> FileVersion? {
+        let direct = root.appendingPathComponent(name)
+        if let file = FileVersion(direct) {
+            return file
+        }
+        if let cached, cached.url != direct, let file = FileVersion(cached.url) {
+            return file
+        }
         let manager = FileManager.default
-        let name = trackID + ".djayMetadata"
-        let shards = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        return shards.map { $0.appendingPathComponent(name) }.first { manager.fileExists(atPath: $0.path) }
+        guard let shards = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else {
+            return nil
+        }
+        for shard in shards {
+            if let file = FileVersion(shard.appendingPathComponent(name)) {
+                return file
+            }
+        }
+        return nil
     }
 
-    public func analysis(for trackID: String) -> TrackAnalysis? {
-        url(for: trackID).flatMap { try? TrackAnalysis.load(url: $0) }
+    private func file(named name: String, in root: URL, cached: File?) -> File? {
+        guard let version = version(of: name, in: root, cached: cached?.version) else { return nil }
+        if let cached, cached.version == version {
+            return cached
+        }
+        return File(version: version, contents: version.read())
+    }
+
+    fileprivate func lookup(for trackID: String, cached: Lookup?) -> Lookup {
+        let name = trackID + ".djayMetadata"
+        let current = file(named: name, in: currentRoot, cached: cached?.current)
+        if case let .plist(analysis)? = current?.contents {
+            return Lookup(current: current, legacy: nil, analysis: analysis, source: .current)
+        }
+
+        let legacy = file(named: name, in: legacyRoot, cached: cached?.legacy)
+        if case let .plist(analysis)? = legacy?.contents {
+            let source: DeckSnapshot.AnalysisSource = current == nil ? .legacy : .staleLegacy
+            return Lookup(current: current, legacy: legacy, analysis: analysis, source: source)
+        }
+
+        let source: DeckSnapshot.AnalysisSource = switch (current?.contents, legacy?.contents) {
+        case (.djmd?, _), (_, .djmd?): .unsupportedV6
+        default: .missing
+        }
+        return Lookup(current: current, legacy: legacy, analysis: nil, source: source)
     }
 }
 
@@ -81,7 +178,7 @@ public final class LibraryCatalog: TrackCatalog {
     private var loadedSignature: DatabaseSignature?
     private var lastCheck: Date?
     private var reloading = false
-    private var analyses: [String: TrackAnalysis] = [:]
+    private var analyses: [String: AnalysisStore.Lookup] = [:]
 
     public init(
         databaseURL: URL = DjayLibrarySnapshot.defaultDatabaseURL, store: AnalysisStore = AnalysisStore(),
@@ -102,19 +199,21 @@ public final class LibraryCatalog: TrackCatalog {
         guard let current, let matches = candidates(in: current, title: title, artist: artist, length: length),
               let first = matches.first else { return nil }
         var track = first
-        var analysis: TrackAnalysis?
-        var found = false
-        for match in matches where !found {
-            if let cached = cachedAnalysis(match.id) {
-                (track, analysis, found) = (match, cached, true)
-            } else if let loaded = store.analysis(for: match.id) {
-                remember(loaded, for: match.id)
-                (track, analysis, found) = (match, loaded, true)
+        var selected = analysis(for: first.id)
+        if selected.analysis == nil {
+            for match in matches.dropFirst() {
+                let candidate = analysis(for: match.id)
+                if candidate.analysis != nil || (selected.source == .missing && candidate.source == .unsupportedV6) {
+                    (track, selected) = (match, candidate)
+                }
+                if selected.analysis != nil {
+                    break
+                }
             }
         }
         return CatalogEntry(
             trackID: track.id, duration: track.duration, cues: current.cuePoints(trackID: track.id),
-            analysis: analysis
+            analysis: selected.analysis, analysisSource: selected.source
         )
     }
 
@@ -141,16 +240,15 @@ public final class LibraryCatalog: TrackCatalog {
         return tracks.isEmpty ? nil : tracks
     }
 
-    private func cachedAnalysis(_ id: String) -> TrackAnalysis? {
+    private func analysis(for id: String) -> AnalysisStore.Lookup {
         lock.lock()
-        defer { lock.unlock() }
-        return analyses[id]
-    }
-
-    private func remember(_ analysis: TrackAnalysis, for id: String) {
-        lock.lock()
-        analyses[id] = analysis
+        let cached = analyses[id]
         lock.unlock()
+        let lookup = store.lookup(for: id, cached: cached)
+        lock.lock()
+        analyses[id] = lookup.source == .missing ? nil : lookup
+        lock.unlock()
+        return lookup
     }
 
     private func currentSnapshot() -> DjayLibrarySnapshot? {

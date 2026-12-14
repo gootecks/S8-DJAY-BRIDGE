@@ -19,6 +19,7 @@ mod tests;
 use encdr::Event;
 use lookup::{AssignBit, find};
 
+use super::RigBrowse;
 use super::catalog::{
     Binding, CROSSFADER_ASSIGN, DECK_SELECT, DECKS, FX_SLOT_INPUTS, Kind, Layer, Layout, MIXER,
     PadMode, Scope, UNBOUND, feedback_number,
@@ -148,10 +149,10 @@ impl Translator {
         }
     }
 
-    /// Hands the Browse encoders and their presses to the app and reports the
-    /// current decks. Off by default; the MIDI of everything else is unchanged.
-    pub fn enable_native_rig(&mut self) {
-        self.rig.enable(self.decks);
+    /// Reports the decks and hands only the selected Browse controls to the app.
+    /// Off by default; the MIDI of everything else is unchanged.
+    pub fn enable_native_rig(&mut self, browse: RigBrowse) {
+        self.rig.enable(browse, self.decks);
     }
 
     /// The native rig events since the last call, in the order they happened.

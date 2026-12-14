@@ -20,7 +20,7 @@ extension RigWorkspace {
         } else {
             side.workspaceDecks.first { $0 != number } ?? number
         }
-        let partner = decks[partnerNumber].flatMap { $0.hasTrack ? $0 : nil }
+        let partner = decks[partnerNumber].flatMap { isCoach || $0.hasTrack ? $0 : nil }
         return RigPageInput(
             page: page, deck: current, partner: partner,
             list: page.showsList ? browser(side).list(for: page) : nil, layout: layoutDocument.resolved(for: side)
@@ -33,13 +33,6 @@ extension RigWorkspace {
         guard let index = pages.firstIndex(of: page(side)) else { return }
         let count = pages.count
         show(pages[((index + delta) % count + count) % count], on: side)
-    }
-
-    /// Direct display button 2, 3, 6 or 7: Coach first, then the pages in order.
-    func showDirect(slot: Int, on side: PanelSide) {
-        let pages = RigPage.allCases
-        guard let index = Self.directSlots.firstIndex(of: slot), pages.indices.contains(index) else { return }
-        show(pages[index], on: side)
     }
 
     /// Moves the list by the signed detent count, clamped to `maxDetentsPerEvent`.

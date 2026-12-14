@@ -20,18 +20,18 @@ final class RigDriver: RigDriving {
         self.stopGrace = stopGrace
     }
 
-    /// Bridge arguments. Only `native` adds `--app-events --s8-rig-controls`; the standard launch is unchanged.
-    static func arguments(layout: String, native: Bool) -> [String] {
-        let base = [
+    /// Display and selector events are always enabled. Browse ownership is independent.
+    static func arguments(layout: String, browseRoute: RigBrowseRoute) -> [String] {
+        [
             "--device", "s8", "--midi", "full", "--until-stopped", "--s8-layout", layout,
-            "--s8-leds", "--s8-screens-stdin"
+            "--s8-leds", "--s8-screens-stdin", "--app-events", "--s8-rig-controls",
+            "--s8-rig-browse", browseRoute.rawValue
         ]
-        return native ? base + ["--app-events", "--s8-rig-controls"] : base
     }
 
     func launch(
         layout: String,
-        native: Bool,
+        browseRoute: RigBrowseRoute,
         onLine: @escaping @MainActor (String) -> Void,
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws {
@@ -43,7 +43,7 @@ final class RigDriver: RigDriving {
         let errors = Pipe()
         let process = Process()
         process.executableURL = executable
-        process.arguments = testArguments ?? Self.arguments(layout: layout, native: native)
+        process.arguments = testArguments ?? Self.arguments(layout: layout, browseRoute: browseRoute)
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors

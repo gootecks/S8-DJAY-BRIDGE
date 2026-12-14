@@ -1,15 +1,15 @@
 import Foundation
 
-package struct WaveformSnapshot: Decodable {
+package struct WaveformSnapshot: Decodable, Equatable {
     enum State: String, Decodable {
         case unknown, unloaded, paused, playing, stale
     }
 
-    private enum Identity: String, Decodable {
+    enum Identity: String, Decodable {
         case missing, unmatched, ambiguous, resolved
     }
 
-    private struct Recording: Decodable {
+    private struct Recording: Decodable, Equatable {
         let recordingId: String
         let digest: String
     }
@@ -27,6 +27,25 @@ package struct WaveformSnapshot: Decodable {
     private var recording: Recording?
     private let zoomSeconds: Double?
     let state: State
+
+    init(
+        liveDeck deck: Int, state: State, time: Double? = nil, duration: Double? = nil,
+        identity: Identity = .missing
+    ) {
+        schema = "deck-state/2"
+        type = "deck"
+        self.deck = deck
+        sessionId = ""
+        sequence = 0
+        loadGeneration = 0
+        self.time = time
+        self.duration = duration
+        self.identity = identity
+        trackId = nil
+        recording = nil
+        zoomSeconds = nil
+        self.state = state
+    }
 
     package static func decode(_ data: Data) throws -> (snapshots: [Self], replay: Bool) {
         let input = try waveformDecoder().decode(Replay.self, from: data)
@@ -86,7 +105,7 @@ package struct WaveformSnapshot: Decodable {
     }
 
     private var hasCurrentLoad: Bool {
-        state == .paused || state == .playing
+        state == .paused || state == .playing || (state == .unknown && sessionId.isEmpty)
     }
 
     var total: Double? {
@@ -118,12 +137,12 @@ package struct WaveformSnapshot: Decodable {
                            recordingId: recording.recordingId, digest: recording.digest),
               let decodedDuration = tile.duration
         else { return false }
-        return abs(decodedDuration - total) <= min(0.05, total * 0.01)
+        return matchingWaveformDuration(decodedDuration, total)
     }
 
     var fallback: String {
         switch state {
-        case .unknown: return "Waiting for deck state"
+        case .unknown: return elapsed == nil ? "Waiting for deck state" : "No verified waveform"
         case .unloaded: return "No track loaded"
         case .stale: return "Timing feed stale"
         case .paused, .playing:
@@ -238,15 +257,10 @@ package struct WaveformTile: Decodable {
         status == .available && sessionId == session && self.generation == generation
             && self.recordingId == recordingId && self.digest == digest
     }
+}
 
-    func zoom(in viewport: Range<Double>) -> Zoom? {
-        guard let sampleRate, let zoom, let end = zoom.endFrame(), let duration else { return nil }
-        let startTime = max(0, viewport.lowerBound)
-        let endTime = min(duration, viewport.upperBound)
-        guard startTime < endTime, Double(zoom.originFrame) / Double(sampleRate) <= startTime,
-              Double(end) / Double(sampleRate) >= endTime else { return nil }
-        return zoom
-    }
+func matchingWaveformDuration(_ decoded: Double, _ deck: Double) -> Bool {
+    abs(decoded - deck) <= min(0.05, deck * 0.01)
 }
 
 /// Calculate floor(column * frames / width) without overflowing for large frame counts.
@@ -254,7 +268,7 @@ func overviewBoundary(_ column: Int, frames: Int) -> Int {
     frames / Metrics.width * column + (frames % Metrics.width) * column / Metrics.width
 }
 
-private func waveformDecoder() -> JSONDecoder {
+func waveformDecoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     decoder.keyDecodingStrategy = .convertFromSnakeCase
     return decoder

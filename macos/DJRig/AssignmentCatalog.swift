@@ -7,10 +7,53 @@ enum AssignmentCatalog {
 
     static var controls: [String] {
         sides.flatMap { side in
-            (1 ... 8).map { "\(side).button.\($0)" }
+            ButtonSlots.usable.map { "\(side).button.\($0)" }
                 + (1 ... 8).map { "\(side).encoder.\($0)" }
                 + ["\(side).browse", "\(side).press"]
         }
+    }
+
+    static func displayButton(_ control: String) -> (side: PanelSide, slot: Int)? {
+        let parts = control.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[1] == "button", let slot = Int(parts[2]),
+              (1 ... ButtonSlots.count).contains(slot), String(slot) == parts[2]
+        else { return nil }
+        switch parts[0] {
+        case "left": return (.left, slot)
+        case "right": return (.right, slot)
+        default: return nil
+        }
+    }
+
+    static func isReservedButton(_ control: String) -> Bool {
+        guard let button = displayButton(control) else { return false }
+        return ButtonSlots.reserved[button.slot] != nil
+    }
+
+    @MainActor
+    static func actionLabel(_ action: String) -> String {
+        switch action {
+        case "previousPage": "Previous page"
+        case "nextPage": "Next page"
+        case "close": "Close overlay"
+        case "move": "Move selection"
+        default: RigControls.pageActions[action]?.title.capitalized ?? action
+        }
+    }
+
+    @MainActor
+    static func targetLabel(_ binding: RigBinding) -> String {
+        [binding.native.map(actionLabel), binding.midi.map(label)].compactMap { $0 }.joined(separator: " + ")
+    }
+
+    @MainActor
+    static func resolve(
+        _ control: String, in show: ShowDocument, page: RigPage, modifiers: Set<String>
+    ) -> RigBinding? {
+        let context = RigContext(
+            modifiers: modifiers, page: page.rawValue, workspace: show.workspace, profile: show.profile, device: "s8"
+        )
+        return RigResolver.resolve(control: control, context: context, bindings: show.bindings)
     }
 
     /// "Left button 2", "Right browse", "MIDI ch 1 note 64".
@@ -36,7 +79,6 @@ enum AssignmentCatalog {
     @MainActor
     static func currentPage(of control: String, workspace: RigWorkspace) -> String {
         let side: PanelSide = control.hasPrefix("right") ? .right : .left
-        let surface = workspace.surfaces[side]
-        return (surface?.overlay ?? surface?.pinnedPage ?? RigWorkspace.defaultPage).rawValue
+        return workspace.page(side).rawValue
     }
 }

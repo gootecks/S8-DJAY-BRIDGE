@@ -9,6 +9,7 @@ final class DeckSnapshotTests: XCTestCase {
         XCTAssertFalse(snapshot.playing)
         XCTAssertFalse(snapshot.playbackInferred)
         XCTAssertNil(snapshot.analysis)
+        XCTAssertNil(snapshot.analysisSource)
         XCTAssertEqual(snapshot.cues, [])
         XCTAssertTrue(snapshot.hasTrack)
     }
@@ -26,7 +27,8 @@ final class DeckSnapshotTests: XCTestCase {
         )
         let source = DeckSnapshot(
             deck: 1, title: "A", artist: "B", bpm: "120.0", key: "8A", elapsed: 1, remaining: 2, duration: 3,
-            playing: true, analysis: analysis, cues: [.init(time: 1.5, name: "Drop", color: "#FF0000")]
+            playing: true, analysis: analysis, cues: [.init(time: 1.5, name: "Drop", color: "#FF0000")],
+            analysisSource: .staleLegacy
         )
         XCTAssertEqual(try DeckSnapshot.decode(source.encoded()), source)
     }
@@ -75,7 +77,7 @@ final class DeckPanelTests: XCTestCase {
         }
     }
 
-    private func analyzed(elapsed: Double? = 50) -> DeckSnapshot {
+    private func analyzed(elapsed: Double? = 50, source: DeckSnapshot.AnalysisSource? = nil) -> DeckSnapshot {
         let analysis = DeckSnapshot.Analysis(
             amplitude: Array(repeating: 100, count: 100), amplitudeRate: 1,
             bands: [100, 0, 0].map { Array(repeating: $0 == 100 ? 255 : 0, count: 100) },
@@ -84,7 +86,8 @@ final class DeckPanelTests: XCTestCase {
         )
         return DeckSnapshot(
             deck: 1, title: "Soma", artist: "Skrillex", bpm: "140.0", key: "8A", elapsed: elapsed, duration: 100,
-            playing: true, analysis: analysis, cues: [.init(time: 25, name: "A", color: "#00FF00")]
+            playing: true, analysis: analysis, cues: [.init(time: 25, name: "A", color: "#00FF00")],
+            analysisSource: source
         )
     }
 
@@ -143,6 +146,27 @@ final class DeckPanelTests: XCTestCase {
         let bitmap = DeckPanelRenderer.render(DeckSnapshot(deck: 1, title: "Soma", artist: "Skrillex"))
         XCTAssertEqual(bitmap.pixel(column: 100, row: 140), surface)
         XCTAssertGreaterThan(differing(bitmap, rows: 190 ..< 210, from: surface), 100)
+    }
+
+    func testUnsupportedV6IsNotTheMissingAnalysisPage() {
+        let missing = DeckPanelRenderer.render(.init(deck: 1, title: "Soma", analysisSource: .missing))
+        let unsupported = DeckPanelRenderer.render(.init(deck: 1, title: "Soma", analysisSource: .unsupportedV6))
+        XCTAssertNotEqual(unsupported, missing)
+        XCTAssertEqual(unsupported.pixel(column: 100, row: 140), surface)
+        XCTAssertGreaterThan(differing(unsupported, rows: 185 ..< 205, from: surface), 100)
+    }
+
+    func testLegacyWarningDistinguishesStaleFallbackWithoutChangingTheWaveform() {
+        let current = DeckPanelRenderer.render(analyzed(source: .current))
+        let legacy = DeckPanelRenderer.render(analyzed(source: .legacy))
+        let stale = DeckPanelRenderer.render(analyzed(source: .staleLegacy))
+        let rows = 59 ..< 74
+        let legacyMarks = differing(legacy, rows: rows, from: background)
+        XCTAssertGreaterThan(legacyMarks, differing(current, rows: rows, from: background))
+        XCTAssertGreaterThan(differing(stale, rows: rows, from: background), legacyMarks)
+        XCTAssertTrue((12 ..< 468).allSatisfy { column in
+            stale.pixel(column: column, row: 194) == current.pixel(column: column, row: 194)
+        })
     }
 
     func testPlayheadAndWaveformPlacement() {

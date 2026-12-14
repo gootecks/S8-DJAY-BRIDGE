@@ -134,6 +134,7 @@ final class RigModel: ObservableObject {
         controls.attach(workspace: workspace, shows: shows, preflight: preflight)
         controls.confirmedPlaying = { [weak self] deck in self?.confirmedPlaying(deck) }
         hardware.onControl = { [weak controls] line in controls?.handle(line) }
+        hardware.onControlEnd = { [weak controls] in controls?.bridgeDidStop() }
         workspaceChanges = workspace.objectWillChange.sink { [weak self] _ in self?.schedulePoll() }
         // Re-render this model, and so the views that observe it, whenever the lock changes.
         forwarding = [preflight.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }]
@@ -160,7 +161,7 @@ final class RigModel: ObservableObject {
         !isLocked && (phase == .starting || (phase == .ready && !hardware.isIdle))
     }
 
-    /// Layout and native mode are part of the locked performance configuration.
+    /// Layout and Browse ownership are part of the locked performance configuration.
     var canChangeLayout: Bool {
         phase == .ready && hardware.isIdle && !isLocked
     }
@@ -203,10 +204,10 @@ final class RigModel: ObservableObject {
         defaults.set(layout.rawValue, forKey: Self.layoutKey)
     }
 
-    /// Native Browse changes which controls the bridge consumes, so it follows the layout's rules.
-    func setNative(_ native: Bool) {
+    /// Browse ownership changes which controls the bridge consumes, so it follows the layout's rules.
+    func setBrowseRoute(_ route: RigBrowseRoute) {
         guard canChangeLayout else { return }
-        workspace.native = native
+        workspace.browseRoute = route
     }
 
     /// Edits the layout document unless the performance is locked.
@@ -237,8 +238,8 @@ final class RigModel: ObservableObject {
     func startConfirmed() {
         guard canStart else { return }
         let selectedLayout = layout.rawValue
-        let native = workspace.native
-        perform(.starting) { await $0.start(layout: selectedLayout, native: native) }
+        let browseRoute = workspace.browseRoute
+        perform(.starting) { await $0.start(layout: selectedLayout, browseRoute: browseRoute) }
     }
 
     func stop() {
@@ -359,12 +360,6 @@ final class RigModel: ObservableObject {
         )
     }
 
-    /// A promoted show's layout replaces the workspace layout once; later edits are not overwritten.
-    private func apply(layout: RigLayoutDocument?) {
-        guard let layout, workspace.layoutDocument != layout else { return }
-        workspace.layoutDocument = layout
-    }
-
     /// Renders the workspace from the latest readout without sampling the session or feed.
     func render() {
         mirrorSelection()
@@ -381,6 +376,12 @@ final class RigModel: ObservableObject {
 }
 
 private extension RigModel {
+    /// A promoted show's layout replaces the workspace layout once; later edits are not overwritten.
+    func apply(layout: RigLayoutDocument?) {
+        guard let layout, workspace.layoutDocument != layout else { return }
+        workspace.layoutDocument = layout
+    }
+
     func publishAudience(now: TimeInterval) {
         guard phase == .ready, !showingExample else {
             audience.update(track: nil)

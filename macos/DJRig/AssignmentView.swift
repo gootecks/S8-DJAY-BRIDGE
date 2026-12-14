@@ -26,7 +26,11 @@ struct AssignmentView: View {
             if let message = model.message {
                 Text(message).font(.callout).foregroundColor(.secondary)
             }
-            if model.draft != nil {
+            if model.draft != nil, model.draft?.fixedControl == nil {
+                AssignmentForm(model: model, controls: controls)
+            }
+            AssignmentPanelView(model: model, controls: controls, shows: model.shows, workspace: model.workspace)
+            if model.draft?.fixedControl != nil {
                 AssignmentForm(model: model, controls: controls)
             }
             list
@@ -43,14 +47,16 @@ struct AssignmentView: View {
     private var toolbar: some View {
         HStack {
             Button("Add") { model.add() }
+                .disabled(model.draft?.fixedControl != nil)
             if controls.learning {
                 Button("Cancel Learn") { model.cancelLearn() }
             } else {
                 Button("Learn") { model.learn() }
+                    .disabled(model.draft?.fixedControl != nil)
             }
             Spacer()
             Button("Revert") { model.revert() }.disabled(!model.dirty)
-            Button("Stage") { model.stage() }.disabled(!model.dirty || model.isLocked)
+            Button("Stage") { model.stage() }.disabled(!model.dirty || model.draft != nil || model.isLocked)
         }
         .disabled(model.isLocked && !controls.learning)
     }
@@ -58,7 +64,7 @@ struct AssignmentView: View {
     private var list: some View {
         List {
             if model.pending.isEmpty {
-                Text("No assignments. Press Learn, then a control.").foregroundColor(.secondary)
+                Text("No custom assignments. Use the buttons above or press Learn.").foregroundColor(.secondary)
             }
             ForEach(model.pending) { binding in
                 AssignmentRow(binding: binding, conflicted: model.conflicts.contains(binding.id))
@@ -118,7 +124,7 @@ private struct AssignmentForm: View {
                 scopeRow(current)
                 nativeRow(current)
                 midiRow(current)
-                if current.requiresOverride {
+                if current.requiresOverride, !AssignmentCatalog.isReservedButton(current.control) {
                     Toggle("Override protected function", isOn: draft.protectedOverride)
                     Text("This control is reserved. Assigning it replaces the built-in behavior.")
                         .font(.caption).foregroundColor(.orange)
@@ -129,30 +135,35 @@ private struct AssignmentForm: View {
                 HStack {
                     Spacer()
                     Button("Cancel") { model.cancelDraft() }
-                    Button(current.id == nil ? "Add" : "Save") { model.saveDraft() }
+                    Button(current.id == nil && current.fixedControl == nil ? "Add" : "Save") { model.saveDraft() }
                         .disabled(current.problem != nil)
                 }
             }
             .padding(6)
         }
+        .disabled(model.isLocked)
     }
 
     private var controlRow: some View {
         HStack {
             Text("Control").frame(width: 70, alignment: .leading)
-            Picker("", selection: draft.control) {
-                if draft.wrappedValue.control.isEmpty {
-                    Text("Choose…").tag("")
+            if let fixed = draft.wrappedValue.fixedControl {
+                Text(AssignmentCatalog.label(fixed))
+            } else {
+                Picker("", selection: Binding(get: { draft.wrappedValue.control }, set: { model.setControl($0) })) {
+                    if draft.wrappedValue.control.isEmpty {
+                        Text("Choose…").tag("")
+                    }
+                    let selected = draft.wrappedValue.control
+                    if !AssignmentCatalog.controls.contains(selected), !selected.isEmpty {
+                        Text(AssignmentCatalog.label(selected)).tag(selected)
+                    }
+                    ForEach(AssignmentCatalog.controls, id: \.self) { Text(AssignmentCatalog.label($0)).tag($0) }
                 }
-                let selected = draft.wrappedValue.control
-                if !AssignmentCatalog.controls.contains(selected), !selected.isEmpty {
-                    Text(AssignmentCatalog.label(selected)).tag(selected)
-                }
-                ForEach(AssignmentCatalog.controls, id: \.self) { Text(AssignmentCatalog.label($0)).tag($0) }
+                .labelsHidden()
+                Button(controls.learning ? "Listening…" : "Learn") { model.learn() }
+                    .disabled(controls.learning || model.isLocked)
             }
-            .labelsHidden()
-            Button(controls.learning ? "Listening…" : "Learn") { model.learn() }
-                .disabled(controls.learning || model.isLocked)
         }
     }
 
@@ -191,7 +202,7 @@ private struct AssignmentForm: View {
                 let choices = AssignmentCatalog.nativeChoices(
                     macros: model.current.effective.macros, current: current.native
                 )
-                ForEach(choices, id: \.self) { Text($0).tag($0) }
+                ForEach(choices, id: \.self) { Text(AssignmentCatalog.actionLabel($0)).tag($0) }
             }
             .labelsHidden()
         }

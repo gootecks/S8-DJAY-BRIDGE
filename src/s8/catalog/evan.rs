@@ -93,7 +93,7 @@ const DECK_OVERRIDES: &[Binding] = &[
         .shift()
         .on_decks(A | B),
     super::relative("browse_encoder", 3, "musicLibrary.libraryRotary").with_flip(),
-    note("capture", 22, "turntable2.downBeat").on_decks(B),
+    note("capture", 22, "turntable{deck}.downBeat").on_decks(A | B),
     note("hotcue", 25, "turntable{deck}.bounceLoop1BeatInterval"),
     note("loop", 26, "turntable{deck}.bounceLoop05BeatInterval"),
     note("freeze", 27, "turntable{deck}.bounceLoop025BeatInterval"),

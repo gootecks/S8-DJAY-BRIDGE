@@ -113,21 +113,19 @@ for binary in "$app"/Contents/MacOS/*; do
         END { exit found }' || fail "$binary links a library that another Mac does not have"
 done
 
-# The app carries the mappings this bridge generates, under the names of the
-# revisions that were checked on the S8, as the kit does.
+# Bundle only mappings checked on the S8, for both app products.
 mappings="$app/Contents/Resources/Mappings"
-generate() {
-    local layout="$1" pattern="$2" generated="$3" frozen revision
-    frozen="$(find docs/s8/mappings -name "$pattern" | sort -V | tail -1)"
-    [ -n "$frozen" ] || fail "no frozen mapping matches $pattern"
-    revision="$(basename "$frozen" | sed -E 's/ [0-9]{4}-[0-9]{2}-[0-9]{2}\.djayMidiMapping$//')"
-    "$app/Contents/MacOS/s4mk3-hid-midi-bridge" --device s8 --s8-layout "$layout" --generate-mapping "$stage"
-    cmp -s "$stage/$generated" "$frozen" ||
-        fail "the generated $layout mapping differs from $frozen; check it on the S8 and freeze a new revision first"
-    mv "$stage/$generated" "$mappings/$revision.djayMidiMapping"
-}
-generate default 'Kontrol S8 Bridge r*.djayMidiMapping' 'Kontrol S8 Bridge.djayMidiMapping'
-generate evan 'Kontrol S8 Bridge Evan r*.djayMidiMapping' 'Kontrol S8 Bridge Evan.djayMidiMapping'
+frozen="$(find docs/s8/mappings -name 'Kontrol S8 Bridge r*.djayMidiMapping' | sort -V | tail -1)"
+[ -n "$frozen" ] || fail "no frozen Default mapping"
+revision="$(basename "$frozen" | sed -E 's/ [0-9]{4}-[0-9]{2}-[0-9]{2}\.djayMidiMapping$//')"
+"$app/Contents/MacOS/s4mk3-hid-midi-bridge" --device s8 --generate-mapping "$stage"
+cmp -s "$stage/Kontrol S8 Bridge.djayMidiMapping" "$frozen" ||
+    fail "the generated Default mapping differs from $frozen; check it on the S8 and freeze a new revision first"
+mv "$stage/Kontrol S8 Bridge.djayMidiMapping" "$mappings/$revision.djayMidiMapping"
+
+# Bundle checked Evan r4, not the unverified CAPTURE candidate (#147).
+cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r4 2026-11-20.djayMidiMapping' \
+    "$mappings/Kontrol S8 Bridge Evan r4.djayMidiMapping"
 
 for binary in "${helpers[@]}"; do
     codesign --force --sign "$identity" "$@" "$app/Contents/MacOS/$binary"
