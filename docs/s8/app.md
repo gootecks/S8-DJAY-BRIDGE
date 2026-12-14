@@ -343,8 +343,10 @@ to DJ Rig sends no Browse MIDI, so changing the djay action cannot redirect that
 Use **Assignments** for panel buttons and for routing the knobs.
 
 1. Open **djay Mapping…**. Compare the preset recommendation with **Last saved by
-   djay**. The latter is a saved preference, not a reading of unsaved changes. Check
-   **MIDI → Configure Kontrol S8 MIDI Full** in djay to confirm the selection.
+   djay**. This is a saved preference, not a reading of unsaved changes. If it says
+   **Unknown**, macOS may have blocked access. Use **Choose djay Preferences…** to
+   select djay’s own preferences file, or check **MIDI → Configure Kontrol S8 MIDI Full**
+   in djay. DJ Rig never writes to that preferences file.
 2. Choose the **Installed Mapping File** under `~/Music/djay/MIDI Mappings/`. The
    editor reads files for `Kontrol S8 MIDI Full`, not the Controller Editor template.
    If you saved changes in djay, quit it and choose **Refresh Installed Files**.
