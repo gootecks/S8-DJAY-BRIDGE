@@ -327,6 +327,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- DJ Rig's **Blackout** now clears the audience picture instead of leaving the countdown
+  visible. **Resume scene** returns to the current countdown
+  ([#178](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178)). Not yet tested on
+  a venue display.
 - S8 starts now require Controller Editor to be closed before stopping NIHardwareAgent,
   and no longer force-quit the agent. DJ Rig and Kontrol S8 Bridge keep a verified copy
   of the NI configuration when present, without overwriting or automatically restoring
