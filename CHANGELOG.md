@@ -345,6 +345,12 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Changed
 
+- In DJ Rig, the small encoders below the screens now scroll lists at 20 rows per turn.
+  Linked Browse follows selection changes in djay without waiting for the next periodic
+  check, including when djay owns the large Browse knob
+  ([#155](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/155),
+  [#90](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/90)). Not yet on the S8.
+
 - Pressing the DJ Rig Browse knob now returns that panel from unpinned Browse to Deck.
   An expansion or overlay closes first. The left return passed on the S8
   ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)).

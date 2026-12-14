@@ -327,8 +327,11 @@ These changes are in source only and not yet on the S8. See
   previews changes; **Cancel** restores the prior context. **Up Next**, **Requests** and
   **Parking** are separate local lists shared by both sides and never sent to djay.
   **Linked · djay** follows a supported focused main list or sidebar via Accessibility.
-  It can move selection by row position, only while Browse is open. Missing permission or
-  an unavailable source does not stop local browsing or playback.
+  It can move selection by row position, only while Browse is open. A selection change
+  in djay triggers a refresh without waiting for the next periodic check. Missing
+  permission or an unavailable source does not stop local browsing or playback.
+  The small encoders below the screens scroll lists at 20 rows per full turn.
+  This does not change the large Browse knobs or waveform zoom.
 - **Layout Studio…** edits a draft over a 480 × 272 preview using observed or explicitly
   simulated data. Choose **Base**, **Left** or **Right**; **Remove override** reuses Base.
   Drag or resize regions and pick supported widgets. The shelf saves, reuses and restores

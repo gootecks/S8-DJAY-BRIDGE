@@ -301,9 +301,10 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
    highlight and scroll position. A request added during the search stays in **REQUESTS**.
 3. Use **Previous row** / **Next row** or **Previous page** / **Next page** in
    **Browser options** to move the highlight. With the S8 running, the first encoder
-   beneath that screen also scrolls a list by default. Each local source remembers
-   its own place, and equal titles remain separate rows. If the selected row is missing
-   after a reload, move the highlight to select a new one.
+   beneath that screen also scrolls a list by default. It turns smoothly, without
+   clicks. A full turn moves about 20 rows. The large Browse knob is unchanged.
+   Each local source remembers its own place, and equal titles remain separate rows.
+   If the selected row is missing after a reload, move the highlight to select a new one.
 
 To follow djay instead, choose **Linked · djay**, then **djay sidebar** or
 **djay main list** under **Follow**. Allow DJ Rig to control djay Pro in Privacy &
@@ -311,6 +312,8 @@ Security. On macOS 27.3 use **System & App Protection Override → Choose Apps**
 choose **djay Pro**. Click a row in the open track list. For djay's Queue or
 Match, open it in djay and follow the sidebar.
 
+When you change the selection in djay, DJ Rig listens for the change and refreshes
+the linked panel. It also checks periodically in case djay misses a notification.
 Linked movement changes djay's selection, not the track on a deck.
 Use local sources for DJ Rig search and filters.
 There is no native live search or streaming catalog.
