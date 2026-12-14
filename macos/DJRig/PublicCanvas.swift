@@ -27,17 +27,18 @@ struct PublicCanvas: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .onAppear { refresh(proxy.size) }
-            .onChange(of: scene) { _ in refresh(proxy.size) }
-            .onChange(of: proxy.size) { size in refresh(size) }
-            .onChange(of: scale) { _ in refresh(proxy.size) }
+            .onAppear { refresh(scene, proxy.size, scale) }
+            // The one-argument onChange closure captures the previous view's values.
+            .onChange(of: scene) { next in refresh(next, proxy.size, scale) }
+            .onChange(of: proxy.size) { size in refresh(scene, size, scale) }
+            .onChange(of: scale) { next in refresh(scene, proxy.size, next) }
             .onDisappear { model.stop() }
         }
         .background(Color.black)
         .ignoresSafeArea()
     }
 
-    private func refresh(_ size: CGSize) {
+    private func refresh(_ scene: PublicScene, _ size: CGSize, _ scale: CGFloat) {
         model.update(scene: scene, points: size, scale: scale, frames: frames)
     }
 }

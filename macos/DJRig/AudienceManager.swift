@@ -45,9 +45,13 @@ final class AudienceManager: ObservableObject {
     private let now: () -> Date
     private let presenter: AudiencePresenter
 
-    init(now: @escaping () -> Date = Date.init, presenter custom: AudiencePresenter? = nil) {
+    init(
+        now: @escaping () -> Date = Date.init,
+        presenter custom: AudiencePresenter? = nil,
+        output audience: AudienceOutput? = nil
+    ) {
         self.now = now
-        let audience = AudienceOutput()
+        let audience = audience ?? AudienceOutput()
         output = audience
         presenter = custom ?? AudiencePresenter(
             open: { display in

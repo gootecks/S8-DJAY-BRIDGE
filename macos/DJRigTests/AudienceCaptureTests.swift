@@ -6,7 +6,8 @@ import XCTest
 /// Captures the public canvas for every scene and the private operator sheet after each real click.
 /// Output is opt-in via `RIG_OPERATOR_CAPTURE_OUTPUT`. Clocks, schedules and manager rules are covered by
 /// AudienceClockTests and AudienceManagerTests. The presenter here is inert: no window or display opens, and
-/// every click stays inside the test panel. These are test-host renders, never live or rehearsal proof.
+/// every click stays inside the test panel. One test covers the actual preview in an invisible window.
+/// These are test-host renders, never live or rehearsal proof.
 @MainActor
 final class AudienceCaptureTests: XCTestCase {
     private static let tvSize = CGSize(width: 1280, height: 720)
@@ -25,7 +26,10 @@ final class AudienceCaptureTests: XCTestCase {
     }
 
     private func isBlack(_ image: OperatorImage) throws -> Bool {
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: image.data))
+        try isBlack(XCTUnwrap(NSBitmapImageRep(data: image.data)))
+    }
+
+    private func isBlack(_ bitmap: NSBitmapImageRep) -> Bool {
         let stepX = max(bitmap.pixelsWide / 64, 1), stepY = max(bitmap.pixelsHigh / 36, 1)
         for row in stride(from: 0, to: bitmap.pixelsHigh, by: stepY) {
             for col in stride(from: 0, to: bitmap.pixelsWide, by: stepX) {
@@ -60,6 +64,65 @@ final class AudienceCaptureTests: XCTestCase {
         }
         XCTAssertEqual(seen.count, scenes.count, "each public state must look different")
         try output.finish()
+    }
+
+    func testRehearsalPreviewFrameBlacksOutAndResumes() throws {
+        _ = NSApplication.shared
+        var preview: NSWindow?
+        let audience = AudienceOutput { window in
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+            window.sharingType = .none
+            window.orderBack(nil)
+            preview = window
+        }
+        var now = Date(timeIntervalSince1970: 1_700_000_000)
+        let manager = AudienceManager(now: { now }, output: audience)
+        defer { manager.shutdown() }
+
+        manager.armPreview()
+        let window = try XCTUnwrap(preview)
+        manager.toggleRehearsal()
+        let start = try XCTUnwrap(waitForCountdown(in: window), "the rehearsal must render before Blackout")
+        now.addTimeInterval(1)
+        manager.tick()
+        let before = try XCTUnwrap(waitForCountdown(in: window, differentFrom: start),
+                                   "the armed public frame must follow a countdown tick")
+
+        manager.cutToBlack()
+        XCTAssertTrue(manager.cutActive)
+        XCTAssertTrue(try isBlack(publicFrame(in: window)), "Blackout must blank the public frame immediately")
+        now.addTimeInterval(2)
+        manager.tick()
+        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.01))
+        CATransaction.flush()
+        XCTAssertTrue(try isBlack(publicFrame(in: window)), "the rehearsal must stay black after ticking")
+
+        manager.resume()
+        XCTAssertNotNil(try waitForCountdown(in: window, differentFrom: before),
+                        "Resume must restore the advanced rehearsal countdown, not its old frame")
+    }
+
+    private func publicFrame(in window: NSWindow) throws -> NSBitmapImageRep {
+        let view = try XCTUnwrap(window.contentView)
+        view.layoutSubtreeIfNeeded()
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap
+    }
+
+    private func waitForCountdown(in window: NSWindow, differentFrom previous: Data? = nil) throws -> Data? {
+        let deadline = Date().addingTimeInterval(0.5)
+        repeat {
+            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.01))
+            CATransaction.flush()
+            let frame = try publicFrame(in: window)
+            guard !isBlack(frame), OperatorHost.colorCount(frame) > 2 else { continue }
+            if let data = frame.representation(using: .png, properties: [:]), data != previous {
+                return data
+            }
+        } while Date() < deadline
+        return nil
     }
 
     func testPublicTextIsOnlyTheApprovedFields() {

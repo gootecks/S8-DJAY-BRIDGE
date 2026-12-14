@@ -494,6 +494,9 @@ window with no title or chrome, never the laptop screen.
   chosen, **Preview window** shows a Mac window marked as a preview, not actual output.
 - **Arm display.** Arms the chosen display in any mode, on your click only. Performance
   Lock blocks arming and schedule changes, never Blackout, Resume or Stop.
+- **Blackout.** Cuts the picture to black without stopping the countdown. Choose
+  **Resume scene** to show the current scene again. Check the picture in the preview
+  or on the display, not just the message on the laptop.
 - **Countdown.** Follows venue wall time to local midnight on 1 January 2027, minus the
   measured display delay in ms. It gives one celebration, then black; a bad zone is black.
   **Rehearse 35 min** time-shifts it once from armed, without changing the Mac clock.

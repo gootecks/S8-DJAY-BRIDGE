@@ -2,8 +2,8 @@ import AppKit
 import CoreGraphics
 import SwiftUI
 
-/// Owns the borderless public window. It hosts only `PublicCanvas`; on any loss it blanks and closes
-/// rather than letting the surface migrate to the primary display. Nothing here reconnects automatically.
+/// Owns the borderless public window. It shows only black or `PublicCanvas`; on any loss it blanks
+/// and closes rather than letting the surface migrate to the primary display.
 @MainActor
 final class AudienceOutput: ObservableObject {
     @Published private(set) var active = false
@@ -15,10 +15,11 @@ final class AudienceOutput: ObservableObject {
     private var window: NSWindow?
     private var host: NSHostingView<PublicCanvas>?
     private var target: UInt32?
-    private var scene = PublicScene.blackout
     private var observers: [NSObjectProtocol] = []
+    private let orderWindow: @MainActor (NSWindow) -> Void
 
-    init() {
+    init(orderWindow: @escaping @MainActor (NSWindow) -> Void = { $0.orderFrontRegardless() }) {
+        self.orderWindow = orderWindow
         refreshDestinations()
     }
 
@@ -53,8 +54,21 @@ final class AudienceOutput: ObservableObject {
     }
 
     func present(_ next: PublicScene) {
-        scene = next
-        host?.rootView = PublicCanvas(scene: next)
+        guard let window else { return }
+        if next == .blackout {
+            guard host != nil else { return }
+            // Remove the renderer from the window. A cut cannot wait for SwiftUI to
+            // observe a scene change or for an in-flight frame to be discarded.
+            window.contentView = AudienceBlackView()
+            window.displayIfNeeded()
+            host = nil
+        } else if let host {
+            host.rootView = PublicCanvas(scene: next)
+        } else {
+            let view = NSHostingView(rootView: PublicCanvas(scene: next))
+            host = view
+            window.contentView = view
+        }
     }
 
     /// Operator-initiated close; does not report a loss.
@@ -81,12 +95,10 @@ final class AudienceOutput: ObservableObject {
         } else {
             newWindow.collectionBehavior = [.fullScreenNone, .ignoresCycle]
         }
-        let view = NSHostingView(rootView: PublicCanvas(scene: scene))
-        newWindow.contentView = view
+        newWindow.contentView = AudienceBlackView()
         newWindow.setFrame(frame, display: true)
-        newWindow.orderFrontRegardless()
+        orderWindow(newWindow)
         window = newWindow
-        host = view
         active = true
         observe(newWindow)
     }
@@ -141,14 +153,12 @@ final class AudienceOutput: ObservableObject {
             NotificationCenter.default.removeObserver(token)
         }
         observers = []
-        host?.rootView = PublicCanvas(scene: .blackout)
+        present(.blackout)
         window?.orderOut(nil)
         window?.contentView = nil
         window?.close()
         window = nil
-        host = nil
         target = nil
-        scene = .blackout
         let wasActive = active
         active = false
         isPreview = false
@@ -177,5 +187,17 @@ final class AudienceOutput: ObservableObject {
                 isAsleep: CGDisplayIsAsleep(display) != 0
             )
         }
+    }
+}
+
+/// An opaque public surface independent of SwiftUI and the asynchronous renderer.
+private final class AudienceBlackView: NSView {
+    override var isOpaque: Bool {
+        true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.setFill()
+        NSBezierPath.fill(dirtyRect)
     }
 }
