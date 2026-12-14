@@ -19,29 +19,58 @@ public final class DjayMainList {
     private static let focusChildRoles: Set = ["AXRow", "AXCell", "AXStaticText"]
 
     private let root: AXRoot
+    private var lastRead: SelectionReference?
+
+    private struct SelectionReference {
+        let table: TrackTable
+        let title: String
+        let limit: Int
+        let nodes: [AXNode]
+        let tracks: [TableRow]
+    }
 
     public init(root: AXRoot) {
         self.root = root
     }
 
     public func read(limit: Int = DjayMainList.rowLimit) -> MainListReading {
+        lastRead = nil
         switch resolve() {
         case .none: return .notFound
         case .some(.notFocused): return .notFocused
         case let .some(.focused(table)):
-            let rows = table.musicRows(limit: limit, selected: table.selectedRow()).map(\.row)
+            let nodes = table.node.nodes("AXRows", limit: limit) ?? []
+            let tracks = table.musicRows(in: nodes, selected: table.selectedRow())
             let title = table.node.title
+            lastRead = SelectionReference(table: table, title: title, limit: limit, nodes: nodes, tracks: tracks)
             let heading = title.isEmpty ? "Main library" : title
-            return .snapshot(SidebarSnapshot(sidebarOpen: true, tabs: [], heading: heading, rows: rows))
+            return .snapshot(SidebarSnapshot(tabs: [], heading: heading, rows: tracks.map(\.row)))
         }
+    }
+
+    /// Display only. Reuse the last read's positions only while the focused table,
+    /// ordered row handles (including placeholders) and selected track still agree.
+    public func readSelection() -> Int? {
+        guard let reference = lastRead,
+              let node = focusedTable(), node.isSameNode(as: reference.table.node),
+              node.title == reference.title,
+              let nodes = node.nodes("AXRows", limit: reference.limit), nodes.count == reference.nodes.count,
+              zip(nodes, reference.nodes).allSatisfy({ $0.isSameNode(as: $1) }),
+              let selected = reference.table.selectedRow(),
+              let index = reference.tracks.firstIndex(where: { $0.node.isSameNode(as: selected) }) else { return nil }
+        let previous = reference.tracks[index].row
+        guard reference.table.track(selected, selected: previous.selected) == previous,
+              focusedTable()?.isSameNode(as: node) == true,
+              reference.table.selectedRow()?.isSameNode(as: selected) == true else { return nil }
+        return index
     }
 
     @discardableResult
     public func moveSelection(by delta: Int) -> Bool {
-        guard delta != 0, case let .some(.focused(table)) = resolve(), let selected = table.selectedRow() else {
-            return false
-        }
-        let rows = table.musicRows(limit: Self.rowLimit, selected: selected)
+        guard delta != 0, case let .some(.focused(table)) = resolve(),
+              let selected = table.selectedRow(),
+              let nodes = table.node.nodes("AXRows", limit: Self.rowLimit) else { return false }
+        let rows = table.musicRows(in: nodes, selected: selected)
         let step = min(max(delta, -rows.count), rows.count)
         guard let current = rows.firstIndex(where: \.row.selected),
               let target = DjaySidebar.targetIndex(count: rows.count, current: current, delta: step),
@@ -141,15 +170,14 @@ private struct TrackTable {
         return rows[0]
     }
 
-    func musicRows(limit: Int, selected: AXNode?) -> [TableRow] {
-        guard let rows = node.nodes("AXRows", limit: limit) else { return [] }
-        return rows.compactMap { row in
+    func musicRows(in rows: [AXNode], selected: AXNode?) -> [TableRow] {
+        rows.compactMap { row in
             track(row, selected: selected?.isSameNode(as: row) == true)
                 .map { TableRow(node: row, row: $0) }
         }
     }
 
-    private func track(_ row: AXNode, selected: Bool) -> SidebarSnapshot.Row? {
+    func track(_ row: AXNode, selected: Bool) -> SidebarSnapshot.Row? {
         var text: [Column: String] = [:]
         var hasOrigin = false
         for cell in row.children {

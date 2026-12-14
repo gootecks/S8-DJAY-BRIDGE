@@ -42,8 +42,15 @@ final class RigControls: ObservableObject {
     private var accepting = true
     /// Panel for page-scoped MIDI, which has no physical side. Macro starts pin the selected side.
     private var lastSide: PanelSide = .left
+    private var listEncoder = RigListEncoder()
+    private var listPageObservations: [AnyCancellable] = []
+    private let uptime: () -> TimeInterval
 
-    init(schedule: @escaping RigSchedule = rigSystemSchedule) {
+    init(
+        schedule: @escaping RigSchedule = rigSystemSchedule,
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
+        self.uptime = uptime
         runner = RigMacroRunner(schedule: schedule)
         runner.confirmedPlaying = { [weak self] deck in self?.confirmedPlaying?(deck) }
         runner.send = { [weak self] address, value in self?.emit(address, value) }
@@ -60,6 +67,10 @@ final class RigControls: ObservableObject {
     /// Routes to `workspace` only: no show, no external input, output through `output`.
     func attach(workspace: RigWorkspace) {
         self.workspace = workspace
+        listEncoder = RigListEncoder()
+        listPageObservations = [workspace.left, workspace.right].map { browser in
+            browser.$focusPage.dropFirst().sink { [weak self] _ in self?.listEncoder = RigListEncoder() }
+        }
         accepting = true
     }
 
@@ -95,6 +106,9 @@ final class RigControls: ObservableObject {
     /// One bridge line. Unbound events reach the workspace exactly once; bound events never do.
     func handle(_ line: String) {
         guard accepting, let input = RigControlInput(line: line) else { return }
+        if let context = listEncoder.context, context.control != input.control {
+            listEncoder = RigListEncoder()
+        }
         if input.control.hasSuffix(".browse") || input.control.hasSuffix(".press") {
             // Drop events from the djay-owned knob before Learn or bindings can see them.
             guard let side = input.side, workspace?.browseRoute.owns(side) == true else { return }
@@ -114,6 +128,7 @@ final class RigControls: ObservableObject {
 
     /// A bridge restart has no matching release edges for anything the previous bridge held.
     func bridgeDidStop() {
+        listEncoder = RigListEncoder()
         releaseInput(from: "native")
         workspace?.resetBridgeControls()
     }
@@ -154,18 +169,25 @@ final class RigControls: ObservableObject {
         let origin = RigMacroRunner.Origin(side: input.side ?? lastSide, device: input.device, source: input.owner)
         let config = active()
         let context = context(side: origin.side, device: origin.device, config: config)
-        let bound = RigResolver.resolve(control: input.control, context: context, bindings: config.bindings) != nil
-        guard bound || held else {
-            if !input.control.hasSuffix(".deck") {
-                passThrough(input)
-            }
+        let binding = RigResolver.resolve(control: input.control, context: context, bindings: config.bindings)
+        let rows = input.screenEncoder.flatMap { listEncoderRows(input, slot: $0, binding: binding, context: context) }
+        guard binding != nil || held else {
+            routeUnbound(input, rows: rows)
             return
         }
         let actions = dispatcher.handle(control: input.control, value: input.value, context: context,
                                         bindings: config.bindings, source: input.owner)
         modifiers = dispatcher.modifiers
         for action in actions {
-            perform(action, input: input, origin: origin, macros: config.macros)
+            perform(action, input: input, origin: origin, macros: config.macros, listRows: rows)
+        }
+    }
+
+    private func routeUnbound(_ input: RigControlInput, rows: Int?) {
+        if let rows, let side = input.side, let workspace {
+            workspace.browser(side).move(rows, on: workspace.page(side))
+        } else if !input.control.hasSuffix(".deck"), input.screenEncoder == nil {
+            passThrough(input)
         }
     }
 
@@ -182,17 +204,36 @@ final class RigControls: ObservableObject {
         )
     }
 
+    /// Only a screen encoder's list action uses the reduced step rate. Other actions keep the original input.
+    private func listEncoderRows(
+        _ input: RigControlInput, slot: Int, binding: RigBinding?, context: RigContext
+    ) -> Int? {
+        guard let side = input.side, let workspace, let page = RigPage(rawValue: context.page), page.showsList,
+              binding.map({ $0.native == "move" || $0.native == RigBinding.pageParameter }) ?? (slot == 1)
+        else {
+            listEncoder = RigListEncoder()
+            return nil
+        }
+        let scope = RigListEncoder.Context(
+            control: input.control, route: context, binding: binding, deck: workspace.deck(side),
+            source: page == .browser ? workspace.browser(side).source : nil
+        )
+        return listEncoder.add(input.value, side: side, slot: slot, context: scope, at: uptime())
+    }
+
     // MARK: Learn
 
     /// Single shot: the next native or external press is delivered as a canonical control string and
     /// consumed. Refused while the performance configuration is locked.
     func beginLearn(_ onCapture: @escaping (String) -> Void) {
         guard preflight?.locked != true else { return }
+        listEncoder = RigListEncoder()
         self.onCapture = onCapture
         learning = true
     }
 
     func cancelLearn() {
+        listEncoder = RigListEncoder()
         onCapture = nil
         learning = false
     }
@@ -217,7 +258,8 @@ final class RigControls: ObservableObject {
     // MARK: Actions
 
     private func perform(
-        _ action: RigAction, input: RigControlInput, origin: RigMacroRunner.Origin, macros: [RigMacro]
+        _ action: RigAction, input: RigControlInput, origin: RigMacroRunner.Origin, macros: [RigMacro],
+        listRows: Int?
     ) {
         switch action {
         case let .midi(address, value):
@@ -227,7 +269,7 @@ final class RigControls: ObservableObject {
                 return
             }
             // MIDI has no panel: a page action applies to both.
-            let delta = input.isRelative ? input.value : 1
+            let delta = listRows ?? (input.isRelative ? input.value : 1)
             for target in input.side.map({ [$0] }) ?? [.left, .right] {
                 RigControls.run(name, delta: delta, on: target, workspace: workspace)
             }

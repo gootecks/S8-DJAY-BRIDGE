@@ -4,7 +4,7 @@ import S8Views
 import XCTest
 
 /// Runs queued jobs only when a test says so, so ordering races are deterministic.
-private final class ManualScheduler: LinkedScheduler, @unchecked Sendable {
+final class LinkedLibraryTestScheduler: LinkedScheduler, @unchecked Sendable {
     var queuedBackground: [@Sendable () -> Void] = []
     var queuedMains: [@MainActor @Sendable () -> Void] = []
 
@@ -30,16 +30,26 @@ private final class ManualScheduler: LinkedScheduler, @unchecked Sendable {
     }
 }
 
-private final class FakeSource: LinkedSource, @unchecked Sendable {
+final class LinkedLibraryTestSource: LinkedSource, @unchecked Sendable {
     var readings: [LinkedReading]
     var current: LinkedReading
     var moves: [Int] = []
     var targets: [LinkedTarget] = []
     var applyMoves = true
+    var observation: LinkedSelectionObservation?
+    var checkedIndex: Int?
 
     init(_ reading: LinkedReading) {
         current = reading
         readings = []
+    }
+
+    func observeSelection(_ observation: LinkedSelectionObservation?) {
+        self.observation = observation
+    }
+
+    func readSelection(_: LinkedTarget) -> Int? {
+        checkedIndex
     }
 
     func read(_ target: LinkedTarget) -> LinkedReading {
@@ -61,20 +71,20 @@ private final class FakeSource: LinkedSource, @unchecked Sendable {
 
 @MainActor
 final class LinkedLibraryTests: XCTestCase {
-    private func snapshot(_ count: Int, selected: Int?, prefix: String = "T") -> LinkedReading {
+    func snapshot(_ count: Int, selected: Int?, prefix: String = "T") -> LinkedReading {
         let rows = (0 ..< count).map { LinkedRow(title: "\(prefix)\($0)", subtitle: "") }
         return .snapshot(LinkedSnapshot(source: "Library", rows: rows, selected: selected))
     }
 
-    private struct Harness {
+    struct Harness {
         let library: LinkedLibrary
-        let source: FakeSource
-        let scheduler: ManualScheduler
+        let source: LinkedLibraryTestSource
+        let scheduler: LinkedLibraryTestScheduler
     }
 
-    private func make(_ reading: LinkedReading) -> Harness {
-        let source = FakeSource(reading)
-        let scheduler = ManualScheduler()
+    func make(_ reading: LinkedReading) -> Harness {
+        let source = LinkedLibraryTestSource(reading)
+        let scheduler = LinkedLibraryTestScheduler()
         let library = LinkedLibrary(source: source, scheduler: scheduler, visibleRows: 5, pollInterval: nil)
         return Harness(library: library, source: source, scheduler: scheduler)
     }
@@ -83,7 +93,7 @@ final class LinkedLibraryTests: XCTestCase {
         library.list.rows.map(\.title)
     }
 
-    private func highlighted(_ library: LinkedLibrary) -> String? {
+    func highlighted(_ library: LinkedLibrary) -> String? {
         library.list.selection.map { library.list.rows[$0].title }
     }
 
@@ -104,6 +114,7 @@ final class LinkedLibraryTests: XCTestCase {
         XCTAssertEqual(highlighted(library), "T7")
         library.close()
         XCTAssertTrue(library.list.rows.isEmpty)
+        scheduler.step()
         library.open()
         XCTAssertEqual(highlighted(library), "T7", "cache shown before djay answers")
         XCTAssertTrue(library.list.message?.contains("stale cache, checking djay") == true)

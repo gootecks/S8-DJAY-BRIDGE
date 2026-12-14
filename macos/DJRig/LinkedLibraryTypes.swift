@@ -99,11 +99,37 @@ enum LinkedReading: Equatable, Sendable {
     case unavailable(LinkedAvailability)
 }
 
-/// Reads and moves djay's selection. Called only from the scheduler's background queue, one
-/// call at a time. There is deliberately no load or confirm operation.
+/// Identifies one open target. Notifications are only a wake-up; rows and selection are
+/// still taken from the next validated snapshot, never from the notification itself.
+final class LinkedSelectionObservation: Sendable {
+    private let onChange: @MainActor @Sendable (LinkedSelectionObservation) -> Void
+
+    init(onChange: @escaping @MainActor @Sendable (LinkedSelectionObservation) -> Void) {
+        self.onChange = onChange
+    }
+
+    @MainActor func selectionChanged() {
+        onChange(self)
+    }
+}
+
+/// Reads, observes and moves djay's selection. Called only from the scheduler's
+/// background queue, one call at a time. There is deliberately no load or confirm operation.
 protocol LinkedSource: AnyObject, Sendable {
+    /// Reconcile the observer with the current djay process, or stop observing for nil.
+    func observeSelection(_ observation: LinkedSelectionObservation?)
+    /// An observed index in the last full reading, or nil if it cannot be verified cheaply.
+    func readSelection(_ target: LinkedTarget) -> Int?
     func read(_ target: LinkedTarget) -> LinkedReading
     @discardableResult func move(_ target: LinkedTarget, by delta: Int) -> Bool
+}
+
+extension LinkedSource {
+    func observeSelection(_: LinkedSelectionObservation?) {}
+
+    func readSelection(_: LinkedTarget) -> Int? {
+        nil
+    }
 }
 
 /// Invalidates queued work without waiting for a slow AX read on the main actor.

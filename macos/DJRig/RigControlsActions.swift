@@ -1,5 +1,36 @@
 import Foundation
+import struct S8Control.EncoderAccumulator
 import S8Views
+
+/// Carries sub-row counts only during one continuous screen-encoder turn.
+@MainActor
+struct RigListEncoder {
+    struct Context: Equatable {
+        let control: String
+        let route: RigContext
+        let binding: RigBinding?
+        let deck: Int
+        let source: BrowserSource?
+    }
+
+    private(set) var context: Context?
+    private var lastTurn: TimeInterval = 0
+    private var accumulator = EncoderAccumulator()
+
+    mutating func add(_ delta: Int, side: PanelSide, slot: Int, context: Context, at now: TimeInterval) -> Int {
+        guard delta != 0 else { return 0 }
+        // Reports arriving within a quarter second belong to the same turn.
+        if self.context != context || now - lastTurn >= 0.25 {
+            accumulator = EncoderAccumulator()
+        }
+        self.context = context
+        lastTurn = now
+        // A raw report can be at most half a revolution. Bound larger inputs before adding to the remainder.
+        let limit = RigWorkspace.maxDetentsPerEvent * EncoderAccumulator.countsPerRow
+        let counts = min(max(delta, -limit), limit)
+        return accumulator.add(side: side == .left ? .left : .right, encoder: slot, delta: counts)
+    }
+}
 
 extension RigControls {
     /// Native action names a binding may use, mapped to workspace navigation. Unknown names do nothing.
@@ -14,7 +45,7 @@ extension RigControls {
     ]
 
     /// Runs one named action on `side`, never loading a track or sending hardware output.
-    /// `delta` is the signed detent count for `move` and `pageParameter`; a button press moves one step.
+    /// List actions receive signed rows, waveform zoom receives raw counts, and a button press moves one step.
     static func run(_ name: String, delta: Int = 1, on side: PanelSide, workspace: RigWorkspace?) {
         guard let workspace else { return }
         switch name {

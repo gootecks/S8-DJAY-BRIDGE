@@ -126,6 +126,38 @@ final class MainListTests: XCTestCase {
         XCTAssertFalse(built.reader.moveSelection(by: 1))
     }
 
+    func testSelectionRefreshFollowsDuplicateAcrossPlaceholderButRejectsReorderedRows() {
+        let built = build(selected: 1)
+        let reader = built.reader
+        XCTAssertNil(reader.readSelection())
+        _ = reader.read()
+        built.main.elementLists["AXSelectedRows"] = [built.rows[2]]
+        XCTAssertEqual(reader.readSelection(), 2)
+        built.main.elementLists["AXRows"]?.swapAt(1, 3)
+        XCTAssertNil(reader.readSelection())
+        _ = reader.read()
+        XCTAssertEqual(reader.readSelection(), 1)
+        built.rows[2].children = musicRow("Replaced", artist: "Other").children
+        XCTAssertNil(reader.readSelection())
+        XCTAssertTrue(built.main.selectedRows.isEmpty)
+    }
+
+    func testSelectionRefreshRejectsAmbiguityFocusLossAndStaleReads() {
+        let built = build(selected: 0)
+        let reader = built.reader
+        _ = reader.read()
+        for selection in [[], [built.placeholder], [built.rows[1], built.rows[2]], [musicRow("Alpha", artist: "A")]] {
+            built.main.elementLists["AXSelectedRows"] = selection
+            XCTAssertNil(reader.readSelection())
+        }
+        built.main.elementLists["AXSelectedRows"] = [built.rows[1]]
+        built.root.focus = built.sidebar
+        XCTAssertNil(reader.readSelection())
+        XCTAssertEqual(reader.read(), .notFocused)
+        built.root.focus = built.main
+        XCTAssertNil(reader.readSelection())
+    }
+
     func testMovesByBulkRowHandleAcrossPlaceholderAndDuplicateTitle() {
         let built = build(selected: 1)
         let reader = built.reader

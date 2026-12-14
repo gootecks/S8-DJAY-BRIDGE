@@ -74,7 +74,8 @@ enum RigWorkspaceEvent: Equatable {
 extension RigWorkspace {
     /// Applies one bridge line. Unknown or malformed lines are ignored.
     ///
-    /// Deck selection and display controls are independent of which Browse knob DJ Rig owns.
+    /// Deck selection and display buttons are independent of Browse knob ownership.
+    /// Screen encoders are routed by `RigControls`, which scales only their list actions.
     func handle(_ line: String) {
         guard let event = RigWorkspaceEvent(line) else { return }
         switch event {
@@ -84,8 +85,8 @@ extension RigWorkspace {
             if down {
                 pressButton(slot, on: side)
             }
-        case let .encoder(side, encoder, delta):
-            turnEncoder(encoder, delta, on: side)
+        case .encoder:
+            break
         case let .browse(side, delta):
             if browseRoute.owns(side) {
                 browse(delta, on: side)
@@ -100,12 +101,5 @@ extension RigWorkspace {
     private func pressButton(_ slot: Int, on side: S8Views.PanelSide) {
         guard let action = RigControls.displayButtonActions[slot] else { return }
         RigControls.run(action, on: side, workspace: self)
-    }
-
-    /// One highlight step per detent: the delta's magnitude counts, bounded per event.
-    private func turnEncoder(_ encoder: Int, _ delta: Int, on side: S8Views.PanelSide) {
-        let detents = Self.clampedDetents(delta)
-        guard encoder == 1, detents != 0, page(side).showsList else { return }
-        browser(side).move(detents, on: page(side))
     }
 }

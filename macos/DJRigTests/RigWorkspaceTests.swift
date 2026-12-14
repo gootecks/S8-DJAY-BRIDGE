@@ -263,18 +263,20 @@ extension RigWorkspaceTests {
         return Int(list.rows[index].title.dropFirst())
     }
 
-    func testBrowseAndEncoderCountEveryDetentAndReverseAtOnce() {
+    func testOnlyDefaultEncoderOneMovesRowsAndBrowseReversesAtOnce() {
         let workspace = queuedWorkspace(items: 50)
-        workspace.handle("S8_RIG browse left 5")
+        let controls = RigControls()
+        controls.attach(workspace: workspace)
+        controls.handle("S8_RIG browse left 5")
         XCTAssertEqual(selection(workspace), 5)
-        workspace.handle("S8_RIG browse left -2")
+        controls.handle("S8_RIG browse left -2")
         XCTAssertEqual(selection(workspace), 3)
-        workspace.handle("S8_CONTROL screen_encoder left 1 4")
-        XCTAssertEqual(selection(workspace), 7)
-        workspace.handle("S8_CONTROL screen_encoder left 1 -7")
-        XCTAssertEqual(selection(workspace), 0)
-        workspace.handle("S8_CONTROL screen_encoder left 2 4")
-        XCTAssertEqual(selection(workspace), 0, "Only encoder 1 scrolls")
+        controls.handle("S8_CONTROL screen_encoder left 1 50")
+        XCTAssertEqual(selection(workspace), 4)
+        controls.handle("S8_CONTROL screen_encoder left 1 -100")
+        XCTAssertEqual(selection(workspace), 2)
+        controls.handle("S8_CONTROL screen_encoder left 2 50")
+        XCTAssertEqual(selection(workspace), 2, "Only encoder 1 scrolls by default")
     }
 
     func testBrowseDeltaIsBoundedAndStopsAtListEdges() {

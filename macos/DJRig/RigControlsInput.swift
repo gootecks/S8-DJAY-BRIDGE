@@ -17,6 +17,8 @@ struct RigControlInput: Equatable {
     var source: Source
     /// Panel the event came from; nil for MIDI.
     var side: PanelSide?
+    /// The physical under-screen encoder slot, distinct from the large Browse knob.
+    var screenEncoder: Int?
     /// The bridge line to hand to the workspace when nothing binds this control. Nil for MIDI.
     var line: String?
     /// Equipment role of the MIDI input; nil for native events.
@@ -43,7 +45,7 @@ struct RigControlInput: Equatable {
 
     init(
         control: String, value: Int, source: Source, side: PanelSide? = nil, line: String? = nil,
-        role: RigEndpointRole? = nil
+        role: RigEndpointRole? = nil, screenEncoder: Int? = nil
     ) {
         self.role = role
         self.control = control
@@ -51,6 +53,7 @@ struct RigControlInput: Equatable {
         self.source = source
         self.side = side
         self.line = line
+        self.screenEncoder = screenEncoder
     }
 
     /// A bridge line, or nil for lines that are not control events.
@@ -62,7 +65,7 @@ struct RigControlInput: Equatable {
                       side: side, line: line)
         case let .encoder(side, encoder, delta):
             self.init(control: "\(side.workspaceName).encoder.\(encoder)", value: delta, source: .native,
-                      side: side, line: line)
+                      side: side, line: line, screenEncoder: encoder)
         case let .deck(side, deck):
             self.init(control: "\(side.workspaceName).deck", value: deck, source: .native, side: side, line: line)
         case let .browse(side, delta):

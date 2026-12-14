@@ -25,17 +25,22 @@ final class LinkedLibrary: ObservableObject {
     private var isOpen = false
     private var operation: LinkedOperation?
     private var readWanted = false
+    private var selectionWanted = false
     private var inFlight = 0
     private var queued = 0
     private var localSelection: Int?
     private var cache: LinkedSnapshot?
     private var verified = false
+    private var hasUnreconciledSelection = false
     private var unavailable: LinkedAvailability?
     private var poll: Task<Void, Never>?
+    private var observation: LinkedSelectionObservation?
+    private var needsObservationStop = false
 
     private struct Update: Sendable {
         let reading: LinkedReading
         let moved: Bool
+        var selectionOnly = false
     }
 
     init(
@@ -51,7 +56,7 @@ final class LinkedLibrary: ObservableObject {
 
     /// Copies only an observed djay selection, never stale or optimistic highlight text.
     var canCopySelection: Bool {
-        verified && operation == nil && inFlight == 0 && queued == 0
+        verified && !hasUnreconciledSelection && operation == nil && inFlight == 0 && queued == 0
             && cache?.selected != nil && (localSelection == nil || localSelection == cache?.selected)
     }
 
@@ -61,35 +66,55 @@ final class LinkedLibrary: ObservableObject {
         isOpen = true
         verified = false
         unavailable = nil
+        if target.allowsNavigation {
+            observation = LinkedSelectionObservation { [weak self] observation in
+                guard let self, self.observation === observation, !selectionWanted else { return }
+                selectionWanted = true
+                if operation == nil {
+                    pump()
+                }
+            }
+        }
         startPolling()
         refresh()
     }
 
     func close() {
         guard isOpen else { return }
+        endSession()
+        pump()
+    }
+
+    private func endSession() {
         isOpen = false
         operation?.cancel()
         poll?.cancel()
         poll = nil
+        needsObservationStop = needsObservationStop || observation != nil
+        observation = nil
         verified = false
+        hasUnreconciledSelection = false
         readWanted = false
+        selectionWanted = false
         inFlight = 0
         queued = 0
         localSelection = nil
-        list = Self.closedList(for: target)
     }
 
     /// Switches what is followed. The old cache is dropped; it described another list.
     func follow(_ newTarget: LinkedTarget) {
         guard newTarget != target else { return }
         let wasOpen = isOpen
-        close()
+        if wasOpen {
+            endSession()
+        }
         target = newTarget
         cache = nil
         unavailable = nil
-        list = Self.closedList(for: newTarget)
         if wasOpen {
             open()
+        } else {
+            publish()
         }
     }
 
@@ -112,17 +137,19 @@ final class LinkedLibrary: ObservableObject {
     }
 
     func refresh() {
-        guard isOpen else { return }
+        guard isOpen, !readWanted else { return }
         readWanted = true
         pump()
     }
 
-    private func startPolling() {
+    private func startPolling(afterTurn: Bool = false) {
         poll?.cancel()
         guard let interval = pollInterval else { return }
         poll = Task { @MainActor [weak self] in
+            var delay = afterTurn ? min(interval, 0.25) : interval
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                delay = interval
                 guard !Task.isCancelled, let self else { return }
                 refresh()
             }
@@ -130,26 +157,46 @@ final class LinkedLibrary: ObservableObject {
     }
 
     private func pump() {
-        if isOpen, operation == nil, queued != 0 || readWanted {
-            startRead()
+        if operation == nil {
+            if isOpen, queued != 0 || readWanted || selectionWanted {
+                startUpdate(for: target)
+            } else if needsObservationStop {
+                startUpdate(for: nil)
+            }
         }
         publish()
     }
 
-    private func startRead() {
+    /// Reconcile observation on the same serial lane as AX reads, even when closed.
+    private func startUpdate(for target: LinkedTarget?) {
         let operation = LinkedOperation()
         self.operation = operation
         inFlight = queued
+        let selectionOnly = target == .mainList && verified && selectionWanted && !readWanted && inFlight == 0
         queued = 0
         readWanted = false
+        selectionWanted = false
         let delta = inFlight
         let expected = cache
-        let target = target
+        let observation = observation
         let source = source
         let scheduler = scheduler
         scheduler.background { [weak self] in
-            let reading = Self.read(source, target: target, operation: operation, expected: expected, delta: delta)
-            scheduler.main { [weak self] in self?.finish(operation, reading) }
+            if operation.isActive {
+                source.observeSelection(observation)
+            }
+            let update: Update? = target.flatMap { target in
+                guard selectionOnly, operation.isActive, let expected,
+                      let index = source.readSelection(target), expected.rows.indices.contains(index)
+                else {
+                    return Self.read(source, target: target, operation: operation, expected: expected, delta: delta)
+                }
+                let snapshot = LinkedSnapshot(
+                    source: expected.source, rows: expected.rows, selected: index, context: expected.context
+                )
+                return Update(reading: .snapshot(snapshot), moved: false, selectionOnly: true)
+            }
+            scheduler.main { [weak self] in self?.finish(operation, update) }
         }
     }
 
@@ -171,17 +218,27 @@ final class LinkedLibrary: ObservableObject {
     private func finish(_ completed: LinkedOperation, _ update: Update?) {
         operation = nil
         defer { pump() }
-        guard completed.isActive, isOpen, let update else { return }
+        guard completed.isActive else { return }
+        needsObservationStop = false
+        guard isOpen, let update else { return }
         let previous = cache
         let delta = inFlight
         inFlight = 0
         switch update.reading {
         case let .snapshot(snapshot):
-            if let previous, !previous.sameResults(as: snapshot) {
-                localSelection = nil
-                queued = 0
-            } else if let previous, !Self.confirmed(update, delta: delta, from: previous, to: snapshot) {
-                queued = 0
+            if let previous {
+                let sameResults = update.selectionOnly || previous.sameResults(as: snapshot)
+                if !sameResults || !Self.confirmed(update, delta: delta, from: previous, to: snapshot) {
+                    localSelection = nil
+                    queued = 0
+                }
+            }
+            hasUnreconciledSelection = update.selectionOnly
+                && (hasUnreconciledSelection || previous?.selected != snapshot.selected)
+            // Keep a full AX scan out of a continuous turn. After the last change,
+            // reconcile promptly so copying does not wait for the next regular poll.
+            if hasUnreconciledSelection, previous?.selected != snapshot.selected {
+                startPolling(afterTurn: true)
             }
             cache = snapshot
             unavailable = nil
@@ -190,6 +247,7 @@ final class LinkedLibrary: ObservableObject {
             cache = nil
             unavailable = reason
             verified = false
+            hasUnreconciledSelection = false
             localSelection = nil
             queued = 0
         }
@@ -203,9 +261,11 @@ final class LinkedLibrary: ObservableObject {
         }
         return update.moved && old.selection(after: delta, from: old.selected) == new.selected
     }
+}
 
-    // MARK: Presentation
+// MARK: - Presentation
 
+extension LinkedLibrary {
     /// Where the highlight is shown: djay's selection plus movement not yet confirmed. Batches
     /// clamp separately because djay clamps each batch.
     private func displayedSelection(_ snapshot: LinkedSnapshot) -> Int? {
@@ -256,9 +316,6 @@ final class LinkedLibrary: ObservableObject {
         }
         if inFlight != 0 || queued != 0 {
             return "\(base) · local highlight pending"
-        }
-        if operation != nil {
-            return "\(base) · checking djay"
         }
         if let localSelection, localSelection != snapshot.selected {
             return "\(base) · local highlight only"
