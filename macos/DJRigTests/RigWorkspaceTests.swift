@@ -1,5 +1,5 @@
 @testable import DJRig
-import S8Views
+@testable import S8Views
 import XCTest
 
 @MainActor
@@ -218,6 +218,37 @@ final class RigWorkspaceTests: XCTestCase {
         let missing = workspace.input(.left, decks: [:])
         XCTAssertEqual(missing.deck.deck, 3)
         XCTAssertEqual(missing.deck.notice, "No live deck data")
+    }
+
+    func testCoachKeepsTimingOnlyPartnerButDoesNotTreatV2PhaseAsMixEvidence() throws {
+        let workspace = makeWorkspace()
+        workspace.show(.coach, on: .left)
+        var feed = RigFeedState(phase: .open)
+        let frames = [
+            rigSource(1, at: 5000),
+            rigDeck(2, at: 5005, deck: 1, with: ["phase": 0.25]),
+            rigDeck(3, at: 5010, deck: 2, with: ["phase": 0.25, "title": NSNull(), "artist": NSNull()]),
+            rigDeck(4, at: 6010, deck: 1, with: ["phase": 0.25])
+        ]
+        for frame in frames {
+            let data = try JSONSerialization.data(withJSONObject: frame)
+            let now = try XCTUnwrap(frame["published_monotonic_ms"] as? Double)
+            try feed.receive(HubFrame.makeDecoder().decode(HubFrame.self, from: data), at: now)
+            let pair = workspace.input(.left, decks: feed.snapshot(at: now).decks)
+            if now == 5010 {
+                XCTAssertEqual(pair.partner?.elapsed, 7)
+                XCTAssertEqual(
+                    RigPageContent.evidence(pair.deck, pair.partner),
+                    ["Pair evidence needs BPM or Camelot keys on both decks"]
+                )
+            } else if now == 6010 {
+                XCTAssertEqual(pair.partner?.notice, "Deck telemetry stale")
+                XCTAssertEqual(
+                    RigPageContent.evidence(pair.deck, pair.partner),
+                    ["Pair evidence needs track data on both decks"]
+                )
+            }
+        }
     }
 
     func testPinnedDecksPersistButUnpinnedStayUnpinned() {

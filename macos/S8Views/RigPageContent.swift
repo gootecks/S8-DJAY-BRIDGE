@@ -53,11 +53,11 @@ enum RigPageContent {
         return deck.playbackInferred ? "\(text) (EST.)" : text
     }
 
-    /// Leading decimal number of a BPM string such as "128", "127.5" or "128 BPM".
-    static func tempo(_ text: String?) -> Double? {
-        guard let text else { return nil }
-        let digits = text.trimmingCharacters(in: .whitespaces).prefix { $0.isNumber || $0 == "." }
-        return Double(digits)
+    private static func tempo(_ text: String?) -> Double? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        let number = text.hasSuffix(" BPM") ? text.dropLast(4) : text[...]
+        guard let bpm = Double(number), bpm.isFinite, bpm > 0 else { return nil }
+        return bpm
     }
 
     // MARK: Coach
@@ -90,26 +90,49 @@ enum RigPageContent {
         guard let partner else { return "Deck data only: \(letter(deck.deck))" }
         let pair = [deck.deck, partner.deck].sorted()
         let names = "\(letter(pair[0])) + \(letter(pair[1]))"
-        return "\(names) only, from deck data on screen"
+        return "\(names) only · Track tags, not audibility"
     }
 
     private static func letter(_ deck: Int) -> String {
         String(deckName(deck).dropFirst(5))
     }
 
-    /// Only facts present on both decks; nothing is scored or inferred.
+    /// Compare track tags only. V2 playback and phase do not establish audibility or phrase alignment.
     static func evidence(_ deck: DeckSnapshot, _ partner: DeckSnapshot?) -> [String] {
         guard let partner, isLoaded(deck), isLoaded(partner) else {
-            return ["Pair evidence needs both decks loaded"]
+            return ["Pair evidence needs track data on both decks"]
         }
         var lines: [String] = []
         if let mine = tempo(deck.bpm), let theirs = tempo(partner.bpm) {
             lines.append(String(format: "BPM gap %.1f", abs(mine - theirs)))
         }
-        if let mine = deck.key, let theirs = partner.key {
-            lines.append(mine == theirs ? "Same key \(mine)" : "Keys \(mine) / \(theirs)")
+        if let mine = deck.key, let theirs = partner.key, let relation = keyRelation(from: mine, to: theirs) {
+            lines.append("Key \(mine) → \(theirs): \(relation)")
         }
-        return lines.isEmpty ? ["Pair evidence needs BPM or key on both decks"] : lines
+        return lines.isEmpty ? ["Pair evidence needs BPM or Camelot keys on both decks"] : lines
+    }
+
+    /// Direction is from this panel's deck to its partner, not between the left and right columns.
+    private static func keyRelation(from source: String, to target: String) -> String? {
+        guard let origin = camelotKey(source), let destination = camelotKey(target) else { return nil }
+        if origin.mode != destination.mode {
+            return origin.step == destination.step ? "RELATIVE" : "NO SIMPLE STEP"
+        }
+        return switch (destination.step - origin.step + 12) % 12 {
+        case 0: "SAME"
+        case 1: "+1"
+        case 11: "−1"
+        default: "NO SIMPLE STEP"
+        }
+    }
+
+    private static func camelotKey(_ key: String) -> (step: Int, mode: Character)? {
+        let step = key.dropLast()
+        guard let mode = key.last, mode == "A" || mode == "B", step.first != "0",
+              step.utf8.allSatisfy({ (48 ... 57).contains($0) }),
+              let number = Int(step), (1 ... 12).contains(number)
+        else { return nil }
+        return (number, mode)
     }
 
     private static func drawColumn(_ canvas: Canvas, _ deck: DeckSnapshot, in rect: CGRect) {
@@ -117,7 +140,7 @@ enum RigPageContent {
         canvas.text(deckName(deck.deck), at: CGPoint(x: rect.minX, y: rect.minY + 17), label)
         guard isLoaded(deck) else {
             let style = TextStyle(size: 13, bold: true, color: Palette.faint, maxWidth: rect.width)
-            canvas.text("No track", at: CGPoint(x: rect.minX, y: rect.minY + 40), style)
+            canvas.text(deck.notice ?? "Track data unavailable", at: CGPoint(x: rect.minX, y: rect.minY + 40), style)
             return
         }
         let titleStyle = TextStyle(size: 15, bold: true, color: Palette.text, maxWidth: rect.width)

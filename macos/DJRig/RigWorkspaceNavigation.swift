@@ -20,7 +20,7 @@ extension RigWorkspace {
         } else {
             side.workspaceDecks.first { $0 != number } ?? number
         }
-        let partner = decks[partnerNumber].flatMap { $0.hasTrack ? $0 : nil }
+        let partner = decks[partnerNumber].flatMap { isCoach || $0.hasTrack ? $0 : nil }
         return RigPageInput(
             page: page, deck: current, partner: partner,
             list: page.showsList ? browser(side).list(for: page) : nil, layout: layoutDocument.resolved(for: side)
