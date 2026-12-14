@@ -1,9 +1,9 @@
 //! `S8_RIG` lines for the DJ rig app (`--app-events --s8-rig-controls`).
 //!
-//! In this mode the Browse encoders and their presses belong to the app: the
-//! translator sends no MIDI for them. The deck lines report the deck each
-//! side shows after the translator changed it, so the app follows the same
-//! state the LEDs and Djay see.
+//! A Browse encoder routed to the app emits these events instead of MIDI for
+//! both turns and presses. Deck lines always report the deck each side shows
+//! after the translator changed it, so the app follows the same state as
+//! the LEDs and Djay.
 
 use std::fmt;
 

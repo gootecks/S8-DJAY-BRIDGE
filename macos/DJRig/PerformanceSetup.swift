@@ -3,6 +3,7 @@ import SwiftUI
 enum PerformanceTab: String, CaseIterable, Identifiable {
     case devices = "Devices"
     case assignments = "Assignments"
+    case mapping = "djay Mapping"
     case shows = "Shows"
 
     var id: String {
@@ -61,11 +62,44 @@ struct PerformanceSetup: View {
         case .devices:
             PreflightView(preflight: preflight)
         case .assignments:
-            AssignmentView(
-                controls: model.controls, shows: model.shows, preflight: preflight, workspace: model.workspace
-            )
+            VStack(alignment: .leading, spacing: 0) {
+                BrowseRoutingPicker(model: model, workspace: model.workspace)
+                AssignmentView(
+                    controls: model.controls, shows: model.shows, preflight: preflight, workspace: model.workspace
+                )
+            }
+        case .mapping:
+            S8MappingView(model: model)
         case .shows:
             ShowView(shows: model.shows, preflight: preflight, workspace: model.workspace)
         }
+    }
+}
+
+private struct BrowseRoutingPicker: View {
+    @ObservedObject var model: RigModel
+    @ObservedObject var workspace: RigWorkspace
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Browse knobs", selection: Binding(
+                get: { workspace.browseRoute }, set: { model.setBrowseRoute($0) }
+            )) {
+                ForEach(RigBrowseRoute.allCases, id: \.self) { route in
+                    Text(route.summary).tag(route)
+                }
+            }
+            .fixedSize()
+            .disabled(!model.canChangeLayout)
+            Text("Applies at Start S8. Turn and press travel together. A DJ Rig press closes the overlay; "
+                + "a djay press can load a track. Panel buttons work either way.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !model.hardware.isIdle {
+                Text("Stop the S8 to change Browse routing.").font(.caption)
+            }
+        }
+        .padding(.horizontal)
     }
 }

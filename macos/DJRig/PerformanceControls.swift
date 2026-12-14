@@ -17,13 +17,15 @@ struct PerformanceControls: View {
         )
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Picker("S8 layout", selection: layout) {
+                Picker("Bridge preset", selection: layout) {
                     ForEach(RigLayout.allCases, id: \.self) { layout in
                         Text(layout.name).tag(layout)
                     }
                 }
                 .fixedSize()
                 .disabled(!model.canChangeLayout)
+                .help("Changes the MIDI sent by the S8 bridge. Select the matching mapping separately in djay.")
+                Button("djay Mapping…") { openSetup(.mapping) }
                 Spacer()
                 Button("Setup…") { openSetup(.devices) }
                     .help("Check devices, assign controls and manage shows")
@@ -39,9 +41,7 @@ struct PerformanceControls: View {
                     .disabled(!model.canStart)
             }
             PerformanceLockBar(model: model, preflight: preflight, openSetup: openSetup)
-            if model.phase == .ready, hardware.isIdle {
-                NativeBrowseToggle(model: model, workspace: model.workspace)
-            }
+            PanelRoutingSummary(workspace: model.workspace) { openSetup(.assignments) }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold))
@@ -74,7 +74,7 @@ private struct PerformanceLockBar: View {
                 Text(preflight.locked ? "Performance locked" : "Setup mode")
                     .font(.subheadline.weight(.semibold))
                 Text(preflight.locked
-                    ? "Controls keep working. Stop, layout, native Browse, profile and mapping changes are paused."
+                    ? "Controls keep working. Stop, preset, routing, show and mapping changes are paused."
                     : "Lock once the rig works, so a stray click cannot change it mid-show.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -157,42 +157,31 @@ struct LayoutStudioButton: View {
     }
 }
 
-/// Opt-in: the bridge consumes Browse and display presses itself. Changeable only while the S8 is stopped.
-struct NativeBrowseToggle: View {
-    @ObservedObject var model: RigModel
+private struct PanelRoutingSummary: View {
     @ObservedObject var workspace: RigWorkspace
-    @State private var confirming = false
+    let edit: () -> Void
 
     var body: some View {
-        let binding = Binding(
-            get: { workspace.native },
-            set: { enabled in
-                if enabled {
-                    confirming = true
-                } else {
-                    model.setNative(false)
-                }
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Panel buttons → DJ Rig").fontWeight(.medium)
+                Text(workspace.browseRoute.summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-        )
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Native Browse on S8", isOn: binding)
-                .disabled(!model.canChangeLayout)
-            Text("Off: the S8 keeps its normal djay mapping. On: the next Start S8 uses the Browse knob "
-                + "and display buttons only to move through DJ Rig lists. It never loads a track.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let guidance = model.lockedGuidance {
-                Text(guidance).font(.caption).foregroundStyle(.secondary)
-            }
+            Spacer()
+            Button("Assignments…", action: edit)
+                .help("Configure the panel buttons and choose which app gets each Browse knob")
         }
-        .alert("Turn on native Browse?", isPresented: $confirming) {
-            Button("Cancel", role: .cancel) {}
-            Button("Turn On") { model.setNative(true) }
-        } message: {
-            Text("When you next start the S8, DJ Rig takes over the Browse knob, its press, and the display "
-                + "buttons for panel lists. djay will no longer receive them. "
-                + "Nothing changes until you choose Start S8.")
+    }
+}
+
+extension RigBrowseRoute {
+    var summary: String {
+        switch self {
+        case .none: "Both Browse knobs → djay"
+        case .left: "Left Browse → DJ Rig    ·    Right Browse → djay"
+        case .right: "Left Browse → djay    ·    Right Browse → DJ Rig"
         }
     }
 }

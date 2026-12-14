@@ -11,10 +11,8 @@ final class RigWorkspaceTests: XCTestCase {
         return defaults
     }
 
-    private func makeWorkspace(native: Bool = false) -> RigWorkspace {
-        let workspace = RigWorkspace(defaults: makeDefaults())
-        workspace.native = native
-        return workspace
+    private func makeWorkspace() -> RigWorkspace {
+        RigWorkspace(defaults: makeDefaults())
     }
 
     func testEventsParseOnlyExactLines() {
@@ -31,7 +29,8 @@ final class RigWorkspaceTests: XCTestCase {
         for line in [
             "", "S8_RIG deck left 2", "S8_RIG deck right 1", "S8_RIG deck middle 1", "S8_RIG browse left x",
             "S8_RIG press left sideways", "S8_RIG browse left", "S8_CONTROL display_button left 1 down",
-            "S8_CONTROL display_button left 4 down", "S8_CONTROL screen_encoder left 5 1",
+            "S8_CONTROL display_button left 4 down", "S8_CONTROL display_button right 1 down",
+            "S8_CONTROL display_button right 4 down", "S8_CONTROL screen_encoder left 5 1",
             "2026-12-12 INFO S8_RIG deck left 3"
         ] {
             XCTAssertNil(RigWorkspaceEvent(line), line)
@@ -121,52 +120,6 @@ final class RigWorkspaceTests: XCTestCase {
         XCTAssertEqual(workspace.page(.right), RigPage.allCases[3])
         XCTAssertEqual(workspace.page(.left), .coach)
         XCTAssertEqual(RigPage.allCases.first, .coach)
-    }
-
-    func testBrowseAndPressAreIgnoredUnlessNative() {
-        let workspace = makeWorkspace(native: false)
-        workspace.handle("S8_RIG browse left 1")
-        workspace.handle("S8_RIG press left down")
-        XCTAssertNil(workspace.overlayPage(.left))
-        XCTAssertFalse(workspace.isPressed(.left))
-        workspace.handle("S8_RIG deck left 3")
-        XCTAssertEqual(workspace.deck(.left), 3)
-    }
-
-    func testNativeBrowseOverlaysOneSideAndPressRestoresIt() {
-        let workspace = makeWorkspace(native: true)
-        workspace.show(.deck, on: .left)
-        workspace.handle("S8_RIG browse right -1")
-        XCTAssertEqual(workspace.page(.right), .browser)
-        XCTAssertEqual(workspace.basePage(.right), .deck)
-        XCTAssertEqual(workspace.page(.left), .deck)
-
-        workspace.handle("S8_RIG press right down")
-        workspace.handle("S8_RIG press right down")
-        XCTAssertTrue(workspace.isPressed(.right))
-        XCTAssertEqual(workspace.page(.right), .deck)
-        workspace.handle("S8_RIG press right up")
-        XCTAssertFalse(workspace.isPressed(.right))
-    }
-
-    func testPinnedPageRefusesAutomaticBrowseOverlay() {
-        let workspace = makeWorkspace(native: true)
-        workspace.setPagePinned(true, on: .left)
-        workspace.handle("S8_RIG browse left 1")
-        XCTAssertEqual(workspace.page(.left), .deck)
-        XCTAssertTrue(workspace.overlay(.browser, on: .left))
-        XCTAssertEqual(workspace.page(.left), .browser)
-    }
-
-    func testDeckSwitchDuringOverlayAndHeldPressKeepsContext() {
-        let workspace = makeWorkspace(native: true)
-        workspace.show(.deck, on: .left)
-        workspace.handle("S8_RIG browse left 1")
-        workspace.handle("S8_RIG deck left 3")
-        XCTAssertEqual(workspace.page(.left), .browser)
-        workspace.handle("S8_RIG deck left 1")
-        workspace.close(.left)
-        XCTAssertEqual(workspace.page(.left), .deck)
     }
 
     func testExpandSavesBothContextsAndRestoreReturnsThem() {
@@ -264,19 +217,6 @@ final class RigWorkspaceTests: XCTestCase {
         XCTAssertNil(second.pinnedDeck(.right))
         XCTAssertEqual(second.deck(.right), 2)
     }
-
-    func testFollowingNeedsARealSelectorReport() {
-        let workspace = makeWorkspace(native: false)
-        XCTAssertFalse(workspace.isFollowing(.left), "No selector report is not a followed selector")
-        workspace.handle("S8_RIG deck left 1")
-        XCTAssertTrue(workspace.isFollowing(.left))
-        workspace.select(1, on: .left)
-        XCTAssertFalse(workspace.isFollowing(.left))
-        workspace.unpinDeck(on: .left)
-        XCTAssertTrue(workspace.isFollowing(.left))
-        workspace.native = true
-        XCTAssertFalse(workspace.isFollowing(.left), "A mode change drops old reports")
-    }
 }
 
 extension RigWorkspaceTests {
@@ -307,7 +247,7 @@ extension RigWorkspaceTests {
             left: RigBrowser(queues: queues, linked: nil, loader: { .empty }),
             right: RigBrowser(queues: queues, linked: nil, loader: { .empty })
         )
-        workspace.native = true
+        workspace.browseRoute = .left
         workspace.show(.upNext, on: .left)
         return workspace
     }
@@ -347,17 +287,13 @@ extension RigWorkspaceTests {
         XCTAssertEqual(selection(short), 2)
     }
 
-    func testNativeAndLayoutPreferencesPersist() {
+    func testBaseLayoutPreferencePersists() {
         let defaults = makeDefaults()
-        let first = RigWorkspace(defaults: defaults)
-        XCTAssertFalse(first.native)
-        first.native = true
+        let workspace = RigWorkspace(defaults: defaults)
         var layout = RigPageLayout.standard
         layout.accent = "336699"
-        first.pageLayout = layout
-        let second = RigWorkspace(defaults: defaults)
-        XCTAssertTrue(second.native)
-        XCTAssertEqual(second.pageLayout, layout)
+        workspace.pageLayout = layout
+        XCTAssertEqual(RigWorkspace(defaults: defaults).pageLayout, layout)
     }
 
     func testSideOverridesRenderPerSideAndRoundTrip() {

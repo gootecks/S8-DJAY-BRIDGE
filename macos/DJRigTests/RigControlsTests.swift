@@ -12,13 +12,13 @@ final class RigControlsTests: XCTestCase {
     private var sent: [Sent] = []
 
     private func makeControls(
-        _ bindings: [RigBinding] = [], macros: [RigMacro] = []
+        _ bindings: [RigBinding] = [], macros: [RigMacro] = [], browseRoute: RigBrowseRoute = .none
     ) -> (RigControls, RigWorkspace) {
         let name = "RigControlsTests.\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
         guard let defaults = UserDefaults(suiteName: name) else { preconditionFailure("No test domain") }
         let workspace = RigWorkspace(defaults: defaults)
-        workspace.native = true
+        workspace.browseRoute = browseRoute
         let controls = RigControls()
         sent = []
         controls.output = { [unowned self] address, value in sent.append(Sent(address: address, value: value)) }
@@ -108,6 +108,63 @@ final class RigControlsTests: XCTestCase {
         XCTAssertEqual(captured.last, "midi.3.cc.7")
     }
 
+    func testDjayOwnedBrowseCannotReachLearnOrBindings() {
+        let (controls, workspace) = makeControls([
+            bind("left.browse", midi: "midi.1.cc.20"), bind("left.press", midi: "midi.1.note.64"),
+            bind("right.browse", midi: "midi.1.cc.21"), bind("right.press", midi: "midi.1.note.65")
+        ], browseRoute: .right)
+        func turnAndPressLeft() {
+            controls.handle("S8_RIG browse left 1")
+            controls.handle("S8_RIG press left down")
+            controls.handle("S8_RIG press left up")
+        }
+
+        turnAndPressLeft()
+        XCTAssertTrue(sent.isEmpty)
+        var captured: [String] = []
+        controls.beginLearn { captured.append($0) }
+        turnAndPressLeft()
+        controls.handle("S8_RIG deck left 3")
+        XCTAssertEqual(workspace.deck(.left), 3)
+        XCTAssertTrue(controls.learning)
+        controls.handle("S8_RIG browse right 1")
+        XCTAssertEqual(captured, ["right.browse"])
+
+        controls.handle("S8_RIG browse right 1")
+        controls.handle("S8_RIG press right down")
+        controls.handle("S8_RIG press right up")
+        controls.handle(buttonDown)
+        XCTAssertEqual(workspace.page(.left), .browser)
+        XCTAssertEqual(sent, [
+            Sent(address: "midi.1.cc.21", value: 65),
+            Sent(address: "midi.1.note.65", value: 127),
+            Sent(address: "midi.1.note.65", value: 0)
+        ])
+    }
+
+    func testBridgeStopFreesNativeHoldsAndCapturedEdgesButKeepsExternalMIDI() {
+        let (controls, workspace) = makeControls([
+            bind("left.press", midi: "midi.1.note.64"), bind("midi.1.note.5", midi: "midi.1.note.65")
+        ], browseRoute: .left)
+        controls.handle("S8_RIG deck left 3")
+        controls.handle("S8_RIG press left down")
+        controls.handleMIDI("midi.1.note.5", value: 127, role: .daw)
+        controls.beginLearn { _ in }
+        controls.handle(buttonDown)
+
+        controls.bridgeDidStop()
+        XCTAssertFalse(workspace.isFollowing(.left))
+        XCTAssertEqual(sent, [
+            Sent(address: "midi.1.note.64", value: 127),
+            Sent(address: "midi.1.note.65", value: 127),
+            Sent(address: "midi.1.note.64", value: 0)
+        ])
+        controls.handle(buttonDown)
+        XCTAssertEqual(workspace.page(.left), .browser, "Learn did not swallow the new bridge's first press")
+        controls.handleMIDI("midi.1.note.5", value: 0, role: .daw)
+        XCTAssertEqual(sent.last, Sent(address: "midi.1.note.65", value: 0))
+    }
+
     func testCancelLearnIsIdempotent() {
         let (controls, _) = makeControls()
         var captured = 0
@@ -130,7 +187,9 @@ final class RigControlsTests: XCTestCase {
         controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
         XCTAssertEqual(sent.count, 3)
     }
+}
 
+extension RigControlsTests {
     func testSameAddressFromTwoRolesIsOwnedSeparatelyAndDepartureReleasesOnlyItsRole() {
         let (controls, _) = makeControls([bind("midi.1.note.64", midi: "midi.1.note.70")])
         controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)

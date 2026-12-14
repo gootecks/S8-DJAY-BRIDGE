@@ -12,7 +12,6 @@ use s4mk3_hid_midi_bridge::device::S8;
 use s4mk3_hid_midi_bridge::device::s8::ScreenEncoders;
 use tracing::{info, warn};
 
-use super::app_events;
 use super::catalog::Layout;
 use super::feedback::FeedbackState;
 use super::led_output::{LedOutput, ReportSink};
@@ -20,6 +19,7 @@ use super::led_state::{Local, present};
 use super::leds::{Side, SideLeds};
 use super::output;
 use super::translator::Translator;
+use super::{RigBrowse, app_events};
 use crate::full::feedback::FeedbackInput;
 use crate::{Args, MidiProfile, ProbeCounts, record_event, report_probe_counts, stop_signal};
 
@@ -66,10 +66,10 @@ fn emit_rig_events(translator: &mut Translator) -> bool {
         .any(|event| emit_line(&event.line()))
 }
 
-fn open_translator(layout: Layout, native: bool) -> (Translator, bool) {
+fn open_translator(layout: Layout, browse: Option<RigBrowse>) -> (Translator, bool) {
     let mut translator = Translator::with_layout(layout);
-    if native {
-        translator.enable_native_rig();
+    if let Some(browse) = browse {
+        translator.enable_native_rig(browse);
     }
     let reader_gone = emit_rig_events(&mut translator);
     (translator, reader_gone)
@@ -90,7 +90,7 @@ pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::R
         .map_err(|error| anyhow::anyhow!("create S8 MIDI source: {error}"))?;
     info!(port = S8.full_endpoint, "MIDI_FULL_READY");
     announce_open(args.s8_leds);
-    let (mut translator, mut reader_gone) = open_translator(layout, args.s8_rig_controls);
+    let (mut translator, mut reader_gone) = open_translator(layout, args.rig_browse());
     let mut counts = ProbeCounts::default();
     let mut screen_encoders = ScreenEncoders::default();
     let mut seen = Vec::with_capacity(S8.input_reports.len());

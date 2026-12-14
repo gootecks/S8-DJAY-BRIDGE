@@ -74,8 +74,7 @@ enum RigWorkspaceEvent: Equatable {
 extension RigWorkspace {
     /// Applies one bridge line. Unknown or malformed lines are ignored.
     ///
-    /// Deck selection and the conventional display events apply in every mode. Browse and press events
-    /// belong to native mode only, so with native off the workspace never consumes them.
+    /// Deck selection and display controls are independent of which Browse knob DJ Rig owns.
     func handle(_ line: String) {
         guard let event = RigWorkspaceEvent(line) else { return }
         switch event {
@@ -88,22 +87,19 @@ extension RigWorkspace {
         case let .encoder(side, encoder, delta):
             turnEncoder(encoder, delta, on: side)
         case let .browse(side, delta):
-            if native {
+            if browseRoute.owns(side) {
                 browse(delta, on: side)
             }
         case let .press(side, down):
-            if native {
+            if browseRoute.owns(side) {
                 press(down: down, on: side)
             }
         }
     }
 
     private func pressButton(_ slot: Int, on side: S8Views.PanelSide) {
-        switch slot {
-        case 5: step(-1, on: side)
-        case 8: step(1, on: side)
-        default: showDirect(slot: slot, on: side)
-        }
+        guard let action = RigControls.displayButtonActions[slot] else { return }
+        RigControls.run(action, on: side, workspace: self)
     }
 
     /// One highlight step per detent: the delta's magnitude counts, bounded per event.

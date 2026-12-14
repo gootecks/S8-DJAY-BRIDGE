@@ -8,6 +8,11 @@ extension RigControls {
         "requests": .requests, "parkingLot": .parkingLot, "queue": .nextUp
     ]
 
+    /// The same fallbacks drive the physical inputs and the assignment editor's default labels.
+    static let displayButtonActions = [
+        2: "coach", 3: "deck", 5: "previousPage", 6: "browser", 7: "upNext", 8: "nextPage"
+    ]
+
     /// Runs one named action on `side`. Navigation only: never loads a track or sends hardware output.
     /// `delta` is the signed detent count for `move`; a button press moves one step.
     static func run(_ name: String, delta: Int = 1, on side: PanelSide, workspace: RigWorkspace?) {

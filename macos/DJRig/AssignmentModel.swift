@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import S8Views
 
 /// State and actions behind the assignment editor. Edits stay in `pending` until staged;
 /// staging only sets a preview in `RigShows`, promotion belongs to the show screen.
@@ -37,6 +38,13 @@ final class AssignmentModel: ObservableObject {
         shows.staged ?? shows.active
     }
 
+    /// Project the same show layers that Stage would write without changing the live configuration.
+    var pendingEffective: ShowDocument {
+        var preview = current
+        preview.bindings = pending
+        return preview.effective
+    }
+
     var isLocked: Bool {
         preflight.locked || shows.isLocked()
     }
@@ -70,6 +78,10 @@ final class AssignmentModel: ObservableObject {
 
     func edit(_ binding: RigBinding) {
         guard guardUnlocked() else { return }
+        if let button = AssignmentCatalog.displayButton(binding.control), ButtonSlots.usable.contains(button.slot) {
+            editDisplayButton(button.slot, on: button.side, binding: binding)
+            return
+        }
         controls.cancelLearn()
         draft = AssignmentDraft(binding)
         message = nil
@@ -77,7 +89,7 @@ final class AssignmentModel: ObservableObject {
 
     /// Starts Learn. The next physical or external control fills the draft, or opens a new one.
     func learn() {
-        guard guardUnlocked() else { return }
+        guard guardUnlocked(), draft?.fixedControl == nil else { return }
         message = "Press a control on the S8 or the selected MIDI input."
         controls.beginLearn { [weak self] control in self?.captured(control) }
     }
@@ -89,18 +101,69 @@ final class AssignmentModel: ObservableObject {
 
     private func captured(_ control: String) {
         guard !isLocked else { return }
+        guard !AssignmentCatalog.isReservedButton(control) else {
+            message = AssignmentError.reservedButton.errorDescription
+            return
+        }
         var next = draft ?? AssignmentDraft()
         next.control = control
-        if next.scope == .page, next.match.isEmpty {
+        if next.scope == .page, next.id == nil {
             next.match = AssignmentCatalog.currentPage(of: control, workspace: workspace)
         }
-        if next.id == nil, let existing = pending.first(where: { $0.control == control }) {
+        if next.id == nil, let existing = existingAssignment(for: next) {
             message = "\(AssignmentCatalog.label(control)) is already assigned. Editing that assignment."
             next = AssignmentDraft(existing)
         } else {
             message = "Learned \(AssignmentCatalog.label(control))."
         }
+        if AssignmentCatalog.displayButton(control) != nil {
+            next.fixedControl = control
+        }
         draft = next
+    }
+
+    private func existingAssignment(for draft: AssignmentDraft) -> RigBinding? {
+        if RigBinding.parseMIDI(draft.control) != nil {
+            return pending.first { $0.control == draft.control }
+        }
+        let side: PanelSide = draft.control.hasPrefix("right.") ? .right : .left
+        guard let effective = AssignmentCatalog.resolve(
+            draft.control, in: pendingEffective, page: workspace.page(side), modifiers: controls.modifiers
+        ) else { return nil }
+        return pending.first { $0.id == effective.id }
+    }
+
+    func setControl(_ control: String) {
+        guard var next = draft, next.fixedControl == nil else { return }
+        next.control = control
+        if next.scope == .page, next.id == nil {
+            next.match = AssignmentCatalog.currentPage(of: control, workspace: workspace)
+        }
+        draft = next
+    }
+
+    func editDisplayButton(_ slot: Int, on side: PanelSide, binding: RigBinding? = nil) {
+        guard guardUnlocked(), let action = RigControls.displayButtonActions[slot] else { return }
+        let control = "\(side.workspaceName).button.\(slot)"
+        controls.cancelLearn()
+        var next: AssignmentDraft
+        if let binding {
+            guard binding.control == control else { return }
+            if pending.contains(binding) {
+                next = AssignmentDraft(binding)
+            } else {
+                guard pendingEffective.bindings.contains(binding) else { return }
+                next = AssignmentDraft(binding, inherited: true)
+            }
+        } else {
+            next = AssignmentDraft()
+            next.control = control
+            next.match = workspace.page(side).rawValue
+            next.native = action
+        }
+        next.fixedControl = control
+        draft = next
+        message = nil
     }
 
     func setScope(_ scope: RigScope) {
@@ -117,7 +180,8 @@ final class AssignmentModel: ObservableObject {
     }
 
     func saveDraft() {
-        guard let current = draft else { return }
+        guard var current = draft else { return }
+        current.control = current.fixedControl ?? current.control
         do {
             pending = try AssignmentEdit.commit(current, into: pending, locked: isLocked)
             controls.cancelLearn()
@@ -142,7 +206,7 @@ final class AssignmentModel: ObservableObject {
                 draft = nil
             }
             staged = false
-            message = "Removed \(AssignmentCatalog.label(binding.control))."
+            message = "Removed \(AssignmentCatalog.label(binding.control)). Stage, then promote in Show to apply."
         } catch {
             message = error.localizedDescription
         }
@@ -150,6 +214,7 @@ final class AssignmentModel: ObservableObject {
 
     /// Discards every unstaged edit.
     func revert() {
+        guard guardUnlocked() else { return }
         controls.cancelLearn()
         pending = base
         draft = nil

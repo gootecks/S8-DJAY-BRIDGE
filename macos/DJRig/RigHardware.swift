@@ -7,7 +7,7 @@ import S8Views
 protocol RigDriving: AnyObject {
     func launch(
         layout: String,
-        native: Bool,
+        browseRoute: RigBrowseRoute,
         onLine: @escaping @MainActor (String) -> Void,
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws
@@ -28,6 +28,8 @@ final class RigHardware: ObservableObject {
     private(set) var feedbackAvailable = true
     /// Receives each `S8_CONTROL` and `S8_RIG` stdout line while the bridge runs, on the main actor.
     var onControl: ((String) -> Void)?
+    /// Called when the current bridge stops accepting input, before a new run can start.
+    var onControlEnd: (() -> Void)?
 
     var isIdle: Bool {
         phase == .idle
@@ -79,7 +81,7 @@ final class RigHardware: ObservableObject {
     }
 
     /// Call only after the operator confirms that DJ Rig should take control of the S8.
-    func start(layout: String, native: Bool = false) async {
+    func start(layout: String, browseRoute: RigBrowseRoute = .none) async {
         guard isIdle, !Task.isCancelled else { return }
         failure = nil
         feedbackAvailable = true
@@ -102,7 +104,7 @@ final class RigHardware: ObservableObject {
             }
             _ = try preflight.check()
             guard !agent.isRunning() else { throw RigHardwareError("NIHardwareAgent is still running.") }
-            try launch(layout: layout, native: native)
+            try launch(layout: layout, browseRoute: browseRoute)
         } catch is CancellationError {
             await finish()
         } catch {
@@ -190,7 +192,7 @@ final class RigHardware: ObservableObject {
 // MARK: - Bridge process callbacks
 
 extension RigHardware {
-    private func launch(layout: RigLayout, native: Bool) throws {
+    private func launch(layout: RigLayout, browseRoute: RigBrowseRoute) throws {
         let id = UUID()
         runID = id
         phase = .starting
@@ -198,7 +200,7 @@ extension RigHardware {
         do {
             try driver.launch(
                 layout: layout.rawValue,
-                native: native,
+                browseRoute: browseRoute,
                 onLine: { [weak self] in self?.handleLine($0, id: id) },
                 onExit: { [weak self] in self?.handleExit($0, id: id) }
             )
@@ -261,6 +263,9 @@ extension RigHardware {
     private func markStopping() {
         phase = .stopping
         status = "Stopping hardware…"
+        if runID != nil {
+            onControlEnd?()
+        }
     }
 
     private func waitForFinish() async {

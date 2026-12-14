@@ -65,14 +65,25 @@ final class AssignmentDraftTests: XCTestCase {
         XCTAssertThrowsError(try AssignmentEdit.commit(draft(native: ""), into: [], locked: false))
     }
 
-    func testProtectedControlNeedsExplicitOverride() throws {
-        var protected = draft(control: "left.button.1")
+    func testProtectedSelectorNeedsExplicitOverride() throws {
+        var protected = draft(control: "left.deck")
         XCTAssertTrue(protected.requiresOverride)
         XCTAssertNotNil(protected.problem)
         XCTAssertThrowsError(try AssignmentEdit.commit(protected, into: [], locked: false))
         protected.protectedOverride = true
         XCTAssertNil(protected.problem)
         XCTAssertEqual(try AssignmentEdit.commit(protected, into: [], locked: false).count, 1)
+    }
+
+    func testReservedButtonsCannotBeAssignedEvenWithProtectedOverride() {
+        for control in ["left.button.1", "left.button.4", "right.button.1", "right.button.4"] {
+            var reserved = draft(control: control)
+            reserved.protectedOverride = true
+            XCTAssertNotNil(reserved.problem)
+            XCTAssertThrowsError(try AssignmentEdit.commit(reserved, into: [], locked: false)) {
+                XCTAssertEqual($0 as? AssignmentError, .reservedButton)
+            }
+        }
     }
 
     func testMidiAddressRoundTripAndBounds() {

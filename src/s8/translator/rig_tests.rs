@@ -1,10 +1,13 @@
 use super::tests::{button, encoder, report, run, tap};
 use super::{Layout, Translator};
-use crate::s8::rig_events::{RigEvent, RigSide};
+use crate::s8::{
+    RigBrowse,
+    rig_events::{RigEvent, RigSide},
+};
 
-fn native(layout: Layout) -> Translator {
+fn native(layout: Layout, browse: RigBrowse) -> Translator {
     let mut translator = Translator::with_layout(layout);
-    translator.enable_native_rig();
+    translator.enable_native_rig(browse);
     translator.drain_rig_events().for_each(drop);
     translator
 }
@@ -14,6 +17,12 @@ fn lines(translator: &mut Translator) -> Vec<String> {
 }
 
 const LAYOUTS: [Layout; 2] = [Layout::Default, Layout::Evan];
+const ROUTES: [(RigBrowse, [bool; 2]); 4] = [
+    (RigBrowse::None, [false, false]),
+    (RigBrowse::Left, [true, false]),
+    (RigBrowse::Right, [false, true]),
+    (RigBrowse::Both, [true, true]),
+];
 
 #[test]
 fn off_by_default_browse_still_sends_midi_and_no_events() {
@@ -28,40 +37,84 @@ fn off_by_default_browse_still_sends_midi_and_no_events() {
 
 #[test]
 fn enabling_reports_the_current_decks_once() {
-    let mut translator = Translator::new();
-    translator.enable_native_rig();
-    assert_eq!(
-        lines(&mut translator),
-        ["S8_RIG deck left 1", "S8_RIG deck right 2"]
-    );
-    assert!(lines(&mut translator).is_empty());
-}
-
-#[test]
-fn browse_turns_and_presses_are_app_only_even_shifted() {
-    for layout in LAYOUTS {
-        let mut translator = native(layout);
-        let mut midi = run(&mut translator, &[encoder("right_browse_encoder", -1)]);
-        midi.extend(run(&mut translator, &[button("left_shift", true)]));
-        midi.extend(tap(&mut translator, "left_browse_encoder_press"));
-        midi.extend(run(&mut translator, &[encoder("left_browse_encoder", 3)]));
-        midi.extend(run(&mut translator, &[button("left_shift", false)]));
-        assert!(midi.is_empty(), "{layout:?}: {midi:x?}");
+    for (route, _) in ROUTES {
+        let mut translator = Translator::new();
+        translator.enable_native_rig(route);
         assert_eq!(
             lines(&mut translator),
-            [
-                "S8_RIG browse right -1",
-                "S8_RIG press left down",
-                "S8_RIG press left up",
-                "S8_RIG browse left 3",
-            ]
+            ["S8_RIG deck left 1", "S8_RIG deck right 2"]
         );
+        assert!(lines(&mut translator).is_empty());
     }
 }
 
 #[test]
+fn browse_routing_keeps_the_other_sides_midi_even_shifted() -> anyhow::Result<()> {
+    let controls = [
+        (
+            RigSide::Left,
+            "left_browse_encoder",
+            "left_browse_encoder_press",
+            "left_shift",
+            3,
+        ),
+        (
+            RigSide::Right,
+            "right_browse_encoder",
+            "right_browse_encoder_press",
+            "right_shift",
+            -1,
+        ),
+    ];
+    for layout in LAYOUTS {
+        for (route, selected) in ROUTES {
+            let mut translator = native(layout, route);
+            let mut plain = Translator::with_layout(layout);
+            for ((side, turn, press, shift, delta), app_owned) in controls.into_iter().zip(selected)
+            {
+                for shifted in [false, true] {
+                    let input = [
+                        button(shift, shifted),
+                        encoder(turn, delta),
+                        button(press, true),
+                        button(shift, false),
+                        button(press, false),
+                    ];
+                    let midi = run(&mut translator, &input);
+                    let events: Vec<_> = translator.drain_rig_events().collect();
+                    if app_owned {
+                        assert!(midi.is_empty(), "{layout:?}/{route:?}/{side}: {midi:x?}");
+                        assert_eq!(
+                            events,
+                            [
+                                RigEvent::Browse { side, delta },
+                                RigEvent::Press { side, down: true },
+                                RigEvent::Press { side, down: false },
+                            ]
+                        );
+                    } else {
+                        let baseline = run(&mut plain, &input);
+                        let [turn, down, up] = baseline.as_slice() else {
+                            anyhow::bail!(
+                                "{layout:?}/{route:?}/{side}: expected a MIDI turn and a complete press, got {baseline:x?}"
+                            );
+                        };
+                        assert_eq!(turn[0] & 0xf0, 0xb0);
+                        assert_eq!(down[0] & 0xf0, 0x90);
+                        assert_eq!(*up, [down[0] - 0x10, down[1], 0]);
+                        assert_eq!(midi, baseline, "{layout:?}/{route:?}/{side}");
+                        assert!(events.is_empty(), "{layout:?}/{route:?}/{side}");
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn resting_and_zero_inputs_and_held_releases_are_swallowed() {
-    let mut translator = native(Layout::Default);
+    let mut translator = native(Layout::Default, RigBrowse::Both);
     // A press held at rest, its release, and a resting turn say nothing.
     let mut midi = report(
         &mut translator,
@@ -106,7 +159,7 @@ fn resting_and_zero_inputs_and_held_releases_are_swallowed() {
 #[test]
 fn other_controls_keep_their_midi_and_held_notes_release() {
     for layout in LAYOUTS {
-        let mut translator = native(layout);
+        let mut translator = native(layout, RigBrowse::Both);
         let held = run(&mut translator, &[button("left_play", true)]);
         run(&mut translator, &[encoder("left_browse_encoder", 1)]);
         let mut plain = Translator::with_layout(layout);
@@ -125,34 +178,34 @@ fn other_controls_keep_their_midi_and_held_notes_release() {
 #[test]
 fn deck_events_follow_the_translator_and_keep_midi() {
     for layout in LAYOUTS {
-        let mut native = native(layout);
-        let mut plain = Translator::with_layout(layout);
-        let midi = run(&mut native, &[button("left_deck", true)]);
-        assert_eq!(midi, run(&mut plain, &[button("left_deck", true)]));
-        run(&mut native, &[button("left_deck", false)]);
-        run(&mut native, &[button("right_deck", true)]);
-        run(&mut native, &[button("right_deck", false)]);
-        assert_eq!(native.deck(0), 3);
-        assert_eq!(native.deck(1), 4);
-        assert_eq!(
-            native.drain_rig_events().collect::<Vec<_>>(),
-            [
-                RigEvent::Deck {
-                    side: RigSide::Left,
-                    deck: 3
-                },
-                RigEvent::Deck {
-                    side: RigSide::Right,
-                    deck: 4
-                },
-            ]
-        );
+        for (route, _) in ROUTES {
+            let mut translator = native(layout, route);
+            let mut plain = Translator::with_layout(layout);
+            for button in ["left_deck", "right_deck"] {
+                assert_eq!(tap(&mut translator, button), tap(&mut plain, button));
+            }
+            assert_eq!(translator.deck(0), 3);
+            assert_eq!(translator.deck(1), 4);
+            assert_eq!(
+                translator.drain_rig_events().collect::<Vec<_>>(),
+                [
+                    RigEvent::Deck {
+                        side: RigSide::Left,
+                        deck: 3,
+                    },
+                    RigEvent::Deck {
+                        side: RigSide::Right,
+                        deck: 4,
+                    },
+                ]
+            );
+        }
     }
 }
 
 #[test]
 fn a_resting_or_repeated_deck_press_does_not_change_or_report_a_deck() {
-    let mut translator = native(Layout::Default);
+    let mut translator = native(Layout::Default, RigBrowse::None);
     report(&mut translator, true, &[button("left_deck", true)]);
     run(&mut translator, &[button("left_deck", true)]);
     run(&mut translator, &[button("left_deck", true)]);
