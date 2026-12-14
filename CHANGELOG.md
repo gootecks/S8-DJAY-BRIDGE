@@ -12,6 +12,21 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig [Layout Studio](docs/s8/user-guide.md#layouts-edit-preview-and-share) now
+  saves layouts and themes for reuse. Try a different footer or Deck view on each
+  side, preview a draft, or let playback switch a panel between Deck and Coach.
+  C and D can show a waveform when the recording matches the analysis, or progress
+  when only timing is known. Cancel a search to return to the same list and row
+  without losing a request. Browse still cannot load tracks
+  ([#177](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177),
+  [#162](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/162),
+  [#163](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/163)). Not yet on the S8.
+- DJ Rig [Setup](docs/s8/app.md#dj-rig-controls-shows-and-lock-176) can combine
+  saved rig, venue, profile and workspace settings. Review assignments and conflicts
+  before promotion. Bind a screen knob to the current page, keep delayed actions
+  on their original side and cancel a lost device's actions without cutting off
+  another controller's held note. Performance Lock protects setup during recovery
+  ([#176](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)). Not yet on the S8.
 - DJ Rig **Recover track titles** shows when each deck gets fresh data after you
   restart OSC in djay. It warns about playback on either hidden deck too
   ([#205](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/205)). Mac window only.

@@ -147,6 +147,10 @@ djay or route one to its panel. Both splits and the left Browse return passed
 [attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202).
 The right return and left temporary list still need a physical check.
 
+The [morning checklist](rig-overnight-validation.md) separates offline previews from
+the packaged and attended checks for the new layouts, browser, shows and lock. See
+[Setup](app.md#dj-rig-controls-shows-and-lock-176) before changing a working rig.
+
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
 - [App and rollback (#174)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)
@@ -154,9 +158,8 @@ The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 - [Workspaces and panels (#177)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177)
 - [Audience output (#178)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178)
 
-Track the work on the public
-[Kontrol S8 Bridge board](https://github.com/users/gootecks/projects/4)
-(gootecks project #4).
+Track the work on the [DJ Rig board](https://github.com/users/gootecks/projects/6)
+and the [Kontrol S8 Bridge board](https://github.com/users/gootecks/projects/4).
 
 ## Existing S8 setup with Djay
 

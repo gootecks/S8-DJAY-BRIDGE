@@ -15,8 +15,10 @@ press can safely request it.
 ## Sources and destinations
 
 A–D correspond to djay Decks 1–4. A named menu item identifies a
-destination, not the recording. Every cell without proven dispatch is
-browse-only; a hidden or unknown deck is always blocked.
+destination, not the recording. **All cells remain browse-only in DJ
+Rig.** Only local My Collection and My Files rows with complete evidence
+can qualify for the offline preflight, and only for visible B in Two
+Decks. That result is not a dispatch approval.
 
 | Library surface                 | Identity needed before load                                                     | A visible | B visible                                    | C visible | D visible | Any hidden deck |
 | ------------------------------- | ------------------------------------------------------------------------------- | --------- | -------------------------------------------- | --------- | --------- | --------------- |
@@ -86,27 +88,94 @@ library providers.
 
 ## Offline proof check
 
-The [evidence classifier][proof] reads one JSON request from standard
-input. `current` and `confirmed` are the immediate and confirm-time
-snapshots, respectively. They bind the local recording (canonical URL and
-file-content digests), scope, result revision, selected occurrence, app
-process, window, focus epoch, layout and numbered deck. Missing or changed
-witnesses fail closed. Playing, occupied and unknown targets are not empty.
-The tool cannot vouch for a witness or send a load.
+The [evidence classifier][proof] reads one JSON request from standard input.
+`current` is the immediate preflight snapshot.
+`confirmed` is the snapshot taken at confirmation.
+Each snapshot requires:
+
+- A `selection.source` of `myCollection` or `myFiles`
+- Positive `sourceAvailable` and `readableFile` witnesses
+- Canonical URL and file-content digests for the local recording
+- Scope, result revision, and selected occurrence
+- App process, window, and focus epoch
+- Layout and numbered deck
+
+A readable cached file alone does not prove the source is still available.
+The check refuses missing or changed evidence. It does not treat playing,
+occupied or unknown decks as empty. It cannot verify a witness or send a load.
 
 An optional `outcome` records what happened after an attempt: the actual
 deck, independent recording evidence, pause and an unchanged A.
 Its elapsed time must precede the deadline, even for an exact match.
-A timeout, a failure or an unclear result cannot authorize a retry.
-The tool never falls back to another deck.
+A timeout (`timedOut`), observation-service loss (`serviceLost`), reported
+failure (`failed`) or unclear result cannot authorize a retry. The tool
+never falls back to another deck.
 
 The first preflight bound a file but lacked a result revision, a continuous
 focus witness and evidence that B was empty. The follow-up bound the
 fixture file and result snapshot and observed an empty B. The classifier
 still refused: there was no confirmation or continuous focus witness, and
-Protect was off. [Focused checks][tests] cover changes to the row,
-results, focus, deck and file. They also cover failed, late or mismatched
-load results.
+Protect was off.
+
+Run the [focused checks][tests] from the repo root. The tests build the
+Swift classifier and feed it test data. You do not need djay or a controller.
+
+```sh
+uv run --no-project python tests/s8_exact_load_proof.py
+```
+
+The tests try each source on decks A–D in both layouts, including hidden
+C/D in Two Decks. The check rejects unsupported sources even if they
+claim valid local file digests. It tests rows with the same label but
+different file paths or bytes. It also tests changes to the selected
+occurrence, revision or focus, including a switch away and back.
+
+Deck cases include a change of target, a deck that becomes hidden, and
+playing, occupied or unknown targets. The tests also cover files that
+cannot be read and sources that drop out.
+
+Outcome cases cover the wrong track or deck, a change on A, and a deck
+that did not pause. They also cover reaching the deadline, a timeout
+and losing the observer. None of these tests observes a real load,
+network failure or hardware event.
+
+## Existing native Browse routing
+
+[The bridge][bridge] selects the route when it constructs the
+translator. `--app-events` alone leaves conventional MIDI unchanged.
+`--s8-rig-controls` opts in; Browse then goes to the app on both sides
+unless `--s8-rig-browse left`, `right` or `none` specifies otherwise.
+The bridge keeps that route for the whole run.
+
+Each event enters `translator.handle`. The [translator][translator]
+checks app ownership before handling an encoder turn or looking up a
+button press or release. For app-owned Browse, turns, presses and
+releases never queue conventional MIDI, regardless of Shift or layout.
+[Native routing][routing] drops resting or zero turns, a resting held
+press and its release, and repeated edges. If a write to stdout fails,
+the bridge stops rather than rerouting or replaying the Browse event.
+
+The [default catalog][catalog] maps Browse to library/section selection,
+per-deck load and a shifted library toggle. The [Evan catalog][evan]
+binds one unshifted Browse MIDI note to **both** load and library toggle,
+with shifted library Back on A/B. Intercepting the physical press, rather
+than filtering a load action or a later stdout event, prevents **both**
+unshifted actions. In DJ Rig a native Browse press can dismiss a browser
+layer or return to Deck; it does not dispatch a load.
+
+```sh
+cargo test --bin s4mk3-hid-midi-bridge s8::translator::rig_tests::
+cargo test --bin s4mk3-hid-midi-bridge rig_browse_
+```
+
+The [translator tests][routing-tests] compare both layouts across all
+four routes and the two Shift states: an owned turn and complete press
+emit only `S8_RIG` events, while an unowned side emits the same CC and
+note-on/off bytes as conventional mode. They also cover default-off
+behavior, Shift changes while held, duplicate/resting edges, unrelated
+MIDI and A/B → C/D deck events. `rig_browse_` selects the two CLI
+opt-in/argument tests. These tests do not exercise physical hardware
+or a broken stdout pipe.
 
 ## Before enabling hardware dispatch
 
@@ -120,24 +189,17 @@ load results.
    paused state and an unchanged A; do not reuse the selected row as the
    acknowledgment. Surface a refusal, a failure or an uncertain outcome
    on the display. Never retry or auto-play.
-3. A future native mode must reserve Browse turns and both press edges,
-   including shifted layers, **before** `translator.handle` in
-   [the S8 bridge][bridge]. Filtering the app event after translation is
-   too late: the report's MIDI is already queued. Keep one owner for the
-   whole press and do not replay a native event through the legacy path on
-   refusal, timeout or lost host. Regression tests must show no legacy
-   Browse MIDI in native mode and unchanged conventional messages.
-
-The [default catalog][catalog] maps Browse to library/section selection,
-per-deck load and a shifted library toggle. The [Evan catalog][evan] binds
-one unshifted Browse press to **both** load and library toggle, with a
-shifted library-back action for A/B. Consuming only the load binding would
-still let the same physical press alter the library context. This probe
-adds no new mode and leaves the conventional mappings unchanged.
+3. Preserve the existing interception before conventional translation.
+   Keep one owner for the whole press; do not replay a native event
+   through the legacy path on refusal, timeout or host loss. Leave
+   conventional MIDI unchanged.
 
 [sidebar]: djay-sidebar-access.md#row-selection
 [proof]: ../../examples/s8-exact-load-proof.swift
 [tests]: ../../tests/s8_exact_load_proof.py
 [bridge]: ../../src/s8/bridge.rs
+[translator]: ../../src/s8/translator/mod.rs
+[routing]: ../../src/s8/translator/rig.rs
+[routing-tests]: ../../src/s8/translator/rig_tests.rs
 [catalog]: ../../src/s8/catalog.rs
 [evan]: ../../src/s8/catalog/evan.rs

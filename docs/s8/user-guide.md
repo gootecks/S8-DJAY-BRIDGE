@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 141, 146, 147, 176, 178]
+issues: [19, 16, 141, 146, 147, 160, 162, 176, 177, 178]
 ---
 
 # Kontrol S8 user guide
@@ -15,6 +15,26 @@ build, sign and copy it to another Mac is in [the S8 app](app.md).
 
 These set instructions are for V1. The separate [DJ Rig preview](#trying-dj-rig-010)
 is not a replacement for your gig setup.
+
+<?toc
+max-level: 2
+?>
+
+- [What you need](#what-you-need)
+- [One-time setup](#one-time-setup)
+- [Start and finish a set](#start-and-finish-a-set)
+- [Safe S8 handoff](#safe-s8-handoff)
+- [Controls (Default layout)](#controls-default-layout)
+- [Screens and screen buttons](#screens-and-screen-buttons)
+- [LEDs](#leds)
+- [Troubleshooting](#troubleshooting)
+- [Limits](#limits)
+- [Trying DJ Rig 0.1.0](#trying-dj-rig-010)
+- [DJ Rig panels, pages and browsing](#dj-rig-panels-pages-and-browsing)
+- [DJ Rig controls, shows and Performance Lock](#dj-rig-controls-shows-and-performance-lock)
+- [Audience output](#audience-output)
+
+<?/toc?>
 
 ## What you need
 
@@ -182,9 +202,9 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
 
 - **Show example** runs on the Mac only. Opening DJ Rig or the example does not
   install mappings, stop NI or send anything to the S8.
-- **Live:** pick A/C on the left and B/D on the right. Missing or stale data clears
-  the track on both displays. **(EST.)** means djaykit inferred play or pause from
-  movement. Title, time, MIDI controls and LED feedback still work.
+- **Live:** missing or stale data clears the affected track from the panels.
+  **(EST.)** means play or pause was inferred from movement. An unavailable deck
+  feed does not disable MIDI controls or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`. Reloading the same track
   can leave the title blank. Expand **Recover track titles** under **djaykit service**.
@@ -199,8 +219,9 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   DJ Rig installs only missing mappings. **Bridge preset** chooses the MIDI messages
   the bridge sends. It does not change what djay has selected. In djay, choose
   `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r4.
-- **Stop** or quit to finish. After an interruption, reopen DJ Rig and recover first.
-  Wait for NI, then [verify both sides](#safe-s8-handoff) before using V1 or NI.
+- Unlock if needed, then choose **Stop** to finish. After an interruption, reopen
+  DJ Rig and recover first. Wait for NI, then [verify both sides](#safe-s8-handoff)
+  before using V1 or NI.
 
 ### Attended DJ Rig check
 
@@ -223,258 +244,147 @@ and follow the [safe handoff](#safe-s8-handoff).
 
 ## DJ Rig panels, pages and browsing
 
-This describes the independent panel pages in DJ Rig (V2, [#177]). The V1 screens above
-are unchanged. Use the controls under each preview to change pages on the Mac without
-starting the S8. These pages have not yet been checked on the S8. Keep V1 for sets.
+These steps are for the DJ Rig V2 source preview ([#177]), not the V1 screens above.
+Try them on the Mac without **Start S8**. The changes have not been checked on the
+S8; keep V1 for sets.
 
 [#177]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177
 
 ### Pages
 
-Each panel shows one page. The page strip at the top names them. There are seven:
+Use the menu under each preview to pick its page. Start with **DECK** for title,
+time and progress or **COACH** to compare tracks. To browse without covering Coach,
+put **BROWSE** on just the other panel. **UP NEXT**, **REQUESTS** and **PARKING** are
+your local lists. **NEXT UP** is separate and has no recommendations in this preview.
 
-| Page     | Shows                                                            |
-| -------- | ---------------------------------------------------------------- |
-| COACH    | Two decks side by side, with pair evidence (see below).          |
-| DECK     | The deck the panel follows: title, artist and honest progress.   |
-| BROWSE   | A local copy of djay's library, history and playlists.           |
-| UP NEXT  | Your own list of tracks to play next.                            |
-| REQUESTS | Your own list of requested tracks.                               |
-| PARKING  | Your own list of tracks set aside.                               |
-| NEXT UP  | Recommendations. Empty: no djaykit candidates are connected yet. |
-
-DECK is the page every deck shows until you choose another. The page you pick is
-remembered per deck, so A and C can show different pages on the left panel.
-
-**Start S8** enables the display buttons on both panels, even when both Browse knobs
-stay in djay. On each panel, count 1–4 down the left edge and 5–8 down the right.
-These are the defaults before any [assignments](#assignments-learn-form-and-rules):
+For an approved **Start S8** run, the default display buttons are the same on both
+panels. Count 1–4 down the left edge and 5–8 down the right.
 
 | Button | Effect                                             |
 | ------ | -------------------------------------------------- |
-| 2, 3   | Direct pages: COACH, DECK                          |
-| 6, 7   | Direct pages: BROWSE, UP NEXT                      |
-| 5, 8   | Previous and next page, wrapping around all seven  |
-| 1, 4   | Native Instruments' colour and template; no change |
-
-Use the arrows or the window's page menu for any page, including REQUESTS, PARKING
-and NEXT UP. Choosing a page ends a temporary overlay.
+| 2, 3   | Open COACH or DECK                                 |
+| 6, 7   | Open BROWSE or UP NEXT                             |
+| 5, 8   | Step to the previous or next page, with wraparound |
+| 1, 4   | Reserved for Native Instruments                    |
 
 ### Follow or pin
 
-By default each panel follows the physical selector: A or C on the left, B or D on the
-right. Switching the selector never moves, starts, stops or reloads a track. The
-bridge reports selectors regardless of where the Browse knobs go.
+The left panel follows A/C and the right follows B/D when the physical selectors
+are reporting. Select a deck letter above a preview to pin that panel to the deck
+without changing playback. Click the pin under the preview to follow the selector
+again. A deck pin survives a restart.
 
-The workspace bar under each panel in the window has these controls:
+A page choice is remembered for that deck. Use **Pin page** in the page menu to
+keep the same page across deck changes and prevent automatic Browse overlays.
+**Link both panels** mirrors page choices, not deck choices or browser positions.
 
-- **Follow / Deck** pins the panel to its current deck, or goes back to following the
-  selector. The deck pin is remembered after a restart.
-- **Page menu** shows the current page and picks another. **Pin page** keeps the page
-  while the deck changes; a pinned page also refuses automatic overlays.
-- **Link both panels** is off by default. When on, choosing a page on one panel also
-  chooses it on the other. Decks stay independent.
-- **Expand** shows the browser on both panels. **Restore** brings back each panel's
-  previous page, and **close** (x) ends one overlay.
-- With a list page shown, a compact search field and an options popover.
+Use the expand icon under a preview to show its list page on both panels (or
+**BROWSE** if it wasn't on a list). **Restore** brings back both panels' prior
+views. The **×** closes a temporary view; in an expansion it restores both.
 
-### Coach
-
-COACH compares A (left) and B (right), regardless of which decks the panels follow.
-With tags on both tracks it shows the BPM gap or the Camelot key relationship from
-this panel to its partner. The live V2 feed lacks those tags. Coach leaves comparisons
-unavailable and never guesses audibility or phrase alignment. DECK keeps a partner footer.
+To switch pages with playback, open **Layout Studio… → Page**, choose **Left** or
+**Right**, and enable **Automatic Deck / Coach** for that side. Choose a page for
+**When idle** and **When playing**, then **Apply**. In the panel's page menu, turn
+off **Pin page** and choose **Automatic** to clear a manual choice for the current
+deck. The rule needs a fresh, loaded deck with known play or pause; otherwise the
+automatic page is **DECK**. A temporary view still takes priority until you close it.
 
 ### Browsing
 
-Each panel has its own browser, so searching on the left does not move the right. The
-three lists (Up Next, Requests, Parking) are shared by both panels and kept on this Mac.
-They are your notes; nothing in them is sent to djay.
+1. Open **BROWSE** on one panel. Under **Browser options** (the sliders), choose
+   **Library**, **History** or a playlist as the **Source**. These are read-only copies
+   from djay. Use **Reload library** after library changes. Watch for stale or missing rows.
+2. Type in **Search** to preview matches by title, artist, album or genre. In
+   **Browser options**, choose **Sort**, set a BPM range, **Key** or **Genre**, or
+   choose **Clear filters**. Press Return or click **Apply** to keep the changes.
+   Press Esc in Search or click **Cancel** to restore the previous source, options,
+   highlight and scroll position.
+3. Use **Previous row** / **Next row** or **Previous page** / **Next page** in
+   **Browser options** to move the highlight. With the S8 running, the first encoder
+   beneath that screen also scrolls a list by default. Each local source remembers
+   its own place, and equal titles remain separate rows. If the selected row is missing
+   after a reload, move the highlight to select a new one.
 
-- **Local** (default): a read-only copy of djay's library, history and playlists, read in
-  the background. Search, sort and filter are kept per source. The panel shows the source
-  name, the row count, **Browse only**, and how many playlist items are missing from the
-  library copy.
-- **Linked**: optional. It follows djay's sidebar or, when it has focus, djay's main
-  list. It needs Accessibility access for DJ Rig and a visible, open list in djay;
-  without them the panel says why and local browsing keeps working. It reads djay only
-  while the BROWSE page is shown. Turning the screen encoder or a DJ Rig Browse knob moves
-  the highlight at once and djay catches up in batches. There is no stable row identity
-  in djay, so a linked highlight is a position, not a recording.
-- Duplicate titles keep separate rows. After a search, a reload or a missing row, the
-  highlight returns to the same row, or the nearest one.
+To follow djay instead, choose **Linked · djay**, then **djay sidebar** or
+**djay main list** under **Follow**. Grant DJ Rig Accessibility access and keep
+the list open in djay. Click the main list in djay to focus it. For djay's Queue or
+Match, open it in djay and follow the sidebar.
 
-**Nothing here loads a track.** Browsing is browse-only until the load of the exact
-displayed recording on a named deck is proven ([#160]). Queue rows are added from the
-options popover.
+Linked movement changes djay's selection, not the track on a deck.
+Use local sources for DJ Rig search and filters.
+There is no native live search or streaming catalog.
+
+**No DJ Rig list loads a track** ([#160]). A highlight is not proof of which
+recording would load or which deck would receive it.
 
 [#160]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160
 
+### Queue tracks locally
+
+In **BROWSE**, highlight a row and choose **Browser options → Add selected row to…**.
+Use **UP NEXT** for tracks to play soon, **REQUESTS** for requests and **PARKING** for
+tracks to revisit. Both panels share the lists, but djay does not receive them.
+
+Open the list's page and move to a row. In **Browser options**, use **Up** or **Down**
+to reorder it, **Remove** to delete it, or **Clear** to empty that list.
+
 ### Browse knobs
 
-With the S8 stopped, open **Assignments… → Browse knobs**. Both knobs start in djay,
-even after upgrading from Native Browse. Keep both there or give one to its panel.
-The other stays in djay. DJ Rig remembers the choice for the next **Start S8**.
-The first encoder below each panel can always scroll its list.
+With the S8 stopped and unlocked, open **Assignments… → Browse knobs**. Keep both
+knobs in djay (the default) or route just the left or right knob to DJ Rig for the next
+**Start S8**. Turning and pressing stay together, including with Shift.
 
-Turning, pressing and Shift all follow the same choice. On the DJ Rig side, turning
-moves the highlight or opens a temporary BROWSE list unless the page is pinned.
-Press once to undo a two-panel expansion. Otherwise, a press closes a temporary list
-or returns that side to DECK if you opened BROWSE with button 6. A pinned page stays put.
+Turn the DJ Rig knob to move the highlight, or to open a temporary **BROWSE** page
+if the panel is not pinned to a page. Press to close a temporary view, undo an
+expansion or leave unpinned **BROWSE** for **DECK**. Changing pages does not change
+the routing. A press on a knob still routed to djay **can load a track**.
 
-DJ Rig never loads a track. On the djay side a press **can load a track**. Changing
-pages does not change which app gets the knob.
+### Coach and waveforms
+
+**COACH** compares A and B even when the deck panels follow C and D. When both tracks
+have BPM or Camelot key tags, it shows the BPM gap or key relationship. Those tags
+aren't available from the live feed in this preview. Coach does not tell you what is
+audible, whether phrases line up or what to play next.
+
+For a waveform, open **Layout Studio… → Page** and set **Deck view** to
+**Waveform when available**. Choose **Apply**, then show **DECK** for C or D and
+use the magnifier buttons below that preview to zoom. Without verified waveform data
+for that recording, DJ Rig shows only the time or progress it knows. If the feed is
+stale, it does not keep drawing the last track's waveform.
 
 ### Layouts: edit, preview and share
 
-The page layout sheet moves the main and footer regions, sets the accent colour and shows
-the page the way the panel draws it, with optional simulated partner data. It checks the
-layout as you edit: a region may not overlap, leave the safe area or shrink below its
-minimum. **Apply** is disabled while a problem remains. Nothing reaches the S8 from the
-sheet. Choose Base, Left or Right to edit: Left and Right start as the base, the first
-change gives that side its own layout, and **Remove override** returns it to Base. Layouts
-export and import as JSON, including per-side layouts, requirements and the name; the
-format and checks are in [DESIGN.md](DESIGN.md). An import is applied whole or not at all,
-and says what is wrong.
-
-### Panel limits
-
-- No loading from Browse, Up Next, Requests, Parking or Next Up.
-- No Apple Music, SoundCloud or other streaming catalog. Linked browsing shows whatever
-  djay shows in its open list, as read through Accessibility, and a live service result
-  is never cached as a library.
-- Next Up has no candidates until djaykit supplies them.
-- A layout file moves two regions and sets one colour for both panels or for each side.
-  It cannot add widgets, run code or change controls.
+1. Open **Layout Studio…** while unlocked. In **Page**, choose **Base** for both
+   panels, or edit **Left** or **Right** separately. A side follows Base until you edit
+   it; **Remove override** returns its layout to Base.
+2. Try a **Preset**, **Theme**, **Footer widget** or **Deck view**. Set the preview
+   page and use **Preview data** to try a simulated partner. Simulation is not live
+   deck evidence. In **Regions**, drag a region to move it or drag a corner to
+   resize it. Keep the regions in bounds and clear of each other.
+3. In **Shelf**, name and **Save layout**, or **Save theme** to keep the current
+   accent colour. Saving under the same name replaces that entry. **Reuse layout**,
+   **Reuse theme**, **Restore previous layout** and **Import…** change only the draft.
+   **Export…** shares the draft layout as a file.
+4. Fix validation messages before **Apply**. Until then, edits in the Studio
+   don't change the panels. **Cancel** leaves the current layout alone.
 
 ## DJ Rig controls, shows and Performance Lock
 
-DJ Rig controls ([#176]) and panels ([#177]) still need an attended S8 check.
-Keep V1 for sets.
+Set up before locking. In **Setup… → Devices**, check that each optional input
+you plan to use responds when you press a pad or turn a knob. In **Assignments…**,
+set up the controls you need and stage the changes.
 
-[#176]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176
+In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers
+or review your staged edits. Check the effective assignments and conflicts, map any
+missing equipment roles, then choose **Promote…** and confirm. To go back, choose
+**Preview** beside a saved revision, review it, then choose **Restore…** and confirm.
+**Export…** saves the live show, even while locked.
 
-**Setup…** has four tabs: **Devices**, **Assignments**,
-[**djay Mapping**](app.md#editing-an-s8-mapping-in-djay-mapping) and **Shows**.
-
-### Which controls DJ Rig reads
-
-DJ Rig receives panel buttons, screen encoders and deck selectors at every **Start S8**.
-It receives a [Browse knob](#browse-knobs) only if you route it to DJ Rig.
-On **Devices**, choose external MIDI inputs for notes and controller changes. DJ Rig skips
-`kontrol`, `traktor`, `native instruments`, `nihardware`, `s8 bridge` or `dj rig controls`.
-Learn and the files name controls `left.button.N` (buttons 2, 3, 5–8), `left.encoder.N`,
-`left.browse`, `left.press`, `left.deck` and, for MIDI, `midi.CH.note.N` or `midi.CH.cc.N`
-(`CH` 1-16, `N` 0-127). Use `right` for the right side.
-
-### Preflight on the Devices tab
-
-Choose an input for **Launchpad (optional)** and for **DAW / MIDI input**; one input cannot
-serve both. DJ Rig opens only those inputs, never the S8 or Native Instruments software.
-Each role reports Not selected, Not available, Connected waiting, Present but sent nothing
-(silent for 10 seconds) or Sending input. Only Sending input is evidence.
-
-A silent device or a djaykit problem is a warning; controls keep working. The summary
-reads Ready, Checking inputs, Partly working or Nothing responding.
-
-**Restore last working inputs** selects the saved inputs again; **Restart MIDI** reopens
-the client.
-
-DJ Rig also opens one virtual MIDI source, `DJ Rig Controls`. Assigned MIDI output goes
-there only, never to the S8 or back into a chosen input. DJ Rig installs no djay mapping
-for it, and none has been tried with djay.
-
-### Assignments: Learn, form and rules
-
-In **Assignments…**, choose a panel button, set its action and select **Stage**.
-Review it in **Shows**, then promote it. Button actions belong to the show, not to
-djay's mapping. **Layout Studio…** changes the appearance of the pages instead.
-
-On the Assignments tab, **Learn** waits for the next press or encoder turn on the S8 or the
-chosen MIDI input and fills in the open assignment, or opens a new one. The deck selector
-is not learned. Learn ends on Cancel Learn, Save, Stage or leaving the tab.
-
-Each assignment has a scope plus a native action, a MIDI output or both:
-
-- **Scope.** The first match wins, in this order: modifier, page, workspace, profile,
-  device. Inside one scope an exact match beats `*`. A modifier scope is active while a
-  control assigned `modifier:NAME` is held.
-- **Native action.** `nextPage`, `previousPage`, `close`, `coach`, `deck`, `browser`,
-  `upNext`, `requests`, `parkingLot`, `queue`, `move`, `macro:ID` or `modifier:NAME`. Page
-  actions only move a panel and never load a track.
-- **MIDI out.** `midi.CH.note.N` or `midi.CH.cc.N`.
-
-Give a native action, MIDI out or both. An unassigned S8 control behaves as before. The
-deck selector always reaches the panels.
-
-Buttons 1 and 4 are reserved for Native Instruments. The deck selector needs
-**Override protected function**. Two assignments with the same control, scope and
-match are refused.
-
-Quitting or stopping DJ Rig's controls releases everything held.
-
-### Macros
-
-A macro is a short list of steps started by `macro:ID`. It comes from a show file; the
-window has no macro editor.
-
-Use `send` for one MIDI event, `hold` until release or `native` for an app action.
-A `delay` lasts up to 10 seconds. A `wait` ends on a condition or timeout.
-Use `branch` to choose `then` or `otherwise`. A `call` runs another macro, up to 4 deep.
-
-A condition is `playing` or `paused` for deck 1-4, or `page`, `workspace` or `profile`
-equal to a name. Play state counts only while djaykit data is fresh; otherwise both are
-false. A macro runs once at a time, within 15 seconds by default, and releases what it
-holds on timeout, failure or cancel.
-
-### Show files
-
-A show is one local record of assignments, macros, layout, equipment, themes, visuals and
-assets, exported as a `.djrig` JSON file (schema `djrig-show/1`, version 1). YAML and TOML
-are not read. Unknown keys and newer versions are refused, with nothing half applied.
-
-- **Keys.** `schema`, `version`, `name` and each binding's `id`, `control`, `scope`,
-  `match` and `protectedOverride` are required, plus `native`, `midi` or both. `layout`
-  takes a `rig-layout/1` document ([DESIGN.md](DESIGN.md)).
-- **Inheritance.** `base` holds earlier records, at most 3 deep and 16; later ones win.
-- **Limits.** 1.5 MiB per file, 512 assignments, 128 macros, 32 equipment slots and 16
-  PNG or JPEG assets of at most 256 KiB each.
-- **Contents.** Equipment slots are logical names. A show holds no device IDs, secrets,
-  file paths or music. Themes, visuals and assets are stored but not yet applied.
-
-On the Shows tab:
-
-1. **Import…** checks a file and stages it as a preview; the live show does not change.
-   Read the effective assignments and conflicts before you promote.
-2. Map unfamiliar equipment slots to `s8`, `launchpad` or `daw` with **Apply Mapping…**.
-   These are roles; pick the actual MIDI inputs on the Devices tab.
-3. **Promote…** makes the staged show live after you confirm, saving the old one as a
-   revision. **Discard…** drops the preview.
-4. **Restore…** makes a saved revision live, saving the current show first. A revision
-   from a newer DJ Rig is refused.
-5. **Export…** writes the live show, even while locked.
-
-Files are in `~/Library/Application Support/DJRig/Shows/`; the newest 50 revisions are
-kept. If the live file cannot be read, an empty show runs until you restore a revision.
-
-### Performance Lock
-
-Lock the rig once it works; it unlocks on each launch. Choose **Lock performance** in the
-main window, or **Lock for performance** on the Devices tab.
-
-While locked, controls and **Start S8** keep working, because that is how a crashed bridge
-comes back. Stop, bridge preset, Browse routing, mapping edits, Layout Studio, Learn, input
-choice, assignment edits, show import, promotion, restore and retries are paused. Export stays
-available. Unlocking asks you to confirm, and so does quitting while locked.
-
-### Recovery
-
-- **An input is silent or missing.** Check the cable, hub and device mode, then press a
-  pad. Unlock first to pick another input. A show that did not load: restore a revision.
-- **Hardware recovery.** The [recovery steps](app.md#start-stop-and-recover-dj-rig) are
-  unchanged. Retrying needs an unlock.
-
-Limits: see [DJ Rig controls, shows and lock](app.md#dj-rig-controls-shows-and-lock-176).
+Once the rig works, choose **Lock performance**. Controls keep working, while Stop,
+setup changes and recovery retries are paused. To make changes or stop, choose
+**Unlock…**, then **Unlock…** on **Devices**, and confirm. Check the lock again
+after reopening DJ Rig; it starts unlocked. See the
+[controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
 
 ## Audience output
 
