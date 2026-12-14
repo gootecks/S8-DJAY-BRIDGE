@@ -35,24 +35,25 @@ final class RigControls: ObservableObject {
     /// staged preview.
     var active: () -> RigControlsConfig = { RigControlsConfig() }
     private weak var preflight: RigPreflightMonitor?
+    private var lockObservation: AnyCancellable?
     private var onCapture: ((String) -> Void)?
     /// Releases of captured presses, dropped so a Learn press never half-dispatches.
     private var swallowed: Set<String> = []
     private var accepting = true
-    /// The input being dispatched, for the page-aware context of macro conditions.
+    /// Panel for page-scoped MIDI, which has no physical side. Macro starts pin the selected side.
     private var lastSide: PanelSide = .left
-    private var lastDevice = "s8"
 
-    init() {
-        runner = RigMacroRunner()
+    init(schedule: @escaping RigSchedule = rigSystemSchedule) {
+        runner = RigMacroRunner(schedule: schedule)
         runner.confirmedPlaying = { [weak self] deck in self?.confirmedPlaying?(deck) }
         runner.send = { [weak self] address, value in self?.emit(address, value) }
-        runner.native = { [weak self] name in
-            guard let self else { return }
-            RigControls.run(name, on: lastSide, workspace: workspace)
+        runner.native = { [weak self] name, origin in
+            guard let self, name != RigBinding.pageParameter else { return }
+            RigControls.run(name, on: origin.side, workspace: workspace)
         }
-        runner.context = { [weak self] in
-            self?.context(side: self?.lastSide ?? .left, device: self?.lastDevice ?? "") ?? RigContext()
+        runner.context = { [weak self] origin in
+            guard let self else { return nil }
+            return context(side: origin.side, device: origin.device, config: active())
         }
     }
 
@@ -73,6 +74,11 @@ final class RigControls: ObservableObject {
             } ?? RigControlsConfig()
         }
         self.preflight = preflight
+        lockObservation = preflight.$locked.sink { [weak self] locked in
+            guard locked, let self else { return }
+            swallowed.removeAll()
+            cancelLearn()
+        }
         preflight.onRoleInput = { [weak self] role, address, value in
             self?.handleMIDI(address, value: value, role: role)
         }
@@ -112,15 +118,10 @@ final class RigControls: ObservableObject {
         workspace?.resetBridgeControls()
     }
 
-    private func releaseInput(from owner: String) {
-        swallowed = swallowed.filter { !$0.hasPrefix("\(owner)|") }
-        for action in dispatcher.releaseAll(source: owner) {
-            switch action {
-            case let .midi(address, value): emit(address, value)
-            case let .releaseMacro(owner): runner.release(owner: owner)
-            default: break
-            }
-        }
+    private func releaseInput(from source: String) {
+        swallowed = swallowed.filter { !$0.hasPrefix("\(source)|") }
+        runner.cancel(source: source)
+        releaseDirect(dispatcher.releaseAll(source: source))
         modifiers = dispatcher.modifiers
     }
 
@@ -139,7 +140,7 @@ final class RigControls: ObservableObject {
             }
         }
         // A press of an already held control is a duplicate down, never a capture.
-        if learning, input.isPress, !input.control.hasSuffix(".deck"), !held {
+        if onCapture != nil, preflight?.locked != true, input.isPress, !input.control.hasSuffix(".deck"), !held {
             capture(input, key: key)
             return
         }
@@ -150,10 +151,10 @@ final class RigControls: ObservableObject {
         if let side = input.side {
             lastSide = side
         }
-        let bindings = active().bindings
-        lastDevice = input.device
-        let context = context(side: lastSide, device: input.device)
-        let bound = RigResolver.resolve(control: input.control, context: context, bindings: bindings) != nil
+        let origin = RigMacroRunner.Origin(side: input.side ?? lastSide, device: input.device, source: input.owner)
+        let config = active()
+        let context = context(side: origin.side, device: origin.device, config: config)
+        let bound = RigResolver.resolve(control: input.control, context: context, bindings: config.bindings) != nil
         guard bound || held else {
             if !input.control.hasSuffix(".deck") {
                 passThrough(input)
@@ -161,10 +162,10 @@ final class RigControls: ObservableObject {
             return
         }
         let actions = dispatcher.handle(control: input.control, value: input.value, context: context,
-                                        bindings: bindings, source: input.owner)
+                                        bindings: config.bindings, source: input.owner)
         modifiers = dispatcher.modifiers
         for action in actions {
-            perform(action, input: input)
+            perform(action, input: input, origin: origin, macros: config.macros)
         }
     }
 
@@ -174,9 +175,8 @@ final class RigControls: ObservableObject {
         }
     }
 
-    private func context(side: PanelSide, device: String) -> RigContext {
-        let config = active()
-        return RigContext(
+    private func context(side: PanelSide, device: String, config: RigControlsConfig) -> RigContext {
+        RigContext(
             modifiers: dispatcher.modifiers, page: workspace?.page(side).rawValue ?? "",
             workspace: config.workspace, profile: config.profile, device: device
         )
@@ -216,21 +216,25 @@ final class RigControls: ObservableObject {
 
     // MARK: Actions
 
-    private func perform(_ action: RigAction, input: RigControlInput) {
+    private func perform(
+        _ action: RigAction, input: RigControlInput, origin: RigMacroRunner.Origin, macros: [RigMacro]
+    ) {
         switch action {
         case let .midi(address, value):
-            emit(address, value)
+            runner.sendDirect(address, value: value, momentary: RigBinding.kind(of: input.control) == .momentary)
         case let .native(name):
+            guard name != RigBinding.pageParameter || RigBinding.supportsPageParameter(on: input.control) else {
+                return
+            }
             // MIDI has no panel: a page action applies to both.
             let delta = input.isRelative ? input.value : 1
             for target in input.side.map({ [$0] }) ?? [.left, .right] {
                 RigControls.run(name, delta: delta, on: target, workspace: workspace)
             }
         case let .startMacro(id, owner):
-            let macros = active().macros
-            runner.macros = macros
             if let macro = macros.first(where: { $0.id == id }) {
-                runner.start(macro, owner: owner)
+                runner.macros = macros
+                runner.start(macro, owner: owner, origin: origin)
             }
         case let .releaseMacro(owner):
             runner.release(owner: owner)
@@ -244,12 +248,14 @@ final class RigControls: ObservableObject {
         accepting = false
         cancelLearn()
         runner.cancelAll()
-        for action in dispatcher.releaseAll() {
-            if case let .midi(address, value) = action {
-                emit(address, value)
-            }
-        }
+        releaseDirect(dispatcher.releaseAll())
         swallowed = []
         modifiers = []
+    }
+
+    private func releaseDirect(_ actions: [RigAction]) {
+        for case let .midi(address, value) in actions {
+            runner.sendDirect(address, value: value)
+        }
     }
 }

@@ -2,20 +2,20 @@
 import S8Views
 import XCTest
 
-final class PerformanceEvidenceTests: XCTestCase {
-    private func readout(
-        health: String = "Live", state: HubFrame.SourceState = .receiving, age: Double = 100,
-        playing: Bool? = true, loaded: Bool = true
-    ) -> RigReadout {
-        RigReadout(
-            health: health, decks: [:],
-            source: RigSourceReading(sessionId: "s", state: state, observationAgeMilliseconds: 10),
-            deckReadings: [1: RigDeckReading(
-                loadGeneration: 1, observationAgeMilliseconds: age, hasLoadedTrack: loaded, observedPlaying: playing
-            )]
-        )
-    }
+private func readout(
+    health: String = "Live", state: HubFrame.SourceState = .receiving, age: Double = 100,
+    playing: Bool? = true, loaded: Bool = true
+) -> RigReadout {
+    RigReadout(
+        health: health, decks: [:],
+        source: RigSourceReading(sessionId: "s", state: state, observationAgeMilliseconds: 10),
+        deckReadings: [1: RigDeckReading(
+            loadGeneration: 1, observationAgeMilliseconds: age, hasLoadedTrack: loaded, observedPlaying: playing
+        )]
+    )
+}
 
+final class PerformanceEvidenceTests: XCTestCase {
     func testFreshObservedPlaybackIsConfirmed() {
         XCTAssertEqual(PerformanceEvidence.playing(deck: 1, readout: readout(), sampledAt: 10, now: 10.1), true)
         XCTAssertEqual(
@@ -39,7 +39,7 @@ final class PerformanceEvidenceTests: XCTestCase {
 
 @MainActor
 final class PerformanceLockTests: XCTestCase {
-    private func model() throws -> RigModel {
+    private func model(controls: RigControls? = nil) throws -> RigModel {
         let name = "PerformanceLockTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
@@ -49,10 +49,11 @@ final class PerformanceLockTests: XCTestCase {
             try? FileManager.default.removeItem(at: directory)
         }
         let shows = RigShows(store: ShowArchiveStore(directory: directory))
-        return RigModel(defaults: defaults, shows: shows)
+        let preflight = RigPreflightMonitor(backend: InertMIDIBackend(), store: nil)
+        return RigModel(defaults: defaults, shows: shows, preflight: preflight, controls: controls)
     }
 
-    func testLearnEditPromoteAndReimportKeepOneOutputAndOneRelease() throws {
+    func testLearnVisualDraftAndFileUseTheSameRegistryAction() throws {
         let model = try model()
         let editor = AssignmentModel(
             controls: model.controls, shows: model.shows, preflight: model.preflight, workspace: model.workspace
@@ -60,13 +61,15 @@ final class PerformanceLockTests: XCTestCase {
         let down = "S8_CONTROL display_button left 6 down"
         let release = "S8_CONTROL display_button left 6 up"
         var messages: [String] = []
-        model.controls.output = { address, value in messages.append("\(address):\(value > 0 ? "on" : "off")") }
+        model.controls.output = { address, value in messages.append("\(address)=\(value)") }
+        editor.add()
         editor.learn()
+        model.controls.handle(down)
         model.controls.handle(down)
         model.controls.handle(release)
         XCTAssertEqual(editor.draft?.control, "left.button.6")
-        editor.setScope(.device)
-        editor.draft?.match = "s8"
+        XCTAssertEqual(model.workspace.page(.left), .deck, "Learn must consume the default Browser action")
+        editor.draft?.native = "coach"
         editor.draft?.midi = "midi.2.note.60"
         editor.saveDraft()
         editor.stage()
@@ -74,21 +77,166 @@ final class PerformanceLockTests: XCTestCase {
         model.controls.handle(down)
         model.controls.handle(release)
         XCTAssertTrue(messages.isEmpty)
+        XCTAssertEqual(model.workspace.page(.left), .browser, "staging must not change the performing registry")
+
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("Learned assignment.djrig")
+        let composed = try XCTUnwrap(model.shows.staged)
         try model.shows.promote()
-        let package = try model.shows.packageData(of: model.shows.active)
-        model.controls.handle(down)
-        _ = try model.shows.importPackage(data: package)
-        try model.shows.promote()
-        model.controls.handle(release)
-        model.controls.handle(down)
-        model.controls.handle(release)
-        let cycle = ["midi.2.note.60:on", "midi.2.note.60:off"]
+        try model.shows.exportPackage(to: file)
+        try assertPromotedButton(model, down: down, release: release)
+
+        let imported = try self.model()
+        imported.controls.output = model.controls.output
+        let report = try imported.shows.importPackage(from: file)
+        XCTAssertEqual(report.document, composed)
+        XCTAssertTrue(imported.shows.active.bindings.isEmpty)
+        XCTAssertTrue(report.unresolvedEquipment.isEmpty)
+        try imported.shows.promote()
+        try assertPromotedButton(imported, down: down, release: release)
+        let cycle = ["midi.2.note.60=127", "midi.2.note.60=0"]
         XCTAssertEqual(messages, cycle + cycle)
+    }
+
+    private func assertPromotedButton(_ model: RigModel, down: String, release: String) throws {
+        model.workspace.show(.deck, on: .left)
+        model.controls.handle(down)
+        model.controls.handle(down)
+        XCTAssertEqual(model.workspace.page(.left), .coach)
+        XCTAssertEqual(model.workspace.page(.right), .deck)
+        model.preflight.lock()
+        XCTAssertThrowsError(try model.shows.promote()) { XCTAssertEqual($0 as? ShowError, .locked) }
+        model.workspace.show(.requests, on: .left)
+        model.controls.handle(release)
+        model.controls.handle(release)
+        XCTAssertEqual(model.workspace.page(.left), .requests, "release must not resolve a new page action")
+    }
+
+    func testScreenEncoderPageParameterChangesOnlyTheDisplayedDeckAndBoundPage() throws {
+        let model = try model()
+        let workspace = model.workspace
+        var layout = workspace.pageLayout
+        layout.deckMode = .waveform
+        let turn = "S8_CONTROL screen_encoder left 2 4"
+        let binding = RigBinding(control: "left.encoder.2", scope: .page, match: "deck", native: "pageParameter")
+        try model.shows.stage(
+            bindings: [binding], macros: [], layout: RigLayoutDocument(name: "Waveform", layout: layout)
+        )
+        workspace.pageLayout = layout
+        model.controls.handle("S8_RIG deck left 3")
+        model.controls.handle(turn)
+        XCTAssertTrue(workspace.waveforms.zoomByDeck.isEmpty, "a staged binding cannot change the performing deck")
+        try model.shows.promote()
+        model.preflight.lock()
+        model.controls.handle(turn)
+        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 4], "no other deck's zoom should move")
+        workspace.show(.requests, on: .left)
+        model.controls.handle(turn)
+        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 4], "the assignment is scoped to the Deck page")
+    }
+
+    private func showWithConditionalMacro() -> ShowDocument {
+        let paused = RigCondition(fact: .paused, value: "1")
+        let playing = RigCondition(fact: .playing, value: "1")
+        let reusable = RigMacro(id: "reveal", steps: [
+            .branch(RigCondition(fact: .workspace, value: "main"), then: [
+                .branch(RigCondition(fact: .profile, value: "club"), then: [
+                    .branch(RigCondition(fact: .page, value: "deck"), then: [.native("coach")])
+                ])
+            ])
+        ])
+        let trigger = RigMacro(id: "trigger", steps: [
+            .branch(paused, then: [.native("parkingLot")], otherwise: [
+                .wait(playing, timeout: 0.2), .delay(0.25), .call("reveal")
+            ])
+        ])
+        let binding = RigBinding(control: "left.button.7", scope: .profile, match: "club", native: "macro:trigger")
+        return ShowDocument(profile: "club", workspace: "main", bindings: [binding], macros: [trigger, reusable])
+    }
+
+    func testImportedMacroNeedsConfirmedStateAndRunsInTheTriggeringPanelContext() throws {
+        let timers = FakeTimers()
+        let controls = RigControls(schedule: timers.schedule)
+        let model = try model(controls: controls)
+        defer { controls.cancel() }
+        let workspace = model.workspace
+        _ = try model.shows.importPackage(data: ShowArchive.encode(showWithConditionalMacro()))
+        try model.shows.promote()
+        model.preflight.lock()
+        var sample = readout(state: .stale, playing: false)
+        controls.confirmedPlaying = { deck in
+            PerformanceEvidence.playing(deck: deck, readout: sample, sampledAt: 10, now: 10.1)
+        }
+        let down = "S8_CONTROL display_button left 7 down"
+        let release = "S8_CONTROL display_button left 7 up"
+
+        controls.handle(down)
+        controls.handle(release)
+        timers.advance(0.5)
+        XCTAssertEqual(controls.runner.outcomes["trigger"], .timedOut)
+        XCTAssertEqual(workspace.page(.left), .deck, "unknown does not count as paused or playing")
+
+        controls.handle(down)
+        controls.handle(release)
+        sample = readout(playing: true)
+        timers.advance(0.1)
+        XCTAssertEqual(workspace.page(.left), .deck, "confirmation resumed the wait, not the delayed action")
+        controls.handle("S8_CONTROL display_button right 6 down")
+        XCTAssertEqual(workspace.page(.right), .browser)
+        timers.advance(0.3)
+        XCTAssertEqual(controls.runner.outcomes["trigger"], .completed)
+        XCTAssertEqual(workspace.page(.left), .coach)
+        XCTAssertEqual(workspace.page(.right), .browser, "unrelated input cannot move the macro to the other panel")
+
+        sample = readout(playing: false)
+        controls.handle(down)
+        controls.handle(release)
+        XCTAssertEqual(workspace.page(.left), .parkingLot, "an observed pause takes the other branch")
+    }
+
+    func testMacroAndDirectBindingShareOneNoteUntilReleasedOrCancelledUnderLock() throws {
+        let timers = FakeTimers()
+        let controls = RigControls(schedule: timers.schedule)
+        let model = try model(controls: controls)
+        let note = "midi.3.note.61"
+        let direct = RigBinding(control: "left.button.2", scope: .device, match: "s8", midi: note)
+        let trigger = RigBinding(control: "left.button.7", scope: .device, match: "s8", native: "macro:hold")
+        let macro = RigMacro(id: "hold", steps: [.hold(note), .delay(1), .native("coach")])
+        try model.shows.stage(bindings: [direct, trigger], macros: [macro], layout: nil)
+        try model.shows.promote()
+        var messages: [String] = []
+        controls.output = { address, value in messages.append("\(address)=\(value)") }
+        func button(_ slot: Int, _ edge: String) {
+            controls.handle("S8_CONTROL display_button left \(slot) \(edge)")
+        }
+
+        button(2, "down")
+        model.preflight.lock()
+        button(7, "down")
+        button(7, "down")
+        button(2, "up")
+        XCTAssertEqual(messages, ["\(note)=127"], "the macro still owns the same note")
+        button(7, "up")
+        XCTAssertEqual(messages, ["\(note)=127", "\(note)=0"])
+        timers.advance(1.1)
+        XCTAssertEqual(model.workspace.page(.left), .coach, "locking must not suspend a configured macro")
+
+        model.workspace.show(.deck, on: .left)
+        button(7, "down")
+        button(2, "down")
+        controls.cancel()
+        button(2, "up")
+        button(7, "up")
+        timers.advance(2)
+        XCTAssertEqual(messages, ["\(note)=127", "\(note)=0", "\(note)=127", "\(note)=0"])
+        XCTAssertEqual(controls.runner.outcomes["hold"], .cancelled)
+        XCTAssertEqual(model.workspace.page(.left), .deck, "cancelled steps must not change the performing page")
     }
 
     func testLockBlocksConfigurationButNotDeckControls() throws {
         let model = try model()
-        model.poll()
         model.preflight.lock()
         XCTAssertTrue(model.isLocked)
         XCTAssertTrue(model.shows.isLocked())

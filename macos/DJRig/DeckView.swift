@@ -79,8 +79,9 @@ struct DeckView: View {
             if model.showingExample {
                 Button("Back to live", action: model.showLive)
             } else {
-                Button("Show example", action: model.showExample)
-                    .help("Open a bundled example on this Mac without an S8 or djaykit")
+                Button("Show example") { model.showExample() }
+                    .disabled(model.isLocked)
+                    .help(model.lockedGuidance ?? "Open a bundled example on this Mac without an S8 or djaykit")
             }
         }
     }
@@ -125,6 +126,7 @@ struct DeckView: View {
     }
 
     private func requestStart() {
+        guard model.canStart else { return }
         do {
             try hardware.checkBeforeStart()
             preflightFailure = nil

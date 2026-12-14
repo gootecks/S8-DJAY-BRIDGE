@@ -18,10 +18,7 @@ struct RigSelection: Equatable {
         }
 
         var key: String {
-            switch self {
-            case .left: "DJRig.leftDeck"
-            case .right: "DJRig.rightDeck"
-            }
+            self == .left ? "DJRig.leftDeck" : "DJRig.rightDeck"
         }
     }
 
@@ -80,14 +77,13 @@ final class RigModel: ObservableObject {
         case recovering, ready, starting, stopping, quitting
     }
 
-    let hardware = RigHardware()
+    let hardware: RigHardware
     let service: RigService
     let sessionDetails = SessionDetailsStore()
     let workspace: RigWorkspace
     let preflight: RigPreflightMonitor
     let shows: RigShows
     let controls: RigControls
-    /// The public audience scenes. They never read the private model; only `publishAudience` feeds them.
     let audience = AudienceManager()
     @Published private(set) var panels: RigPanels
     @Published private(set) var retryingService = false
@@ -98,7 +94,7 @@ final class RigModel: ObservableObject {
     private static let layoutKey = "DJRig.layout"
     private static let migratedKey = "DJRig.pinsMigrated"
     private let defaults: UserDefaults
-    private let session = RigSession()
+    private let session: RigSession
     private var monitor: Task<Void, Never>?
     private var operation: Task<Void, Never>?
     private var output = RigPageOutput()
@@ -108,16 +104,15 @@ final class RigModel: ObservableObject {
     private var serviceRetry: Task<Void, Never>?
     private var readoutUptime: TimeInterval?
 
-    /// The shows, preflight and controls default to fresh instances; tests inject their own.
-    /// They are optional so the main-actor initializers run here, never as default arguments.
     init(
         defaults: UserDefaults = .standard,
-        shows: RigShows? = nil,
-        preflight: RigPreflightMonitor? = nil,
-        controls: RigControls? = nil
+        shows: RigShows? = nil, preflight: RigPreflightMonitor? = nil, controls: RigControls? = nil,
+        hardware: RigHardware? = nil, service: RigService? = nil, session: RigSession? = nil
     ) {
         self.defaults = defaults
-        service = RigService()
+        self.hardware = hardware ?? RigHardware()
+        self.service = service ?? RigService()
+        self.session = session ?? RigSession()
         workspace = RigWorkspace(defaults: defaults)
         panels = RigPanels()
         let preflight = preflight ?? RigPreflightMonitor()
@@ -133,8 +128,8 @@ final class RigModel: ObservableObject {
         preflight.$locked.removeDuplicates().assign(to: &audience.$locked)
         controls.attach(workspace: workspace, shows: shows, preflight: preflight)
         controls.confirmedPlaying = { [weak self] deck in self?.confirmedPlaying(deck) }
-        hardware.onControl = { [weak controls] line in controls?.handle(line) }
-        hardware.onControlEnd = { [weak controls] in controls?.bridgeDidStop() }
+        self.hardware.onControl = { [weak controls] line in controls?.handle(line) }
+        self.hardware.onControlEnd = { [weak controls] in controls?.bridgeDidStop() }
         workspaceChanges = workspace.objectWillChange.sink { [weak self] _ in self?.schedulePoll() }
         // Re-render this model, and so the views that observe it, whenever the lock changes.
         forwarding = [preflight.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }]
@@ -151,7 +146,7 @@ final class RigModel: ObservableObject {
         panels.example != nil
     }
 
-    /// Starting is allowed while locked: it is how a crashed bridge is brought back during a show.
+    /// A locked restart can use an existing mapping, but cannot install or update it.
     var canStart: Bool {
         phase == .ready && hardware.isIdle && !hardware.needsRecovery && !showingExample
     }
@@ -161,7 +156,6 @@ final class RigModel: ObservableObject {
         !isLocked && (phase == .starting || (phase == .ready && !hardware.isIdle))
     }
 
-    /// Layout and Browse ownership are part of the locked performance configuration.
     var canChangeLayout: Bool {
         phase == .ready && hardware.isIdle && !isLocked
     }
@@ -174,7 +168,6 @@ final class RigModel: ObservableObject {
         !isLocked && phase == .ready && !retryingService && !panels.readout.isServiceConnected
     }
 
-    /// Why a control is unavailable because of the lock, or nil when the lock is not the reason.
     var lockedGuidance: String? {
         isLocked ? "Performance locked. Open Setup and unlock to change this." : nil
     }
@@ -189,7 +182,10 @@ final class RigModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
         }
-        perform(.recovering) { await $0.recover() }
+        perform(.recovering) { [weak self] hardware in
+            guard let self else { return }
+            await hardware.recover(allowRestore: !isLocked)
+        }
     }
 
     func select(_ deck: Int, on side: RigSelection.Side) {
@@ -204,24 +200,20 @@ final class RigModel: ObservableObject {
         defaults.set(layout.rawValue, forKey: Self.layoutKey)
     }
 
-    /// Browse ownership changes which controls the bridge consumes, so it follows the layout's rules.
     func setBrowseRoute(_ route: RigBrowseRoute) {
         guard canChangeLayout else { return }
         workspace.browseRoute = route
     }
 
-    /// Edits the layout document unless the performance is locked.
     func setLayoutDocument(_ document: RigLayoutDocument) {
         guard !isLocked else { return }
         workspace.layoutDocument = document
     }
 
-    func showExample() {
+    func showExample(from url: URL? = Bundle.main.url(forResource: "Example", withExtension: "json")) {
         guard !isLocked else { return }
         do {
-            guard let url = Bundle.main.url(forResource: "Example", withExtension: "json") else {
-                throw CocoaError(.fileNoSuchFile)
-            }
+            guard let url else { throw CocoaError(.fileNoSuchFile) }
             panels.example = try DeckSnapshot.load(url)
             exampleError = nil
         } catch {
@@ -229,8 +221,8 @@ final class RigModel: ObservableObject {
         }
     }
 
+    /// Leaving the laptop-only example never changes the performance configuration.
     func showLive() {
-        guard !isLocked else { return }
         panels.example = nil
         exampleError = nil
     }
@@ -239,17 +231,20 @@ final class RigModel: ObservableObject {
         guard canStart else { return }
         let selectedLayout = layout.rawValue
         let browseRoute = workspace.browseRoute
-        perform(.starting) { await $0.start(layout: selectedLayout, browseRoute: browseRoute) }
+        perform(.starting) { [weak self] hardware in
+            guard let self else { return }
+            await hardware.start(layout: selectedLayout, browseRoute: browseRoute, allowMappingChanges: !isLocked)
+        }
     }
 
     func stop() {
         guard canStop else { return }
-        perform(.stopping) { await $0.stop() }
+        perform(.stopping, when: \.canStop) { await $0.stop() }
     }
 
     func retryRecovery() {
         guard canRetryRecovery else { return }
-        perform(.recovering) { await $0.recover() }
+        perform(.recovering, when: \.canRetryRecovery) { await $0.recover() }
     }
 
     /// Restarts the bundled djaykit supervisor after it gave up. Only one retry runs at a time.
@@ -258,12 +253,15 @@ final class RigModel: ObservableObject {
         retryingService = true
         serviceRetry = Task { [weak self] in
             guard let self else { return }
+            defer {
+                retryingService = false
+                serviceRetry = nil
+            }
+            guard !isLocked, phase == .ready, !panels.readout.isServiceConnected else { return }
             await service.stop()
             if phase != .quitting, !Task.isCancelled {
-                service.start()
+                service.start() // Finish a retry already in progress; don't leave the service stopped.
             }
-            retryingService = false
-            serviceRetry = nil
         }
     }
 
@@ -285,21 +283,30 @@ final class RigModel: ObservableObject {
         await stoppedService
     }
 
-    private func perform(_ phase: Phase, action: @escaping @MainActor (RigHardware) async -> Void) {
-        self.phase = phase
-        poll()
-        operation = Task { [weak self, hardware] in
-            guard self?.phase == phase else { return }
+    private func perform(
+        _ phase: Phase, when allowed: KeyPath<RigModel, Bool>? = nil,
+        action: @escaping @MainActor (RigHardware) async -> Void
+    ) {
+        if allowed == nil {
+            self.phase = phase
+        }
+        operation = Task { [weak self] in
+            guard let self else { return }
+            if let allowed {
+                guard self[keyPath: allowed] else { return }
+                self.phase = phase
+            } else if self.phase != phase {
+                return
+            }
             await action(hardware)
-            guard let self, self.phase == phase else { return }
+            guard self.phase == phase else { return }
             operation = nil
             self.phase = .ready
             poll()
         }
     }
 
-    /// One-time migration of the legacy per-side deck choice. Only C/D choices become pins, since A/B is the
-    /// default; an existing workspace pin wins. Legacy keys are removed, so a later unpin persists.
+    /// Migrate legacy C/D choices only; an existing workspace pin wins.
     private func restoreSelection() {
         guard !defaults.bool(forKey: Self.migratedKey) else { return }
         for side in [RigSelection.Side.left, .right] {
@@ -310,8 +317,9 @@ final class RigModel: ObservableObject {
         }
         defaults.set(true, forKey: Self.migratedKey)
     }
+}
 
-    /// The selection shown by the app is the workspace's displayed deck.
+extension RigModel {
     private func mirrorSelection() {
         let selection = RigSelection(left: workspace.deck(.left), right: workspace.deck(.right))
         if selection != panels.selection {
@@ -319,7 +327,6 @@ final class RigModel: ObservableObject {
         }
     }
 
-    /// Coalesces workspace changes into one render on the next main run-loop turn.
     private func schedulePoll() {
         guard !pollScheduled else { return }
         pollScheduled = true
@@ -332,7 +339,6 @@ final class RigModel: ObservableObject {
         }
     }
 
-    /// Samples the session and renders. Called by the periodic monitor and phase changes only.
     func poll() {
         mirrorSelection()
         let running = phase == .ready && hardware.isRunning
@@ -347,7 +353,7 @@ final class RigModel: ObservableObject {
             panels.readout = readout
             service.observe(readout)
         }
-        preflight.observeService(live: readout.isServiceConnected)
+        preflight.observeService(readout)
         publishAudience(now: now)
         render()
     }
@@ -361,7 +367,6 @@ final class RigModel: ObservableObject {
         )
     }
 
-    /// Renders the workspace from the latest readout without sampling the session or feed.
     func render() {
         mirrorSelection()
         guard session.allowsPanels else {
@@ -374,6 +379,14 @@ final class RigModel: ObservableObject {
         ) else { return }
         hardware.present(left: pair.left, right: pair.right)
     }
+
+    private func publishAudience(now: TimeInterval) {
+        guard phase == .ready, !showingExample else {
+            audience.update(track: nil)
+            return
+        }
+        audience.update(track: AudienceFeed.track(readout: panels.readout, sampledAt: readoutUptime, now: now))
+    }
 }
 
 private extension RigModel {
@@ -381,13 +394,5 @@ private extension RigModel {
     func apply(layout: RigLayoutDocument?) {
         guard let layout, workspace.layoutDocument != layout else { return }
         workspace.layoutDocument = layout
-    }
-
-    func publishAudience(now: TimeInterval) {
-        guard phase == .ready, !showingExample else {
-            audience.update(track: nil)
-            return
-        }
-        audience.update(track: AudienceFeed.track(readout: panels.readout, sampledAt: readoutUptime, now: now))
     }
 }

@@ -9,7 +9,7 @@ enum AssignmentCatalog {
         sides.flatMap { side in
             ButtonSlots.usable.map { "\(side).button.\($0)" }
                 + (1 ... 8).map { "\(side).encoder.\($0)" }
-                + ["\(side).browse", "\(side).press"]
+                + ["\(side).browse", "\(side).press", "\(side).deck"]
         }
     }
 
@@ -37,6 +37,7 @@ enum AssignmentCatalog {
         case "nextPage": "Next page"
         case "close": "Close overlay"
         case "move": "Move selection"
+        case RigBinding.pageParameter: "Current page parameter"
         default: RigControls.pageActions[action]?.title.capitalized ?? action
         }
     }
@@ -66,9 +67,11 @@ enum AssignmentCatalog {
         return ([side.capitalized] + parts.dropFirst()).joined(separator: " ")
     }
 
-    /// Native choices: fixed actions, every macro by id, and the current value when it is custom.
-    static func nativeChoices(macros: [RigMacro], current: String) -> [String] {
-        var choices = RigBinding.nativeActions + macros.map { "macro:\($0.id)" }
+    /// Native choices for this control, retaining the current action even when it is no longer eligible.
+    static func nativeChoices(control: String, macros: [RigMacro], current: String) -> [String] {
+        let hasDetents = RigBinding.supportsPageParameter(on: control)
+        let actions = RigBinding.nativeActions.filter { hasDetents || $0 != RigBinding.pageParameter }
+        var choices = actions + macros.map { "macro:\($0.id)" }
         if !current.isEmpty, !choices.contains(current) {
             choices.append(current)
         }

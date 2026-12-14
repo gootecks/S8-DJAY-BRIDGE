@@ -31,7 +31,7 @@ final class RigWorkspace: ObservableObject {
 
     let left: RigBrowser
     let right: RigBrowser
-    let waveforms = RigWaveforms()
+    let waveforms: RigWaveforms
 
     @Published private(set) var surfaces: [PanelSide: Surface] = [
         .left: Surface(physical: 1), .right: Surface(physical: 2)
@@ -74,10 +74,14 @@ final class RigWorkspace: ObservableObject {
     private var savedOverlays: [PanelSide: RigPage?]?
     private var forwarding: [AnyCancellable] = []
 
-    init(defaults: UserDefaults = .standard, left: RigBrowser? = nil, right: RigBrowser? = nil) {
+    init(
+        defaults: UserDefaults = .standard, left: RigBrowser? = nil, right: RigBrowser? = nil,
+        waveforms: RigWaveforms? = nil
+    ) {
         self.defaults = defaults
         self.left = left ?? RigBrowser()
         self.right = right ?? RigBrowser()
+        self.waveforms = waveforms ?? RigWaveforms()
         browseRoute = defaults.string(forKey: Self.browseRouteKey).flatMap(RigBrowseRoute.init(rawValue:)) ?? .none
         if let stored = Self.storedDocument(in: defaults) {
             layoutDocument = stored

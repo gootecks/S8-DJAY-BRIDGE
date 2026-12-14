@@ -4,10 +4,6 @@ import XCTest
 
 @MainActor
 final class ShowArchiveTests: XCTestCase {
-    private var png: String {
-        (Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + Data(repeating: 1, count: 16)).base64EncodedString()
-    }
-
     private func makeShows(now: @escaping () -> Date = Date.init) -> (RigShows, URL) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("shows-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
@@ -29,14 +25,41 @@ final class ShowArchiveTests: XCTestCase {
         )
     }
 
-    func testPackageRoundTripKeepsEverything() throws {
+    func testFileExportAndImportKeepTheShowAndStageEquipmentResolution() throws {
+        let (source, directory) = makeShows()
+        let (target, _) = makeShows()
+        let slot = "guest-pads"
+        source.knownEquipment.insert(slot)
+        let assignment = RigBinding(control: "left.button.2", scope: .device, match: slot, native: "macro:intro")
+        let intro = RigMacro(id: "intro", steps: [
+            .branch(RigCondition(fact: .workspace, value: "main"), then: [.native("nextPage")], otherwise: [.delay(1)])
+        ])
         let doc = ShowDocument(
-            name: "NYE", bindings: [binding("b1")], layout: RigLayoutDocument(name: "L", layout: .standard),
-            themes: [ShowTheme(name: "gold", accent: "#FFCC00", background: nil)],
+            name: "NYE", profile: "resident", workspace: "main", bindings: [assignment], macros: [intro],
+            layout: RigLayoutDocument(name: "Main [On Air]", layout: .standard),
+            equipment: [ShowEquipment(id: slot, kind: "pad-controller", label: "Guest Pads")],
             visuals: [ShowVisual(name: "Intro", theme: "gold", asset: "logo.png")],
-            assets: [ShowAsset(name: "logo.png", mime: "image/png", data: png)]
+            assets: [
+                ShowAsset(name: "logo.png", mime: "image/png", data: ShowImageFixture.png),
+                ShowAsset(name: "card.jpg", mime: "image/jpeg", data: ShowImageFixture.jpeg)
+            ],
+            base: [ShowDocument(name: "Venue", themes: [ShowTheme(name: "gold", accent: "#FFCC00", background: nil)])]
         )
-        XCTAssertEqual(try ShowArchive.decode(package(doc)), doc)
+        _ = try source.importPackage(data: package(doc))
+        try source.promote()
+        let file = directory.appendingPathComponent("NYE.djrig")
+        try source.exportPackage(to: file)
+        let initial = target.active
+        let report = try target.importPackage(from: file)
+        XCTAssertEqual(report.document, doc)
+        XCTAssertEqual(target.staged, doc)
+        XCTAssertEqual(report.unresolvedEquipment, [slot])
+        XCTAssertEqual(target.active, initial)
+        try target.resolveEquipment([slot: "launchpad"])
+        try target.promote()
+        XCTAssertEqual(target.active.assets, doc.assets)
+        XCTAssertEqual(target.active.bindings.first?.match, "launchpad")
+        XCTAssertEqual(target.resolved.themes.first?.name, "gold")
     }
 
     func testRejectsNonJSONUnknownKeysAndNewerVersions() throws {
@@ -54,11 +77,11 @@ final class ShowArchiveTests: XCTestCase {
     func testAssetsAreBoundedAndNamedSafely() {
         let big = Data(repeating: 0x89, count: ShowLimits.assetBytes + 1).base64EncodedString()
         for asset in [
-            ShowAsset(name: "../../etc/passwd", mime: "image/png", data: png),
+            ShowAsset(name: "../../etc/passwd", mime: "image/png", data: ShowImageFixture.png),
             ShowAsset(name: "a.png", mime: "image/png", data: big),
-            ShowAsset(name: "a.png", mime: "audio/mpeg", data: png),
+            ShowAsset(name: "a.png", mime: "audio/mpeg", data: ShowImageFixture.png),
             ShowAsset(name: "a.png", mime: "image/png", data: "!!!"),
-            ShowAsset(name: "a.png", mime: "image/jpeg", data: png)
+            ShowAsset(name: "a.png", mime: "image/jpeg", data: ShowImageFixture.png)
         ] {
             XCTAssertFalse(ShowDocument(assets: [asset]).problems().isEmpty, asset.name)
         }

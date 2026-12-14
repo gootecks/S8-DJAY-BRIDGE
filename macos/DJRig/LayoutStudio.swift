@@ -16,7 +16,7 @@ struct LayoutStudio: View {
     @State private var section = Section.page
     @State private var basePreviewSide: PanelSide = .left
     @State private var page: RigPage?
-    @State private var simulation = LayoutPreviewSimulation.none
+    @State private var simulation: LayoutPreviewSimulation
     @State private var feedback: String?
     @State private var status: String?
     @State private var failures: [String] = []
@@ -41,11 +41,15 @@ struct LayoutStudio: View {
         case page = "Page", regions = "Regions", shelf = "Shelf"
     }
 
-    init(model: RigModel, workspace: RigWorkspace, libraryStore: LayoutLibraryStore? = nil) {
+    init(
+        model: RigModel, workspace: RigWorkspace, libraryStore: LayoutLibraryStore? = nil,
+        initialSimulation: LayoutPreviewSimulation = .none
+    ) {
         self.model = model
         self.workspace = workspace
         self.libraryStore = libraryStore
         _draft = State(initialValue: workspace.layoutDocument)
+        _simulation = State(initialValue: initialSimulation)
     }
 
     private var previewSide: PanelSide {

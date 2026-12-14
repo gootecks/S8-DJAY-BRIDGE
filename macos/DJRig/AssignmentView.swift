@@ -200,7 +200,7 @@ private struct AssignmentForm: View {
             Picker("", selection: draft.native) {
                 Text("None").tag("")
                 let choices = AssignmentCatalog.nativeChoices(
-                    macros: model.current.effective.macros, current: current.native
+                    control: current.control, macros: model.current.effective.macros, current: current.native
                 )
                 ForEach(choices, id: \.self) { Text(AssignmentCatalog.actionLabel($0)).tag($0) }
             }

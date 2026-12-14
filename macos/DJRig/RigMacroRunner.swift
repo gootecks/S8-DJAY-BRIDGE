@@ -1,4 +1,5 @@
 import Foundation
+import S8Views
 
 /// A cancellable pending timer. `isCancelled` lets a late-firing timer notice it was cancelled.
 final class RigCancellable: @unchecked Sendable {
@@ -39,7 +40,7 @@ enum RigMacroOutcome: Equatable {
 
 /// Executes macros one step at a time on the main actor.
 ///
-/// - A macro id runs at most once at a time: a second `start` while running is ignored.
+/// - Each control can run a given macro only once at a time; other controls can run it independently.
 /// - Every delay, wait and the whole run are clamped (`RigMacroLimits`); an expired run aborts and releases
 ///   what it still holds.
 /// - `hold` outputs belong to the owner (the triggering control) and are released by `release(owner:)`,
@@ -48,21 +49,31 @@ enum RigMacroOutcome: Equatable {
 /// - Conditions are true only when confirmed; unknown state (nil) is never true.
 @MainActor
 final class RigMacroRunner {
+    struct Origin {
+        var side: PanelSide = .left
+        var device = ""
+        var source = ""
+    }
+
     var send: ((String, Int) -> Void)?
-    var native: ((String) -> Void)?
+    var native: ((String, Origin) -> Void)?
     var confirmedPlaying: ((Int) -> Bool?)?
-    var context: (() -> RigContext)?
+    var context: ((Origin) -> RigContext?)?
     var onFinish: ((String) -> Void)?
     /// Macros available to `call` steps.
     var macros: [RigMacro] = []
     private(set) var outcomes: [String: RigMacroOutcome] = [:]
 
     private let schedule: RigSchedule
-    private var runs: [String: Run] = [:]
-    /// Address -> owner of a note/cc kept on by a `hold` step.
-    private var holds: [String: String] = [:]
-    private var taps: [String: Tap] = [:]
-    private var releasedOwners = Set<String>()
+    private var runs: [Trigger: Run] = [:]
+    private var outputs: [UUID: Output] = [:]
+    /// Includes the dispatcher's aggregate direct hold and each independent macro claim.
+    private var noteClaims: [String: Int] = [:]
+
+    private struct Trigger: Hashable {
+        let macroID: String
+        let owner: String
+    }
 
     private struct Frame {
         var steps: [RigMacroStep]
@@ -71,24 +82,33 @@ final class RigMacroRunner {
     }
 
     private final class Run {
-        let macro: RigMacro
-        let owner: String
+        let id = UUID()
+        let trigger: Trigger
+        let origin: Origin
+        let macros: [RigMacro]
         var stack: [Frame]
         var step: RigCancellable?
         var deadline: RigCancellable?
         var waitLeft = 0.0
         var executed = 0
+        var released = false
 
-        init(macro: RigMacro, owner: String) {
-            self.macro = macro
-            self.owner = owner
+        init(macro: RigMacro, trigger: Trigger, origin: Origin, macros: [RigMacro]) {
+            self.trigger = trigger
+            self.origin = origin
+            self.macros = macros
             stack = [Frame(steps: macro.steps)]
         }
     }
 
-    private struct Tap {
+    private struct Output {
+        let runID: UUID
         let owner: String
-        let token: RigCancellable
+        let source: String
+        let address: String
+        let isNote: Bool
+        /// A nil timer denotes a hold tied to the triggering control.
+        let timer: RigCancellable?
     }
 
     init(schedule: @escaping RigSchedule = rigSystemSchedule) {
@@ -96,47 +116,51 @@ final class RigMacroRunner {
     }
 
     var running: [String] {
-        runs.keys.sorted()
+        Set(runs.keys.map(\.macroID)).sorted()
     }
 
-    func start(_ macro: RigMacro, owner: String) {
-        guard runs[macro.id] == nil else { return }
-        releasedOwners.remove(owner)
-        let run = Run(macro: macro, owner: owner)
-        runs[macro.id] = run
+    func start(_ macro: RigMacro, owner: String, origin: Origin = Origin()) {
+        let trigger = Trigger(macroID: macro.id, owner: owner)
+        guard runs[trigger] == nil else { return }
+        let run = Run(macro: macro, trigger: trigger, origin: origin, macros: macros)
+        runs[trigger] = run
         run.deadline = schedule(macro.effectiveTimeout) { [weak self] in self?.end(run, .timedOut) }
         advance(run)
     }
 
-    /// The owner let go: everything it holds goes off. A macro still running continues.
+    /// Release ends holds but leaves a running macro and its taps alone.
     func release(owner: String) {
-        if runs.values.contains(where: { $0.owner == owner }) {
-            releasedOwners.insert(owner)
+        for run in runs.values where run.trigger.owner == owner {
+            run.released = true
         }
-        releaseHolds(of: owner)
+        releaseOutputs { $0.owner == owner && $0.timer == nil }
     }
 
     func cancel(owner: String) {
-        for run in runs.values.filter({ $0.owner == owner }) {
-            end(run, .cancelled)
-        }
-        releaseOutputs(of: owner)
+        cancelRuns { $0.trigger.owner == owner }
+        releaseOutputs { $0.owner == owner }
+    }
+
+    func cancel(source: String) {
+        cancelRuns { $0.origin.source == source }
+        releaseOutputs { $0.source == source }
     }
 
     func cancelAll() {
-        for run in runs.values {
+        cancelRuns { _ in true }
+        releaseOutputs { _ in true }
+    }
+
+    private func cancelRuns(where matches: (Run) -> Bool) {
+        for run in runs.values.filter(matches) {
             end(run, .cancelled)
-        }
-        let owners = Set(holds.values).union(taps.values.map(\.owner))
-        for owner in owners.sorted() {
-            releaseOutputs(of: owner)
         }
     }
 
     // MARK: Execution
 
     private func advance(_ run: Run) {
-        while runs[run.macro.id] === run {
+        while runs[run.trigger] === run {
             guard let step = nextStep(run) else {
                 end(run, .completed)
                 return
@@ -167,26 +191,26 @@ final class RigMacroRunner {
     private func perform(_ step: RigMacroStep, in run: Run) -> Bool {
         switch step.kind {
         case .send:
-            tap(step, owner: run.owner)
+            tap(step, in: run)
         case .hold:
-            hold(step, owner: run.owner)
+            hold(step, in: run)
         case .native:
             if let target = step.target {
-                native?(target)
+                native?(target, run.origin)
             }
         case .delay:
             let seconds = RigMacroLimits.clamp(step.seconds, 0 ... RigMacroLimits.maxDelay, default: 0)
             run.step = schedule(seconds) { [weak self] in self?.resume(run) }
             return false
         case .wait:
-            guard let condition = step.condition, !isTrue(condition) else { return true }
+            guard let condition = step.condition, !isTrue(condition, in: run) else { return true }
             run.waitLeft = RigMacroLimits.clamp(
                 step.seconds, RigMacroLimits.minWait ... RigMacroLimits.maxWait, default: RigMacroLimits.defaultWait
             )
             poll(run, condition)
             return false
         case .branch:
-            let taken = (step.condition.map(isTrue) ?? false) ? step.then : step.otherwise
+            let taken = (step.condition.map { isTrue($0, in: run) } ?? false) ? step.then : step.otherwise
             if let taken, !taken.isEmpty {
                 run.stack.append(Frame(steps: taken))
             }
@@ -201,7 +225,7 @@ final class RigMacroRunner {
             end(run, .failed("call depth"))
             return false
         }
-        guard let target = macros.first(where: { $0.id == step.target }) else {
+        guard let target = run.macros.first(where: { $0.id == step.target }) else {
             end(run, .failed("unknown macro \(step.target ?? "")"))
             return false
         }
@@ -210,7 +234,7 @@ final class RigMacroRunner {
     }
 
     private func resume(_ run: Run) {
-        guard runs[run.macro.id] === run else { return }
+        guard runs[run.trigger] === run else { return }
         run.step = nil
         advance(run)
     }
@@ -218,9 +242,9 @@ final class RigMacroRunner {
     private func poll(_ run: Run, _ condition: RigCondition) {
         let slice = min(RigMacroLimits.pollInterval, run.waitLeft)
         run.step = schedule(slice) { [weak self] in
-            guard let self, runs[run.macro.id] === run else { return }
+            guard let self, runs[run.trigger] === run else { return }
             run.waitLeft -= slice
-            if isTrue(condition) {
+            if isTrue(condition, in: run) {
                 resume(run)
             } else if run.waitLeft <= 0.000_1 {
                 end(run, .timedOut)
@@ -231,84 +255,130 @@ final class RigMacroRunner {
     }
 
     private func end(_ run: Run, _ outcome: RigMacroOutcome) {
-        guard runs[run.macro.id] === run else { return }
+        guard runs[run.trigger] === run else { return }
         run.step?.cancel()
         run.deadline?.cancel()
-        runs[run.macro.id] = nil
-        releasedOwners.remove(run.owner)
+        runs[run.trigger] = nil
         if outcome != .completed {
-            releaseOutputs(of: run.owner)
+            releaseOutputs { $0.runID == run.id }
         }
-        outcomes[run.macro.id] = outcome
-        onFinish?(run.macro.id)
+        outcomes[run.trigger.macroID] = outcome
+        onFinish?(run.trigger.macroID)
     }
 
     // MARK: Conditions
 
-    private func isTrue(_ condition: RigCondition) -> Bool {
+    private func isTrue(_ condition: RigCondition, in run: Run) -> Bool {
         switch condition.fact {
         case .playing: Int(condition.value).flatMap { confirmedPlaying?($0) } == true
         case .paused: Int(condition.value).flatMap { confirmedPlaying?($0) } == false
-        case .page: context?().page == condition.value
-        case .workspace: context?().workspace == condition.value
-        case .profile: context?().profile == condition.value
+        case .page: context?(run.origin)?.page == condition.value
+        case .workspace: context?(run.origin)?.workspace == condition.value
+        case .profile: context?(run.origin)?.profile == condition.value
         }
     }
+}
 
-    // MARK: Output
-
-    /// A note goes on and off after the tap length; a cc is sent once.
-    private func tap(_ step: RigMacroStep, owner: String = "") {
-        guard let address = step.target, let midi = RigBinding.parseMIDI(address) else { return }
-        let value = step.value ?? 127
-        guard midi.isNote, value > 0 else {
+extension RigMacroRunner {
+    /// The dispatcher already collapses direct momentary ownership. One-shot notes never release that claim.
+    func sendDirect(_ address: String, value: Int, momentary: Bool = true) {
+        guard RigBinding.parseMIDI(address)?.isNote == true else {
             send?(address, value)
             return
         }
-        guard holds[address] == nil else { return }
-        if let pending = taps.removeValue(forKey: address) {
-            pending.token.cancel()
-            send?(address, 0)
+        if value > 0 {
+            acquireNote(address, value: value)
+            if !momentary {
+                releaseNote(address)
+            }
+        } else if momentary {
+            releaseNote(address)
         }
-        send?(address, value)
+    }
+
+    private func tap(_ step: RigMacroStep, in run: Run) {
+        guard let address = step.target, let midi = RigBinding.parseMIDI(address) else { return }
+        let value = step.value ?? 127
+        guard midi.isNote, value > 0 else {
+            if !midi.isNote || noteClaims[address] == nil {
+                send?(address, value)
+            }
+            return
+        }
         let length = RigMacroLimits.clamp(
             step.seconds, 0 ... RigMacroLimits.maxHold, default: RigMacroLimits.defaultHold
         )
-        let token = schedule(length) { [weak self] in
-            self?.taps[address] = nil
-            self?.send?(address, 0)
-        }
-        taps[address] = Tap(owner: owner, token: token)
+        let id = UUID()
+        let timer = schedule(length) { [weak self] in self?.releaseOutput(id, cancelTimer: false) }
+        trackOutput(id, address: address, isNote: true, timer: timer, in: run)
+        acquireNote(address, value: value)
     }
 
-    private func hold(_ step: RigMacroStep, owner: String) {
-        guard let address = step.target, RigBinding.parseMIDI(address) != nil else { return }
-        guard !releasedOwners.contains(owner) else {
-            tap(step, owner: owner)
+    private func hold(_ step: RigMacroStep, in run: Run) {
+        guard let address = step.target, let midi = RigBinding.parseMIDI(address) else { return }
+        let value = step.value ?? 127
+        if run.released || (midi.isNote && value <= 0) {
+            tap(step, in: run)
             return
         }
-        guard holds[address] == nil else { return }
-        if let pending = taps.removeValue(forKey: address) {
-            pending.token.cancel()
-            send?(address, 0)
+        if outputs.values.contains(where: {
+            $0.address == address && $0.timer == nil && (!midi.isNote || $0.runID == run.id)
+        }) {
+            return
         }
-        send?(address, step.value ?? 127)
-        holds[address] = owner
-    }
-
-    private func releaseHolds(of owner: String) {
-        for address in holds.filter({ $0.value == owner }).keys.sorted() {
-            holds[address] = nil
-            send?(address, 0)
+        trackOutput(UUID(), address: address, isNote: midi.isNote, timer: nil, in: run)
+        if midi.isNote {
+            acquireNote(address, value: value)
+        } else {
+            send?(address, value)
         }
     }
 
-    private func releaseOutputs(of owner: String) {
-        releaseHolds(of: owner)
-        for address in taps.filter({ $0.value.owner == owner }).keys.sorted() {
-            taps[address]?.token.cancel()
-            taps[address] = nil
+    private func trackOutput(
+        _ id: UUID, address: String, isNote: Bool, timer: RigCancellable?, in run: Run
+    ) {
+        outputs[id] = Output(
+            runID: run.id, owner: run.trigger.owner, source: run.origin.source,
+            address: address, isNote: isNote, timer: timer
+        )
+    }
+
+    private func releaseOutputs(where matches: (Output) -> Bool) {
+        let releasing = outputs.compactMap { id, output -> (UUID, String)? in
+            matches(output) ? (id, output.address) : nil
+        }.sorted { $0.1 < $1.1 }
+        for (id, _) in releasing {
+            releaseOutput(id)
+        }
+    }
+
+    private func releaseOutput(_ id: UUID, cancelTimer: Bool = true) {
+        guard let output = outputs.removeValue(forKey: id) else { return }
+        if cancelTimer {
+            output.timer?.cancel()
+        }
+        if output.isNote {
+            releaseNote(output.address)
+        } else {
+            send?(output.address, 0)
+        }
+    }
+
+    private func acquireNote(_ address: String, value: Int) {
+        let previous = noteClaims[address, default: 0]
+        noteClaims[address] = previous + 1
+        if previous == 0 {
+            send?(address, value)
+        }
+    }
+
+    private func releaseNote(_ address: String) {
+        guard let count = noteClaims[address] else { return }
+        if count == 1 {
+            noteClaims[address] = nil
             send?(address, 0)
+        } else {
+            noteClaims[address] = count - 1
         }
     }
 }
