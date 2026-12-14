@@ -4,12 +4,11 @@ import Foundation
 /// return a file already accepted by the installed-mapping reader, never a preference URL.
 enum S8SavedMapping {
     @MainActor
-    static func selection(in installed: [URL]) -> URL? {
+    static var preferenceFiles: [URL] {
         let containers = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Containers")
-        let preferences = RigLiveProbe.djayIDs.map { identifier in
+        return RigLiveProbe.djayIDs.sorted().map { identifier in
             containers.appendingPathComponent("\(identifier)/Data/Library/Preferences/\(identifier).plist")
         }
-        return selection(in: installed, preferences: preferences)
     }
 
     static func selection(in installed: [URL], preferences: [URL]) -> URL? {

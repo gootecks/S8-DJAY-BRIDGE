@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct S8MappingView: View {
@@ -48,7 +49,13 @@ struct S8MappingView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Endpoint: \(S8MappingDocument.endpoint)").font(.headline)
             Text("Preset recommendation (\(model.layout.name)): \(recommendation ?? "Unavailable")")
-            Text("Last saved by djay: \(savedByDjay ?? "Unknown")")
+            HStack {
+                Text("Last saved by djay: \(savedByDjay ?? "Unknown")")
+                if savedByDjay == nil, !installed.isEmpty {
+                    Button("Choose djay Preferences…") { readPreference() }
+                        .help("macOS may restrict access. Choose djay’s preferences file to check its saved mapping.")
+                }
+            }
             Text("Active mapping isn’t verified. In djay, use MIDI → Configure Kontrol S8 MIDI Full to confirm it.")
                 .foregroundStyle(.secondary)
             files
@@ -198,37 +205,63 @@ struct S8MappingView: View {
             failure = error.localizedDescription
         }
         actions = S8MappingActions(documents: installed.map(\.document))
-        savedByDjay = S8SavedMapping.selection(in: installed.map(\.url))?.lastPathComponent
+        savedByDjay = S8SavedMapping.selection(
+            in: installed.map(\.url), preferences: S8SavedMapping.preferenceFiles
+        )?.lastPathComponent
         let choices = [selectedFile, savedByDjay, recommendation]
         let preferred = choices.compactMap { $0 }.first { name in installed.contains { $0.id == name } }
         selectFile(preferred ?? installed.first?.id)
     }
+}
 
-    private func selectFile(_ name: String?) {
+private extension S8MappingView {
+    func readPreference() {
+        let files = S8SavedMapping.preferenceFiles
+        let panel = NSOpenPanel()
+        panel.message = "Choose djay’s preferences to read its last saved S8 mapping. DJ Rig won’t change this file."
+        panel.prompt = "Read Selection"
+        panel.allowedContentTypes = [.propertyList]
+        let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+        let preferred = files.first { running.contains($0.deletingPathExtension().lastPathComponent) } ?? files.first
+        panel.directoryURL = preferred?.deletingLastPathComponent()
+        panel.nameFieldStringValue = preferred?.lastPathComponent ?? ""
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard files.contains(where: { $0.standardizedFileURL.path == url.standardizedFileURL.path }),
+              let match = S8SavedMapping.selection(in: installed.map(\.url), preferences: [url])
+        else {
+            failure = "Couldn’t match an installed S8 mapping. Check the selection in djay’s MIDI menu."
+            return
+        }
+        failure = nil
+        savedByDjay = match.lastPathComponent
+        selectFile(savedByDjay)
+    }
+
+    func selectFile(_ name: String?) {
         selectedFile = name
         selectedRow = nil
         resetAction()
     }
 
-    private func resetAction() {
+    func resetAction() {
         actionSearch = ""
         replacement = nil
     }
 
-    private func saveState(djayRunning: Bool) -> S8MappingSaveState {
+    func saveState(djayRunning: Bool) -> S8MappingSaveState {
         let idle = model.phase == .ready && hardware.isIdle
         return S8MappingSaveState(locked: model.isLocked, idle: idle, djayRunning: djayRunning)
     }
 
-    private func updateRecommendation() {
+    func updateRecommendation() {
         recommendation = (try? RigMappings.bundled.prepare(model.layout))?.selected.lastPathComponent
     }
 
-    private func updateDjayStatus() {
+    func updateDjayStatus() {
         djayRunning = Self.isDjayOpen()
     }
 
-    private static func isDjayOpen() -> Bool {
+    static func isDjayOpen() -> Bool {
         !RigLiveProbe().runningDjayInstances().isEmpty
     }
 
