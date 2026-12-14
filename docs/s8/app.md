@@ -1,7 +1,7 @@
 ---
 summary: "Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits."
 type: procedure
-issues: [16, 17, 18, 19]
+issues: [16, 17, 18, 19, 176, 177, 184]
 ---
 
 # Kontrol S8 Bridge app
@@ -168,7 +168,11 @@ The app has the limits of the [kit](kit.md#limits). Also:
 [DJ Rig](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175) is a separate Apple Silicon
 app, not an update to the menu-bar app (V1). It is a source-build preview, not a
 performance build. There is no published download. Keep V1 and your gig mapping for
-sets and rollback. The DJ Rig hardware and clean second-Mac checks are still open.
+sets and rollback.
+
+On a second Mac, build 123 passed a normal Stop, both PLAY LEDs, both panels and
+Force Quit. A clean transfer without developer tools and the combined hardware
+check are still open.
 
 ### Build, transfer and open DJ Rig
 
@@ -195,6 +199,9 @@ previous build and prints its backup path.
    for an explicitly offline sample on the laptop only. This check needs no S8,
    djay, Controller Editor, or live deck service.
 
+**Session details** shows all four decks: source age, generation and transport
+evidence. A gap there is a sampling gap between observations, not display latency.
+
 The live window shows one deck per side: A or C on the left and B or D on the right.
 It shows the source and observation age for each deck separately. The window and
 both running S8 panels show a neutral deck when that deck's data is missing or stale.
@@ -210,7 +217,8 @@ A different app using the ports can block startup. Quit that app only if you own
 In djay Pro, open **Settings → Advanced → Enable OSC**. Send to `127.0.0.1` on
 port `10000`. Load a different track on each side. **Connected** describes the
 service, not the decks. If **No telemetry** persists, stop and start OSC in djay
-so it resends the loaded tracks.
+so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
+Never reload a playing deck to force it.
 
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
 DJ Rig does not enable submission or relay. djaykit receives
@@ -288,3 +296,161 @@ and [check both sides](user-guide.md#safe-s8-handoff) before switching back to V
 original NI setup. Stop on any anomaly. Restore your original djay mapping selection
 without deleting mappings or templates.
 Use the [approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.
+
+### DJ Rig panels (#177)
+
+Source on the #177 branch, not yet on the S8 and not in a build you can download. The
+operator view is [DJ Rig panels](user-guide.md#dj-rig-panels-pages-and-browsing); the
+layout format is [DESIGN.md](DESIGN.md).
+
+- **Workspace.** `RigWorkspace` keeps a left (A/C) and a right (B/D) surface. Each has a
+  followed or pinned deck, a pinned page, a page remembered per deck and a temporary
+  overlay. The shown page is the overlay, else the pinned page, else the deck's page, else
+  DECK. The deck pin is stored in preferences. Selecting a deck or page never loads a
+  track and sends no hardware command.
+- **Pages.** Coach, Deck, Browse, Up Next, Requests, Parking and Next Up. Display buttons
+  2, 3, 6 and 7 pick the first four directly; 5 and 8 step through all seven and wrap.
+  Buttons 1 and 4 stay with Native Instruments. Coach draws the fixed pair A and B, and
+  only the BPM gap and key match when both decks report them.
+- **Native mode.** A saved preference. Native launches the bridge with `--app-events
+  --s8-rig-controls`: the translator sends no MIDI for the Browse encoders or their
+  presses (shifted or not) and prints `S8_RIG browse|press|deck` lines instead, next to
+  the `S8_CONTROL` display events. So Browse cannot load a track in native mode. Off, the
+  launch arguments and the mapping are unchanged. Without `--app-events` the app receives
+  no control lines at all.
+- **Browsing.** Each panel owns a `RigBrowser`: a read-only snapshot of djay's library
+  database, loaded off the main thread, with search, sort and filter kept per source and a
+  cursor that returns to the same row id. Up Next, Requests and Parking are one shared,
+  local list set; djay never sees them. The optional linked source reads djay's sidebar or
+  focused main list through Accessibility without prompting, selects rows only, and polls
+  only while Browse is shown. It never presses or loads a row, and it has no row identity
+  beyond position. Without Accessibility access it reports so and local browsing remains.
+- **Layout composer.** A sheet edits a draft layout over a rendered preview and imports or
+  exports `rig-layout/1` JSON, validated whole before anything is applied. A Base, Left
+  and Right selector edits the base and the per-side overrides; Remove override returns a
+  side to Base. Requirements, the name and untouched surfaces are kept on Apply and Export.
+
+The lists cannot load tracks. Next Up has no source and Coach shows pair evidence only.
+There are no streaming catalogs, agent-written layout edits or executable extensions.
+
+### DJ Rig controls, shows and lock (#176)
+
+Source on the #176 branch, with #177 integrated. Not yet on the S8 and not in a build you
+can download. No S8, djay MIDI or Launchpad result has been recorded. V1 is unchanged. The
+operator view is
+[DJ Rig controls, shows and Performance Lock](user-guide.md#dj-rig-controls-shows-and-performance-lock).
+
+- **Setup sheet.** **Setup…** opens `PerformanceSetup` with three tabs: Devices
+  (`PreflightView`), Assignments (`AssignmentView`) and Shows (`ShowView`).
+- **Preflight monitor.** `RigPreflightMonitor` is named for its first job. It also holds
+  the Performance Lock and owns the CoreMIDI client, so it is the one place that connects
+  inputs and sends output. `RigCoreMIDI` opens a client, one input port and one virtual
+  source, `DJ Rig Controls`. Inputs connect read-only to sources the user picked. A source
+  whose name contains `kontrol`, `traktor`, `native instruments`, `nihardware`,
+  `s8 bridge` or `dj rig controls` is refused. The virtual source is the only output. The
+  app installs no djay mapping for it.
+- **Evidence, not enumeration.** Each role, `launchpad` (optional) and `daw`, is `live`
+  only after a note or controller message arrives from its selected source. Connected with
+  no message for 10 seconds is `silent`, a warning. Selected but absent, offline or
+  reserved is `disconnected`. Deck data from djaykit is `stale` after 8 seconds without an
+  update. The level is Ready, Checking inputs, Partly working or Nothing responding.
+  Skipped items do not count. Choices and last-working inputs are saved in
+  `~/Library/Application Support/DJ Rig/preflight.json`.
+- **Control routing.** `RigControls` takes bridge control lines and the monitor's MIDI
+  input. Both become one canonical name: `left.button.N`, `left.encoder.N`, `left.browse`,
+  `left.press`, `left.deck`, or `midi.CH.note.N` and `midi.CH.cc.N`. S8 lines exist only in
+  native mode, which starts the bridge with `--app-events --s8-rig-controls`. Unbound S8
+  events reach `RigWorkspace` as before. Unbound MIDI is ignored.
+- **Resolution.** `RigResolver` picks the first match in the order modifier, page,
+  workspace, profile, device, then exact match before `*`, then declaration order.
+  Display buttons 1 and 4 and the deck selector need `protectedOverride`. `RigDispatcher`
+  records what each held control started, so a release undoes only that. It ignores a
+  repeated down and counts holds per MIDI address. Learn takes the next press once,
+  swallows its release, and is refused while locked.
+- **Macros.** `RigMacroRunner` runs one instance per macro id. Steps are `send`, `hold`,
+  `native`, `delay`, `wait`, `branch` and `call`, with the limits in `RigMacroLimits`.
+  Conditions use `PerformanceEvidence`: playing or paused counts only for a live, fresh,
+  observed deck, and anything else is false. A timeout, failure, cancel or quit releases
+  what the macro still holds.
+- **Show file.** `ShowDocument` is `djrig-show/1`, format version 1, in one JSON `.djrig`
+  file, read through `ShowArchive` with unknown keys rejected and the limits in
+  `ShowLimits`. The format has no YAML or TOML reader. Themes, visuals and assets are
+  stored and exported but not applied. `ShowDocument.effective` merges `base` records
+  first. Device bindings use `s8`, `launchpad`, `daw` or a declared slot.
+- **Staging and promotion.** `RigShows` keeps `active` (live) and `staged`. Import and
+  Stage only write a preview. `promote()` and `restore(revision:)` save the current live
+  show as a revision first, write `live.json`, and only then change memory and call
+  `onPromote`. A failed write rolls the new revision back. Files are in
+  `~/Library/Application Support/DJRig/Shows/`: `live.json`, `staged.json`,
+  `staged-unresolved.json` and `revisions/NNNNNN.json`, newest 50. A revision from a newer
+  format is refused. Map imported slots to local roles on the Shows tab. Roles refer to
+  inputs, not serial numbers. Choose the actual MIDI sources on the Devices tab.
+- **Lock.** `locked` is memory only and starts off. `RigShows`, `AssignmentModel`,
+  `RigControls.beginLearn`, `RigPreflightMonitor` and `RigModel` read it live. It blocks
+  Stop, layout, native Browse, Layout Studio, the example, input choice, MIDI restart,
+  Learn, assignment and show edits, recovery retry and djaykit retry. It does not block
+  controls, **Start S8**, export or locking. Unlock asks for confirmation on the Devices
+  tab. Quit asks first while locked. `RigModel.shutdown` still calls `controls.cancel()`,
+  stops the monitor and recovers NIHardwareAgent.
+- **Hardware lease.** Separate from the Performance Lock. `RigFileLease` takes `flock` on
+  `~/Library/Application Support/DJ Rig/hardware.lock`, so a second DJ Rig, or a copy of
+  the bundle, cannot start the S8. Pending recovery is kept in `hardware-state.json`.
+
+Not built: a macro editor, YAML or TOML files, themes or visuals on the panels,
+scheduled automations, optional sync and any S8 hardware check.
+
+Limits of the controls layer: nothing ran against the S8, djay's MIDI input or a real
+Launchpad. S8 assignments need native mode. There is no macro editor, no YAML or TOML and
+no theme or visual playback. V1 has none of this.
+
+### Audience output (#178)
+
+Source in this fork, not yet on the S8 and not in a download. No display, receiver,
+AirPlay or midnight result has been recorded. V1 is unchanged. The operator view is
+[Audience output](user-guide.md#audience-output) and the unrun
+[rehearsal plan](audience-rehearsal.md) (#187) covers one wireless feed.
+
+- **Surfaces.** The private operator sheet, `AudienceView`, opens from the DJ Rig window
+  and closes with Done. The audience gets a separate black `NSWindow` with no title or
+  chrome whose content is `PublicCanvas`. `PublicCanvas` takes only a `PublicScene`, so
+  it has no diagnostics, no private model and no simulation controls.
+- **Scenes.** `AudienceMode` is Blackout, Now Playing, Countdown or Visual. The
+  `PublicScene` it yields is blackout, now playing (with an optional `PublicTrack` of
+  title and artist), a countdown number, the celebration or the visual scene. Artwork is
+  generated; nothing is fetched and no image path is carried. Visual draws native Swift
+  graphics off the main thread. There is no Syphon or ProjectMilkSyphon input, and none
+  is implied.
+- **Clock.** `AudienceClock` reads wall time against `AudienceSchedule`: a time zone ID
+  and a measured latency in milliseconds. The target is local midnight on 1 January 2027
+  in that zone. The cue is the target minus the latency, which is limited to 0-10000 ms,
+  so a positive latency moves it earlier. Time comes from the system clock, not beats,
+  the network or OSC. A per-target latch gives one celebration (30 seconds), whatever
+  the mode, rearming, clock rollback or schedule change. A first look more than 2
+  seconds after the cue, an expired target, an invalid zone or a target over 7 days
+  away shows black. The countdown number therefore appears only in the last 7 days.
+- **Display.** `AudienceOutput` lists `AudienceDestination`s (display ID and name).
+  `open(display:)` with `nil` opens a windowed preview on the Mac. A display ID is
+  accepted only for a safe secondary display; mirrored or ambiguous targets are rejected
+  and the primary is never replaced. Nothing opens at launch, and the sheet labels a
+  preview differently from real output. On display loss `onLoss` fires and the window
+  blanks and closes before the surface can move to the primary display, with no
+  automatic reconnect.
+- **Arming.** **Arm display** arms the chosen display in any mode, and **Preview window**
+  arms the Mac preview; nothing arms at launch. `locked` is injected by the integration
+  from the Performance Lock. While it is on, arming and schedule changes are refused.
+  Blackout, Resume and Stop stay available, and `shutdown()` closes the window.
+- **Rehearse 35 min.** A private button, available from the armed state in countdown
+  mode, time-shifts the countdown for rehearsal. It does not change the Mac clock. It
+  ends black after one celebration, on display loss or on cancel, and is refused while
+  the Performance Lock is on. After a latency change it must be started over explicitly.
+- **Track.** The manager may be given the current track at any time; only publishing is
+  gated. A title and artist reach the public scene only after the operator turns on a
+  private opt-in to share them, and only for a track the integration reports as fresh,
+  confirmed and playing. Disarming or a display loss revokes the opt-in. The scene reads
+  no Accessibility or other source, and no machine or library path reaches the public
+  side. The manager keeps its own time source, separate from the session.
+- **Not touched.** The audio route, system settings, files, network and screen capture.
+  The audience stays independent of the DJ Rig panels, controls and show files.
+
+Open: no hardware, display or receiver result; no AirPlay discovery; a TV feed is never
+required to perform.

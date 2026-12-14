@@ -1,0 +1,64 @@
+import Foundation
+
+/// Pages the rig can show on one S8 display, in page-strip order.
+public enum RigPage: String, CaseIterable, Codable {
+    case coach, deck, browser, upNext, requests, parkingLot, nextUp
+
+    public var title: String {
+        switch self {
+        case .coach: "COACH"
+        case .deck: "DECK"
+        case .browser: "BROWSE"
+        case .upNext: "UP NEXT"
+        case .requests: "REQUESTS"
+        case .parkingLot: "PARKING"
+        case .nextUp: "NEXT UP"
+        }
+    }
+}
+
+public struct RigListRow: Equatable {
+    public let id: String
+    public let title: String
+    public let subtitle: String
+
+    public init(id: String, title: String, subtitle: String) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+    }
+}
+
+/// A small visible slice of a list. `selection` is 0-based relative to `rows`.
+public struct RigList: Equatable {
+    public let source: String
+    public let rows: [RigListRow]
+    public let selection: Int?
+    public let message: String?
+
+    public init(source: String, rows: [RigListRow], selection: Int?, message: String?) {
+        self.source = source
+        self.rows = rows
+        self.selection = selection
+        self.message = message
+    }
+}
+
+public struct RigPageInput: Equatable {
+    public let page: RigPage
+    public let deck: DeckSnapshot
+    public let partner: DeckSnapshot?
+    public let list: RigList?
+    public let layout: RigPageLayout
+
+    public init(
+        page: RigPage, deck: DeckSnapshot, partner: DeckSnapshot? = nil, list: RigList? = nil,
+        layout: RigPageLayout = .standard
+    ) {
+        self.page = page
+        self.deck = deck
+        self.partner = partner
+        self.list = list
+        self.layout = layout
+    }
+}

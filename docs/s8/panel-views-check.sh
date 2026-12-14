@@ -7,20 +7,16 @@
 # (library views, then the deck page with the deck reads logged), asks one
 # question per row and restores the agent on every exit path. Answering
 # "stop" goes to recovery.
+# Sourced (by docs/s8/screen-batch.sh) it only defines the panel_* segment
+# functions; run directly it is the normal runner.
 set -euo pipefail
-cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 # shellcheck source=docs/s8/screen-lib.sh
 source docs/s8/screen-lib.sh
 
 rows_library="1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"
 rows_deck="18 19 20 21"
-screen_selection "$rows_library $rows_deck" "$@"
-if [ "$screen_mode" = plan ]; then
-    screen_part "Library" "$rows_library" 17 || true
-    screen_part "Deck" "$rows_deck" 22 || true
-    echo "Recovery: rows 23 24 25"
-    exit 0
-fi
+panel_live_rows="$rows_library $rows_deck"
 
 bridge="target/release/s4mk3-hid-midi-bridge"
 host=""
@@ -29,44 +25,43 @@ fifo=""
 log=""
 gap_from=0
 
-restore() {
+# Everything the segment started, except the agent; safe to call twice.
+panel_cleanup() {
     [ -z "$host_pid" ] || kill -INT "$host_pid" 2> /dev/null || true
     [ -z "$fifo" ] || rm -f "$fifo" || true
-    ni_restore
+    host_pid=""
+    fifo=""
 }
 
-screen_preflight
-pgrep -f 'djay.app/Contents/MacOS/' > /dev/null ||
-    {
-        echo "Open djay Pro with its library sidebar showing."
-        exit 1
-    }
+# The parts with live rows under the current selection, and their stop rows.
+panel_plan() {
+    screen_part "Library" "$rows_library" 17 || true
+    screen_part "Deck" "$rows_deck" 22 || true
+}
 
-cargo build --locked --release --quiet
-swift build --package-path macos --product S8Host
-host="$(swift build --package-path macos --show-bin-path)/S8Host"
-screen_build_context
+# Build what the selected parts need (needs screen_build_context done).
+panel_build() {
+    cargo build --locked --release --quiet
+    swift build --package-path macos --product S8Host
+    host="$(swift build --package-path macos --show-bin-path)/S8Host"
+}
 
-screen_init panel-views
-if ! "$screen_context" > "$run/precheck.txt" 2>&1; then
-    cat "$run/precheck.txt"
-    echo "Open djay and give this terminal Accessibility permission, then run again."
-    exit 1
-fi
-trap restore EXIT
-trap 'exit 1' TERM HUP
-trap : INT
-snap pre
-note "Panel views (#27). Host: $host, bridge: $bridge."
-ask "Before the stop: what do the two S8 panels show?"
-[ "$answer" != stop ] || exit 0
-ask "In djay: sidebar open on Library, a track loaded on deck 1. Click a row of the main track table so that no sidebar row is selected. Done?"
-[ "$answer" != stop ] || exit 0
+# panel_precheck FILE: fail, with FILE shown, when djay cannot be read.
+panel_precheck() {
+    if ! "$screen_context" > "$1" 2>&1; then
+        cat "$1"
+        return 1
+    fi
+}
 
-ni_stop
-mark stop
-sleep 1
-snap "stopped+1s"
+panel_banner() {
+    note "Panel views (#27). Host: $host, bridge: $bridge."
+}
+
+panel_djay_setup() {
+    ask "In djay: sidebar open on Library, a track loaded on deck 1. Click a row of the main track table so that no sidebar row is selected. Done?"
+    [ "$answer" != stop ]
+}
 
 library_rows() {
     screen_row "1. Both panels: do they match 01-library (list without highlight; 'No track selected')? y/n, or describe" || return 0
@@ -86,14 +81,6 @@ library_rows() {
     screen_row "15. Press left PLAY once. Did djay react (bridge MIDI while the screens run)? y/n" || return 0
     screen_row "16. Any flicker, tearing, wrong colours or a frozen panel at any time? Describe, or 'no'." || return 0
 }
-
-if screen_part Library "$rows_library" 17; then
-    start_host library
-    note "Library views are running."
-    library_rows
-    stop_host library int
-    screen_stop_row "17. After Ctrl-C, agent still stopped: what do the panels show? (expected: both black)"
-fi
 
 # gaps LABEL: the deck reads S8Host logged since the previous call.
 gaps() {
@@ -130,13 +117,72 @@ deck_rows() {
     deck_row "21. Start deck 1 if it isn't playing. Press left button 3, then 6, then 2. Does the left panel show Queue, History and Library in turn while the deck page keeps moving? y/n, or describe" "tab switching" || return 0
 }
 
-if [ "$answer" != stop ] && screen_part Deck "$rows_deck" 22; then
-    start_host deck --deck 1 --log-deck-polls
-    note "Deck page is running."
-    deck_rows
-    stop_host deck eof
-    screen_stop_row "22. After S8Host's stdin closed: what do the panels show? (expected: both black)"
+# The selected parts, run with the agent already stopped.
+panel_session() {
+    if screen_part Library "$rows_library" 17; then
+        start_host library
+        note "Library views are running."
+        library_rows
+        stop_host library int
+        screen_stop_row "17. After Ctrl-C, agent still stopped: what do the panels show? (expected: both black)"
+    fi
+
+    if [ "$answer" != stop ] && screen_part Deck "$rows_deck" 22; then
+        start_host deck --deck 1 --log-deck-polls
+        note "Deck page is running."
+        deck_rows
+        stop_host deck eof
+        screen_stop_row "22. After S8Host's stdin closed: what do the panels show? (expected: both black)"
+    fi
+}
+
+# Sourced by the batch runner: definitions only.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then
+    return 0
 fi
+
+screen_selection "$panel_live_rows" "$@"
+if [ "$screen_mode" = plan ]; then
+    panel_plan
+    echo "Recovery: rows 23 24 25"
+    exit 0
+fi
+
+restore() {
+    panel_cleanup
+    ni_restore
+}
+
+screen_preflight
+pgrep -f 'djay.app/Contents/MacOS/' > /dev/null ||
+    {
+        echo "Open djay Pro with its library sidebar showing."
+        exit 1
+    }
+
+panel_build
+screen_build_context
+
+screen_init panel-views
+if ! panel_precheck "$run/precheck.txt"; then
+    echo "Open djay and give this terminal Accessibility permission, then run again."
+    exit 1
+fi
+trap restore EXIT
+trap 'exit 1' TERM HUP
+trap : INT
+snap pre
+panel_banner
+ask "Before the stop: what do the two S8 panels show?"
+[ "$answer" != stop ] || exit 0
+panel_djay_setup || exit 0
+
+ni_stop
+mark stop
+sleep 1
+snap "stopped+1s"
+
+panel_session
 
 mark recover
 ni_restore

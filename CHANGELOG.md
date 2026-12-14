@@ -12,6 +12,35 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig audience output
+  ([#178](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178),
+  [#181](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/181)): a private sheet and a
+  separate black audience window with Blackout, Now Playing, Countdown and Visual
+  scenes. The countdown follows venue wall time and a measured display delay to local
+  midnight on 1 January 2027, with one celebration and a safe fallback. Output needs an
+  explicit separate display, never a mirror or the primary, blanks on display loss and
+  does not reconnect. Now Playing shows only an opted-in, fresh, confirmed track. A
+  one-receiver [rehearsal plan](docs/s8/audience-rehearsal.md)
+  ([#187](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/187)) is unrun. Source build
+  only, not yet on the S8, no AirPlay discovery or Syphon input; V1 is unchanged.
+- DJ Rig controls, show files and Performance Lock
+  ([#176](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)): a Setup sheet with
+  preflight evidence for the chosen MIDI inputs, Learn and assignments with scoped
+  resolution, macros, a virtual MIDI source `DJ Rig Controls`, `djrig-show/1` JSON show
+  files with staged preview, promotion and 50 revisions, and a Performance Lock that
+  pauses setup changes. Not yet on the S8; no hardware result is recorded. V1 is unchanged.
+- DJ Rig panels have seven pages (Coach, Deck, Browse, Up Next, Requests, Parking, Next
+  Up), per-panel deck and page pins, temporary overlays, an independent local browser
+  with an optional linked djay source, and a layout composer that imports and exports
+  validated `rig-layout/1` files. An opt-in native mode (`--app-events
+  --s8-rig-controls`) takes the Browse encoders and presses from djay, so Browse never
+  loads a track. Coach shows only the fixed A/B pair's BPM gap and key. Not yet on the
+  S8; V1 is unchanged ([guide](docs/s8/user-guide.md#dj-rig-panels-pages-and-browsing),
+  [DESIGN.md](docs/s8/DESIGN.md),
+  [#177](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177),
+  [#184](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/184),
+  [#185](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/185),
+  [#186](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/186)).
 - `DJ Rig.app` 0.1.0, a separate Apple Silicon preview alongside `Kontrol S8 Bridge`
   (V1). `mise run rig:app` builds a transferable app and zip. The window shows live
   deck pairs or an opt-in, laptop-only offline example. Starting MIDI, LEDs and both
@@ -21,6 +50,18 @@ their detailed notes stay in `docs/release-*.md`.
   not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
   [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
 
+- DJ Rig **Session details** shows source age, generation and transport evidence for
+  all four decks; gaps are sampling gaps, not display latency. After OSC is
+  restored, wait for fresh metadata and never reload a playing deck. V1 rollback is
+  unchanged. Build 123 on a second Mac passed a normal Stop, both PLAY LEDs and
+  panels, and a Force Quit; it was not clean and toolchain-free, and is not blanket
+  parity ([#174](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174),
+  [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175),
+  [#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+- `mise run s8:screen-batch` and `mise run s8:djay-compare` run `docs/s8/screen-batch.sh`
+  and `docs/s8/djay-compare.sh` with their arguments. `plan deck:101:11 panel:90:13`
+  prints a plan without hardware; `s8:djay-compare` with no arguments is software-only
+  ([#108](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/108)).
 - DJ Rig keeps the new track's title and time on both deck views when djaykit
   estimates play or pause. The transport label says **(EST.)** in that case.
   Accented titles such as **É o Bonde** display correctly when djay sends a
@@ -286,6 +327,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- DJ Rig's **Blackout** now clears the audience picture instead of leaving the countdown
+  visible. **Resume scene** returns to the current countdown
+  ([#178](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178)). Not yet tested on
+  a venue display.
 - S8 starts now require Controller Editor to be closed before stopping NIHardwareAgent,
   and no longer force-quit the agent. DJ Rig and Kontrol S8 Bridge keep a verified copy
   of the NI configuration when present, without overwriting or automatically restoring

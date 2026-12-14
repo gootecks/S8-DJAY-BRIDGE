@@ -1,0 +1,317 @@
+import Foundation
+
+/// Replaceable surface so tests never open a window. `open` returns success.
+struct AudiencePresenter {
+    var open: (UInt32?) -> Bool
+    var present: (PublicScene) -> Void
+    var close: () -> Void
+    var failure: () -> String
+}
+
+/// Private operator model for the audience surface. Owns the arm state, the
+/// scene schedule and the manual override. Time comes only from the wall clock,
+/// never from djay, the session monitor or the network. Nothing is persisted.
+@MainActor
+final class AudienceManager: ObservableObject {
+    static let latencyLimit = AudienceSchedule.maximumLatencyMilliseconds
+
+    let output: AudienceOutput
+    /// Integration hook: true while Performance Lock forbids opening output.
+    @Published var locked = false
+
+    @Published private(set) var armed = false
+    @Published private(set) var cutActive = false
+    @Published private(set) var scene: PublicScene = .blackout
+    @Published private(set) var status = "Audience output is off."
+    @Published private(set) var schedule: AudienceSchedule
+    @Published private(set) var scheduleError: String?
+    @Published private(set) var remainingSeconds: Int?
+    /// Private operator opt-in to show the confirmed fresh title and artist.
+    /// Always off at start and revoked on disarm, loss and shutdown.
+    @Published private(set) var shareTrack = false
+    @Published var mode: AudienceMode = .blackout
+    /// nil means the windowed preview on this Mac, never a real audience feed.
+    @Published var display: UInt32?
+    @Published var timeZoneText: String
+    @Published var latencyText: String
+
+    /// One clock for the whole session. Never reset: its latch is what keeps the
+    /// celebration to a single showing across disarm, loss and schedule edits.
+    private var clock = AudienceClock()
+    private var rehearsalClock = AudienceClock()
+    @Published private(set) var rehearsalTarget: Date?
+    private var track: PublicTrack?
+    private var timer: Timer?
+    private let now: () -> Date
+    private let presenter: AudiencePresenter
+
+    init(
+        now: @escaping () -> Date = Date.init,
+        presenter custom: AudiencePresenter? = nil,
+        output audience: AudienceOutput? = nil
+    ) {
+        self.now = now
+        let audience = audience ?? AudienceOutput()
+        output = audience
+        presenter = custom ?? AudiencePresenter(
+            open: { display in
+                audience.open(display: display)
+                return audience.active
+            },
+            present: { scene in audience.present(scene) },
+            close: { audience.close() },
+            failure: { audience.status }
+        )
+        let zone = TimeZone.current.identifier
+        schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: 0)
+        timeZoneText = zone
+        latencyText = "0"
+        audience.onLoss = { [weak self] in self?.outputLost() }
+        remainingSeconds = computeRemaining()
+    }
+
+    deinit { timer?.invalidate() }
+
+    /// True when the armed output is the windowed preview, not a real display.
+    var isPreview: Bool {
+        armed && display == nil
+    }
+
+    var canArm: Bool {
+        !armed && !locked
+    }
+
+    /// Time zone and latency are frozen while Performance Lock is on.
+    var scheduleEditable: Bool {
+        !locked && rehearsalTarget == nil
+    }
+
+    var outputLabel: String {
+        guard armed else { return "OFF" }
+        if display == nil {
+            return "PREVIEW WINDOW on this Mac. Not the audience output."
+        }
+        let name = output.destinations.first { $0.id == display }?.name ?? "secondary display"
+        return "LIVE on \(name)"
+    }
+
+    var targetDescription: String {
+        guard let target = rehearsalTarget ?? schedule.target else { return "No valid target. Fix time zone." }
+        var style = Date.FormatStyle(date: .abbreviated, time: .standard)
+        style.timeZone = TimeZone(identifier: schedule.timeZoneID) ?? .current
+        return target.formatted(style)
+    }
+
+    // MARK: Arm and disarm
+
+    /// Explicit arm. Opens the chosen destination; never automatic and never
+    /// reconnects by itself after a loss.
+    func arm() {
+        guard !armed else { return }
+        guard !locked else {
+            status = "Performance Lock is on. Unlock before arming."
+            return
+        }
+        guard presenter.open(display) else {
+            status = "Output did not open: \(presenter.failure())"
+            return
+        }
+        armed = true
+        cutActive = false
+        status = display == nil ? "Preview window armed." : "Armed on a secondary display."
+        startTimer()
+        publish(force: true)
+    }
+
+    /// Arms the chosen secondary display in the selected mode.
+    func armDisplay() {
+        guard display != nil else {
+            status = "Choose a secondary display first, or use the preview window."
+            return
+        }
+        arm()
+    }
+
+    /// Arms the windowed preview on this Mac. Never the audience output.
+    func armPreview() {
+        guard !armed else { return }
+        display = nil
+        arm()
+    }
+
+    /// Safe scene: plain black as the mode, manual cut cleared.
+    func safe() {
+        rehearsalTarget = nil
+        mode = .blackout
+        cutActive = false
+        if armed {
+            status = "Safe output: black."
+            publish(force: true)
+        }
+    }
+
+    /// Always allowed, including under Performance Lock.
+    func disarm() {
+        guard armed else { return }
+        presenter.close()
+        reset(message: "Disarmed. Output is closed.")
+    }
+
+    func shutdown() {
+        presenter.close()
+        reset(message: "Audience output is off.")
+    }
+
+    // MARK: Manual override
+
+    /// Immediate blackout that wins over every mode until resumed.
+    func cutToBlack() {
+        cutActive = true
+        guard armed else { return }
+        status = "Cut to black. Resume to return to the scene."
+        publish(force: true)
+    }
+
+    func resume() {
+        guard cutActive else { return }
+        cutActive = false
+        if armed {
+            status = "Scene resumed."
+            publish(force: true)
+        }
+    }
+
+    func selectMode(_ newMode: AudienceMode) {
+        if rehearsalTarget != nil, newMode != .countdown {
+            rehearsalTarget = nil
+            status = "Rehearsal ended. Manual scene selected."
+        }
+        mode = newMode
+        publish(force: false)
+    }
+
+    // MARK: Inputs
+
+    /// Only a fresh, confirmed, operator-authorized track belongs here. It
+    /// reaches the clock only while the private sharing toggle is on.
+    func update(track newTrack: PublicTrack?) {
+        guard newTrack != track else { return }
+        track = newTrack
+        publish(force: false)
+    }
+
+    func setShareTrack(_ share: Bool) {
+        guard share != shareTrack else { return }
+        shareTrack = share
+        publish(force: false)
+    }
+
+    /// Validates the entry fields; the previous schedule stays if either is bad.
+    func applySchedule() {
+        guard rehearsalTarget == nil else { return }
+        guard !locked else {
+            scheduleError = "Performance Lock is on. Unlock to change the schedule."
+            return
+        }
+        let zone = timeZoneText.trimmingCharacters(in: .whitespaces)
+        guard TimeZone(identifier: zone) != nil else {
+            scheduleError = "Unknown time zone. Use a name like America/New_York."
+            return
+        }
+        let trimmed = latencyText.trimmingCharacters(in: .whitespaces)
+        guard let delay = Int(trimmed), (0 ... Self.latencyLimit).contains(delay) else {
+            scheduleError = "Latency must be whole milliseconds from 0 to \(Self.latencyLimit)."
+            return
+        }
+        scheduleError = nil
+        timeZoneText = zone
+        latencyText = String(delay)
+        schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: delay)
+        remainingSeconds = computeRemaining()
+        publish(force: false)
+    }
+
+    func toggleRehearsal() {
+        if rehearsalTarget != nil {
+            safe()
+            return
+        }
+        guard armed, !locked, !cutActive, scheduleError == nil else { return }
+        rehearsalClock = AudienceClock()
+        rehearsalTarget = now().addingTimeInterval(35 * 60)
+        status = "Rehearsing for 35 minutes. The real midnight cue is suspended."
+        mode = .countdown
+        tick()
+    }
+
+    // MARK: Internals
+
+    func tick() {
+        if let rehearsalTarget {
+            let elapsed = now().timeIntervalSince(rehearsalTarget) + schedule.latency
+            if elapsed >= AudienceClock.celebrationSeconds {
+                safe()
+            }
+        }
+        let remaining = computeRemaining()
+        if remainingSeconds != remaining {
+            remainingSeconds = remaining
+        }
+        publish(force: false)
+    }
+
+    /// Display lost: already blanked by the output. No automatic reconnect.
+    func outputLost() {
+        reset(message: "Display lost. Output closed. Choose a display and arm again.")
+        display = nil
+    }
+
+    private func reset(message: String) {
+        stopTimer()
+        if rehearsalTarget != nil {
+            rehearsalTarget = nil
+            mode = .blackout
+        }
+        armed = false
+        cutActive = false
+        shareTrack = false
+        scene = .blackout
+        status = message
+    }
+
+    private func computeRemaining() -> Int? {
+        guard let target = rehearsalTarget ?? schedule.target else { return nil }
+        return max(0, Int((target.timeIntervalSince(now()) - schedule.latency).rounded(.up)))
+    }
+
+    private func publish(force: Bool) {
+        guard armed else { return }
+        let next: PublicScene
+        if cutActive {
+            next = .blackout
+        } else if let rehearsalTarget, let midnight = schedule.target {
+            let shifted = midnight.addingTimeInterval(now().timeIntervalSince(rehearsalTarget))
+            next = rehearsalClock.scene(at: shifted, schedule: schedule, mode: .countdown, track: nil)
+        } else {
+            next = clock.scene(at: now(), schedule: schedule, mode: mode, track: shareTrack ? track : nil)
+        }
+        guard force || next != scene else { return }
+        scene = next
+        presenter.present(next)
+    }
+
+    private func startTimer() {
+        stopTimer()
+        let ticker = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        ticker.tolerance = 0.02
+        RunLoop.main.add(ticker, forMode: .common)
+        timer = ticker
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+}

@@ -34,12 +34,14 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     private var quitTimeout: Timer?
 
     func applicationDidFinishLaunching(_: Notification) {
-        let menus = chrome.makeMenus(quitTarget: self, quitAction: #selector(requestQuit))
+        let menus = chrome.makeMenus(quitTarget: self, quitAction: #selector(confirmQuit))
         NSApp.mainMenu = menus.main
         NSApp.windowsMenu = menus.window
 
         let window = chrome.makeWindow(
-            contentViewController: NSHostingController(rootView: DeckView(model: model, hardware: model.hardware))
+            contentViewController: NSHostingController(
+                rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
+            )
         )
         window.delegate = self
         window.center()
@@ -57,8 +59,25 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     }
 
     func windowShouldClose(_: NSWindow) -> Bool {
-        requestQuit()
+        confirmQuit()
         return false
+    }
+
+    /// Quit from the menu or window: a locked performance asks first. Signals use `requestQuit` directly.
+    @objc func confirmQuit() {
+        guard model.isLocked, !quitting else {
+            requestQuit()
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "Quit DJ Rig during a locked performance?"
+        alert.informativeText = "Quitting stops the S8 bridge and restores Native Instruments’ agent. "
+            + "Controls will stop working."
+        alert.addButton(withTitle: "Keep Running")
+        alert.addButton(withTitle: "Quit")
+        if alert.runModal() == .alertSecondButtonReturn {
+            requestQuit()
+        }
     }
 
     @objc func requestQuit() {
@@ -75,6 +94,8 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard !quitting else { return .terminateLater }
         quitting = true
+        // The public window goes first, before the slower bridge shutdown can leave it showing anything.
+        model.audience.shutdown()
         // Leave room for the bridge's 15 s signal escalation and two 10 s agent recovery attempts.
         let timeout = Timer(
             timeInterval: 40, target: self, selector: #selector(finishQuit), userInfo: nil, repeats: false
@@ -112,7 +133,7 @@ struct RigAppChrome {
     }
 
     func makeWindow(contentViewController: NSViewController) -> NSWindow {
-        let initialSize = NSSize(width: 980, height: 720)
+        let initialSize = NSSize(width: 980, height: 748)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -121,7 +142,7 @@ struct RigAppChrome {
         )
         window.title = title
         window.contentViewController = contentViewController
-        window.contentMinSize = NSSize(width: 720, height: 500)
+        window.contentMinSize = NSSize(width: 940, height: 560)
         window.setContentSize(initialSize)
         return window
     }

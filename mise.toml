@@ -198,6 +198,21 @@ run = "bash docs/s8/kit-build.sh"
 description = "Build Kontrol S8 Bridge.app in dist/: menu-bar app with the release bridge, S8Host and the frozen mappings, signed (#16); sends nothing"
 run = "bash docs/s8/app-build.sh"
 
+[tasks."s8:screen-batch"]
+description = "Screen batch ARGS...: `plan deck:101:11 panel:90:13` prints the plan and uses no hardware (#108); other args follow docs/s8/screen-batch.sh and may send frames to the S8"
+usage = '''
+arg "[args]" var=#true help="Batch arguments, for example: plan deck:101:11 panel:90:13"
+'''
+run = 'bash docs/s8/screen-batch.sh ${usage_args:-}'
+raw = true
+
+[tasks."s8:djay-compare"]
+description = "Software-only djay comparison (#108); no arguments needed, sends nothing to the S8; ARGS... go to docs/s8/djay-compare.sh"
+usage = '''
+arg "[args]" var=#true help="Optional arguments for docs/s8/djay-compare.sh"
+'''
+run = 'bash docs/s8/djay-compare.sh ${usage_args:-}'
+
 [tasks."rig:app"]
 description = "Build DJ Rig with the pinned djaykit source, bridge and frozen mappings; verify the extracted archive"
 run = "bash docs/s8/app-build.sh rig"
