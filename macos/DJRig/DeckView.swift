@@ -63,7 +63,8 @@ struct DeckView: View {
             Text("Start only after confirming the normal S8 labels in Controller Editor with NIHardwareAgent running, "
                 + "saving your changes, and quitting Controller Editor normally. DJ Rig will stop NIHardwareAgent "
                 + "and take control of the S8. Keep Controller Editor closed until DJ Rig has stopped and restored "
-                + "NIHardwareAgent. If the S8 is dark or unresponsive, stop DJ Rig; do not change modes.")
+                + "NIHardwareAgent. If the S8 is dark or unresponsive, stop DJ Rig; do not change modes.\n\n"
+                + "\(model.workspace.browseRoute.summary). Pressing a knob routed to djay can load a track.")
         }
     }
 

@@ -5,6 +5,7 @@ enum AssignmentError: LocalizedError, Equatable {
     case locked
     case noControl
     case noAction
+    case reservedButton
     case conflict(String)
     case unknown(String)
 
@@ -13,6 +14,7 @@ enum AssignmentError: LocalizedError, Equatable {
         case .locked: "Performance Lock is on. Unlock before editing assignments."
         case .noControl: "Choose a control: press Learn or pick one."
         case .noAction: "Choose a native action, a MIDI output, or both."
+        case .reservedButton: "Buttons 1 and 4 are reserved for Native Instruments."
         case let .conflict(control): "\(control) already has an assignment with this scope and match."
         case let .unknown(id): "Assignment \(id) no longer exists."
         }
@@ -53,19 +55,23 @@ struct AssignmentMidi: Equatable {
 /// Editable copy of one binding. Free text survives a round trip so a binding the editor
 /// cannot describe (a custom native name or MIDI string) is never rewritten by opening it.
 struct AssignmentDraft: Equatable {
-    /// `nil` while adding; otherwise the binding being replaced.
+    /// `nil` while adding a local binding; otherwise the local binding being replaced.
     var id: String?
+    private var inheritedID: String?
     var control = ""
     var scope = RigScope.page
     var match = ""
     var native = ""
     var midi = ""
     var protectedOverride = false
+    /// Panel editing fixes the physical input; a generic draft can still use the control picker and Learn.
+    var fixedControl: String?
 
     init() {}
 
-    init(_ binding: RigBinding) {
-        id = binding.id
+    init(_ binding: RigBinding, inherited: Bool = false) {
+        id = inherited ? nil : binding.id
+        inheritedID = inherited ? binding.id : nil
         control = binding.control
         scope = binding.scope
         match = binding.match
@@ -79,7 +85,7 @@ struct AssignmentDraft: Equatable {
         let trimmed = match.trimmingCharacters(in: .whitespaces)
         let effectiveMatch = scope == .device && trimmed.isEmpty ? "*" : trimmed
         let flag = override ?? protectedOverride
-        if let id {
+        if let id = id ?? inheritedID {
             return RigBinding(
                 id: id, control: control, scope: scope, match: effectiveMatch,
                 native: native.isEmpty ? nil : native, midi: midi.isEmpty ? nil : midi, protectedOverride: flag
@@ -100,6 +106,9 @@ struct AssignmentDraft: Equatable {
     var problem: String? {
         if control.isEmpty {
             return AssignmentError.noControl.errorDescription
+        }
+        if AssignmentCatalog.isReservedButton(control) {
+            return AssignmentError.reservedButton.errorDescription
         }
         if native.isEmpty, midi.isEmpty {
             return AssignmentError.noAction.errorDescription
@@ -123,6 +132,7 @@ enum AssignmentEdit {
     static func commit(_ draft: AssignmentDraft, into list: [RigBinding], locked: Bool) throws -> [RigBinding] {
         guard !locked else { throw AssignmentError.locked }
         guard !draft.control.isEmpty else { throw AssignmentError.noControl }
+        guard !AssignmentCatalog.isReservedButton(draft.control) else { throw AssignmentError.reservedButton }
         guard !draft.native.isEmpty || !draft.midi.isEmpty else { throw AssignmentError.noAction }
         let binding = draft.binding()
         try binding.validate()
@@ -134,7 +144,7 @@ enum AssignmentEdit {
             }
             result[index] = binding
         } else {
-            guard !result.contains(where: { key($0) == key(binding) }) else {
+            guard !result.contains(where: { $0.id == binding.id || key($0) == key(binding) }) else {
                 throw AssignmentError.conflict(binding.control)
             }
             result.append(binding)

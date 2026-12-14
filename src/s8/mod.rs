@@ -17,7 +17,18 @@ mod translator;
 
 use std::path::Path;
 
+use clap::ValueEnum;
 use tracing::info;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum RigBrowse {
+    None,
+    Left,
+    Right,
+    // The legacy default is available only by omitting --s8-rig-browse.
+    #[value(skip)]
+    Both,
+}
 
 pub fn export_mapping(path: &Path, layout: catalog::Layout) -> anyhow::Result<()> {
     mapping::write(path, layout)?;

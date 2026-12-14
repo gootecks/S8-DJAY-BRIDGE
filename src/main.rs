@@ -94,10 +94,15 @@ struct Args {
     #[arg(long, requires = "midi", conflicts_with_all = ["list", "generate_mapping"])]
     app_events: bool,
 
-    /// Kontrol S8 only, with --app-events: the Browse encoders and presses
-    /// become `S8_RIG` lines instead of MIDI, and decks are reported.
+    /// Kontrol S8 only, with --app-events: report deck selectors and routed
+    /// Browse controls as `S8_RIG` lines.
     #[arg(long = "s8-rig-controls", requires = "app_events")]
     s8_rig_controls: bool,
+
+    /// Send the selected Browse turn and press to the app instead of MIDI.
+    /// Use `none` to keep both on MIDI; omission routes both to the app.
+    #[arg(long, value_enum, value_name = "ROUTE", requires = "s8_rig_controls")]
+    s8_rig_browse: Option<s8::RigBrowse>,
 
     /// Kontrol S8 only: write the deck LED reports 0x80 and 0x81 from Djay feedback.
     #[arg(long = "s8-leds", requires = "midi", conflicts_with_all = ["list", "generate_mapping"])]
@@ -106,6 +111,13 @@ struct Args {
     /// Kontrol S8 only: select the control layout for MIDI or mapping export.
     #[arg(long, value_enum, requires = "jog_context", conflicts_with = "list")]
     s8_layout: Option<s8::catalog::Layout>,
+}
+
+impl Args {
+    fn rig_browse(&self) -> Option<s8::RigBrowse> {
+        self.s8_rig_controls
+            .then_some(self.s8_rig_browse.unwrap_or(s8::RigBrowse::Both))
+    }
 }
 
 #[derive(Debug, clap::Args)]
@@ -792,13 +804,49 @@ mod tests {
     }
 
     #[test]
-    fn rig_controls_are_off_by_default_and_need_app_events() -> anyhow::Result<()> {
-        let base = ["probe", "--device", "s8", "--midi", "full"];
-        assert!(!Args::try_parse_from(base)?.s8_rig_controls);
-        assert!(Args::try_parse_from([base.as_slice(), &["--s8-rig-controls"]].concat()).is_err());
-        let both = [base.as_slice(), &["--app-events", "--s8-rig-controls"]].concat();
-        assert!(Args::try_parse_from(both)?.s8_rig_controls);
+    fn rig_browse_routes_are_opt_in_and_omission_keeps_both() -> anyhow::Result<()> {
+        use s8::RigBrowse;
+
+        let base = ["probe", "--device", "s8", "--midi", "full", "--app-events"];
+        assert_eq!(Args::try_parse_from(base)?.rig_browse(), None);
+        let rig = [base.as_slice(), &["--s8-rig-controls"]].concat();
+        assert_eq!(
+            Args::try_parse_from(rig.iter().copied())?.rig_browse(),
+            Some(RigBrowse::Both)
+        );
+        for (value, route) in [
+            ("none", RigBrowse::None),
+            ("left", RigBrowse::Left),
+            ("right", RigBrowse::Right),
+        ] {
+            let args = [rig.as_slice(), &["--s8-rig-browse", value]].concat();
+            assert_eq!(Args::try_parse_from(args)?.rig_browse(), Some(route));
+        }
+        let explicit_both = [rig.as_slice(), &["--s8-rig-browse", "both"]].concat();
+        assert!(Args::try_parse_from(explicit_both).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn rig_browse_requires_rig_controls_app_events_and_midi() {
+        use clap::error::ErrorKind;
+
+        for flags in [
+            &["--app-events", "--midi", "full"][..],
+            &["--s8-rig-controls", "--midi", "full"][..],
+            &["--s8-rig-controls", "--app-events"][..],
+        ] {
+            let args = [
+                &["probe", "--device", "s8", "--s8-rig-browse", "none"][..],
+                flags,
+            ]
+            .concat();
+            assert_eq!(
+                Args::try_parse_from(args).err().map(|error| error.kind()),
+                Some(ErrorKind::MissingRequiredArgument)
+            );
+        }
+        assert!(Args::try_parse_from(["probe", "--midi", "full", "--s8-rig-controls"]).is_err());
     }
 
     #[test]

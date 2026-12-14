@@ -116,14 +116,14 @@ final class HardwareAgent: AgentControlling {
 final class HardwareDriver: RigDriving {
     private(set) var layouts: [String] = []
     private(set) var frames: [[RigPageInput]] = []
-    private(set) var natives: [Bool] = []
+    private(set) var browseRoutes: [RigBrowseRoute] = []
     private(set) var line: (@MainActor (String) -> Void)?
     private(set) var exit: (@MainActor (Int32) -> Void)?
     var failLaunch = false
 
     func launch(
         layout: String,
-        native: Bool,
+        browseRoute: RigBrowseRoute,
         onLine: @escaping @MainActor (String) -> Void,
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws {
@@ -131,7 +131,7 @@ final class HardwareDriver: RigDriving {
             throw RigHardwareError("fake launch failure")
         }
         layouts.append(layout)
-        natives.append(native)
+        browseRoutes.append(browseRoute)
         line = onLine
         exit = onExit
     }

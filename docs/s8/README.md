@@ -139,10 +139,10 @@ DJ Rig waits for fresh metadata and never reloads a playing deck
 DJ Rig [starts its bundled service](app.md#connect-live-deck-data) unless a service
 is already running.
 
-Independent panel pages, pins, local and linked browsing, native Browse control and a
-layout composer are source on the #177 branch, not on the S8
-([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Native mode takes the
-Browse encoders from djay, so Browse never loads a track there.
+DJ Rig has independent panel pages, pins, local and linked browsing and a layout
+composer ([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Panel buttons
+work independently of the [Browse knobs](user-guide.md#browse-knobs). Keep both in
+djay or route one to its panel. The new routing is not yet checked on the S8.
 
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 

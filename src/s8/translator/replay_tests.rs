@@ -38,9 +38,8 @@ fn reports(step: &str) -> anyhow::Result<Vec<Vec<u8>>> {
     anyhow::bail!("no fixture step {step}")
 }
 
-/// The MIDI the translator sends after the resting report of a captured step,
-/// decoded as the bridge does.
-fn replay(step: &str) -> anyhow::Result<Vec<[u8; 3]>> {
+/// Decode the captured reports as the bridge does.
+fn visit_reports(step: &str, mut visit: impl FnMut(&[encdr::Event], bool)) -> anyhow::Result<()> {
     let mut registry = DescriptorRegistry::new();
     registry.load_builtins()?;
     let original = registry
@@ -49,9 +48,7 @@ fn replay(step: &str) -> anyhow::Result<Vec<[u8; 3]>> {
     let descriptor = (S8.descriptor.control)(original);
     let names: HashMap<String, &'static str> = registry.intern_descriptor_names(&descriptor);
     let mut parser = PacketParser::new(DeviceId::default(), &descriptor, names);
-    let mut translator = Translator::new();
     let mut seen = BTreeSet::new();
-    let mut out = Vec::new();
     let mut events = Vec::new();
     for report in reports(step)? {
         let payload = S8
@@ -60,16 +57,53 @@ fn replay(step: &str) -> anyhow::Result<Vec<[u8; 3]>> {
         let resting = seen.insert(report.first().copied());
         events.clear();
         parser.parse_from("control", payload, &mut events);
+        visit(&events, resting);
+    }
+    Ok(())
+}
+
+/// The MIDI the translator sends after the resting report of a captured step.
+fn replay(step: &str) -> anyhow::Result<Vec<[u8; 3]>> {
+    let mut translator = Translator::new();
+    let mut out = Vec::new();
+    visit_reports(step, |events, resting| {
         let mut sent = Vec::new();
-        for event in &events {
+        for event in events {
             translator.handle(event, resting, None, &mut sent);
         }
         translator.end_report(&mut sent);
         if !resting {
             out.extend(sent);
         }
-    }
+    })?;
     Ok(out)
+}
+
+#[test]
+fn captured_display_buttons_report_the_physical_slots_except_ni_buttons() -> anyhow::Result<()> {
+    use crate::s8::app_events;
+
+    for (prefix, side) in [("L", "left"), ("R", "right")] {
+        for number in 1..=8 {
+            let step = format!("{prefix}-disp-{number}");
+            let mut lines = Vec::new();
+            visit_reports(&step, |events, resting| {
+                lines.extend(
+                    events
+                        .iter()
+                        .filter_map(|event| app_events::display_button(event, resting)),
+                );
+            })?;
+            if matches!(number, 1 | 4) {
+                assert!(lines.is_empty(), "{step}: {lines:?}");
+            } else {
+                let down = format!("S8_CONTROL display_button {side} {number} down");
+                let up = format!("S8_CONTROL display_button {side} {number} up");
+                assert_eq!(lines, [down.clone(), up.clone(), down, up], "{step}");
+            }
+        }
+    }
+    Ok(())
 }
 
 #[test]

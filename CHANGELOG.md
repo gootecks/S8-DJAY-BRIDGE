@@ -32,9 +32,7 @@ their detailed notes stay in `docs/release-*.md`.
 - DJ Rig panels have seven pages (Coach, Deck, Browse, Up Next, Requests, Parking, Next
   Up), per-panel deck and page pins, temporary overlays, an independent local browser
   with an optional linked djay source, and a layout composer that imports and exports
-  validated `rig-layout/1` files. An opt-in native mode (`--app-events
-  --s8-rig-controls`) takes the Browse encoders and presses from djay, so Browse never
-  loads a track. Not yet on the S8; V1 is unchanged
+  validated `rig-layout/1` files. Not yet on the S8; V1 is unchanged
   ([guide](docs/s8/user-guide.md#dj-rig-panels-pages-and-browsing),
   [DESIGN.md](docs/s8/DESIGN.md),
   [#177](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177),
@@ -328,6 +326,18 @@ their detailed notes stay in `docs/release-*.md`.
   `docs/s8/screen-transport.md`.
 
 ### Changed
+
+- Pressing the DJ Rig Browse knob now returns that panel from unpinned Browse to Deck.
+  An expansion or overlay closes first. Not yet on the S8
+  ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)).
+
+- DJ Rig always listens for the six usable buttons on each panel. Configure them in
+  **Assignments** and keep both Browse knobs in djay, or route just one to DJ Rig.
+  On upgrade, both knobs start in djay, where a press can load a track. **Bridge preset**
+  replaces **S8 layout**. **djay Mapping** shows installed S8 files and lets you change
+  actions with djay closed and the bridge stopped. Not yet on the S8
+  ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202),
+  [#203](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/203)).
 
 - README and `AGENTS.md` describe the fork, its project board and S8 hardware
   boundaries.

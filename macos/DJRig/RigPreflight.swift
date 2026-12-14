@@ -72,7 +72,7 @@ struct RigPreflight {
 @MainActor
 struct RigLiveProbe: RigProbing {
     /// The App Store build keeps its "free" identifier with PRO unlocked.
-    private static let djayIDs: Set<String> = [
+    static let djayIDs: Set<String> = [
         "com.algoriddim.djay-iphone-free", "com.algoriddim.djay-iphone-pro"
     ]
     private static let v1ID = "com.gootecks.kontrol-s8-bridge"

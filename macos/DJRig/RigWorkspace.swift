@@ -41,19 +41,17 @@ final class RigWorkspace: ObservableObject {
         var overlay: RigPage?
         var pages: [Int: RigPage] = [:]
         var pressed = false
-        /// True once the bridge has reported this selector. Absence (native off) is not a followed selector.
+        /// True once the current bridge has reported this selector.
         var reported = false
     }
 
-    static let nativeKey = "DJRig.native"
+    static let browseRouteKey = "DJRig.browseRoute"
     /// Legacy key holding a bare base layout; read once as a fallback for `documentKey`.
     static let layoutKey = "DJRig.pageLayout"
     static let documentKey = "DJRig.layoutDocument"
     static let pinKeys: [PanelSide: String] = [.left: "DJRig.workspace.leftPin", .right: "DJRig.workspace.rightPin"]
     /// The page every deck shows until the user explicitly picks another.
     static let defaultPage = RigPage.deck
-    /// Pages with a direct display button: buttons 2, 3, 6 and 7. Buttons 1 and 4 belong to Native Instruments.
-    static let directSlots = [2, 3, 6, 7]
 
     let left: RigBrowser
     let right: RigBrowser
@@ -80,13 +78,12 @@ final class RigWorkspace: ObservableObject {
         set { layoutDocument = RigLayoutDocument(name: layoutDocument.name, layout: newValue) }
     }
 
-    @Published var native = false {
+    @Published var browseRoute: RigBrowseRoute = .none {
         didSet {
-            defaults.set(native, forKey: Self.nativeKey)
-            guard native != oldValue else { return }
-            // Selector reports only arrive from a native bridge; forget them when the mode changes.
-            for side in [PanelSide.left, .right] {
-                update(side) { $0.reported = false }
+            guard browseRoute != oldValue else { return }
+            defaults.set(browseRoute.rawValue, forKey: Self.browseRouteKey)
+            for side in [PanelSide.left, .right] where oldValue.owns(side) {
+                setPressed(false, on: side)
             }
         }
     }
@@ -100,7 +97,7 @@ final class RigWorkspace: ObservableObject {
         self.defaults = defaults
         self.left = left ?? RigBrowser()
         self.right = right ?? RigBrowser()
-        native = defaults.bool(forKey: Self.nativeKey)
+        browseRoute = defaults.string(forKey: Self.browseRouteKey).flatMap(RigBrowseRoute.init(rawValue:)) ?? .none
         if let stored = Self.storedDocument(in: defaults) {
             layoutDocument = stored
         }
@@ -274,9 +271,35 @@ final class RigWorkspace: ObservableObject {
 
     // MARK: Events
 
+    /// Forget physical state when the bridge stops; pins and page choices still belong to the workspace.
+    func resetBridgeControls() {
+        for side in [PanelSide.left, .right] {
+            let current = surface(side)
+            guard current.reported || current.pressed else { continue }
+            update(side) {
+                $0.physical = side.workspaceDecks[0]
+                $0.reported = false
+                $0.pressed = false
+            }
+        }
+    }
+
     func setPressed(_ pressed: Bool, on side: PanelSide) {
         guard surface(side).pressed != pressed else { return }
         update(side) { $0.pressed = pressed }
+    }
+
+    /// A Browse press dismisses one layer without changing pins or mirroring a page choice.
+    func handleBrowsePress(down: Bool, on side: PanelSide) {
+        let wasPressed = isPressed(side)
+        setPressed(down, on: side)
+        guard down, !wasPressed else { return }
+
+        if expanded || overlayPage(side) != nil {
+            close(side)
+        } else if pinnedPage(side) == nil, basePage(side) == .browser {
+            place(.deck, on: side)
+        }
     }
 
     /// Stops the linked djay reads on both panels, for example while the rig is stopped.

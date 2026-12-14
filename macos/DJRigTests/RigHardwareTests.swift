@@ -121,12 +121,12 @@ final class RigHardwareTests: XCTestCase {
         XCTAssertFalse(hardware.needsRecovery)
     }
 
-    func testCancelledNativeStartClearsRecoveryWithoutLaunching() async throws {
+    func testCancelledStartWithBrowseAssignedClearsRecoveryWithoutLaunching() async throws {
         let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         let agentStopping = expectation(description: "agent stop is in flight")
         fixture.agent.onStop = { agentStopping.fulfill() }
-        let starting = Task { await hardware.start(layout: "default", native: true) }
+        let starting = Task { await hardware.start(layout: "default", browseRoute: .left) }
         await fulfillment(of: [agentStopping], timeout: 1)
 
         starting.cancel()
@@ -226,30 +226,36 @@ extension RigHardwareTests {
         await hardware.stop()
     }
 
-    func testNativeStartForwardsOnlyControlLinesOfTheCurrentRun() async throws {
+    func testDefaultAndAssignedBrowseRunsKeepControlCallbacksScopedToTheActiveRun() async throws {
         let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         var lines: [String] = []
+        var ended = 0
         hardware.onControl = { lines.append($0) }
-        await hardware.start(layout: "default", native: true)
-        XCTAssertEqual(fixture.driver.natives, [true])
+        hardware.onControlEnd = { ended += 1 }
+        await hardware.start(layout: "default")
         let stale = try XCTUnwrap(fixture.driver.line)
         fixture.driver.line?("S8_RIG deck left 3")
         fixture.driver.line?("INFO MIDI_FULL_READY")
         fixture.driver.line?("S8_CONTROL display_button left 2 down")
-        fixture.driver.line?("S8_RIG press right up")
         fixture.driver.line?("S8_RIGHT not a control")
-        XCTAssertEqual(lines, [
-            "S8_RIG deck left 3", "S8_CONTROL display_button left 2 down", "S8_RIG press right up"
-        ])
+        XCTAssertEqual(lines, ["S8_RIG deck left 3", "S8_CONTROL display_button left 2 down"])
         XCTAssertTrue(hardware.isRunning)
         XCTAssertFalse(hardware.status.contains("S8_RIG"))
         await hardware.stop()
-        await hardware.start(layout: "default")
+        XCTAssertEqual(ended, 1)
+
+        await hardware.start(layout: "default", browseRoute: .right)
         stale("S8_RIG browse left 1")
-        XCTAssertEqual(lines.count, 3)
-        XCTAssertEqual(fixture.driver.natives, [true, false])
+        fixture.driver.line?("S8_RIG press right up")
+        XCTAssertEqual(lines.dropFirst(2), ["S8_RIG press right up"])
+        XCTAssertEqual(fixture.driver.browseRoutes, [.none, .right])
+
+        fixture.driver.exit?(1)
+        fixture.driver.line?("S8_RIG press right down")
+        XCTAssertEqual(lines.last, "S8_RIG press right up")
         await hardware.stop()
+        XCTAssertEqual(ended, 2, "Unexpected exits also end native input before a restart")
     }
 }
 

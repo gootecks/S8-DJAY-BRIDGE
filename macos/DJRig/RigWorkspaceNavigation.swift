@@ -35,13 +35,6 @@ extension RigWorkspace {
         show(pages[((index + delta) % count + count) % count], on: side)
     }
 
-    /// Direct display button 2, 3, 6 or 7: Coach first, then the pages in order.
-    func showDirect(slot: Int, on side: PanelSide) {
-        let pages = RigPage.allCases
-        guard let index = Self.directSlots.firstIndex(of: slot), pages.indices.contains(index) else { return }
-        show(pages[index], on: side)
-    }
-
     /// Moves the list by the signed detent count, clamped to `maxDetentsPerEvent`.
     /// Every event applies on its own, so a reversal takes effect at once.
     func browse(_ delta: Int, on side: PanelSide) {

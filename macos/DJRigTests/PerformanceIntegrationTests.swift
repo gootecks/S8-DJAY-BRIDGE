@@ -93,8 +93,8 @@ final class PerformanceLockTests: XCTestCase {
         XCTAssertTrue(model.isLocked)
         XCTAssertTrue(model.shows.isLocked())
 
-        model.setNative(true)
-        XCTAssertFalse(model.workspace.native)
+        model.setBrowseRoute(.left)
+        XCTAssertEqual(model.workspace.browseRoute, .none)
         let document = RigLayoutDocument(name: "Locked out", layout: .standard)
         model.setLayoutDocument(document)
         XCTAssertNotEqual(model.workspace.layoutDocument.name, "Locked out")

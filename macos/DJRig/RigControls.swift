@@ -88,10 +88,10 @@ final class RigControls: ObservableObject {
 
     /// One bridge line. Unbound events reach the workspace exactly once; bound events never do.
     func handle(_ line: String) {
-        accepting = true
-        guard let input = RigControlInput(line: line) else {
-            workspace?.handle(line)
-            return
+        guard accepting, let input = RigControlInput(line: line) else { return }
+        if input.control.hasSuffix(".browse") || input.control.hasSuffix(".press") {
+            // Drop events from the djay-owned knob before Learn or bindings can see them.
+            guard let side = input.side, workspace?.browseRoute.owns(side) == true else { return }
         }
         route(input)
     }
@@ -103,7 +103,16 @@ final class RigControls: ObservableObject {
 
     /// The equipment behind `role` went away: frees only its holds and macros, leaving every other control alone.
     func depart(_ role: RigEndpointRole) {
-        let owner = role.rawValue
+        releaseInput(from: role.rawValue)
+    }
+
+    /// A bridge restart has no matching release edges for anything the previous bridge held.
+    func bridgeDidStop() {
+        releaseInput(from: "native")
+        workspace?.resetBridgeControls()
+    }
+
+    private func releaseInput(from owner: String) {
         swallowed = swallowed.filter { !$0.hasPrefix("\(owner)|") }
         for action in dispatcher.releaseAll(source: owner) {
             switch action {
