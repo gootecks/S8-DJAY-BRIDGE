@@ -5,68 +5,109 @@ import XCTest
 
 final class MainListTests: XCTestCase {
     private struct Built {
-        let window: FakeNode
-        let table: FakeNode
+        let root: FakeRoot
+        let main: FakeNode
+        let sidebar: FakeNode
         let rows: [FakeNode]
-    }
+        let placeholder: FakeNode
 
-    private func musicRow(_ title: String, artist: String, time: String, top: Int) -> FakeNode {
-        FakeNode("AXRow", frame: CGRect(x: 400, y: top, width: 900, height: 40), children: [
-            FakeNode("AXCell", children: [
-                Tree.text(title, left: 410, top: top, width: 300),
-                Tree.text(artist, left: 410, top: top + 14, width: 300),
-                Tree.text(time, left: 1200, top: top + 14, width: 40)
-            ])
-        ])
-    }
-
-    /// The sidebar library tree plus a main table to its right, optionally focused.
-    private func build(focused: Bool, selected: Int? = nil, extra: [FakeNode] = []) -> Built {
-        let sidebar = Tree.library(selected: 0)
-        sidebar.table.frame = CGRect(x: 10, y: 190, width: 300, height: 400)
-        sidebar.table.strings["AXFocused"] = focused ? "0" : "1"
-        let placeholder = FakeNode("AXRow", frame: CGRect(x: 400, y: 100, width: 900, height: 20), children: [
-            Tree.text("Drop songs here", left: 410, top: 100)
-        ])
-        let rows = [
-            musicRow("Alpha", artist: "A", time: "03:00", top: 200),
-            musicRow("Beta", artist: "B", time: "04:00", top: 240),
-            musicRow("Beta", artist: "B", time: "04:00", top: 280),
-            musicRow("Gamma", artist: "G", time: "05:00", top: 320)
-        ]
-        if let selected {
-            rows[selected].isSelected = true
+        var reader: DjayMainList {
+            DjayMainList(root: root)
         }
-        let table = FakeNode(
-            "AXTable", frame: CGRect(x: 400, y: 190, width: 900, height: 500),
-            strings: ["AXTitle": "Playlist", "AXFocused": focused ? "1" : "0"], children: [placeholder] + rows + extra
+    }
+
+    private func cell(index: Int, text: String) -> FakeNode {
+        let cell = FakeNode("AXCell", children: [Tree.text(text, left: 400 + index * 40, top: 240)])
+        cell.columnIndex = index
+        return cell
+    }
+
+    private func musicRow(_ title: String, artist: String) -> FakeNode {
+        // Backing column order, cell order and text coordinates are independent.
+        FakeNode("AXRow", children: [
+            cell(index: 4, text: title),
+            cell(index: 6, text: "SOMA"),
+            cell(index: 2, text: artist),
+            cell(index: 10, text: "6A"),
+            cell(index: 9, text: "140"),
+            cell(index: 8, text: "03:24")
+        ])
+    }
+
+    private func librarySplit(_ table: FakeNode) -> FakeNode {
+        let navigation = FakeNode("AXScrollArea", children: [FakeNode("AXOutline")])
+        let viewport = FakeNode(
+            "AXScrollArea", frame: CGRect(x: 400, y: 190, width: 500, height: 200), children: [table]
         )
-        let pane = FakeNode("AXSplitGroup", children: [FakeNode("AXScrollArea", children: [table])])
-        sidebar.window.children.append(pane)
-        return Built(window: sidebar.window, table: table, rows: rows)
+        return FakeNode("AXSplitGroup", children: [navigation, viewport])
     }
 
-    private func list(_ built: Built) -> DjayMainList {
-        DjayMainList(root: FakeRoot(built.window))
+    private func build(selected: Int? = nil) -> Built {
+        let sidebar = Tree.library(selected: 0)
+        let rows = [
+            musicRow("Alpha", artist: "A"), musicRow("Beta", artist: "B"),
+            musicRow("Beta", artist: "B"), musicRow("Gamma", artist: "G")
+        ]
+        let placeholder = FakeNode("AXRow", children: [cell(index: 4, text: "Drop songs here")])
+        let main = FakeNode(
+            "AXTable", frame: CGRect(x: 390, y: 170, width: 900, height: 500),
+            strings: ["AXTitle": "Playlist", "AXFocused": "0"], children: [rows[1], rows[2]]
+        )
+        let columnIDs = ["flags", "artist", "name", "album", "duration", "bpm", "key"]
+        let indexes = [0, 2, 4, 6, 8, 9, 10]
+        let columns = zip(columnIDs, indexes).map { id, index in
+            FakeNode("AXColumn", strings: ["AXIdentifier": id, "AXIndex": String(index)])
+        }
+        main.elementLists["AXColumns"] = columns
+        main.elementLists["AXRows"] = [rows[0], rows[1], placeholder, rows[2], rows[3]]
+        main.elementLists["AXSelectedRows"] = selected.map { [rows[$0]] } ?? []
+        // Sidebar can also say "Playlist" and expose a track schema. Its actual viewport
+        // overlaps the document view, not the main viewport.
+        sidebar.table.strings["AXTitle"] = "Playlist"
+        sidebar.table.elementLists["AXColumns"] = columns
+        let sidebarSplit = (sidebar.window.children.first as? FakeNode)?.children.first as? FakeNode
+        sidebarSplit?.children.append(FakeNode("AXScrollArea", children: [FakeNode("AXOutline")]))
+        let sidebarScroll = sidebarSplit?.children.first { $0.role == "AXScrollArea" } as? FakeNode
+        sidebarScroll?.frame.size.width = 390
+        sidebar.window.children.append(librarySplit(main))
+        let root = FakeRoot(sidebar.window)
+        root.focus = main
+        return Built(root: root, main: main, sidebar: sidebar.table, rows: rows, placeholder: placeholder)
     }
 
-    func testReadsOnlyMusicRowsOfFocusedMainTableNotSidebar() {
-        let built = build(focused: true, selected: 2)
-        guard case let .snapshot(snapshot) = list(built).read() else { return XCTFail("expected snapshot") }
+    func testReadsFocusedDocumentDespiteOverlappingSidebarAndFalseFocusFlag() throws {
+        let built = build(selected: 2)
+        // AXSelectedRows is authoritative, even if row flags and AXChildren disagree.
+        built.rows[0].isSelected = true
+        guard case let .snapshot(snapshot) = built.reader.read() else { return XCTFail("expected snapshot") }
         XCTAssertEqual(snapshot.rows.map(\.title), ["Alpha", "Beta", "Beta", "Gamma"])
         XCTAssertEqual(snapshot.selectedRowIndex, 2)
-        XCTAssertEqual(snapshot.heading, "Playlist")
-        XCTAssertEqual(snapshot.rows.first?.artist, "A")
-        XCTAssertEqual(snapshot.rows.first?.time, "03:00")
+        let row = try XCTUnwrap(snapshot.rows.first)
+        XCTAssertEqual(row.artist, "A")
+        XCTAssertEqual(row.time, "03:24")
+        XCTAssertEqual(row.bpm, "140")
+        XCTAssertEqual(row.key, "6A")
     }
 
-    func testUnfocusedMainTableReadsAsNotFocusedAndNeverMoves() {
-        let built = build(focused: false, selected: 0)
-        let reader = list(built)
-        XCTAssertEqual(reader.read(), .notFocused)
-        XCTAssertFalse(reader.moveSelection(by: 1))
-        XCTAssertTrue(built.table.selectedRows.isEmpty)
-        XCTAssertTrue(built.rows[0].isSelected)
+    func testFocusedSidebarIsNotMainListEvenWithSameSchema() {
+        let built = build(selected: 0)
+        built.root.focus = built.sidebar
+        XCTAssertEqual(built.reader.read(), .notFocused)
+        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertTrue(built.sidebar.selectedRows.isEmpty)
+        XCTAssertTrue(built.main.selectedRows.isEmpty)
+    }
+
+    func testFocusedUnrelatedPlaylistTableIsNotMainList() throws {
+        let built = build(selected: 0)
+        let unrelated = FakeNode("AXTable", strings: ["AXTitle": "Playlist", "AXFocused": "1"])
+        unrelated.elementLists = built.main.elementLists
+        let window = try XCTUnwrap(built.root.node as? FakeNode)
+        window.children.append(FakeNode("AXScrollArea", children: [unrelated]))
+        built.root.focus = unrelated
+        XCTAssertEqual(built.reader.read(), .notFocused)
+        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertTrue(unrelated.selectedRows.isEmpty)
     }
 
     func testNoTableAndNoWindowAreNotFound() {
@@ -75,48 +116,62 @@ final class MainListTests: XCTestCase {
         XCTAssertFalse(DjayMainList(root: FakeRoot(nil)).moveSelection(by: 1))
     }
 
-    func testTwoFocusedTablesAreAmbiguousNotGuessed() {
-        let built = build(focused: true)
-        let second = FakeNode(
-            "AXTable", frame: CGRect(x: 400, y: 700, width: 900, height: 200), strings: ["AXFocused": "1"],
-            children: [musicRow("Other", artist: "O", time: "01:00", top: 710)]
-        )
-        built.window.children.append(FakeNode("AXSplitGroup", children: [FakeNode("AXScrollArea", children: [second])]))
-        XCTAssertEqual(list(built).read(), .notFocused)
+    func testTwoMainListCandidatesAreAmbiguousNotGuessed() throws {
+        let built = build(selected: 0)
+        let second = FakeNode("AXTable")
+        second.elementLists = built.main.elementLists
+        let window = try XCTUnwrap(built.root.node as? FakeNode)
+        window.children.append(librarySplit(second))
+        XCTAssertEqual(built.reader.read(), .notFocused)
+        XCTAssertFalse(built.reader.moveSelection(by: 1))
     }
 
-    func testMoveSelectsMusicRowsAndClampsAtEnds() {
-        let built = build(focused: true, selected: 1)
-        let reader = list(built)
-        XCTAssertTrue(reader.moveSelection(by: 2))
-        XCTAssertTrue(built.rows[3].isSelected)
-        XCTAssertTrue(reader.moveSelection(by: 50))
-        XCTAssertTrue(built.rows[3].isSelected, "already at the end")
-        XCTAssertTrue(reader.moveSelection(by: -100))
-        XCTAssertTrue(built.rows[0].isSelected)
+    func testMovesByBulkRowHandleAcrossPlaceholderAndDuplicateTitle() {
+        let built = build(selected: 1)
+        let reader = built.reader
+        XCTAssertTrue(reader.moveSelection(by: 1))
+        XCTAssertTrue(built.main.selectedRows.first === built.rows[2])
+        XCTAssertTrue(reader.moveSelection(by: Int.max))
+        XCTAssertTrue(built.main.selectedRows.first === built.rows[3])
+        XCTAssertTrue(reader.moveSelection(by: Int.min))
+        XCTAssertTrue(built.main.selectedRows.first === built.rows[0])
         XCTAssertFalse(reader.moveSelection(by: 0))
     }
 
-    func testDuplicateTitlesAreSelectedByPositionNotTitle() {
-        let built = build(focused: true, selected: 0)
-        XCTAssertTrue(list(built).moveSelection(by: 2))
-        XCTAssertTrue(built.rows[2].isSelected)
-        XCTAssertFalse(built.rows[1].isSelected)
+    func testDoesNotMoveWithoutExactlyOneVerifiedSelectedTrack() {
+        let built = build()
+        let reader = built.reader
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        built.main.elementLists["AXSelectedRows"] = [built.rows[0], built.rows[1]]
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        built.main.elementLists["AXSelectedRows"] = [built.placeholder]
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        built.main.elementLists["AXSelectedRows"] = [musicRow("Alpha", artist: "A")]
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertTrue(built.main.selectedRows.isEmpty)
     }
 
-    func testRowWithoutPairedTextIsNotMusicAndNeverSelected() {
-        let folder = FakeNode("AXRow", frame: CGRect(x: 400, y: 600, width: 900, height: 40), children: [
-            Tree.text("Some Folder", left: 410, top: 600)
-        ])
-        let built = build(focused: true, selected: 3, extra: [folder])
-        XCTAssertTrue(list(built).moveSelection(by: 5))
-        XCTAssertFalse(folder.isSelected)
-        XCTAssertTrue(built.rows[3].isSelected)
+    func testAcceptsFocusedCellUnderMainTable() throws {
+        let built = build(selected: 1)
+        let cell = try XCTUnwrap(built.rows[1].children.first as? FakeNode)
+        cell.parent = built.rows[1]
+        built.rows[1].parent = built.main
+        built.root.focus = cell
+        guard case let .snapshot(snapshot) = built.reader.read() else { return XCTFail("expected snapshot") }
+        XCTAssertEqual(snapshot.selectedRowIndex, 1)
     }
 
-    func testSelectedRowFocusCountsWhenTableDoesNotReportIt() {
-        let built = build(focused: false, selected: 1)
-        built.rows[1].strings["AXFocused"] = "1"
-        guard case .snapshot = list(built).read() else { return XCTFail("expected snapshot") }
+    func testDoesNotMoveIfDjayChangesFocusBeforeTheWrite() {
+        let built = build(selected: 0)
+        let main = built.main
+        let sidebar = built.sidebar
+        var currentFocus = main
+        built.root.readFocus = {
+            defer { currentFocus = sidebar }
+            return currentFocus
+        }
+        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertTrue(main.selectedRows.isEmpty)
+        XCTAssertTrue(sidebar.selectedRows.isEmpty)
     }
 }

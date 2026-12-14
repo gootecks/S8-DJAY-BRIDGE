@@ -10,6 +10,9 @@ final class FakeNode: AXNode {
     var strings: [String: String]
     var onPress: (() -> Bool)?
     var selectedRows: [FakeNode] = []
+    weak var parent: FakeNode?
+    var columnIndex: Int?
+    var elementLists: [String: [AXNode]] = [:]
 
     init(
         _ role: String, frame: CGRect = .zero, strings: [String: String] = [:], children: [AXNode] = []
@@ -24,6 +27,19 @@ final class FakeNode: AXNode {
         strings[attribute] ?? ""
     }
 
+    func node(_ attribute: String) -> AXNode? {
+        attribute == "AXParent" ? parent : nil
+    }
+
+    func nodes(_ attribute: String, limit: Int?) -> [AXNode]? {
+        guard let nodes = elementLists[attribute] else { return nil }
+        return limit.map { Array(nodes.prefix($0)) } ?? nodes
+    }
+
+    func isSameNode(as other: AXNode) -> Bool {
+        self === other as? FakeNode
+    }
+
     func press() -> Bool {
         onPress?() ?? true
     }
@@ -36,12 +52,17 @@ final class FakeNode: AXNode {
         for row in selectedRows {
             row.isSelected = true
         }
+        if elementLists["AXRows"] != nil {
+            elementLists["AXSelectedRows"] = rows
+        }
         return true
     }
 }
 
 final class FakeRoot: AXRoot {
     var node: AXNode?
+    var focus: AXNode?
+    var readFocus: (() -> AXNode?)?
 
     init(_ node: AXNode?) {
         self.node = node
@@ -49,6 +70,13 @@ final class FakeRoot: AXRoot {
 
     func window() -> AXNode? {
         node
+    }
+
+    func focusedElement() -> AXNode? {
+        if let readFocus {
+            return readFocus()
+        }
+        return focus
     }
 }
 

@@ -3,18 +3,6 @@ import DjayLibrary
 import Foundation
 import S8Views
 
-/// Search, sort and filter chosen for one source. Each source keeps its own.
-struct BrowserParams: Equatable {
-    var query = ""
-    var sort: BrowserSort = .source
-    var descending = false
-    var filter = BrowserFilter()
-
-    var isNarrowed: Bool {
-        !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || filter.isActive
-    }
-}
-
 /// Browse-only view of djay's library for one panel side. It never loads a track.
 @MainActor
 final class RigBrowser: ObservableObject {
@@ -31,6 +19,8 @@ final class RigBrowser: ObservableObject {
         let source: BrowserSource
         let options: [BrowserSource: BrowserParams]
         let cursors: [BrowserSource: BrowserCursor]
+        var position: Position?
+        var bpmText: [BrowserSource: [BrowserBPMLimit: String]] = [:]
     }
 
     private struct LocalScope {
@@ -52,9 +42,9 @@ final class RigBrowser: ObservableObject {
 
     @Published private(set) var loadState = LoadState.idle
     @Published private(set) var catalog = RigCatalog.empty
-    @Published private(set) var source = BrowserSource.library
-    @Published private(set) var options: [BrowserSource: BrowserParams] = [:]
-    @Published private var searchSession: SearchSession?
+    private(set) var source = BrowserSource.library
+    private var options: [BrowserSource: BrowserParams] = [:]
+    private var searchSession: SearchSession?
     private(set) var hasLoadedCatalog = false
     /// The page shown on this side. Linked polling runs only while it is `.browser`.
     @Published var focusPage = RigPage.browser {
@@ -143,6 +133,7 @@ final class RigBrowser: ObservableObject {
             scopes.removeAll()
             cache.removeAll()
             positions.removeAll()
+            searchSession?.position = nil
             // Prepare the visible source on receipt, before a render or detent asks for its rows.
             prepareResults(for: source)
             hasLoadedCatalog = true
@@ -172,6 +163,7 @@ final class RigBrowser: ObservableObject {
 
     func select(_ next: BrowserSource) {
         guard next != source, sources.contains(next) || next == .library else { return }
+        objectWillChange.send()
         prepareResults(for: next)
         source = next
         syncLinked()
@@ -216,15 +208,18 @@ extension RigBrowser {
         searchSession != nil
     }
 
-    /// Query, sort and filter edits preview immediately; only Apply keeps the draft.
-    func beginSearch() {
-        guard searchSession == nil, source != .linked else { return }
-        _ = position(in: results(for: source))
-        searchSession = SearchSession(source: source, options: options, cursors: cursors)
+    private func beginPreviewChange() {
+        objectWillChange.send()
+        guard searchSession == nil else { return }
+        let visible = position(in: results(for: source))
+        searchSession = SearchSession(source: source, options: options, cursors: cursors, position: visible)
     }
 
     func cancelSearch() {
         guard let session = searchSession else { return }
+        // A synchronous observer can read the list during this notification. Notify before
+        // touching the cache, so it cannot rebuild preview rows under restored options.
+        objectWillChange.send()
         for changed in options.keys where options[changed] != session.options[changed] {
             cache[changed] = nil
         }
@@ -232,6 +227,7 @@ extension RigBrowser {
         source = session.source
         cursors = session.cursors
         positions.removeAll()
+        positions[source] = session.position
         prepareResults(for: source)
         searchSession = nil
         syncLinked()
@@ -239,6 +235,7 @@ extension RigBrowser {
 
     func commitSearch() {
         guard searchSession != nil else { return }
+        objectWillChange.send()
         if source != .linked {
             let current = position(in: results(for: source))
             if current.selection != nil {
@@ -252,9 +249,46 @@ extension RigBrowser {
         options[source] ?? BrowserParams()
     }
 
+    /// Query, sort and filter edits preview immediately; only Apply keeps the draft.
+    func preview<Value: Equatable>(_ value: Value, at keyPath: WritableKeyPath<BrowserParams, Value>) {
+        var next = params
+        guard source != .linked, next[keyPath: keyPath] != value else { return }
+        next[keyPath: keyPath] = value
+        beginPreviewChange()
+        setParams(next)
+    }
+
+    func bpmText(for limit: BrowserBPMLimit) -> String {
+        searchSession?.bpmText[source]?[limit] ?? limit.text(in: params)
+    }
+
+    func previewBPM(_ text: String, for limit: BrowserBPMLimit) {
+        guard source != .linked, text != bpmText(for: limit) else { return }
+        beginPreviewChange()
+        searchSession?.bpmText[source, default: [:]][limit] = text
+        var next = params
+        next[keyPath: limit.option] = BrowserBPMLimit.number(from: text)
+        setParams(next)
+    }
+
+    func clearPreviewFilters() {
+        guard source != .linked, filter.isActive else { return }
+        beginPreviewChange()
+        searchSession?.bpmText[source] = nil
+        var next = params
+        next.filter = BrowserFilter()
+        setParams(next)
+    }
+
     private func edit(_ change: (inout BrowserParams) -> Void) {
         var value = params
         change(&value)
+        guard value != params else { return }
+        objectWillChange.send()
+        setParams(value)
+    }
+
+    private func setParams(_ value: BrowserParams) {
         guard value != params else { return }
         options[source] = value
         cache[source] = nil
@@ -357,33 +391,5 @@ extension RigBrowser {
 
     var missingCount: Int {
         scope(for: source).missing
-    }
-
-    var localSourceHeading: String {
-        "Local · \(name(of: source))"
-    }
-
-    func localCountLabel(shown: Int) -> String {
-        let total = sourceCount
-        return shown == total ? "\(total)" : "\(shown) of \(total)"
-    }
-
-    var status: String {
-        if source == .linked {
-            return linked?.list.message ?? "Linked browse unavailable"
-        }
-        switch loadState {
-        case .idle:
-            return "Local library not loaded"
-        case .loading:
-            return hasLoadedCatalog ? "\(localSourceHeading) · reloading cache…" : "Reading local library…"
-        case let .failed(reason):
-            return hasLoadedCatalog
-                ? "\(localSourceHeading) · stale cache: \(reason)"
-                : "Library unavailable: \(reason)"
-        case .ready:
-            guard catalog.contains(source) else { return "Local source missing from library" }
-            return "\(localSourceHeading) · \(localCountLabel(shown: resultCount)) tracks"
-        }
     }
 }

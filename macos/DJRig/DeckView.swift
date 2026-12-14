@@ -24,7 +24,7 @@ struct DeckView: View {
                         .foregroundStyle(.red)
                 }
                 healthRow(deckStatus: deckStatus, hasLiveData: hasLiveData)
-                ServiceView(service: model.service, readout: readout)
+                ServiceView(service: model.service, model: model)
                 PerformanceServiceRetry(model: model)
                 if model.showingExample {
                     exampleBanner

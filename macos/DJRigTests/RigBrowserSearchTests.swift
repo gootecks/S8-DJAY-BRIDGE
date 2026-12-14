@@ -1,3 +1,4 @@
+import Combine
 @testable import DJRig
 import Foundation
 import XCTest
@@ -89,18 +90,17 @@ extension RigBrowserTests {
         XCTAssertEqual(before.rows.first?.id, "p:6")
         XCTAssertEqual(selectedID(before), "p:4")
 
-        browser.beginSearch()
-        browser.query = "Twin"
-        browser.sort = .title
-        browser.descending = false
-        browser.filter.bpmMax = 114
+        browser.preview("Twin", at: \.query)
+        browser.preview(.title, at: \.sort)
+        browser.preview(false, at: \.descending)
+        browser.previewBPM("114", for: .maximum)
         XCTAssertEqual(selectedID(browser.list(for: .browser)), "p:3")
         XCTAssertTrue(browser.addSelected(to: .requests))
         browser.focusPage = .requests
         XCTAssertEqual(titles(browser.list(for: .requests)), ["Twin"])
         browser.focusPage = .browser
         browser.select(.library)
-        browser.query = "Track"
+        browser.preview("Track", at: \.query)
 
         browser.cancelSearch()
         XCTAssertEqual(browser.source, .playlist("p"))
@@ -115,8 +115,7 @@ extension RigBrowserTests {
 
     func testCommitKeepsPreviewAcrossQueueAndSourceSwitchesAndRebasesCancel() async {
         let browser = await loaded(catalog((1 ... 9).map { track("\($0)", $0.isMultiple(of: 2) ? "Twin" : "Other") }))
-        browser.beginSearch()
-        browser.query = "Twin"
+        browser.preview("Twin", at: \.query)
         browser.movePage(1, on: .browser)
         XCTAssertEqual(selectedID(browser.list(for: .browser)), "8")
         browser.move(-1, on: .browser)
@@ -132,12 +131,73 @@ extension RigBrowserTests {
         browser.select(.library)
         XCTAssertEqual(browser.list(for: .browser), applied)
 
-        browser.beginSearch()
-        browser.query = "nonsense"
+        browser.preview("nonsense", at: \.query)
         XCTAssertNil(browser.list(for: .browser).selection)
         browser.cancelSearch()
         XCTAssertEqual(browser.query, "Twin")
         XCTAssertEqual(browser.list(for: .browser), applied)
+    }
+
+    func testCancelAfterAppliedTitleAndMinimumBPMRestoresWindowDespiteSynchronousRead() async {
+        let browser = await loaded(catalog([
+            track("a", "Amanecer", bpm: 70), track("n2", "La Noche 2", bpm: 100),
+            track("low", "Bolero", bpm: 69), track("c", "Cheeni", bpm: 120),
+            track("f", "Fiesta", bpm: 110), track("b", "Brisa", bpm: 113),
+            track("can", "Canto", bpm: 125), track("n1", "La Noche 1", bpm: 105)
+        ]))
+
+        browser.preview(.title, at: \.sort)
+        browser.previewBPM("70", for: .minimum)
+        XCTAssertTrue(browser.isSearching)
+        browser.commitSearch()
+        XCTAssertFalse(browser.isSearching)
+        XCTAssertEqual(browser.sort, .title)
+        XCTAssertEqual(browser.filter.bpmMin, 70)
+        browser.movePage(1, on: .browser)
+        let saved = browser.list(for: .browser)
+        XCTAssertEqual(saved.rows.map(\.id), ["b", "can", "c"])
+        XCTAssertEqual(selectedID(saved), "c")
+
+        browser.preview("noche", at: \.query)
+        XCTAssertEqual(selectedID(browser.list(for: .browser)), "n2")
+        XCTAssertTrue(browser.addSelected(to: .requests))
+        // Workspace notifications are synchronous: a projection may read before Cancel returns.
+        let observer = browser.objectWillChange.sink { _ in
+            _ = browser.list(for: .browser)
+        }
+        withExtendedLifetime(observer) { browser.cancelSearch() }
+
+        XCTAssertFalse(browser.isSearching)
+        XCTAssertEqual(browser.source, .library)
+        XCTAssertEqual(browser.sort, .title)
+        XCTAssertEqual(browser.bpmText(for: .minimum), "70")
+        XCTAssertEqual(browser.query, "")
+        XCTAssertEqual(browser.list(for: .browser), saved)
+        XCTAssertEqual(browser.queues.items(.requests).map(\.trackID), ["n2"])
+    }
+
+    func testBPMEditorReopensOnTheSameDraftAndCancelRestoresAppliedValues() async {
+        let browser = await loaded(catalog([track("a", "Alpha", bpm: 75), track("z", "Zulu", bpm: 92)]))
+        browser.preview(.title, at: \.sort)
+        browser.previewBPM("070", for: .minimum)
+        browser.commitSearch()
+        XCTAssertEqual(browser.bpmText(for: .minimum), "70")
+
+        browser.previewBPM("080", for: .minimum)
+        browser.previewBPM("100", for: .maximum)
+        // The popover reads the current editor contents when it is created again.
+        XCTAssertEqual(browser.bpmText(for: .minimum), "080")
+        XCTAssertEqual(browser.bpmText(for: .maximum), "100")
+        XCTAssertEqual(titles(browser.list(for: .browser)), ["Zulu"])
+        browser.clearPreviewFilters()
+        XCTAssertEqual(browser.bpmText(for: .minimum), "")
+        XCTAssertEqual(browser.bpmText(for: .maximum), "")
+
+        browser.cancelSearch()
+        XCTAssertEqual(browser.bpmText(for: .minimum), "70")
+        XCTAssertEqual(browser.bpmText(for: .maximum), "")
+        XCTAssertEqual(browser.sort, .title)
+        XCTAssertEqual(titles(browser.list(for: .browser)), ["Alpha", "Zulu"])
     }
 
     func testPassiveFilterEditsAndReloadRetainAnchorAndDuplicateRecording() async {
@@ -180,8 +240,7 @@ extension RigBrowserTests {
         var reads = started.makeAsyncIterator()
         _ = await reads.next()
         pending.value = false
-        browser.beginSearch()
-        browser.query = "Match"
+        browser.preview("Match", at: \.query)
         browser.commitSearch()
         await browser.reload().value
         release.signal()

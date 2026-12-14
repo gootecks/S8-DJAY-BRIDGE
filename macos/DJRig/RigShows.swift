@@ -11,6 +11,12 @@ final class RigShows: ObservableObject {
 
     /// `active` with inheritance applied. Recomputed only when `active` changes; runtime uses this.
     private(set) var resolved: ShowDocument
+
+    var liveSummary: String {
+        "Profile \(resolved.profile) · Workspace \(resolved.workspace) · "
+            + "\(resolved.bindings.count) controls · \(resolved.macros.count) macros"
+    }
+
     @Published private(set) var staged: ShowDocument?
     @Published private(set) var unresolvedEquipment: [String] = []
     @Published private(set) var revisions: [ShowRevision] = []

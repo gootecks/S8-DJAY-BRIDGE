@@ -31,13 +31,23 @@ struct RigReadout: Equatable {
         (1 ... 4).contains { freshlyLoaded($0) && decks[$0]?.title == nil }
     }
 
+    var needsSenderRefresh: Bool {
+        isServiceConnected && (
+            !hasLiveDeckData || needsTitleRecovery || deckReadings.values.contains { $0.loadUnknown }
+        )
+    }
+
+    var playbackDetected: Bool {
+        (1 ... 4).contains { decks[$0]?.playing == true || deckReadings[$0]?.observedPlaying == true }
+    }
+
     var recoveryInstructions: String {
         guard isServiceConnected else { return "Waiting for the djaykit connection." }
+        if playbackDetected {
+            return "Playback detected. Wait until the set is over. Restarting OSC interrupts data for all decks."
+        }
         if hasLiveDeckData, !needsTitleRecovery {
             return "Compare the fresh titles below with djay. Decks still waiting for data are unverified."
-        }
-        if (1 ... 4).contains(where: { freshlyLoaded($0) && decks[$0]?.playing == true }) {
-            return "Playback detected. Wait until the set is over. Restarting OSC interrupts data for all decks."
         }
         return "Check all four decks in djay first. Outside a set, with playback stopped, open djay → Settings "
             + "→ Advanced. Turn Enable OSC off, then back on (127.0.0.1:10000). Wait for fresh titles below. "

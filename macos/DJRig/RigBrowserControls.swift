@@ -56,25 +56,19 @@ struct RigBrowserControls: View {
     }
 
     private var searchField: some View {
-        TextField("Search", text: Binding(get: { browser.query }, set: { value in
-            guard value != browser.query else { return }
-            browser.beginSearch()
-            browser.query = value
-        }))
-        .textFieldStyle(.roundedBorder)
-        .controlSize(.small)
-        .frame(minWidth: 80)
-        .accessibilityLabel("Search \(browser.name(of: browser.source))")
-        .accessibilityHint("Previews results. Press Return to apply or Escape to cancel. Never loads a track.")
-        .onSubmit { browser.commitSearch() }
-        .onExitCommand { browser.cancelSearch() }
+        TextField("Search", text: browser.draft(\.query))
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.small)
+            .frame(minWidth: 80)
+            .accessibilityLabel("Search \(browser.name(of: browser.source))")
+            .accessibilityHint("Previews results. Press Return to apply or Escape to cancel. Never loads a track.")
+            .onSubmit { browser.commitSearch() }
+            .onExitCommand { browser.cancelSearch() }
     }
 }
 
 private struct RigBrowserOptions: View {
     @ObservedObject var browser: RigBrowser
-    @State private var bpmMin = ""
-    @State private var bpmMax = ""
 
     private var searchable: Bool {
         browser.source != .linked
@@ -105,13 +99,6 @@ private struct RigBrowserOptions: View {
         .padding(12)
         .frame(width: 280)
         .controlSize(.small)
-        .onAppear(perform: syncFields)
-        .onChange(of: browser.source) { _ in syncFields() }
-        .onChange(of: browser.isSearching) { active in
-            if !active {
-                syncFields()
-            }
-        }
     }
 
     private var sourceSection: some View {
@@ -141,10 +128,10 @@ private struct RigBrowserOptions: View {
 
     private var sortSection: some View {
         HStack {
-            Picker("Sort", selection: draft(\.sort)) {
+            Picker("Sort", selection: browser.draft(\.sort)) {
                 ForEach(BrowserSort.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            Toggle("Descending", isOn: draft(\.descending))
+            Toggle("Descending", isOn: browser.draft(\.descending))
                 .toggleStyle(.checkbox)
         }
     }
@@ -152,18 +139,15 @@ private struct RigBrowserOptions: View {
     private var filterSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                TextField("BPM from", text: bpm($bpmMin, \.filter.bpmMin))
+                TextField("BPM from", text: browser.bpmDraft(.minimum))
                     .accessibilityLabel("Minimum BPM")
-                TextField("to", text: bpm($bpmMax, \.filter.bpmMax))
+                TextField("to", text: browser.bpmDraft(.maximum))
                     .accessibilityLabel("Maximum BPM")
             }
-            filterPicker("Key", selection: draft(\.filter.key), choices: browser.catalog.keys)
-            filterPicker("Genre", selection: draft(\.filter.genre), choices: browser.catalog.genres)
-            Button("Clear filters") {
-                draft(\.filter).wrappedValue = BrowserFilter()
-                syncFields()
-            }
-            .disabled(!browser.filter.isActive)
+            filterPicker("Key", selection: browser.draft(\.filter.key), choices: browser.catalog.keys)
+            filterPicker("Genre", selection: browser.draft(\.filter.genre), choices: browser.catalog.genres)
+            Button("Clear filters") { browser.clearPreviewFilters() }
+                .disabled(!browser.filter.isActive)
         }
     }
 
@@ -220,35 +204,24 @@ private struct RigBrowserOptions: View {
             }
         }
     }
+}
 
-    private func draft<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<RigBrowser, Value>) -> Binding<Value> {
-        Binding(get: { browser[keyPath: keyPath] }, set: { value in
-            guard value != browser[keyPath: keyPath] else { return }
-            browser.beginSearch()
-            browser[keyPath: keyPath] = value
+private extension RigBrowser {
+    func draft<Value: Equatable>(_ keyPath: WritableKeyPath<BrowserParams, Value>) -> Binding<Value> {
+        draftBinding(get: { self.params[keyPath: keyPath] }, set: { self.preview($0, at: keyPath) })
+    }
+
+    func bpmDraft(_ limit: BrowserBPMLimit) -> Binding<String> {
+        draftBinding(get: { self.bpmText(for: limit) }, set: { self.previewBPM($0, for: limit) })
+    }
+
+    private func draftBinding<Value>(
+        get: @escaping () -> Value, set: @escaping (Value) -> Void
+    ) -> Binding<Value> {
+        let editingSource = source
+        return Binding(get: { get() }, set: {
+            guard self.source == editingSource, self.focusPage == .browser else { return }
+            set($0)
         })
-    }
-
-    private func bpm(
-        _ text: Binding<String>, _ keyPath: ReferenceWritableKeyPath<RigBrowser, Double?>
-    ) -> Binding<String> {
-        Binding(get: { text.wrappedValue }, set: { value in
-            text.wrappedValue = value
-            draft(keyPath).wrappedValue = Self.number(value)
-        })
-    }
-
-    private func syncFields() {
-        let filter = browser.filter
-        bpmMin = filter.bpmMin.map { Self.text($0) } ?? ""
-        bpmMax = filter.bpmMax.map { Self.text($0) } ?? ""
-    }
-
-    private static func number(_ text: String) -> Double? {
-        Double(text.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-    }
-
-    private static func text(_ value: Double) -> String {
-        Int(exactly: value).map(String.init) ?? String(value)
     }
 }

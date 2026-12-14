@@ -114,8 +114,7 @@ struct ShowView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Show: \(shows.active.name)").font(.headline)
-            Text("Profile \(shows.active.profile) · Workspace \(shows.active.workspace) · "
-                + "\(shows.active.bindings.count) controls · \(shows.active.macros.count) macros")
+            Text(shows.liveSummary)
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button("Import…") { chooseImport() }.disabled(locked)

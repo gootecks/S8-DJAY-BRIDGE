@@ -31,6 +31,37 @@ public struct LiveNode: AXNode {
         (value("AXSelected") as? NSNumber)?.boolValue ?? false
     }
 
+    public var columnIndex: Int? {
+        guard let raw = value("AXColumnIndexRange"), CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        // swiftlint:disable:next force_cast
+        guard AXValueGetValue(raw as! AXValue, .cfRange, &range), range.length == 1 else { return nil }
+        return range.location
+    }
+
+    public func node(_ attribute: String) -> AXNode? {
+        guard let raw = value(attribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return nil }
+        // swiftlint:disable:next force_cast
+        return LiveNode(element: raw as! AXUIElement)
+    }
+
+    public func nodes(_ attribute: String, limit: Int?) -> [AXNode]? {
+        guard let limit else { return (value(attribute) as? [AXUIElement])?.map(LiveNode.init) }
+        let name = attribute as CFString
+        var count = 0
+        guard AXUIElementGetAttributeValueCount(element, name, &count) == .success else { return nil }
+        let length = min(limit, count)
+        guard length > 0 else { return [] }
+        var values: CFArray?
+        guard AXUIElementCopyAttributeValues(element, name, 0, length, &values) == .success else { return nil }
+        return (values as? [AXUIElement])?.map(LiveNode.init)
+    }
+
+    public func isSameNode(as other: AXNode) -> Bool {
+        guard let other = other as? LiveNode else { return false }
+        return CFEqual(element, other.element)
+    }
+
     public func string(_ attribute: String) -> String {
         let raw = value(attribute)
         if let text = raw as? String {
@@ -83,7 +114,7 @@ public struct LiveRoot: AXRoot {
         }
     }
 
-    private static func element(_ app: AXUIElement, _ name: String) -> AXUIElement? {
+    static func element(_ app: AXUIElement, _ name: String) -> AXUIElement? {
         var result: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, name as CFString, &result) == .success, let value = result else {
             return nil
@@ -92,10 +123,20 @@ public struct LiveRoot: AXRoot {
         return (value as! AXUIElement)
     }
 
-    public func window() -> AXNode? {
+    private func applicationElement() -> AXUIElement? {
         guard let running = LiveRoot.application() else { return nil }
         let app = AXUIElementCreateApplication(running.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 3)
+        return app
+    }
+
+    public func focusedElement() -> AXNode? {
+        guard let app = applicationElement() else { return nil }
+        return LiveNode(element: app).node("AXFocusedUIElement")
+    }
+
+    public func window() -> AXNode? {
+        guard let app = applicationElement() else { return nil }
         if let window = LiveRoot.element(app, "AXFocusedWindow") ?? LiveRoot.element(app, "AXMainWindow") {
             return LiveNode(element: window)
         }

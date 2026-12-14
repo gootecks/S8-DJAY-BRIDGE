@@ -120,6 +120,34 @@ extension RigBrowser {
         )
     }
 
+    private var localSourceHeading: String {
+        "Local · \(name(of: source))"
+    }
+
+    private func localCountLabel(shown: Int) -> String {
+        let total = sourceCount
+        return shown == total ? "\(total)" : "\(shown) of \(total)"
+    }
+
+    var status: String {
+        if source == .linked {
+            return linked?.list.message ?? "Linked browse unavailable"
+        }
+        switch loadState {
+        case .idle:
+            return "Local library not loaded"
+        case .loading:
+            return hasLoadedCatalog ? "\(localSourceHeading) · reloading cache…" : "Reading local library…"
+        case let .failed(reason):
+            return hasLoadedCatalog
+                ? "\(localSourceHeading) · stale cache: \(reason)"
+                : "Library unavailable: \(reason)"
+        case .ready:
+            guard catalog.contains(source) else { return "Local source missing from library" }
+            return "\(localSourceHeading) · \(localCountLabel(shown: resultCount)) tracks"
+        }
+    }
+
     // MARK: Queue actions
 
     /// The selected row on `page`, if any. Only library tracks carry their djay track id: the

@@ -49,6 +49,30 @@ final class ShowCompositionTests: XCTestCase {
         XCTAssertNil(shows.staged)
     }
 
+    func testLiveSummaryCountsEffectiveControlsAndMacrosAfterPromotion() throws {
+        let shows = makeShows()
+        let rig = ShowDocument(
+            name: "Rig: Main", bindings: [binding("page", 5, "nextPage")],
+            macros: [RigMacro(id: "reveal", steps: [.native("nextPage")])]
+        )
+        let venue = ShowDocument(name: "Venue: Loft", bindings: [binding("queue", 6, "queue")])
+        let profile = ShowDocument(name: "Profile: Guest", bindings: [binding("page", 5, "previousPage")])
+        let workspace = ShowDocument(
+            name: "Workspace: Booth", bindings: [binding("page", 5, "browser")],
+            macros: [RigMacro(id: "reveal", steps: [.native("browser")])]
+        )
+        let draft = ShowDocument(name: "Saturday", profile: "Guest", workspace: "Booth", base: [
+            rig, venue, profile, workspace
+        ])
+
+        try shows.stageComposition(draft)
+        XCTAssertEqual(shows.liveSummary, "Profile default · Workspace default · 0 controls · 0 macros")
+
+        try shows.promote()
+        XCTAssertEqual(shows.liveSummary, "Profile Guest · Workspace Booth · 2 controls · 1 macros")
+        XCTAssertEqual(shows.active, draft, "The promoted show still stores layers rather than flattened assignments")
+    }
+
     func testConflictingLayerClaimsCanBePreviewedButCannotReplaceExistingStage() throws {
         let shows = makeShows()
         try shows.stageComposition(ShowDocument(bindings: [binding("rig-pad", 2, "nextPage")]))

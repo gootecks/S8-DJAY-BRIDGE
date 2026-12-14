@@ -1,48 +1,7 @@
 import Combine
+import DjaySidebar
 import Foundation
 import S8Views
-
-struct RigSelection: Equatable {
-    enum Side {
-        case left, right
-
-        var panel: PanelSide {
-            self == .left ? .left : .right
-        }
-
-        private static let leftDecks = [1, 3]
-        private static let rightDecks = [2, 4]
-
-        var decks: [Int] {
-            self == .left ? Self.leftDecks : Self.rightDecks
-        }
-
-        var key: String {
-            self == .left ? "DJRig.leftDeck" : "DJRig.rightDeck"
-        }
-    }
-
-    private(set) var left: Int
-    private(set) var right: Int
-
-    init(left: Int = 1, right: Int = 2) {
-        self.left = Side.left.decks.contains(left) ? left : 1
-        self.right = Side.right.decks.contains(right) ? right : 2
-    }
-
-    subscript(side: Side) -> Int {
-        side == .left ? left : right
-    }
-
-    mutating func select(_ deck: Int, on side: Side) -> Bool {
-        guard deck != self[side], side.decks.contains(deck) else { return false }
-        switch side {
-        case .left: left = deck
-        case .right: right = deck
-        }
-        return true
-    }
-}
 
 struct RigDeckPair: Equatable {
     let left: DeckSnapshot
@@ -87,6 +46,8 @@ final class RigModel: ObservableObject {
     let audience = AudienceManager()
     @Published private(set) var panels: RigPanels
     @Published private(set) var retryingService = false
+    @Published private(set) var titleRefresh: Task<Void, Never>?
+    @Published private(set) var refreshFailure: String?
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
     @Published private(set) var exampleError: String?
@@ -148,7 +109,7 @@ final class RigModel: ObservableObject {
 
     /// A locked restart can use an existing mapping, but cannot install or update it.
     var canStart: Bool {
-        phase == .ready && hardware.isIdle && !hardware.needsRecovery && !showingExample
+        phase == .ready && hardware.isIdle && !hardware.needsRecovery && !showingExample && titleRefresh == nil
     }
 
     /// Stopping is disruptive, so it needs an explicit unlock. Quitting always cleans up regardless.
@@ -165,7 +126,7 @@ final class RigModel: ObservableObject {
     }
 
     var canRetryService: Bool {
-        !isLocked && phase == .ready && !retryingService && !panels.readout.isServiceConnected
+        !isLocked && phase == .ready && !retryingService && titleRefresh == nil && !panels.readout.isServiceConnected
     }
 
     var lockedGuidance: String? {
@@ -276,6 +237,7 @@ final class RigModel: ObservableObject {
         session.stop()
         serviceRetry?.cancel()
         await serviceRetry?.value
+        await titleRefresh?.value
         async let stoppedService: Void = service.stop()
         await hardware.stop()
         await operation?.value
@@ -320,6 +282,34 @@ final class RigModel: ObservableObject {
 }
 
 extension RigModel {
+    var canRefreshTitles: Bool {
+        titleRefresh == nil && refreshAllowed
+    }
+
+    private var refreshAllowed: Bool {
+        canChangeLayout && !hardware.needsRecovery && !retryingService && !showingExample
+            && panels.readout.needsSenderRefresh && !panels.readout.playbackDetected
+    }
+
+    func refreshTitlesConfirmed() {
+        guard canRefreshTitles else { return }
+        refreshFailure = nil
+        titleRefresh = Task { [self] in
+            defer { titleRefresh = nil }
+            do {
+                try await DjayOSCSettings.refresh {
+                    guard phase == .ready else { return false }
+                    poll()
+                    return refreshAllowed
+                }
+            } catch let failure as DjayOSCSettings.Failure {
+                refreshFailure = failure.rawValue
+            } catch {
+                refreshFailure = error.localizedDescription
+            }
+        }
+    }
+
     private func mirrorSelection() {
         let selection = RigSelection(left: workspace.deck(.left), right: workspace.deck(.right))
         if selection != panels.selection {

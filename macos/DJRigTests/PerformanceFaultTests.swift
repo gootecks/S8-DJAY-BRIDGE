@@ -94,6 +94,24 @@ final class PerformanceFaultTests: XCTestCase {
         checkPrimary(#line)
     }
 
+    func testColdStartRefreshRequiresAnIdleUnlockedRigAndConnectedReceiver() async throws {
+        let rig = try makeRig()
+        let model = rig.model
+        await ready(rig) { model.launch() }
+        XCTAssertFalse(model.canRefreshTitles)
+        rig.feed.readout = provider(state: .receiving, age: nil)
+        model.poll()
+        XCTAssertTrue(model.canRefreshTitles)
+        model.preflight.lock()
+        XCTAssertFalse(model.canRefreshTitles)
+        model.preflight.unlock()
+        await ready(rig) { model.startConfirmed() }
+        rig.hardware.driver.line?("INFO MIDI_FULL_READY")
+        XCTAssertFalse(model.canRefreshTitles)
+        await model.shutdown()
+        XCTAssertFalse(model.canRefreshTitles)
+    }
+
     func testLockAtEffectTimeRefusesQueuedStopAndServiceRetryButNotQuit() async throws {
         let rig = try makeRig()
         await ready(rig) { rig.model.launch() }

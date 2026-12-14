@@ -39,7 +39,11 @@ enum LinkedAvailability: Equatable, Sendable {
     func message(for target: LinkedTarget) -> String {
         switch self {
         case .noPermission:
-            "Linked browse needs Accessibility access for DJ Rig. Local browse still works."
+            if #available(macOS 27, *) {
+                "Allow djay Pro for DJ Rig in System & App Protection Override > Choose Apps. Local browse still works."
+            } else {
+                "Give DJ Rig Accessibility access to control djay Pro. Local browse still works."
+            }
         case .djayNotRunning:
             "djay is not running. Linked browse is off."
         case .targetClosed:

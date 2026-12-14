@@ -6,13 +6,18 @@ public protocol AXNode {
     var frame: CGRect { get }
     var children: [AXNode] { get }
     var isSelected: Bool { get }
+    var columnIndex: Int? { get }
     func string(_ attribute: String) -> String
+    func node(_ attribute: String) -> AXNode?
+    func nodes(_ attribute: String, limit: Int?) -> [AXNode]?
+    func isSameNode(as other: AXNode) -> Bool
     func press() -> Bool
     func selectRows(_ rows: [AXNode]) -> Bool
 }
 
 public protocol AXRoot {
     func window() -> AXNode?
+    func focusedElement() -> AXNode?
 }
 
 extension AXNode {
