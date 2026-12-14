@@ -38,6 +38,8 @@ usage: S8Preview <snapshot.json | fixtures-dir> [--zoom 2] [--frames DIR] [--png
                  [--deck N | --deck-snapshot deck.json]
        S8Preview --stream left=N[,right=M] [--seconds S] [--log-deck-polls]
        S8Preview --waveform --time FILE [--tile FILE ...] --output PREFIX [--zoom-seconds S]
+       S8Preview --live-waveform (--window | --output-dir DIR) [--port PORT] [--seconds S] [--zoom-seconds S]
+                               [--left-deck 1-4] [--right-deck 1-4] [--proof FILE]
 keys: 1-8 left display buttons, q w e r t y u i right display buttons,
       up/down screen encoder, z zoom, f dump current state to --frames/--png dirs
 --deck N shows live djay deck N (Accessibility) in the right panel; --deck-snapshot shows a recorded DeckSnapshot.
@@ -138,6 +140,20 @@ final class PreviewView: NSView {
             return
         }
         needsDisplay = true
+    }
+}
+
+if CommandLine.arguments.dropFirst().first == "--live-waveform" {
+    guard let request = LiveWaveformPreview(arguments: CommandLine.arguments.dropFirst(2)) else {
+        FileHandle.standardError.write(Data((usage + "\n").utf8))
+        exit(2)
+    }
+    do {
+        try MainActor.assumeIsolated { try request.run() }
+        exit(0)
+    } catch {
+        FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+        exit(1)
     }
 }
 
