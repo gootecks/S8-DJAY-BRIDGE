@@ -19,10 +19,14 @@ final class LiveLinkedSource: LinkedSource, @unchecked Sendable {
             return .snapshot(LinkedSnapshot(sidebar: snapshot))
         case .mainList:
             switch mainList.read() {
-            case let .snapshot(snapshot): return .snapshot(LinkedSnapshot(sidebar: snapshot))
+            case let .snapshot(snapshot): return .snapshot(LinkedSnapshot(sidebar: snapshot, target: target))
             case .notFound: return .unavailable(.noTrackList)
             case .notFocused: return .unavailable(.listNotFocused)
             }
+        case .queue, .match, .liveSearch, .appleMusic, .soundCloud:
+            // A table title is not evidence of a live provider, query or system list.
+            // Queue and Match are identifiable in the generic sidebar follow only.
+            return .unavailable(.unverifiedSource)
         }
     }
 
@@ -31,6 +35,7 @@ final class LiveLinkedSource: LinkedSource, @unchecked Sendable {
         switch target {
         case .sidebar: return sidebar.moveSelection(by: delta)
         case .mainList: return mainList.moveSelection(by: delta)
+        case .queue, .match, .liveSearch, .appleMusic, .soundCloud: return false
         }
     }
 }

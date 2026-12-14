@@ -1,6 +1,42 @@
 import Foundation
 import S8Views
 
+extension PanelSide {
+    /// The two decks the physical A/C (left) and B/D (right) selector chooses between.
+    var workspaceDecks: [Int] {
+        self == .left ? [1, 3] : [2, 4]
+    }
+
+    var workspaceOpposite: PanelSide {
+        self == .left ? .right : .left
+    }
+
+    var workspaceName: String {
+        self == .left ? "left" : "right"
+    }
+}
+
+extension RigPage {
+    /// Pages backed by a `RigBrowser` list.
+    var showsList: Bool {
+        switch self {
+        case .browser, .upNext, .requests, .parkingLot, .nextUp: true
+        case .coach, .deck: false
+        }
+    }
+}
+
+extension RigReadout {
+    /// The poll's positive loaded evidence, independent of metadata or estimated playback.
+    func freshLoadedReading(for deck: Int) -> RigDeckReading? {
+        guard health == "Live", source?.state == .receiving,
+              let reading = deckReadings[deck], reading.hasLoadedTrack, !reading.loadUnknown,
+              let age = reading.observationAgeMilliseconds, age >= 0, age < RigFeedState.maxObservationAge
+        else { return nil }
+        return reading
+    }
+}
+
 extension RigWorkspace {
     /// Most detents one bridge event may move a list. Bounds a corrupt or runaway delta.
     static let maxDetentsPerEvent = 32
@@ -9,8 +45,12 @@ extension RigWorkspace {
         min(max(delta, -maxDetentsPerEvent), maxDetentsPerEvent)
     }
 
-    func input(_ side: PanelSide, decks: [Int: DeckSnapshot]) -> RigPageInput {
-        let page = page(side)
+    func input(
+        _ side: PanelSide, decks: [Int: DeckSnapshot], page override: RigPage? = nil,
+        layout overrideLayout: RigPageLayout? = nil
+    ) -> RigPageInput {
+        let page = override ?? page(side)
+        let layout = overrideLayout ?? layoutDocument.resolved(for: side)
         // Coach shows the explicit mix pair, not whichever decks the panels happen to display.
         let isCoach = page == .coach
         let number = isCoach ? coachDeck(side) : deck(side)
@@ -21,10 +61,36 @@ extension RigWorkspace {
             side.workspaceDecks.first { $0 != number } ?? number
         }
         let partner = decks[partnerNumber].flatMap { isCoach || $0.hasTrack ? $0 : nil }
-        return RigPageInput(
+        var input = RigPageInput(
             page: page, deck: current, partner: partner,
-            list: page.showsList ? browser(side).list(for: page) : nil, layout: layoutDocument.resolved(for: side)
+            list: page.showsList ? browser(side).list(for: page) : nil, layout: layout
         )
+        if page == .deck, layout.deckMode == .waveform, number >= 3 {
+            input.waveform = waveform(for: current)
+        }
+        return input
+    }
+
+    /// Waveform evidence may only accompany the matching snapshot from this poll.
+    func waveform(for snapshot: DeckSnapshot) -> RigWaveformPresentation? {
+        guard let observedReadout, observedReadout.freshLoadedReading(for: snapshot.deck) != nil,
+              observedReadout.decks[snapshot.deck] == snapshot
+        else { return nil }
+        return waveforms.input(for: snapshot.deck)
+    }
+
+    func canZoomWaveform(on side: PanelSide) -> Bool {
+        page(side) == .deck && deck(side) >= 3 && layoutDocument.resolved(for: side).deckMode == .waveform
+    }
+
+    func zoomWaveform(_ delta: Int, on side: PanelSide) {
+        guard canZoomWaveform(on: side), delta != 0 else { return }
+        let deck = deck(side)
+        let previous = waveforms.zoomByDeck[deck]
+        waveforms.adjustZoom(delta, deck: deck)
+        if waveforms.zoomByDeck[deck] != previous {
+            objectWillChange.send()
+        }
     }
 
     /// Previous or next page in `RigPage.allCases` order, wrapping at the ends.

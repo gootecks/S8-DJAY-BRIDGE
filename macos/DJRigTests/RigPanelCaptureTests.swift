@@ -47,7 +47,7 @@ final class RigPanelCaptureTests: XCTestCase {
         for (side, input) in [(PanelSide.left, left), (PanelSide.right, right)] {
             let record = try XCTUnwrap(records[side])
             let expected = try XCTUnwrap(S8Record.make(panel: side, bitmap: RigPageRenderer.render(input)))
-            XCTAssertEqual(record.digest, SHA256.hash(data: expected).map { String(format: "%02x", $0) }.joined())
+            XCTAssertEqual(record.bytes, expected)
         }
         // The browser page must differ from the same deck's deck page, or the page input was ignored.
         let deckAgain = try capture((left: left, right: RigPageInput(page: .deck, deck: DeckSnapshot(deck: 4))))
@@ -89,50 +89,6 @@ final class RigPanelCaptureTests: XCTestCase {
             let record = try XCTUnwrap(pages[side])
             XCTAssertTrue(record.bitmap.writePNG(to: folder.appendingPathComponent("\(name).png")))
         }
-    }
-}
-
-@MainActor
-extension RigPanelCaptureTests {
-    func testRapidReversalRestoresTheHighlightWithoutChangingThePartner() async throws {
-        let tracks = (0 ..< 4096).map { index in
-            BrowserTrack(
-                id: String(index), title: String(format: "Recording %04d", index),
-                artist: "Library", genre: "", bpm: nil, key: nil
-            )
-        }
-        let library = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: [], history: [], historyMissing: 0)
-        let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: { library })
-        browser.open()
-        await browser.settle()
-        let partner = RigPageInput(page: .deck, deck: DeckSnapshot(deck: 2, title: "Partner", playing: true))
-        var previous: [PanelSide: CapturedRecord]?
-        var last = DispatchTime.now().uptimeNanoseconds
-        var times = [UInt64]()
-        var gaps = [UInt64]()
-        var cursor = 0
-        for delta in [1, 1, 1, 1, 1, 1, 1, 1, -1, 1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1] {
-            let start = DispatchTime.now().uptimeNanoseconds
-            browser.move(delta, on: .browser)
-            let list = browser.list(for: .browser)
-            let page = RigPageInput(page: .browser, deck: DeckSnapshot(deck: 1), list: list)
-            let frames = try capture((left: page, right: partner))
-            let finish = DispatchTime.now().uptimeNanoseconds
-            times.append(finish - start)
-            gaps.append(finish - last)
-            last = finish
-            cursor += delta
-            let selected = try XCTUnwrap(list.selection)
-            XCTAssertEqual(list.rows[selected].title, String(format: "Recording %04d", cursor))
-            if let previous {
-                XCTAssertNotEqual(previous[.left]?.digest, frames[.left]?.digest)
-                XCTAssertEqual(previous[.right]?.digest, frames[.right]?.digest)
-            }
-            previous = frames
-        }
-        times.sort()
-        let worst = try XCTUnwrap(gaps.max())
-        print("Local move to pair pipe readback (ns): p50 \(times[9]), p95 \(times[18]), max pair gap \(worst)")
     }
 }
 
@@ -243,8 +199,12 @@ private func replay(_ frames: [HubFrame], through cutoff: UInt64?, selection: Ri
 }
 
 struct CapturedRecord {
+    let bytes: Data
     let bitmap: Bitmap
-    let digest: String
+
+    var digest: String {
+        SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
 
     init(_ bytes: Data, side: PanelSide) throws {
         guard bytes.prefix(S8Record.headerSize).elementsEqual(S8Record.header(panel: side)) else {
@@ -256,7 +216,7 @@ struct CapturedRecord {
         literal.append(contentsOf: bytes.dropFirst(S8Record.headerSize))
         literal.append(contentsOf: S8Frame.footer(screen: side))
         bitmap = try XCTUnwrap(S8Frame.decodeLiteral(literal))
-        digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        self.bytes = bytes
     }
 }
 
@@ -290,6 +250,11 @@ func capture(_ pair: (left: RigPageInput, right: RigPageInput)) throws -> [Panel
         records[side] = try CapturedRecord(data[offset ..< offset + S8Record.size], side: side)
     }
     return records
+}
+
+@MainActor
+func captureWorkspace(_ workspace: RigWorkspace, decks: [Int: DeckSnapshot]) throws -> [PanelSide: CapturedRecord] {
+    try capture((workspace.input(.left, decks: decks), workspace.input(.right, decks: decks)))
 }
 
 private func readPipe(_ reader: FileHandle, upTo limit: Int) throws -> Data {

@@ -341,6 +341,7 @@ final class RigModel: ObservableObject {
         )
         let now = ProcessInfo.processInfo.systemUptime
         readoutUptime = now
+        workspace.observe(readout)
         sessionDetails.observe(readout, at: now)
         if readout != panels.readout {
             panels.readout = readout

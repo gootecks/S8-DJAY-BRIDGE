@@ -10,39 +10,64 @@ struct RigBrowserControls: View {
         self.browser = browser
     }
 
-    private var searchable: Bool {
-        browser.source != .linked
+    private var status: String {
+        switch browser.focusPage {
+        case .browser: browser.status
+        case .nextUp: browser.list(for: .nextUp).message ?? "Recommendations unavailable"
+        default: "Local list, not sent to djay"
+        }
     }
 
     var body: some View {
+        let status = status
         HStack(spacing: 6) {
-            TextField("Search", text: Binding(get: { browser.query }, set: { browser.query = $0 }))
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-                .frame(minWidth: 80)
-                .disabled(!searchable)
-                .accessibilityLabel("Search \(browser.name(of: browser.source))")
-                .accessibilityHint("Narrows the browser list on the panel. Browse only; never loads a track.")
-            Text(browser.status)
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .accessibilityLabel(browser.status)
-            Button {
-                showOptions.toggle()
-            } label: {
-                Image(systemName: "slider.horizontal.3")
+            if browser.focusPage == .browser, browser.source != .linked {
+                searchField
             }
-            .controlSize(.small)
-            .help("Source, sort, filter and queues")
-            .accessibilityLabel("Browser options")
-            .accessibilityHint("Opens source, sort, filter and queue choices")
-            .popover(isPresented: $showOptions, arrowEdge: .bottom) {
-                RigBrowserOptions(browser: browser)
+            if browser.focusPage == .browser, browser.isSearching {
+                Button("Apply") { browser.commitSearch() }
+                    .help("Keep the previewed browser options")
+                Button("Cancel") { browser.cancelSearch() }
+                    .help("Restore the source, options, selection and scroll position")
+            }
+            if !browser.isSearching || browser.focusPage != .browser {
+                Text(status)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(status)
+            }
+            if browser.focusPage != .nextUp {
+                Button {
+                    showOptions.toggle()
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                }
+                .controlSize(.small)
+                .help("\(status)\nSource, sort, filter, list movement and queues")
+                .accessibilityLabel("Browser options")
+                .popover(isPresented: $showOptions, arrowEdge: .bottom) {
+                    RigBrowserOptions(browser: browser)
+                }
             }
         }
         .onAppear { browser.open() }
+    }
+
+    private var searchField: some View {
+        TextField("Search", text: Binding(get: { browser.query }, set: { value in
+            guard value != browser.query else { return }
+            browser.beginSearch()
+            browser.query = value
+        }))
+        .textFieldStyle(.roundedBorder)
+        .controlSize(.small)
+        .frame(minWidth: 80)
+        .accessibilityLabel("Search \(browser.name(of: browser.source))")
+        .accessibilityHint("Previews results. Press Return to apply or Escape to cancel. Never loads a track.")
+        .onSubmit { browser.commitSearch() }
+        .onExitCommand { browser.cancelSearch() }
     }
 }
 
@@ -57,11 +82,20 @@ private struct RigBrowserOptions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sourceSection
-            if searchable {
-                sortSection
-                filterSection
+            if browser.focusPage == .browser {
+                sourceSection
+                if searchable {
+                    sortSection
+                    filterSection
+                }
+                if browser.isSearching {
+                    HStack {
+                        Button("Apply") { browser.commitSearch() }
+                        Button("Cancel") { browser.cancelSearch() }
+                    }
+                }
             }
+            movementSection
             queueSection
             Text("Browse only. Rows are never loaded into a deck from here.")
                 .font(.caption)
@@ -73,22 +107,27 @@ private struct RigBrowserOptions: View {
         .controlSize(.small)
         .onAppear(perform: syncFields)
         .onChange(of: browser.source) { _ in syncFields() }
+        .onChange(of: browser.isSearching) { active in
+            if !active {
+                syncFields()
+            }
+        }
     }
 
     private var sourceSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Picker("Source", selection: Binding(get: { browser.source }, set: { browser.select($0) })) {
                 ForEach(browser.sources, id: \.self) { source in
-                    Text(browser.name(of: source)).tag(source)
+                    Text(source == .linked ? "Linked · djay" : browser.name(of: source)).tag(source)
                 }
             }
             if browser.source == .linked {
                 Picker("Follow", selection: Binding(get: { browser.linkedTarget }, set: { browser.follow($0) })) {
-                    Text("Sidebar").tag(LinkedTarget.sidebar)
-                    Text("Main list").tag(LinkedTarget.mainList)
+                    ForEach(LinkedTarget.choices, id: \.self) { target in
+                        Text(target.name).tag(target)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .accessibilityHint("Chooses whether the panel browses djay's sidebar or the focused main list")
+                .accessibilityHint("Follows a supported djay list. Unverified sources are never cached locally.")
             }
             HStack {
                 Button("Reload library") { browser.reload() }
@@ -102,10 +141,10 @@ private struct RigBrowserOptions: View {
 
     private var sortSection: some View {
         HStack {
-            Picker("Sort", selection: Binding(get: { browser.sort }, set: { browser.sort = $0 })) {
+            Picker("Sort", selection: draft(\.sort)) {
                 ForEach(BrowserSort.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            Toggle("Descending", isOn: Binding(get: { browser.descending }, set: { browser.descending = $0 }))
+            Toggle("Descending", isOn: draft(\.descending))
                 .toggleStyle(.checkbox)
         }
     }
@@ -113,27 +152,46 @@ private struct RigBrowserOptions: View {
     private var filterSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                TextField("BPM from", text: $bpmMin)
+                TextField("BPM from", text: bpm($bpmMin, \.filter.bpmMin))
                     .accessibilityLabel("Minimum BPM")
-                    .onChange(of: bpmMin) { browser.filter.bpmMin = Self.number($0) }
-                TextField("to", text: $bpmMax)
+                TextField("to", text: bpm($bpmMax, \.filter.bpmMax))
                     .accessibilityLabel("Maximum BPM")
-                    .onChange(of: bpmMax) { browser.filter.bpmMax = Self.number($0) }
             }
-            Picker("Key", selection: Binding(get: { browser.filter.key }, set: { browser.filter.key = $0 })) {
-                Text("Any").tag(String?.none)
-                ForEach(browser.catalog.keys, id: \.self) { Text($0).tag(String?.some($0)) }
-            }
-            Picker("Genre", selection: Binding(get: { browser.filter.genre }, set: { browser.filter.genre = $0 })) {
-                Text("Any").tag(String?.none)
-                ForEach(browser.catalog.genres, id: \.self) { Text($0).tag(String?.some($0)) }
-            }
+            filterPicker("Key", selection: draft(\.filter.key), choices: browser.catalog.keys)
+            filterPicker("Genre", selection: draft(\.filter.genre), choices: browser.catalog.genres)
             Button("Clear filters") {
-                browser.filter = BrowserFilter()
+                draft(\.filter).wrappedValue = BrowserFilter()
                 syncFields()
             }
             .disabled(!browser.filter.isActive)
         }
+    }
+
+    private func filterPicker(_ label: String, selection: Binding<String?>, choices: [String]) -> some View {
+        Picker(label, selection: selection) {
+            Text("Any").tag(String?.none)
+            ForEach(choices, id: \.self) { Text($0).tag(String?.some($0)) }
+            // A reload can remove the last track with this value. Do not show an active filter as Any.
+            if let active = selection.wrappedValue, !choices.contains(active) {
+                Text(active).tag(String?.some(active))
+            }
+        }
+    }
+
+    private var movementSection: some View {
+        let page = browser.focusPage
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button("Previous row") { browser.move(-1, on: page) }
+                Button("Next row") { browser.move(1, on: page) }
+            }
+            HStack {
+                Button("Previous page") { browser.movePage(-1, on: page) }
+                Button("Next page") { browser.movePage(1, on: page) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Move highlight")
     }
 
     private var queueSection: some View {
@@ -163,6 +221,23 @@ private struct RigBrowserOptions: View {
         }
     }
 
+    private func draft<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<RigBrowser, Value>) -> Binding<Value> {
+        Binding(get: { browser[keyPath: keyPath] }, set: { value in
+            guard value != browser[keyPath: keyPath] else { return }
+            browser.beginSearch()
+            browser[keyPath: keyPath] = value
+        })
+    }
+
+    private func bpm(
+        _ text: Binding<String>, _ keyPath: ReferenceWritableKeyPath<RigBrowser, Double?>
+    ) -> Binding<String> {
+        Binding(get: { text.wrappedValue }, set: { value in
+            text.wrappedValue = value
+            draft(keyPath).wrappedValue = Self.number(value)
+        })
+    }
+
     private func syncFields() {
         let filter = browser.filter
         bpmMin = filter.bpmMin.map { Self.text($0) } ?? ""
@@ -174,6 +249,6 @@ private struct RigBrowserOptions: View {
     }
 
     private static func text(_ value: Double) -> String {
-        value == value.rounded() ? String(Int(value)) : String(value)
+        Int(exactly: value).map(String.init) ?? String(value)
     }
 }

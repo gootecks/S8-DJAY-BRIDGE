@@ -4,7 +4,7 @@ import Foundation
 import S8Views
 import XCTest
 
-private final class Box<Value>: @unchecked Sendable {
+final class RigBrowserTestBox<Value>: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: Value
     private var reads = 0
@@ -36,20 +36,20 @@ private struct Unreadable: LocalizedError {
     }
 }
 
-private func track(
+func track(
     _ id: String, _ title: String, artist: String = "", bpm: Double? = nil, key: String? = nil, genre: String = ""
 ) -> BrowserTrack {
     BrowserTrack(id: id, title: title, artist: artist, genre: genre, bpm: bpm, key: key)
 }
 
-private struct PlaylistSpec {
+struct PlaylistSpec {
     let id: String
     let name: String
     let tracks: [BrowserTrack]
     let missing: Int
 }
 
-private func catalog(_ tracks: [BrowserTrack], playlists: [PlaylistSpec] = []) -> RigCatalog {
+func catalog(_ tracks: [BrowserTrack], playlists: [PlaylistSpec] = []) -> RigCatalog {
     RigCatalog(
         tracks: RigCatalog.entries(tracks),
         playlists: playlists.map {
@@ -63,64 +63,25 @@ private func catalog(_ tracks: [BrowserTrack], playlists: [PlaylistSpec] = []) -
 
 @MainActor
 final class RigBrowserTests: XCTestCase {
-    private func browser(
-        _ box: Box<RigCatalog>, window: Int = 3, queues: RigQueues? = nil
+    func browser(
+        _ box: RigBrowserTestBox<RigCatalog>, window: Int = 3, queues: RigQueues? = nil
     ) -> RigBrowser {
         RigBrowser(queues: queues ?? RigQueues(), linked: nil, loader: { box.read() }, window: window)
     }
 
-    private func loaded(_ catalog: RigCatalog, window: Int = 3, queues: RigQueues? = nil) async -> RigBrowser {
-        let result = browser(Box(catalog), window: window, queues: queues)
+    func loaded(_ catalog: RigCatalog, window: Int = 3, queues: RigQueues? = nil) async -> RigBrowser {
+        let result = browser(RigBrowserTestBox(catalog), window: window, queues: queues)
         result.open()
         await result.settle()
         return result
     }
 
-    private func titles(_ list: RigList) -> [String] {
+    func titles(_ list: RigList) -> [String] {
         list.rows.map(\.title)
     }
 
-    func testSearchFoldsCaseAndAccentsAndRequiresEveryWord() async {
-        let library = catalog([
-            track("a", "Café del Mar", artist: "Energy 52"), track("b", "Cafe Racer", artist: "Other"),
-            track("c", "Mar Azul", artist: "Energy 52")
-        ])
-        let browser = await loaded(library, window: 6)
-        browser.query = "CAFE mar"
-        XCTAssertEqual(titles(browser.list(for: .browser)), ["Café del Mar"])
-        browser.query = "energy"
-        XCTAssertEqual(titles(browser.list(for: .browser)), ["Café del Mar", "Mar Azul"])
-        browser.query = "zzz"
-        let none = browser.list(for: .browser)
-        XCTAssertEqual(none.rows, [])
-        XCTAssertNil(none.selection)
-        XCTAssertEqual(none.message, "No tracks match")
-    }
-
-    func testSortKeepsMissingValuesLastInBothDirectionsAndOrdersCamelotKeys() async {
-        let library = catalog([
-            track("a", "A", bpm: 128, key: "10A"), track("b", "B", bpm: nil, key: nil),
-            track("c", "C", bpm: 90, key: "2B"), track("d", "D", bpm: 128, key: "2A")
-        ])
-        let browser = await loaded(library, window: 6)
-        browser.sort = .bpm
-        XCTAssertEqual(titles(browser.list(for: .browser)), ["C", "A", "D", "B"])
-        browser.descending = true
-        XCTAssertEqual(titles(browser.list(for: .browser)), ["A", "D", "C", "B"])
-        browser.sort = .key
-        browser.descending = false
-        XCTAssertEqual(titles(browser.list(for: .browser)), ["D", "C", "A", "B"])
-    }
-
-    func testFilterNeedsKnownBPMAndKeepsRangeInclusive() async {
-        let library = catalog([
-            track("a", "Low", bpm: 100, genre: "House"), track("b", "Edge", bpm: 124, genre: "house"),
-            track("c", "Unknown", genre: "House"), track("d", "Fast", bpm: 170, genre: "DnB")
-        ])
-        let browser = await loaded(library, window: 6)
-        browser.filter = BrowserFilter(bpmMin: 100, bpmMax: 124, key: nil, genre: "House")
-        XCTAssertEqual(titles(browser.list(for: .browser)), ["Low", "Edge"])
-        XCTAssertEqual(browser.list(for: .browser).source, "Library · 2 of 4")
+    func selectedID(_ list: RigList) -> String? {
+        list.selection.map { list.rows[$0].id }
     }
 
     func testDuplicateTracksKeepDistinctRowsAndMissingPlaylistRowsAreReported() async {
@@ -136,31 +97,6 @@ final class RigBrowserTests: XCTestCase {
         browser.move(1, on: .browser)
         XCTAssertEqual(browser.list(for: .browser).selection, 1)
         XCTAssertEqual(browser.list(for: .browser).rows[1].id, "p:t#2")
-    }
-
-    func testEachSourceKeepsItsOwnSearchSortAndSelection() async {
-        let one = track("1", "One"), two = track("2", "Two"), three = track("3", "Three")
-        let mix = PlaylistSpec(id: "p", name: "Mix", tracks: [three, two], missing: 0)
-        let library = catalog([one, two, three], playlists: [mix])
-        let browser = await loaded(library, window: 6)
-        browser.query = "t"
-        browser.move(1, on: .browser)
-        XCTAssertEqual(browser.list(for: .browser).rows[browser.list(for: .browser).selection ?? 0].title, "Three")
-
-        browser.select(.playlist("p"))
-        XCTAssertEqual(browser.query, "")
-        XCTAssertEqual(browser.sort, .source)
-        browser.sort = .title
-        browser.move(1, on: .browser)
-
-        browser.select(.library)
-        XCTAssertEqual(browser.query, "t")
-        XCTAssertEqual(browser.sort, .source)
-        let list = browser.list(for: .browser)
-        XCTAssertEqual(list.rows[list.selection ?? 0].title, "Three")
-        browser.select(.playlist("p"))
-        XCTAssertEqual(browser.sort, .title)
-        XCTAssertEqual(browser.list(for: .browser).rows[browser.list(for: .browser).selection ?? 0].title, "Two")
     }
 
     func testWindowFollowsSelectionAndClampsAtBothEnds() async {
@@ -179,9 +115,9 @@ final class RigBrowserTests: XCTestCase {
         XCTAssertEqual(browser.list(for: .browser).selection, 0)
     }
 
-    func testReloadRestoresSelectionByRowIDOrFallsBackToNearestIndex() async {
+    func testReloadKeepsTheRecordingAndRequiresAnExplicitMoveIfItDisappears() async {
         let tracks = (1 ... 6).map { track("\($0)", "T\($0)") }
-        let box = Box(catalog(tracks))
+        let box = RigBrowserTestBox(catalog(tracks))
         let browser = browser(box, window: 6)
         browser.open()
         await browser.settle()
@@ -197,13 +133,17 @@ final class RigBrowserTests: XCTestCase {
         browser.reload()
         await browser.settle()
         let gone = browser.list(for: .browser)
-        XCTAssertEqual(gone.selection, 2)
+        XCTAssertNil(gone.selection)
         XCTAssertEqual(gone.rows.count, 5)
+        XCTAssertEqual(gone.message, "Selected row missing · Browse only")
+        XCTAssertFalse(browser.addSelected(to: .requests))
+        browser.move(1, on: .browser)
+        XCTAssertEqual(selectedID(browser.list(for: .browser)), "5")
     }
 
     func testOpenIsIdempotentAndFailureShowsReasonUntilReloadSucceeds() async {
-        let box = Box(catalog([track("a", "Alpha")]))
-        let failing = Box(true)
+        let box = RigBrowserTestBox(catalog([track("a", "Alpha")]))
+        let failing = RigBrowserTestBox(true)
         let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: {
             if failing.value {
                 throw Unreadable()
@@ -214,7 +154,7 @@ final class RigBrowserTests: XCTestCase {
         browser.open()
         await browser.settle()
         XCTAssertEqual(browser.loadState, .failed("library copy failed"))
-        XCTAssertEqual(browser.list(for: .browser).message, "djay library unavailable: library copy failed")
+        XCTAssertEqual(browser.list(for: .browser).message, "Library unavailable: library copy failed")
         browser.open()
         XCTAssertEqual(browser.loadState, .failed("library copy failed"))
 
@@ -227,9 +167,34 @@ final class RigBrowserTests: XCTestCase {
         XCTAssertEqual(box.readCount, 1)
     }
 
-    func testRemovedPlaylistFallsBackToLibraryAfterReload() async {
+    func testFailedReloadLabelsCachedRowsAndPreventsCopyingUntilFresh() async {
+        let failing = RigBrowserTestBox(false)
+        let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: {
+            if failing.value {
+                throw Unreadable()
+            }
+            return catalog([track("a", "Alpha"), track("b", "Beta")])
+        })
+        await browser.reload().value
+        browser.move(1, on: .browser)
+        failing.value = true
+        await browser.reload().value
+
+        let stale = browser.list(for: .browser)
+        XCTAssertEqual(selectedID(stale), "b")
+        XCTAssertEqual(stale.message, "Stale cache · Browse only")
+        XCTAssertFalse(browser.addSelected(to: .requests))
+
+        failing.value = false
+        await browser.reload().value
+        XCTAssertTrue(browser.addSelected(to: .requests))
+        XCTAssertEqual(browser.queues.items(.requests).map(\.trackID), ["b"])
+    }
+
+    func testRemovedPlaylistIsUnavailableInsteadOfSilentlyChangingSource() async {
         let song = track("a", "Alpha")
-        let box = Box(catalog([song], playlists: [PlaylistSpec(id: "p", name: "Mix", tracks: [song], missing: 0)]))
+        let mix = PlaylistSpec(id: "p", name: "Mix", tracks: [song], missing: 0)
+        let box = RigBrowserTestBox(catalog([song], playlists: [mix]))
         let browser = browser(box)
         browser.open()
         await browser.settle()
@@ -237,7 +202,9 @@ final class RigBrowserTests: XCTestCase {
         box.value = catalog([song])
         browser.reload()
         await browser.settle()
-        XCTAssertEqual(browser.source, .library)
+        XCTAssertEqual(browser.source, .playlist("p"))
+        XCTAssertEqual(browser.list(for: .browser).message, "Local source missing from library")
+        XCTAssertFalse(browser.addSelected(to: .requests))
     }
 
     func testQueuesAreSharedBetweenSidesButSelectionsAreIndependent() async {
@@ -317,7 +284,7 @@ final class RigBrowserTests: XCTestCase {
         let browser = await loaded(catalog([]))
         let list = browser.list(for: .browser)
         XCTAssertEqual(list.rows, [])
-        XCTAssertEqual(list.message, "No tracks in the djay library")
+        XCTAssertEqual(list.message, "No tracks in Library")
         XCTAssertEqual(browser.list(for: .deck).rows, [])
         browser.move(1, on: .browser)
         browser.move(1, on: .deck)

@@ -23,11 +23,24 @@ struct WaveformLoadKey: Hashable {
 struct WaveformProofKey: Hashable {
     let load: WaveformLoadKey
     let trackId: String
+
+    init?(deck: Int, sessionID: String?, generation: UInt64?, trackID: String?) {
+        guard let sessionID, isLowercaseHex(sessionID, length: 32),
+              let generation, let trackID, !trackID.isEmpty else { return nil }
+        load = WaveformLoadKey(sessionId: sessionID, deck: deck, loadGeneration: generation)
+        trackId = trackID
+    }
 }
 
 package struct LiveWaveformReading: Equatable {
     let snapshot: WaveformSnapshot
     let proofKey: WaveformProofKey?
+
+    init(snapshot: WaveformSnapshot, resolvedKey: WaveformProofKey? = nil) {
+        self.snapshot = snapshot
+        proofKey = (snapshot.state == .paused || snapshot.state == .playing) && snapshot.progress != nil
+            ? resolvedKey : nil
+    }
 }
 
 struct LiveWaveformFrame: Decodable {
@@ -158,7 +171,7 @@ struct LiveWaveformState {
         let transportLag = now - frame.published
         guard transportLag >= -Self.futureTolerance, sessionId == nil || sessionId == frame.sessionId else { return }
         let timely = transportLag < Self.maxTransportLag
-        let observation = frame.observationAge.map { min(now, frame.published - $0) }
+        let observation = frame.observationAge.flatMap { $0 <= frame.published ? min(now, frame.published - $0) : nil }
         switch frame.payload {
         case let .source(state):
             receiveSource(state, frame: frame, observation: timely ? observation : nil)
@@ -224,14 +237,11 @@ struct LiveWaveformState {
         let elapsed = sample.time.flatMap { time in sample.duration.map { time <= $0 } == false ? nil : time }
         let snapshot = WaveformSnapshot(liveDeck: deck, state: sample.state, time: elapsed,
                                         duration: sample.duration, identity: sample.identity)
-        let proofKey: WaveformProofKey?
-        if let sessionId, let track = sample.trackId, !slot.conflictingTrack, snapshot.progress != nil {
-            let load = WaveformLoadKey(sessionId: sessionId, deck: deck, loadGeneration: slot.generation)
-            proofKey = WaveformProofKey(load: load, trackId: track)
-        } else {
-            proofKey = nil
-        }
-        return LiveWaveformReading(snapshot: snapshot, proofKey: proofKey)
+        let resolvedKey = WaveformProofKey(
+            deck: deck, sessionID: sessionId, generation: slot.generation,
+            trackID: slot.conflictingTrack ? nil : sample.trackId
+        )
+        return LiveWaveformReading(snapshot: snapshot, resolvedKey: resolvedKey)
     }
 
     private func fresh(_ observation: Double?, now: Double) -> Bool {
@@ -239,6 +249,6 @@ struct LiveWaveformState {
     }
 
     private func blank(_ deck: Int, state: WaveformSnapshot.State) -> LiveWaveformReading {
-        LiveWaveformReading(snapshot: WaveformSnapshot(liveDeck: deck, state: state), proofKey: nil)
+        LiveWaveformReading(snapshot: WaveformSnapshot(liveDeck: deck, state: state))
     }
 }

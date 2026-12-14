@@ -23,15 +23,20 @@ final class LinkedLibrary: ObservableObject {
 
     private(set) var target: LinkedTarget = .sidebar
     private var isOpen = false
-    private var generation = 0
-    private var busy = false
+    private var operation: LinkedOperation?
     private var readWanted = false
     private var inFlight = 0
     private var queued = 0
+    private var localSelection: Int?
     private var cache: LinkedSnapshot?
     private var verified = false
     private var unavailable: LinkedAvailability?
     private var poll: Task<Void, Never>?
+
+    private struct Update: Sendable {
+        let reading: LinkedReading
+        let moved: Bool
+    }
 
     init(
         source: LinkedSource = LiveLinkedSource(), scheduler: LinkedScheduler = DispatchLinkedScheduler(),
@@ -44,26 +49,33 @@ final class LinkedLibrary: ObservableObject {
         list = Self.closedList(for: .sidebar)
     }
 
+    /// Copies only an observed djay selection, never stale or optimistic highlight text.
+    var canCopySelection: Bool {
+        verified && operation == nil && inFlight == 0 && queued == 0
+            && cache?.selected != nil && (localSelection == nil || localSelection == cache?.selected)
+    }
+
     /// Idempotent. Shows the cached list at once, then verifies it against djay.
     func open() {
         guard !isOpen else { return }
         isOpen = true
-        generation += 1
         verified = false
-        resetPending()
-        readWanted = true
-        publish()
+        unavailable = nil
         startPolling()
-        pump()
+        refresh()
     }
 
     func close() {
         guard isOpen else { return }
         isOpen = false
-        generation += 1
+        operation?.cancel()
         poll?.cancel()
         poll = nil
-        resetPending()
+        verified = false
+        readWanted = false
+        inFlight = 0
+        queued = 0
+        localSelection = nil
         list = Self.closedList(for: target)
     }
 
@@ -81,23 +93,28 @@ final class LinkedLibrary: ObservableObject {
         }
     }
 
-    /// Moves the local highlight now; djay follows in coalesced batches.
+    /// Moves the highlight immediately. Only deliberate navigation on supported targets
+    /// may move djay's separate selection.
     func move(_ delta: Int) {
         guard isOpen, delta != 0 else { return }
-        guard cache != nil, unavailable == nil else {
-            readWanted = true
-            pump()
+        guard verified, let cache else {
+            refresh()
             return
         }
-        queued = min(max(queued + delta, -Self.maxPending), Self.maxPending)
-        publish()
-        pump()
+        let clamped = min(max(delta, -Self.maxPending), Self.maxPending)
+        if target.allowsNavigation, cache.allowsNavigation {
+            queued = min(max(queued + clamped, -Self.maxPending), Self.maxPending)
+            pump()
+        } else {
+            localSelection = cache.selection(after: clamped, from: localSelection ?? cache.selected)
+            publish()
+        }
     }
 
-    private func resetPending() {
-        busy = false
-        inFlight = 0
-        queued = 0
+    func refresh() {
+        guard isOpen else { return }
+        readWanted = true
+        pump()
     }
 
     private func startPolling() {
@@ -107,38 +124,65 @@ final class LinkedLibrary: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
                 guard !Task.isCancelled, let self else { return }
-                readWanted = true
-                pump()
+                refresh()
             }
         }
     }
 
     private func pump() {
-        guard isOpen, !busy, queued != 0 || readWanted else { return }
-        busy = true
+        if isOpen, operation == nil, queued != 0 || readWanted {
+            startRead()
+        }
+        publish()
+    }
+
+    private func startRead() {
+        let operation = LinkedOperation()
+        self.operation = operation
         inFlight = queued
         queued = 0
         readWanted = false
         let delta = inFlight
-        let token = generation
+        let expected = cache
         let target = target
         let source = source
         let scheduler = scheduler
         scheduler.background { [weak self] in
-            if delta != 0 {
-                source.move(target, by: delta)
-            }
-            let reading = source.read(target)
-            scheduler.main { [weak self] in self?.finish(token, reading) }
+            let reading = Self.read(source, target: target, operation: operation, expected: expected, delta: delta)
+            scheduler.main { [weak self] in self?.finish(operation, reading) }
         }
     }
 
-    private func finish(_ token: Int, _ reading: LinkedReading) {
-        guard token == generation, isOpen else { return }
-        busy = false
+    private nonisolated static func read(
+        _ source: LinkedSource, target: LinkedTarget, operation: LinkedOperation, expected: LinkedSnapshot?, delta: Int
+    ) -> Update? {
+        guard operation.isActive else { return nil }
+        let before = source.read(target)
+        // A turn belongs to one observed wire list and selection, not a matching row title
+        // or the old index in whatever table happens to have focus now.
+        guard delta != 0, let expected, before == .snapshot(expected), operation.isActive else {
+            return Update(reading: before, moved: false)
+        }
+        let moved = source.move(target, by: delta)
+        guard operation.isActive else { return nil }
+        return Update(reading: source.read(target), moved: moved)
+    }
+
+    private func finish(_ completed: LinkedOperation, _ update: Update?) {
+        operation = nil
+        defer { pump() }
+        guard completed.isActive, isOpen, let update else { return }
+        let previous = cache
+        let delta = inFlight
         inFlight = 0
-        switch reading {
+        switch update.reading {
         case let .snapshot(snapshot):
+            if let previous, !previous.sameResults(as: snapshot) {
+                localSelection = nil
+                queued = 0
+            } else if let previous, !Self.confirmed(update, delta: delta, from: previous, to: snapshot) {
+                queued = 0
+            }
             cache = snapshot
             unavailable = nil
             verified = true
@@ -146,10 +190,18 @@ final class LinkedLibrary: ObservableObject {
             cache = nil
             unavailable = reason
             verified = false
+            localSelection = nil
             queued = 0
         }
-        publish()
-        pump()
+    }
+
+    private static func confirmed(
+        _ update: Update, delta: Int, from old: LinkedSnapshot, to new: LinkedSnapshot
+    ) -> Bool {
+        if delta == 0 {
+            return old.selected == new.selected
+        }
+        return update.moved && old.selection(after: delta, from: old.selected) == new.selected
     }
 
     // MARK: Presentation
@@ -157,14 +209,11 @@ final class LinkedLibrary: ObservableObject {
     /// Where the highlight is shown: djay's selection plus movement not yet confirmed. Batches
     /// clamp separately because djay clamps each batch.
     private func displayedSelection(_ snapshot: LinkedSnapshot) -> Int? {
-        let count = snapshot.rows.count
-        guard count > 0 else { return nil }
-        var current = snapshot.selected
-        for delta in [inFlight, queued] where delta != 0 {
-            let base = current ?? (delta > 0 ? -1 : count)
-            current = min(max(base + delta, 0), count - 1)
+        var current = localSelection ?? snapshot.selected
+        if inFlight != 0 {
+            current = snapshot.selection(after: inFlight, from: current)
         }
-        return current
+        return queued == 0 ? current : snapshot.selection(after: queued, from: current)
     }
 
     private func publish() {
@@ -175,6 +224,7 @@ final class LinkedLibrary: ObservableObject {
     }
 
     private func makeList() -> RigList {
+        guard isOpen else { return Self.closedList(for: target) }
         if let reason = unavailable {
             return RigList(source: target.name, rows: [], selection: nil, message: reason.message(for: target))
         }
@@ -183,16 +233,16 @@ final class LinkedLibrary: ObservableObject {
         }
         let count = snapshot.rows.count
         guard count > 0 else {
-            return RigList(
-                source: snapshot.source, rows: [], selection: nil,
-                message: "The \(target.name) list is empty. Browse only."
-            )
+            return RigList(source: snapshot.source, rows: [], selection: nil, message: "\(status(snapshot)) · empty")
         }
         let selected = displayedSelection(snapshot)
         let start = selected.map { min(max($0 - visibleRows / 2, 0), max(count - visibleRows, 0)) } ?? 0
         let slice = snapshot.rows[start ..< min(count, start + visibleRows)]
         let rows = slice.enumerated().map { offset, row in
-            RigListRow(id: "linked-\(start + offset)", title: row.title, subtitle: row.subtitle)
+            let index = start + offset
+            let selectedInDjay = verified && index == snapshot.selected
+            let detail = selectedInDjay ? "DJAY · \(row.subtitle)" : row.subtitle
+            return RigListRow(id: "linked-\(index)", title: row.title, subtitle: detail)
         }
         return RigList(
             source: snapshot.source, rows: rows, selection: selected.map { $0 - start }, message: status(snapshot)
@@ -202,10 +252,16 @@ final class LinkedLibrary: ObservableObject {
     private func status(_ snapshot: LinkedSnapshot) -> String {
         let base = "Linked \(target.name), browse only"
         if !verified {
-            return "\(base) · cached, checking djay"
+            return "\(base) · stale cache, checking djay"
         }
         if inFlight != 0 || queued != 0 {
-            return "\(base) · highlight ahead of djay"
+            return "\(base) · local highlight pending"
+        }
+        if operation != nil {
+            return "\(base) · checking djay"
+        }
+        if let localSelection, localSelection != snapshot.selected {
+            return "\(base) · local highlight only"
         }
         return snapshot.selected == nil ? "\(base) · djay has no selection" : "\(base) · matches djay"
     }

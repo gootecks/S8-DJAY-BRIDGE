@@ -27,6 +27,8 @@ struct WorkspaceBar: View {
             }
             if workspace.page(side).showsList {
                 RigBrowserControls(browser: workspace.browser(side))
+            } else if workspace.canZoomWaveform(on: side) {
+                waveformZoom
             }
             Spacer(minLength: 0)
         }
@@ -61,8 +63,32 @@ struct WorkspaceBar: View {
         .accessibilityLabel(pinned ? "Unpin deck \(deckLetter)" : "Pin deck \(deckLetter)")
     }
 
+    private var waveformZoom: some View {
+        HStack(spacing: 6) {
+            Button { workspace.zoomWaveform(-1, on: side) } label: { Image(systemName: "minus.magnifyingglass") }
+                .help("Zoom out on deck \(deckLetter)")
+                .accessibilityLabel("Zoom out on deck \(deckLetter)")
+            Button { workspace.zoomWaveform(1, on: side) } label: { Image(systemName: "plus.magnifyingglass") }
+                .help("Zoom in on deck \(deckLetter)")
+                .accessibilityLabel("Zoom in on deck \(deckLetter)")
+        }
+    }
+
     private var pageMenu: some View {
         Menu {
+            if workspace.layoutDocument.pageRules[side.workspaceName] != nil {
+                Button {
+                    workspace.useAutomaticPage(on: side)
+                } label: {
+                    if workspace.isAutomatic(side) {
+                        Label("Automatic", systemImage: "checkmark")
+                    } else {
+                        Text("Automatic")
+                    }
+                }
+                .disabled(workspace.pinnedPage(side) != nil)
+                Divider()
+            }
             ForEach(RigPage.allCases, id: \.self) { page in
                 Button {
                     workspace.show(page, on: side)

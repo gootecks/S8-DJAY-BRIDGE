@@ -82,6 +82,70 @@ final class WaveformPanelTests: XCTestCase {
         XCTAssertNotEqual(frame.pixel(column: 240, row: 115), playhead)
     }
 
+    func testRigWaveformUsesExactCurrentProofAndFollowsTransport() throws {
+        try withRigProofCache { _, cache in
+            let tint = Pixel(red: 47, green: 210, blue: 198)
+            let cursor = Pixel(red: 240, green: 243, blue: 248)
+            let playing = rigWave(DeckSnapshot(deck: 3, elapsed: 6, duration: 16, playing: true), cache: cache)
+            let paused = rigWave(DeckSnapshot(deck: 3, elapsed: 6, duration: 16), cache: cache)
+            let sought = rigWave(DeckSnapshot(deck: 3, elapsed: 14, duration: 16), cache: cache)
+            let wrappedDeck = DeckSnapshot(deck: 3, elapsed: 2, duration: 16, playing: true)
+            let wrapped = rigWave(wrappedDeck, cache: cache)
+            let zoomed = RigWaveformPresentation(
+                deck: wrappedDeck, sessionID: testSession, generation: 7, trackID: "a-file", cache: cache, zoom: 2
+            )
+
+            XCTAssertNotEqual(playing, paused)
+            XCTAssertEqual(playing.render().pixel(column: 50, row: 129), tint)
+            XCTAssertEqual(paused.render().pixel(column: 50, row: 129), tint)
+            XCTAssertNotEqual(sought.render().pixel(column: 430, row: 129), tint)
+            XCTAssertNotEqual(wrapped.render().pixel(column: 50, row: 129), tint)
+            XCTAssertEqual(zoomed.render().pixel(column: 50, row: 129), tint)
+            for frame in [playing, paused, sought, wrapped, zoomed] {
+                XCTAssertEqual(frame.render().pixel(column: 240, row: 115), cursor)
+            }
+            assertRigRejectsMismatches(cache)
+        }
+    }
+
+    func testRigFallbackDoesNotShowStaleTransportOrUseUnprovedAnalysis() {
+        let analysis = DeckSnapshot.Analysis(amplitude: [255, 255], amplitudeRate: 1)
+        let fixture = DeckSnapshot(deck: 3, title: "Old title", elapsed: 1, analysis: analysis)
+        let timingOnly = rigWave(DeckSnapshot(deck: 3, elapsed: 1)).render()
+        XCTAssertEqual(rigWave(fixture).render(), timingOnly)
+        let inferred = DeckSnapshot(deck: 3, elapsed: 1, playbackInferred: true)
+        XCTAssertNotEqual(rigWave(inferred).render(), timingOnly)
+        let stale = DeckSnapshot(
+            deck: 3, title: "Old title", elapsed: 1, duration: 2, playbackInferred: true,
+            notice: "Deck telemetry stale", analysis: analysis
+        )
+        let blankStale = DeckSnapshot(deck: 3, notice: "Deck telemetry stale")
+        XCTAssertEqual(rigWave(stale).render(), rigWave(blankStale).render())
+        XCTAssertNotEqual(rigWave(stale).render(), rigWave(DeckSnapshot(deck: 3), generation: nil).render())
+    }
+
+    func testRigPresentationCapturesRevisionAndTilesTogether() throws {
+        try withRigProofCache { manifest, cache in
+            let current = DeckSnapshot(deck: 3, elapsed: 8, duration: 16)
+            let before = rigWave(current, cache: cache)
+            let peaks = before.render()
+            try FileManager.default.removeItem(at: manifest)
+            let reading = rigProofReading()
+            awaitCondition("proof withdrawn") { cache.latest(for: reading).tiles.isEmpty }
+
+            let withdrawn = rigWave(current, cache: cache)
+            XCTAssertNotEqual(withdrawn, before)
+            XCTAssertEqual(withdrawn.render(), rigWave(current).render())
+            XCTAssertEqual(before.render(), peaks)
+
+            try writeRigManifest(manifest)
+            awaitCondition("same tiles republished") { !cache.latest(for: reading).tiles.isEmpty }
+            let restored = rigWave(current, cache: cache)
+            XCTAssertEqual(restored.render(), peaks)
+            XCTAssertNotEqual(restored, before)
+        }
+    }
+
     func testLiteralFrameDecodingUsesBigEndianRgb565AndTopLeftOrigin() throws {
         let current = try snapshot(time())
         var bytes = try XCTUnwrap(S8Frame.make(screen: current.side, bitmap: WaveformPanel.render(
@@ -96,6 +160,69 @@ final class WaveformPanelTests: XCTestCase {
         XCTAssertEqual(decoded.pixel(column: 0, row: 0), Pixel(red: 255, green: 0, blue: 255))
         bytes[bytes.count - 2] = PanelSide.right.rawValue
         XCTAssertNil(S8Frame.decodeLiteral(bytes))
+    }
+
+    private func assertRigRejectsMismatches(_ cache: LiveWaveformProofCache) {
+        let current = DeckSnapshot(deck: 3, elapsed: 8, duration: 16)
+        let misses = [
+            rigWave(current, cache: cache, session: otherSession),
+            rigWave(current, cache: cache, generation: 8),
+            rigWave(current, cache: cache, track: "duplicate-title"),
+            rigWave(current, cache: cache, track: nil)
+        ]
+        let timingOnly = rigWave(current).render()
+        for miss in misses {
+            XCTAssertEqual(miss.render(), timingOnly)
+        }
+        XCTAssertNotEqual(misses[0], misses[1], "Different proof identities cannot share a render cache key")
+        for deck in [
+            DeckSnapshot(deck: 4, elapsed: 8, duration: 16),
+            DeckSnapshot(deck: 3, elapsed: 8, duration: 18),
+            DeckSnapshot(deck: 3, duration: 16),
+            DeckSnapshot(deck: 3, elapsed: 8, duration: 16, notice: "Deck telemetry stale")
+        ] {
+            XCTAssertEqual(rigWave(deck, cache: cache).render(), rigWave(deck).render())
+        }
+    }
+
+    private func rigWave(
+        _ deck: DeckSnapshot, cache: LiveWaveformProofCache? = nil, session: String = testSession,
+        generation: UInt64? = 7, track: String? = "a-file"
+    ) -> RigWaveformPresentation {
+        RigWaveformPresentation(deck: deck, sessionID: session, generation: generation, trackID: track,
+                                cache: cache, zoom: 8)
+    }
+
+    private func withRigProofCache(_ use: (URL, LiveWaveformProofCache) throws -> Void) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manifest = directory.appendingPathComponent("proof.json")
+        try tileData(origin: -4096, session: testSession, generation: 7)
+            .write(to: directory.appendingPathComponent("tile.json"))
+        try writeRigManifest(manifest)
+        let cache = LiveWaveformProofCache(url: manifest)
+        let reading = rigProofReading()
+        awaitCondition("proof preloaded") { !cache.latest(for: reading).tiles.isEmpty }
+        try use(manifest, cache)
+    }
+
+    private func writeRigManifest(_ url: URL) throws {
+        let binding: [String: Any] = [
+            "session_id": testSession, "deck": 3, "load_generation": 7,
+            "track_id": "a-file", "recording_id": "a-file", "digest": digest,
+            "deck_duration_seconds": 16, "origin_seconds": 0, "tiles": ["tile.json"]
+        ]
+        let manifest: [String: Any] = ["version": 1, "bindings": [binding]]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: url, options: .atomic)
+    }
+
+    private func rigProofReading() -> LiveWaveformReading {
+        let snapshot = WaveformSnapshot(liveDeck: 3, state: .paused, time: 8, duration: 16, identity: .resolved)
+        return LiveWaveformReading(
+            snapshot: snapshot,
+            resolvedKey: WaveformProofKey(deck: 3, sessionID: testSession, generation: 7, trackID: "a-file")
+        )
     }
 
     private func panel(_ input: WaveformSnapshot, tiles: [WaveformTile]) throws -> Bitmap {
@@ -130,6 +257,10 @@ final class WaveformPanelTests: XCTestCase {
     }
 
     private func tile(origin: Int = -4096, session: String = "one", generation: Int = 7) throws -> WaveformTile {
+        try WaveformTile.decode(tileData(origin: origin, session: session, generation: generation))
+    }
+
+    private func tileData(origin: Int, session: String, generation: Int) throws -> Data {
         let peak = [-16384, 16384]
         let zoom: [[Int]?] = (0 ..< 480).map { column in
             let start = origin + column * 256
@@ -141,6 +272,6 @@ final class WaveformPanelTests: XCTestCase {
             "overview": Array(repeating: peak, count: 480),
             "zoom": ["origin_frame": origin, "stride_frames": 256, "extrema": zoom] as [String: Any]
         ]
-        return try WaveformTile.decode(JSONSerialization.data(withJSONObject: source))
+        return try JSONSerialization.data(withJSONObject: source)
     }
 }

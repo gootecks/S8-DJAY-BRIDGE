@@ -57,7 +57,7 @@ struct RigReadout: Equatable {
         freshReading(deck)?.hasLoadedTrack == true
     }
 
-    private func freshReading(_ deck: Int) -> RigDeckReading? {
+    func freshReading(_ deck: Int) -> RigDeckReading? {
         guard health == "Live", source?.state == .receiving, let reading = deckReadings[deck],
               let age = reading.observationAgeMilliseconds, age >= 0, age < RigFeedState.maxObservationAge
         else { return nil }
@@ -87,4 +87,5 @@ struct RigDeckReading: Equatable {
     let hasLoadedTrack: Bool
     let observedPlaying: Bool?
     var loadUnknown = false
+    var trackID: String?
 }

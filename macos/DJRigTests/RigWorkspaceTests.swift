@@ -3,12 +3,17 @@
 import XCTest
 
 @MainActor
+func makeWorkspaceDefaults(for testCase: XCTestCase) -> UserDefaults {
+    let name = "RigWorkspaceTests.\(UUID().uuidString)"
+    testCase.addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+    guard let defaults = UserDefaults(suiteName: name) else { preconditionFailure("No test domain") }
+    return defaults
+}
+
+@MainActor
 final class RigWorkspaceTests: XCTestCase {
     private func makeDefaults() -> UserDefaults {
-        let name = "RigWorkspaceTests.\(UUID().uuidString)"
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
-        guard let defaults = UserDefaults(suiteName: name) else { preconditionFailure("No test domain") }
-        return defaults
+        makeWorkspaceDefaults(for: self)
     }
 
     private func makeWorkspace() -> RigWorkspace {

@@ -1,6 +1,14 @@
 import CoreGraphics
 import Foundation
 
+public enum RigFooterModule: String, CaseIterable, Codable {
+    case partner, status, hidden
+}
+
+public enum RigDeckMode: String, CaseIterable, Codable {
+    case standard, waveform
+}
+
 /// Where a rig page puts its main content and its compact footer on a 480x272 panel.
 /// Coordinates are top-left origin and always sit below the page strip.
 public struct RigPageLayout: Equatable, Codable {
@@ -28,11 +36,18 @@ public struct RigPageLayout: Equatable, Codable {
     public var accent: String
     public var main: CGRect
     public var footer: CGRect
+    public var footerModule: RigFooterModule
+    public var deckMode: RigDeckMode
 
-    public init(accent: String, main: CGRect, footer: CGRect) {
+    public init(
+        accent: String, main: CGRect, footer: CGRect,
+        footerModule: RigFooterModule = .partner, deckMode: RigDeckMode = .standard
+    ) {
         self.accent = accent
         self.main = main
         self.footer = footer
+        self.footerModule = footerModule
+        self.deckMode = deckMode
     }
 
     public func frame(_ region: Region) -> CGRect {
@@ -66,8 +81,7 @@ public struct RigPageLayout: Equatable, Codable {
         for region in Region.allCases {
             found.append(contentsOf: Self.problems(of: frame(region), region: region))
         }
-        let overlap = main.intersection(footer)
-        if !overlap.isNull, !overlap.isEmpty {
+        if regionsOverlap {
             found.append("Main and footer overlap.")
         }
         return found
@@ -77,9 +91,15 @@ public struct RigPageLayout: Equatable, Codable {
         problems.isEmpty
     }
 
+    private var regionsOverlap: Bool {
+        guard footerModule != .hidden else { return false }
+        let overlap = main.intersection(footer)
+        return !overlap.isNull && !overlap.isEmpty
+    }
+
     private static func problems(of frame: CGRect, region: Region) -> [String] {
         let name = region.title
-        let values = [frame.minX, frame.minY, frame.width, frame.height]
+        let values = [frame.origin.x, frame.origin.y, frame.size.width, frame.size.height]
         guard values.allSatisfy({ $0.isFinite && $0 == $0.rounded() }) else {
             return ["\(name) must use whole-pixel numbers."]
         }
@@ -88,7 +108,7 @@ public struct RigPageLayout: Equatable, Codable {
             found.append("\(name) must stay inside the safe area (x 4–476, y 34–268).")
         }
         let least = minimum(region)
-        if frame.width < least.width || frame.height < least.height {
+        if frame.size.width < least.width || frame.size.height < least.height {
             found.append("\(name) must be at least \(Int(least.width))×\(Int(least.height)) to stay readable.")
         }
         return found
@@ -121,15 +141,10 @@ public struct RigPageLayout: Equatable, Codable {
         return CGRect(x: originX, y: originY, width: width, height: height)
     }
 
-    /// Replaces one region with a clamped frame. Returns nil when it would overlap the other region.
+    /// Replaces one region with a clamped frame, unless the two visible regions would overlap.
     public func replacing(_ region: Region, with frame: CGRect) -> RigPageLayout? {
-        let candidate = Self.clamped(frame, region: region)
-        let other = region == .main ? footer : main
-        let overlap = candidate.intersection(other)
-        if !overlap.isNull, !overlap.isEmpty {
-            return nil
-        }
-        return setting(region, to: candidate)
+        let candidate = setting(region, to: Self.clamped(frame, region: region))
+        return candidate.regionsOverlap ? nil : candidate
     }
 
     public func withAccent(_ hex: String) -> RigPageLayout {
@@ -192,10 +207,10 @@ private struct Box: Codable, Equatable {
     }
 
     init(_ rect: CGRect) {
-        originX = rect.minX
-        originY = rect.minY
-        width = rect.width
-        height = rect.height
+        originX = rect.origin.x
+        originY = rect.origin.y
+        width = rect.size.width
+        height = rect.size.height
     }
 
     var rect: CGRect {
@@ -204,13 +219,15 @@ private struct Box: Codable, Equatable {
 }
 
 public extension RigPageLayout {
-    private enum CodingKeys: String, CodingKey { case accent, main, footer }
+    private enum CodingKeys: String, CodingKey { case accent, main, footer, footerModule, deckMode }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         accent = try container.decode(String.self, forKey: .accent)
         main = try container.decode(Box.self, forKey: .main).rect
         footer = try container.decode(Box.self, forKey: .footer).rect
+        footerModule = try container.decodeWhenPresent(RigFooterModule.self, forKey: .footerModule) ?? .partner
+        deckMode = try container.decodeWhenPresent(RigDeckMode.self, forKey: .deckMode) ?? .standard
     }
 
     func encode(to encoder: Encoder) throws {
@@ -218,5 +235,11 @@ public extension RigPageLayout {
         try container.encode(accent, forKey: .accent)
         try container.encode(Box(main), forKey: .main)
         try container.encode(Box(footer), forKey: .footer)
+        if footerModule != .partner {
+            try container.encode(footerModule, forKey: .footerModule)
+        }
+        if deckMode != .standard {
+            try container.encode(deckMode, forKey: .deckMode)
+        }
     }
 }

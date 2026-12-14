@@ -69,7 +69,11 @@ final class RigPageLayoutTests: XCTestCase {
             name: "Round trip", layout: .standard, surfaces: ["right": RigPageLayout.presets[1].layout]
         )
         let data = try document.exported()
-        XCTAssertTrue(try XCTUnwrap(String(bytes: data, encoding: .utf8)).contains("\"x\" : 4"))
+        let text = try XCTUnwrap(String(bytes: data, encoding: .utf8))
+        XCTAssertTrue(text.contains("\"x\" : 4"))
+        for key in ["footerModule", "deckMode", "pageRules"] {
+            XCTAssertFalse(text.contains("\"\(key)\""), "Legacy defaults need no \(key) field")
+        }
         let imported = try RigLayoutDocument.imported(data)
         XCTAssertEqual(imported, document)
         XCTAssertEqual(imported.resolved(for: .left), .standard)
@@ -81,6 +85,9 @@ final class RigPageLayoutTests: XCTestCase {
         let document = try RigLayoutDocument.imported(json(validJSON))
         XCTAssertEqual(document.layout.accent, "FFB832")
         XCTAssertEqual(document.requires.hardware, ["s8"])
+        XCTAssertEqual(document.layout.footerModule, .partner)
+        XCTAssertEqual(document.layout.deckMode, .standard)
+        XCTAssertEqual(document.pageRules, [:])
     }
 
     func testImportReportsEveryUnknownDependencyAndRejectsAll() {
@@ -112,6 +119,142 @@ final class RigPageLayoutTests: XCTestCase {
                 XCTAssertTrue(error is RigLayoutImportError)
             }
         }
+    }
+
+    func testSurfaceModulesModesAndRulesRoundTrip() throws {
+        var left = RigPageLayout.standard
+        left.footerModule = .status
+        left.deckMode = .waveform
+        var right = RigPageLayout.standard
+        right.footerModule = .hidden
+        let document = RigLayoutDocument(
+            name: "Performance", layout: .standard, surfaces: ["left": left, "right": right],
+            requires: RigLayoutRequirements(
+                pages: ["deck", "coach"], widgets: ["partner-footer", "status-footer", "waveform"],
+                providers: ["waveform-analysis"], actions: ["page-rule", "zoom-waveform"],
+                hardware: ["s8"], integrations: ["djay"]
+            ),
+            pageRules: ["left": RigPageRule(idle: .coach, playing: .deck)]
+        )
+        let imported = try RigLayoutDocument.imported(document.exported())
+        XCTAssertEqual(imported.resolved(for: .left), left)
+        XCTAssertEqual(imported.resolved(for: .right), right)
+        XCTAssertEqual(imported, document)
+    }
+
+    func testHiddenFooterFreesMainSpaceWithoutDiscardingFooterFrame() throws {
+        var layout = RigPageLayout.standard
+        let taller = CGRect(x: 4, y: 36, width: 472, height: 232)
+        XCTAssertNil(layout.replacing(.main, with: taller))
+        layout.footerModule = .hidden
+        layout.deckMode = .waveform
+        var resized = try XCTUnwrap(layout.replacing(.main, with: taller))
+        XCTAssertTrue(resized.isValid, "\(resized.problems)")
+        XCTAssertEqual(resized.main, taller)
+        XCTAssertEqual(resized.footer, layout.footer)
+        XCTAssertEqual(resized.deckMode, .waveform)
+        let unsafe = resized.setting(.main, to: CGRect(x: 4, y: 20, width: 472, height: 232))
+        XCTAssertFalse(unsafe.isValid)
+        resized.footerModule = .status
+        XCTAssertTrue(resized.problems.contains("Main and footer overlap."))
+    }
+
+    func testImportRejectsWrongModuleAndRuleTypes() {
+        let edits = [
+            "\"deckMode\":true", "\"deckMode\":\"video\"", "\"footerModule\":null", "\"footerModule\":[]"
+        ]
+        let rules = [
+            "null", "[]", "{\"left\":null}", "{\"left\":{\"idle\":\"coach\"}}",
+            "{\"left\":{\"idle\":0,\"playing\":\"deck\"}}"
+        ]
+        for edit in edits {
+            let text = validJSON.replacingOccurrences(of: "\"accent\"", with: "\(edit),\"accent\"")
+            XCTAssertThrowsError(try RigLayoutDocument.imported(json(text)), edit)
+        }
+        for rule in rules {
+            let text = validJSON.replacingOccurrences(of: "\"requires\"", with: "\"pageRules\":\(rule),\"requires\"")
+            XCTAssertThrowsError(try RigLayoutDocument.imported(json(text)), rule)
+        }
+    }
+
+    func testImportAndExportRejectListRulesAndUnknownRuleSurfaces() throws {
+        var document = try RigLayoutDocument.imported(json(validJSON))
+        document.pageRules = [
+            "left": RigPageRule(idle: .browser, playing: .requests),
+            "middle": RigPageRule(idle: .coach, playing: .deck)
+        ]
+        XCTAssertThrowsError(try document.exported())
+        XCTAssertThrowsError(try RigLayoutDocument.imported(JSONEncoder().encode(document))) { error in
+            let problems = (error as? RigLayoutImportError)?.problems ?? []
+            for term in ["(idle)", "(playing)", "'middle'"] {
+                XCTAssertTrue(problems.contains { $0.contains(term) }, "\(term) in \(problems)")
+            }
+        }
+    }
+
+    func testImportRejectsUnknownFieldsInsideRulesAndVariants() {
+        let text = validJSON.replacingOccurrences(
+            of: "\"requires\"",
+            with: """
+            "pageRules":{"left":{"idle":"deck","playing":"coach","script":"x"}},
+            "surfaces":{"right":{"shape":"pill"}},"requires"
+            """
+        )
+        XCTAssertThrowsError(try RigLayoutDocument.imported(json(text))) { error in
+            let problems = (error as? RigLayoutImportError)?.problems ?? []
+            XCTAssertTrue(problems.contains("Unknown key 'pageRules.left.script'."))
+            XCTAssertTrue(problems.contains("Unknown key 'surfaces.right.shape'."))
+        }
+    }
+
+    func testStatusFooterFollowsTheTargetInsteadOfThePartner() {
+        let playing = DeckSnapshot(deck: 3, title: "Track", elapsed: 10, duration: 100, playing: true)
+        let paused = DeckSnapshot(deck: 3, title: "Track", elapsed: 10, duration: 100)
+        let partner = DeckSnapshot(deck: 4, title: "Other track")
+        func render(_ module: RigFooterModule, _ deck: DeckSnapshot) -> Bitmap {
+            var layout = RigPageLayout.standard
+            layout.footerModule = module
+            return RigPageRenderer.render(RigPageInput(page: .browser, deck: deck, partner: partner, layout: layout))
+        }
+        let status = render(.status, playing)
+        let compactPartner = render(.partner, playing)
+        let hidden = render(.hidden, playing)
+        XCTAssertNotEqual(status, render(.status, paused))
+        XCTAssertEqual(compactPartner, render(.partner, paused))
+        XCTAssertNotEqual(status, compactPartner)
+        XCTAssertEqual(hidden.pixel(column: 450, row: 250), hidden.pixel(column: 478, row: 250))
+        XCTAssertNotEqual(status.pixel(column: 450, row: 250), hidden.pixel(column: 450, row: 250))
+    }
+
+    func testBrowserLabelsTheTargetEvenWithoutAListOrFooter() {
+        var layout = RigPageLayout.standard
+        layout.footerModule = .hidden
+        func render(_ page: RigPage, deck: Int) -> Bitmap {
+            RigPageRenderer.render(RigPageInput(page: page, deck: DeckSnapshot(deck: deck), layout: layout))
+        }
+        XCTAssertNotEqual(render(.browser, deck: 3), render(.browser, deck: 4))
+        XCTAssertEqual(render(.requests, deck: 3), render(.requests, deck: 4))
+    }
+
+    func testWaveformModeUsesPresentationOnlyOnDeckPage() {
+        let deck = DeckSnapshot(deck: 3, title: "Track", elapsed: 10, duration: 100, playing: true)
+        let waveform = RigWaveformPresentation(
+            deck: deck, sessionID: nil, generation: nil, trackID: nil, cache: nil, zoom: 1
+        )
+        func render(_ page: RigPage, _ mode: RigDeckMode, _ presentation: RigWaveformPresentation?) -> Bitmap {
+            var layout = RigPageLayout.standard
+            layout.deckMode = mode
+            var input = RigPageInput(page: page, deck: deck, layout: layout)
+            input.waveform = presentation
+            return RigPageRenderer.render(input)
+        }
+        let standard = render(.deck, .standard, nil)
+        let detailed = render(.deck, .waveform, waveform)
+        XCTAssertEqual(standard, render(.deck, .waveform, nil))
+        XCTAssertEqual(standard, render(.deck, .standard, waveform))
+        XCTAssertNotEqual(standard, detailed)
+        XCTAssertEqual(standard.pixel(column: 22, row: 250), detailed.pixel(column: 22, row: 250))
+        XCTAssertEqual(render(.coach, .waveform, nil), render(.coach, .waveform, waveform))
     }
 
     func testImportRejectsOversizeFile() {

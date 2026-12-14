@@ -1,16 +1,27 @@
 import Dispatch
 import Foundation
 
-/// The djay list a linked browser follows: the sidebar, or the main library table while it
-/// has focus (#155).
-enum LinkedTarget: Equatable, Sendable {
-    case sidebar
-    case mainList
+/// A view to follow, never an instruction to switch tabs, providers or queries in djay.
+enum LinkedTarget: Hashable, CaseIterable, Sendable {
+    case sidebar, mainList, queue, match, liveSearch, appleMusic, soundCloud
+
+    static var choices: [Self] {
+        allCases
+    }
+
+    var allowsNavigation: Bool {
+        self == .sidebar || self == .mainList
+    }
 
     var name: String {
         switch self {
         case .sidebar: "djay sidebar"
         case .mainList: "djay main list"
+        case .queue: "Queue"
+        case .match: "Match"
+        case .liveSearch: "Live Search"
+        case .appleMusic: "Apple Music"
+        case .soundCloud: "SoundCloud"
         }
     }
 }
@@ -23,6 +34,7 @@ enum LinkedAvailability: Equatable, Sendable {
     case unsupportedTarget
     case noTrackList
     case listNotFocused
+    case unverifiedSource
 
     func message(for target: LinkedTarget) -> String {
         switch self {
@@ -38,6 +50,12 @@ enum LinkedAvailability: Equatable, Sendable {
             "No track list found in the \(target.name). Open a library in djay."
         case .listNotFocused:
             "Click the \(target.name) in djay to focus it. Browse only until then."
+        case .unverifiedSource:
+            if target == .queue || target == .match {
+                "\(target.name) is unavailable as a focused list. Open it in djay and follow Sidebar."
+            } else {
+                "\(target.name) is unavailable: DJ Rig cannot verify that source in a focused djay list."
+            }
         }
     }
 }
@@ -54,6 +72,22 @@ struct LinkedSnapshot: Equatable, Sendable {
     let source: String
     let rows: [LinkedRow]
     let selected: Int?
+    /// AX tab and subtab identity, separate from a user-editable list title.
+    var context: [String] = []
+
+    /// The current Queue and Match results can change asynchronously underneath AX.
+    var allowsNavigation: Bool {
+        context.first != "queue" && context.first != "match"
+    }
+
+    func sameResults(as other: Self) -> Bool {
+        source == other.source && context == other.context && rows == other.rows
+    }
+
+    func selection(after delta: Int, from selection: Int?) -> Int? {
+        guard !rows.isEmpty else { return nil }
+        return min(max((selection ?? (delta > 0 ? -1 : rows.count)) + delta, 0), rows.count - 1)
+    }
 }
 
 enum LinkedReading: Equatable, Sendable {
@@ -66,6 +100,24 @@ enum LinkedReading: Equatable, Sendable {
 protocol LinkedSource: AnyObject, Sendable {
     func read(_ target: LinkedTarget) -> LinkedReading
     @discardableResult func move(_ target: LinkedTarget, by delta: Int) -> Bool
+}
+
+/// Invalidates queued work without waiting for a slow AX read on the main actor.
+final class LinkedOperation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var active = true
+
+    var isActive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return active
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        active = false
+    }
 }
 
 /// Runs source calls off the main actor and hands results back to it.
