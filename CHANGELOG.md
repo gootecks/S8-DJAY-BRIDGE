@@ -327,6 +327,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Changed
 
+- Pressing the DJ Rig Browse knob now returns that panel from unpinned Browse to Deck.
+  An expansion or overlay closes first. Not yet on the S8
+  ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)).
+
 - DJ Rig always listens for the six usable buttons on each panel. Configure them in
   **Assignments** and keep both Browse knobs in djay, or route just one to DJ Rig.
   On upgrade, both knobs start in djay, where a press can load a track. **Bridge preset**

@@ -222,6 +222,11 @@ service, not the decks. If **No telemetry** persists, stop and start OSC in djay
 so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
 Never reload a playing deck to force it.
 
+Reloading the same track can leave a deck with timing but no title. djay can send
+the unload, duration and load without repeating the title or artist. DJ Rig clears
+old track details on unload rather than showing a previous track. When safe, turn
+**Enable OSC** off and back on to request fresh details for all decks.
+
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
 DJ Rig does not enable submission or relay. djaykit receives
 OSC; DJ Rig doesn't listen for it or fall back to reading djay's decks through
@@ -320,6 +325,8 @@ layout format is [DESIGN.md](DESIGN.md).
   and `press` events instead of MIDI, including with Shift held. The other knob keeps
   its preset's MIDI. Older CLI callers that pass `--s8-rig-controls` alone still take
   both knobs. DJ Rig never requests that combination.
+  Press the DJ Rig knob to undo an expansion, close an overlay or return from an
+  unpinned Browse page to Deck. It never loads a track.
 - **Browsing.** Each panel owns a `RigBrowser`: a read-only snapshot of djay's library
   database, loaded off the main thread, with search, sort and filter kept per source and a
   cursor that returns to the same row id. Up Next, Requests and Parking are one shared,

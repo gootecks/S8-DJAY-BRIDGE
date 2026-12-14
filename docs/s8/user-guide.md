@@ -186,8 +186,8 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   the track on both displays. **(EST.)** means djaykit inferred play or pause from
   movement. Title, time, MIDI controls and LED feedback still work.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
-  **Settings → Advanced** and send to `127.0.0.1:10000`. If titles are missing,
-  even after loading the same track, restart OSC and wait for
+  **Settings → Advanced** and send to `127.0.0.1:10000`. Reloading the same track
+  can leave the title blank. When safe, turn OSC off and back on and wait for
   [fresh data](app.md#connect-live-deck-data). Never reload a playing deck.
 - **Session details** shows age, generation and transport evidence for all four decks.
   A gap measures sampling, not display latency.
@@ -317,8 +317,11 @@ The first encoder below each panel can always scroll its list.
 
 Turning, pressing and Shift all follow the same choice. On the DJ Rig side, turning
 moves the highlight or opens a temporary BROWSE list unless the page is pinned.
-Pressing closes the overlay. It never loads a track. On the djay side a press **can
-load a track**. Changing pages does not change which app gets the knob.
+Press to close a temporary list or undo a two-panel expansion. If you opened BROWSE
+with button 6, press the knob to return that side to DECK. A pinned page stays put.
+
+DJ Rig never loads a track. On the djay side a press **can load a track**. Changing
+pages does not change which app gets the knob.
 
 ### Layouts: edit, preview and share
 
