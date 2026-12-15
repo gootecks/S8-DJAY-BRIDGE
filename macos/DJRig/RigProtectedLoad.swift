@@ -109,7 +109,7 @@ extension RigWorkspace {
         let browser = browser(side)
         let selection = RigProtectedLoad.Selection(page: input.page, source: browser.source, list: input.list,
                                                    deck: input.deck.deck)
-        let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence) }
+        let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence, on: $0.deck) }
         protectedLoads[side, default: RigProtectedLoad()].submit(selection, track: track)
     }
 
@@ -119,10 +119,11 @@ extension RigWorkspace {
         let deck = deck(side)
         let selection = RigProtectedLoad.Selection(page: page, source: browser.source, list: browser.list(for: page),
                                                    deck: deck)
-        let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence) }
+        let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence, on: $0.deck) }
         let load = protectedLoads[side, default: RigProtectedLoad()]
-        let refusal = load.selectionRefusal(for: selection, track: track) ?? sourceRefusal(browser, page: page) ??
-            targetRefusal(deck, on: side)
+        let refusal = load.selectionRefusal(for: selection, track: track)
+            ?? sourceRefusal(browser, page: page, deck: deck)
+            ?? targetRefusal(deck, on: side)
         if let refusal {
             setLoadRefusal(refusal, deck: deck, on: side)
             return
@@ -165,17 +166,18 @@ extension RigWorkspace {
 
     private func loadContextMatches(_ request: RigProtectedLoad.Request, on side: PanelSide) -> Bool {
         let browser = browser(side)
-        guard browseRoute.owns(side), !linked, !expanded, page(side) == .browser, deck(side) == request.selection.deck,
-              let load = protectedLoads[side], load.revision == request.revision,
-              let track = browser.displayedLocalTrack(occurrence: request.selection.occurrence)
+        let target = request.selection.deck
+        guard browseRoute.owns(side), !linked, !expanded, page(side) == .browser, deck(side) == target,
+              browser.source == request.selection.source, let load = protectedLoads[side],
+              load.revision == request.revision,
+              let track = browser.displayedLocalTrack(occurrence: request.selection.occurrence, on: target)
         else { return false }
         return track.id == request.recordingID && track.localRecording == request.url &&
             load.selectionRefusal(for: request.selection, track: track) == nil
     }
 
-    private func sourceRefusal(_ browser: RigBrowser, page: RigPage) -> RigProtectedLoad.Refusal? {
-        guard page == .browser, browser.source == .library, !expanded,
-              !browser.isSearching, browser.query.isEmpty else { return .sourceUnverified }
+    private func sourceRefusal(_ browser: RigBrowser, page: RigPage, deck: Int) -> RigProtectedLoad.Refusal? {
+        guard page == .browser, !expanded, browser.allowsProtectedSource(on: deck) else { return .sourceUnverified }
         return browser.loadState == .ready ? nil : .sourceStale
     }
 

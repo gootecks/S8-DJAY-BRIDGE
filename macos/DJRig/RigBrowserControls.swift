@@ -116,6 +116,13 @@ private struct RigBrowserOptions: View {
                 }
                 .accessibilityHint("Follows a supported djay list. Unverified sources are never cached locally.")
             }
+            if browser.source == browser.announcementCrate || browser.canChooseAnnouncementCrate {
+                let selected = browser.source == browser.announcementCrate
+                Button(selected ? "Clear announcement crate" : "Use as announcement crate") {
+                    browser.toggleAnnouncementCrate()
+                }
+                .help("For this panel and session. Only the assigned Browse knob can stage a local row on C or D.")
+            }
             HStack {
                 Button("Reload library") { browser.reload() }
                     .accessibilityHint("Reads the djay library again and keeps each source's place")

@@ -1,5 +1,6 @@
 @testable import DJRig
 import Foundation
+@testable import S8Views
 import XCTest
 
 final class HiddenDeckReplayTests: XCTestCase {
@@ -106,6 +107,25 @@ final class HiddenDeckReplayTests: XCTestCase {
         XCTAssertThrowsError(try ProofPeers(deck: deck) { snapshot }, file: file, line: line) { error in
             XCTAssertEqual(error as? RigProtectedLoad.Refusal, refusal, file: file, line: line)
         }
+    }
+
+    @MainActor
+    func testMusicViewKeepsPartnerCountdownButEndReplayCannotRearmVoiceDeck() throws {
+        let states = try replay("end")
+        let nearEnd = try XCTUnwrap(states.first { ($0.decks[4]?.elapsed ?? 0) > 244.7 })
+        let last = try XCTUnwrap(states.last)
+        let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self))
+        workspace.handle("S8_RIG deck right 4")
+        workspace.handle("S8_RIG deck right 2")
+        for page in [RigPage.deck, .browser] {
+            let input = workspace.input(.right, decks: nearEnd.decks, page: page)
+            XCTAssertEqual(input.deck.deck, 2)
+            let clip = try XCTUnwrap(input.partner)
+            XCTAssertEqual(clip.deck, 4)
+            XCTAssertTrue(RigPageContent.timing(clip).ending)
+        }
+        assertRefusal(.playing, deck: 4, snapshot: nearEnd)
+        assertRefusal(.occupied, deck: 4, snapshot: last)
     }
 
     func testReturnToZeroIsNotEjectionOrObservedPause() throws {

@@ -18,6 +18,7 @@ one attended route, not physical Browse or loading from djay library rows.
 - [One local file drop on visible B](#one-local-file-drop-on-visible-b)
 - [Timed Browse on the Mac](#timed-browse-on-the-mac)
 - [Protected local loading](#protected-local-loading)
+  - [Stage an announcement](#stage-an-announcement)
 - [Offline proof check](#offline-proof-check)
 - [Existing native Browse routing](#existing-native-browse-routing)
 - [Before enabling hardware dispatch](#before-enabling-hardware-dispatch)
@@ -193,8 +194,8 @@ a new measurement on the S8.
 ## Protected local loading
 
 Choose the panel under **Browse knobs** before starting DJ Rig. A side not
-assigned to DJ Rig keeps its normal djay controls. Loading from a panel is only
-available in its independent **BROWSE → Library** list, without a search.
+assigned to DJ Rig keeps its normal djay controls. Use the independent
+**BROWSE → Library** list or a designated announcement crate, without a search.
 
 1. Leave the target empty. Use **Two Decks** for A/B or **Four Decks** for C/D.
    On the panel, select the target deck. In djay, show **Info** for that
@@ -210,11 +211,27 @@ A refusal keeps the highlight and explains what blocked the load. If the
 result says **load unconfirmed**, check the deck in djay before pressing again.
 An unconfirmed load may already have landed. DJ Rig does not start playback,
 replace a loaded track, fall back to another deck, or retry the load.
-Linked lists, searches, History, playlists and online sources remain browse-only.
+Linked lists, searches, History, unmarked playlists and online sources remain browse-only.
 
 Visible C/D must have fresh, known-empty evidence. Hidden C/D refuse even if DJ Rig
 still has warm telemetry for them. See [the hidden C/D replay](hidden-cd-capability.md).
 The C/D controls are covered by tests and replay, not yet by an attended load.
+
+### Stage an announcement
+
+1. Make a playlist in djay's collection with the local announcement files.
+   In DJ Rig's independent **BROWSE → Browser options**, select that playlist
+   as the **Source**, then choose **Use as announcement crate**. The choice is
+   per panel and resets when DJ Rig quits.
+2. Choose C on the left or D on the right. Follow the Four Decks, Info, **Pause**
+   and **Protect active deck** setup above. Highlight the clip and press that
+   panel's Browse knob once. The clip must be a verified local recording.
+3. Cue or play manually. Return to A/B to watch the secondary deck in the
+   **Partner** footer on **DECK** or **BROWSE**. If duration is known, the
+   footer can show remaining time without a beat grid.
+
+A clip returning to zero after playback is not an empty deck. Verify the deck
+state in djay; eject the clip before staging another on the same deck.
 
 ## Offline proof check
 
