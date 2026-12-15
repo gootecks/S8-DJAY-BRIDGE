@@ -313,7 +313,8 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
 3. Use **Previous row** / **Next row** or **Previous page** / **Next page** in
    **Browser options** to move the highlight. With the S8 running, the first encoder
    beneath that screen also scrolls a list by default. It turns smoothly, without
-   clicks. A full turn moves about 20 rows. The large Browse knob is unchanged.
+   clicks. A full turn moves about 20 rows. The large Browse knob follows your
+   **Browse knobs** routing choice.
    Each panel remembers the highlighted row and scroll position for each local source.
    Equal titles stay separate. If the selected row disappears from the source after a
    reload, no replacement row is selected for you; move the highlight to choose one.
@@ -332,10 +333,9 @@ Linked movement can change djay's selected row, not the track on a deck. Match k
 a read-only highlight and restores it only if the results still agree. Use local
 sources for DJ Rig search and filters. There is no native live search or streaming catalog.
 
-**No DJ Rig list loads a track** ([#160]). A highlight is not proof of the exact
-recording or the receiving deck. Load in djay itself only after checking both.
-
-[#160]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160
+See [protected local loading](exact-load-validation.md#protected-local-loading)
+for setup. Only a verified, paused load onto empty A or B returns the panel
+to **DECK**. If you see **load unconfirmed**, check djay before pressing again.
 
 ### Queue tracks locally
 
