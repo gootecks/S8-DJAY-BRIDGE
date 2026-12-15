@@ -389,6 +389,7 @@ footer: "\n"
 - [`docs/s8/mapping.md`](docs/s8/mapping.md): The default Djay layout generated from the S8 catalog: addresses, pad modes, local and unassigned controls.
 - [`docs/s8/mappings/README.md`](docs/s8/mappings/README.md): Frozen copies of Djay mappings that were checked on the S8, with install steps.
 - [`docs/s8/panel-views.md`](docs/s8/panel-views.md): The library and deck views on the panels (S8Host --screens): run, expected pictures, state at stop, limits and check plan.
+- [`docs/s8/releasing.md`](docs/s8/releasing.md): Publish DJ Rig versions, release notes and the signed macOS zip.
 - [`docs/s8/research-sources.md`](docs/s8/research-sources.md): Survey of kontrol-s8-protocol, Encdr and Mixxx, with licensing notes.
 - [`docs/s8/s4-coupling-audit.md`](docs/s8/s4-coupling-audit.md): S4 MK3 assumptions in the bridge with file anchors, and the device-profile seam.
 - [`docs/s8/screen-transport.md`](docs/s8/screen-transport.md): The app-to-bridge channel for screen frames and status: record layout, status lines and worker policy.
@@ -430,8 +431,7 @@ tiers that ran and what stayed unchecked.
 
 ### Approvals
 
-These rules cover the named actions only. Do not extend them to similar
-actions.
+These rules cover the named actions only. Do not extend them to similar actions.
 
 No go-ahead needed:
 

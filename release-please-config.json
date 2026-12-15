@@ -1,0 +1,22 @@
+{
+  "always-update": true,
+  "bootstrap-sha": "14e3167e9a2cd800765ad22778d4cb6013bb1c98",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "component": "dj-rig",
+      "include-component-in-tag": true,
+      "tag-separator": "-",
+      "skip-changelog": true,
+      "bump-minor-pre-major": true,
+      "release-as": "0.5.0",
+      "extra-files": [
+        {
+          "type": "xml",
+          "path": "macos/DJRig/Info.plist",
+          "xpath": "/plist/dict/key[.='CFBundleShortVersionString']/following-sibling::*[1][self::string]"
+        }
+      ]
+    }
+  }
+}

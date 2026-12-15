@@ -53,6 +53,9 @@ PACKAGING_WORKFLOW = re.compile(
     r'\.github/workflows/(?:dj-rig|rig|s8)-(?:package|packaging|release)'
     r'(?:-[A-Za-z0-9_-]+)?\.ya?ml'
 )
+VERSION_KEY = re.compile(r' [ \t]*<key>CFBundleShortVersionString</key>[ \t]*')
+VERSION_LINE = re.compile(r'([ \t]*<string>)([0-9]+(?:\.[0-9]+){2})(</string>[ \t]*)')
+SINGLE_HUNK = re.compile(r'@@ -([1-9][0-9]*),([1-9][0-9]*) \+\1,\2 @@(?: .*)?')
 
 METADATA = '''
 query Evidence($comment: ID!, $owner: String!, $repo: String!, $pr: Int!) {
@@ -74,14 +77,46 @@ class Rejected(Exception):
     """A safe, actionable status description, never raw API or PR text."""
 
 
-def in_scope(files):
+def in_scope(file):
+    filename, previous = file.get('filename'), file.get('previous_filename')
+    if not filename or (file.get('status') == 'renamed' and not previous):
+        raise Rejected('GitHub returned incomplete changed-file metadata')
     return any(
         path in SCOPE_PATHS or PACKAGING_WORKFLOW.fullmatch(path)
         or (not path.endswith('.md') and path.startswith(SCOPE_PREFIXES))
-        for file in files
-        for key in ('filename', 'previous_filename')
-        if (path := file.get(key))
+        for path in (filename, previous)
+        if path is not None
     )
+
+
+def version_only(file):
+    if (file['filename'] != 'macos/DJRig/Info.plist' or file.get('status') != 'modified'
+            or 'previous_filename' in file):
+        return False
+    for field, count in (('additions', 1), ('deletions', 1), ('changes', 2)):
+        actual = file.get(field)
+        if type(actual) is not int or actual != count:
+            return False
+    patch = file.get('patch')
+    if not isinstance(patch, str):
+        return False
+
+    # Require a complete single hunk with one replacement and its unchanged key.
+    header, _, body = patch.partition('\n')
+    hunk = SINGLE_HUNK.fullmatch(header)
+    lines = body.removesuffix('\n').split('\n')
+    if not hunk or hunk[2] != str(len(lines) - 1):
+        return False
+    changed = [i for i, line in enumerate(lines) if not line.startswith(' ')]
+    if len(changed) != 2:
+        return False
+    removed, added = changed
+    if (removed == 0 or added != removed + 1 or not VERSION_KEY.fullmatch(lines[removed - 1])
+            or not lines[removed].startswith('-') or not lines[added].startswith('+')):
+        return False
+    old = VERSION_LINE.fullmatch(lines[removed][1:])
+    new = VERSION_LINE.fullmatch(lines[added][1:])
+    return bool(old and new and old[1] == new[1] and old[2] != new[2] and old[3] == new[3])
 
 
 def evidence_reference(body):
@@ -240,8 +275,12 @@ def validate(gh, pr, image_check):
     files = list(gh.pages(f'pulls/{number}/files'))
     if len(files) != pr['changed_files'] or len(files) >= 3000:
         raise Rejected('GitHub did not provide a complete changed-file list')
-    if not in_scope(files):
+    scoped = filter(in_scope, files)
+    first = next(scoped, None)
+    if first is None:
         return 'success', 'Not applicable: no DJ Rig app or packaging inputs changed'
+    if version_only(first) and next(scoped, None) is None:
+        return 'success', 'Not applicable: only the DJ Rig bundle version changed in app inputs'
 
     issue, comment_id = evidence_reference(pr['body'] or '')
     issue_url = f'{API}/repos/{REPO}/issues/{issue}'

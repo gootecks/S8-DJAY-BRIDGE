@@ -12,6 +12,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig releases get their own version tags and release notes. Maintainers can
+  [upload the macOS zip](docs/s8/releasing.md#upload-the-macos-zip) from a
+  checked-out release tag ([#214](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/214)).
 - DJ Rig shows [saved cue flags](docs/s8/user-guide.md#coach-and-waveforms) on Deck
   and waveform views. The bundled service matches accented titles and artists.
   Small differences in track length no longer hide cues. An outline means no known

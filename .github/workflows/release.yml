@@ -1,0 +1,115 @@
+name: DJ Rig release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing DJ Rig release tag to regenerate notes for (optional)
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: dj-rig-release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.repository == 'gootecks/S8-DJAY-BRIDGE' && github.ref == 'refs/heads/main' && inputs.tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      branch: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          target-branch: main
+
+  promote-changelog:
+    needs: release-please
+    if: needs.release-please.outputs.branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Promote the curated changelog on the bot branch
+        env:
+          RELEASE_BRANCH: ${{ needs.release-please.outputs.branch }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git fetch --no-tags origin "refs/heads/$RELEASE_BRANCH"
+          head=$(git rev-parse FETCH_HEAD)
+          version=$(git show "$head:.release-please-manifest.json" | jq -er '.["."]')
+          git show "$head:CHANGELOG.md" > "$RUNNER_TEMP/CHANGELOG.original.md"
+          cp "$RUNNER_TEMP/CHANGELOG.original.md" "$RUNNER_TEMP/CHANGELOG.md"
+          python3 -I .github/scripts/promote_changelog.py "$RUNNER_TEMP/CHANGELOG.md" "$version"
+          if cmp -s "$RUNNER_TEMP/CHANGELOG.original.md" "$RUNNER_TEMP/CHANGELOG.md"; then
+            exit 0
+          fi
+          # The API signs the commit and rejects the update if another writer moved the branch.
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg branch "$RELEASE_BRANCH"             --arg head "$head" --arg version "$version" --rawfile changelog "$RUNNER_TEMP/CHANGELOG.md" '
+            {
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: {input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+                expectedHeadOid: $head,
+                message: {headline: ("chore(release): promote DJ Rig " + $version + " changelog")},
+                fileChanges: {additions: [{path: "CHANGELOG.md", contents: ($changelog | @base64)}]}
+              }}
+            }' | gh api graphql --input - --jq '.data.createCommitOnBranch.commit.oid'
+
+  release-notes:
+    needs: release-please
+    if: >-
+      !cancelled() && github.repository == 'gootecks/S8-DJAY-BRIDGE' &&
+      github.ref == 'refs/heads/main' && (needs.release-please.outputs.tag != '' || inputs.tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Communiqué from the repository pin
+        uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
+        with:
+          version: '2026.10.24'
+          install_args: communique
+          cache: false
+          env: false
+      - name: Publish editorial release notes
+        env:
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+          OPENAI_API_KEY: ${{ secrets.LLM_GATEWAY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [[ ! $TAG =~ ^dj-rig-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Expected a DJ Rig tag of the form dj-rig-vX.Y.Z' >&2
+            exit 1
+          fi
+          : "${OPENAI_API_KEY:?Set the LLM_GATEWAY repository secret}"
+          GH_TOKEN="$GITHUB_TOKEN" gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName >/dev/null
+          git show-ref --verify "refs/tags/$TAG"
+          baseline=()
+          if ! git describe --tags --first-parent --match 'dj-rig-v*' --abbrev=0 "refs/tags/$TAG^" >/dev/null 2>&1; then
+            # The first fork commit is on origin; the upstream merge-base is not a fork baseline.
+            baseline+=(14e3167e9a2cd800765ad22778d4cb6013bb1c98)
+          fi
+          communique generate "$TAG" "${baseline[@]}" --github-release --tag-pattern 'dj-rig-v*'
