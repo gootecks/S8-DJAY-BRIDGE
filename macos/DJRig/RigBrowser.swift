@@ -23,15 +23,11 @@ final class RigBrowser: ObservableObject {
         var bpmText: [BrowserSource: [BrowserBPMLimit: String]] = [:]
     }
 
-    private struct LocalScope {
-        let entries: [BrowserEntry]
-        let missing: Int
-    }
-
-    struct Position {
-        let cursor: BrowserCursor
-        let selection: Int?
-        let missingSelection: Bool
+    struct Navigation {
+        fileprivate let source: BrowserSource
+        fileprivate let linkedTarget: LinkedTarget
+        fileprivate let cursors: [BrowserSource: BrowserCursor]
+        fileprivate let queueCursors: [RigPage: BrowserCursor]
     }
 
     typealias Loader = @Sendable () throws -> RigCatalog
@@ -51,6 +47,8 @@ final class RigBrowser: ObservableObject {
         didSet { syncLinked() }
     }
 
+    private var presentationActive = true
+
     /// What the linked source follows: the sidebar, or the main list while it has focus.
     @Published private(set) var linkedTarget = LinkedTarget.sidebar
 
@@ -60,11 +58,12 @@ final class RigBrowser: ObservableObject {
     let window: Int
     private var generation = 0
     private var loadTask: Task<Void, Never>?
-    private var scopes: [BrowserSource: LocalScope] = [:]
-    private var cache: [BrowserSource: [BrowserEntry]] = [:]
-    private var cursors: [BrowserSource: BrowserCursor] = [:]
-    private var positions: [BrowserSource: Position] = [:]
+    private var localResults = RigBrowserLocalResults()
     var queueCursors: [RigPage: BrowserCursor] = [:]
+    private(set) var nextUp: RigNextUpPresentation?
+    private var nextUpRecording: String?
+    private var nextUpSelection: String?
+    private(set) var nextUpCursor = BrowserCursor()
     private var forwards: [AnyCancellable] = []
     private var linkedForward: AnyCancellable?
 
@@ -88,7 +87,7 @@ final class RigBrowser: ObservableObject {
 
     /// Starts the first read of the library; later calls do nothing, whatever the outcome.
     func open() {
-        if loadState == .idle {
+        if loadState == .idle, focusPage != .nextUp {
             start()
         }
     }
@@ -130,12 +129,10 @@ final class RigBrowser: ObservableObject {
         switch result {
         case let .success(loaded):
             catalog = loaded
-            scopes.removeAll()
-            cache.removeAll()
-            positions.removeAll()
+            localResults.catalogChanged()
             searchSession?.position = nil
             // Prepare the visible source on receipt, before a render or detent asks for its rows.
-            prepareResults(for: source)
+            _ = results(for: source)
             hasLoadedCatalog = true
             loadState = .ready
         case let .failure(failure):
@@ -143,28 +140,39 @@ final class RigBrowser: ObservableObject {
         }
     }
 
+    func presentNextUp(_ presentation: RigNextUpPresentation?) {
+        guard nextUp != presentation else { return }
+        objectWillChange.send()
+        nextUp = presentation
+        if let track = presentation?.reference?.load.track, track != nextUpRecording {
+            nextUpRecording = track
+            nextUpSelection = nil
+            nextUpCursor = BrowserCursor()
+        }
+        if let rows = presentation?.rows, !rows.isEmpty {
+            nextUpCursor.id = nextUpSelection
+            _ = nextUpCursor.resolve(rows.lazy.map(\.trackID), window: window)
+            nextUpSelection = nextUpSelection ?? nextUpCursor.id
+        }
+    }
+
+    var isNextUpSelectionMissing: Bool {
+        nextUpSelection != nextUpCursor.id
+    }
+
+    func moveNextUp(_ delta: Int) {
+        guard let nextUp, !nextUp.rows.isEmpty else { return }
+        objectWillChange.send()
+        nextUpCursor.move(delta, in: nextUp.rows.lazy.map(\.trackID), window: window)
+        nextUpSelection = nextUpCursor.id
+    }
+
     // MARK: Sources and parameters
-
-    var sources: [BrowserSource] {
-        var all: [BrowserSource] = [.library, .history]
-        all += catalog.playlists.map { BrowserSource.playlist($0.id) }
-        if !catalog.contains(source) {
-            all.append(source)
-        }
-        if linked != nil {
-            all.append(.linked)
-        }
-        return all
-    }
-
-    func name(of source: BrowserSource) -> String {
-        catalog.name(of: source)
-    }
 
     func select(_ next: BrowserSource) {
         guard next != source, sources.contains(next) || next == .library else { return }
         objectWillChange.send()
-        prepareResults(for: next)
+        _ = results(for: next)
         source = next
         syncLinked()
     }
@@ -176,9 +184,18 @@ final class RigBrowser: ObservableObject {
         linked?.follow(target)
     }
 
-    /// Reads djay only while the linked source is shown on the browser page; otherwise it is closed.
+    func setPresentation(on page: RigPage, active: Bool) {
+        presentationActive = active
+        if focusPage == page {
+            syncLinked()
+        } else {
+            focusPage = page
+        }
+    }
+
+    /// Reads djay only while the linked source is shown on an active browser page.
     private func syncLinked() {
-        if source == .linked, focusPage == .browser {
+        if presentationActive, source == .linked, focusPage == .browser {
             linked?.open()
         } else {
             linked?.close()
@@ -189,7 +206,7 @@ final class RigBrowser: ObservableObject {
     func attach(_ library: LinkedLibrary?) {
         guard library !== linked else { return }
         if source == .linked, library == nil {
-            prepareResults(for: .library)
+            _ = results(for: .library)
             source = .library
         }
         linked?.close()
@@ -212,7 +229,9 @@ extension RigBrowser {
         objectWillChange.send()
         guard searchSession == nil else { return }
         let visible = position(in: results(for: source))
-        searchSession = SearchSession(source: source, options: options, cursors: cursors, position: visible)
+        searchSession = SearchSession(
+            source: source, options: options, cursors: localResults.cursors, position: visible
+        )
     }
 
     func cancelSearch() {
@@ -221,14 +240,14 @@ extension RigBrowser {
         // touching the cache, so it cannot rebuild preview rows under restored options.
         objectWillChange.send()
         for changed in options.keys where options[changed] != session.options[changed] {
-            cache[changed] = nil
+            localResults.invalidate(changed)
         }
         options = session.options
         source = session.source
-        cursors = session.cursors
-        positions.removeAll()
-        positions[source] = session.position
-        prepareResults(for: source)
+        localResults.cursors = session.cursors
+        localResults.clearPositions()
+        localResults.setPosition(session.position, for: source)
+        _ = results(for: source)
         searchSession = nil
         syncLinked()
     }
@@ -239,7 +258,7 @@ extension RigBrowser {
         if source != .linked {
             let current = position(in: results(for: source))
             if current.selection != nil {
-                cursors[source] = current.cursor
+                localResults.cursors[source] = current.cursor
             }
         }
         searchSession = nil
@@ -291,9 +310,8 @@ extension RigBrowser {
     private func setParams(_ value: BrowserParams) {
         guard value != params else { return }
         options[source] = value
-        cache[source] = nil
-        positions[source] = nil
-        prepareResults(for: source)
+        localResults.invalidate(source)
+        _ = results(for: source)
     }
 
     var query: String {
@@ -320,54 +338,35 @@ extension RigBrowser {
 extension RigBrowser {
     // MARK: Local source and viewport
 
-    private func scope(for source: BrowserSource) -> LocalScope {
-        if let scope = scopes[source] {
-            return scope
-        }
-        let scope = LocalScope(entries: catalog.entries(of: source) ?? [], missing: catalog.missing(in: source))
-        scopes[source] = scope
-        return scope
-    }
-
-    private func prepareResults(for source: BrowserSource) {
-        guard source != .linked, cache[source] == nil else { return }
-        let parameters = options[source] ?? BrowserParams()
-        cache[source] = browserResults(
-            scope(for: source).entries, query: parameters.query, filter: parameters.filter,
-            sort: parameters.sort, descending: parameters.descending
+    func captureNavigation() -> Navigation {
+        Navigation(
+            source: source, linkedTarget: linkedTarget, cursors: localResults.cursors, queueCursors: queueCursors
         )
     }
 
-    func results(for source: BrowserSource) -> [BrowserEntry] {
-        prepareResults(for: source)
-        return cache[source] ?? []
+    /// Restores local anchors without undoing query edits, saved queue items, or djay's selection.
+    func restoreNavigation(_ saved: Navigation) {
+        objectWillChange.send()
+        source = saved.source == .linked && linked == nil ? .library : saved.source
+        localResults.cursors = saved.cursors
+        queueCursors = saved.queueCursors
+        localResults.clearPositions()
+        _ = results(for: source)
+        if source != .linked {
+            syncLinked()
+        }
+        follow(saved.linkedTarget)
+        if source == .linked {
+            syncLinked()
+        }
     }
 
-    /// Reconciles once per result change, not once per frame or detent. A passive preview
-    /// never forgets a filtered-out recording or viewport anchor.
+    func results(for source: BrowserSource) -> [BrowserEntry] {
+        localResults.entries(for: source, catalog: catalog, options: options[source] ?? BrowserParams())
+    }
+
     func position(in found: [BrowserEntry]) -> Position {
-        if let cached = positions[source] {
-            return cached
-        }
-        var remembered = cursors[source] ?? BrowserCursor()
-        var visible = remembered
-        let index = visible.resolve(found.lazy.map(\.id), window: window)
-        let displaced = remembered.id != nil && remembered.id != visible.id
-        let missing = displaced && !scope(for: source).entries.contains { $0.id == remembered.id }
-        if index != nil {
-            if !displaced {
-                remembered.id = visible.id
-                remembered.index = visible.index
-            }
-            remembered.top = visible.top
-            if remembered.anchor == nil {
-                remembered.anchor = visible.anchor
-            }
-            cursors[source] = remembered
-        }
-        let position = Position(cursor: visible, selection: missing ? nil : index, missingSelection: missing)
-        positions[source] = position
-        return position
+        localResults.position(in: found, source: source, catalog: catalog, window: window, narrowed: params.isNarrowed)
     }
 
     func moveLocal(_ delta: Int) {
@@ -376,20 +375,16 @@ extension RigBrowser {
         var cursor = position(in: found).cursor
         cursor.move(delta, in: found.lazy.map(\.id), window: window)
         objectWillChange.send()
-        cursors[source] = cursor
-        positions[source] = Position(cursor: cursor, selection: cursor.index, missingSelection: false)
-    }
-
-    /// Rows matching the current source's search and filter, for the compact on-screen count.
-    var resultCount: Int {
-        source == .linked ? (linked?.list.rows.count ?? 0) : results(for: source).count
+        localResults.cursors[source] = cursor
+        let position = Position(cursor: cursor, selection: cursor.index, missingSelection: false)
+        localResults.setPosition(position, for: source)
     }
 
     var sourceCount: Int {
-        scope(for: source).entries.count
+        localResults.sourceCount(for: source, catalog: catalog)
     }
 
     var missingCount: Int {
-        scope(for: source).missing
+        localResults.missingCount(for: source, catalog: catalog)
     }
 }

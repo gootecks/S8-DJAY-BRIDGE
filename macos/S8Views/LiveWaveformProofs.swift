@@ -34,7 +34,9 @@ struct LiveWaveformProofs {
             guard !components.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else {
                 throw ProofError.invalid
             }
-            let tile = try WaveformTile.decode(readProofFile(directory.appendingPathComponent(path)))
+            let location = directory.appendingPathComponent(path).resolvingSymlinksInPath()
+            guard location.pathComponents.starts(with: directory.pathComponents) else { throw ProofError.invalid }
+            let tile = try WaveformTile.decode(readProofFile(location))
             guard tile.matches(
                       session: sessionId, generation: loadGeneration, recordingId: recordingId, digest: digest
                   ),
@@ -60,15 +62,11 @@ struct LiveWaveformProofs {
         let manifest = try waveformDecoder().decode(Manifest.self, from: readProofFile(url))
         guard manifest.version == 1, manifest.bindings.count <= 32,
               manifest.bindings.reduce(0, { $0 + $1.tiles.count }) <= 1024 else { throw ProofError.invalid }
-        let directory = url.deletingLastPathComponent()
+        let directory = url.deletingLastPathComponent().resolvingSymlinksInPath()
         for binding in manifest.bindings {
             guard binding.valid, entries[binding.load] == nil else { throw ProofError.invalid }
-            let tiles = try binding.tiles.map { try binding.tile($0, directory: directory) }
-            let first = tiles[0]
-            let sameSampleGrid = tiles.dropFirst().allSatisfy {
-                $0.sampleRate == first.sampleRate && $0.frameCount == first.frameCount
-            }
-            guard sameSampleGrid else { throw ProofError.invalid }
+            let decoded = try binding.tiles.map { try binding.tile($0, directory: directory) }
+            guard let tiles = WaveformTile.orderedBundle(decoded) else { throw ProofError.invalid }
             entries[binding.load] = Entry(track: binding.trackId, duration: binding.deckDurationSeconds, tiles: tiles)
         }
     }
@@ -129,15 +127,16 @@ package final class LiveWaveformProofCache: @unchecked Sendable {
         let stamp = FileRevision(url: url)
         guard observed != stamp else { return }
         observed = stamp
-        publish(LiveWaveformProofs())
-        guard let stamp else { return }
-        guard let loaded = try? LiveWaveformProofs(url: url) else {
-            FileHandle.standardError.write(Data("Waveform proof unavailable; displaying timing only.\n".utf8))
+        guard let stamp else {
+            publish(LiveWaveformProofs())
             return
         }
-        if stamp == FileRevision(url: url) {
-            publish(loaded)
+        let loaded = try? LiveWaveformProofs(url: url)
+        if loaded == nil {
+            FileHandle.standardError.write(Data("Waveform proof unavailable; displaying timing only.\n".utf8))
         }
+        // Publish once per commit, never a transient timing-only frame between two valid proofs.
+        publish(stamp == FileRevision(url: url) ? loaded ?? LiveWaveformProofs() : LiveWaveformProofs())
     }
 
     private func publish(_ loaded: LiveWaveformProofs) {

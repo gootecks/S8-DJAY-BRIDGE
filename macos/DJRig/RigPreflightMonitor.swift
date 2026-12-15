@@ -1,13 +1,12 @@
 import Combine
 import Foundation
 
-/// Probes the MIDI inputs the user picked by waiting for real events, tracks djaykit freshness and
-/// holds the Performance Lock. It reads selected sources only; it never touches the S8, Native
-/// Instruments software or the primary mapping, and its only output is DJ Rig's own virtual port.
+/// Tracks selected MIDI inputs, djaykit freshness and Performance Lock. Only DJ Rig's virtual port sends output.
 @MainActor
 final class RigPreflightMonitor: ObservableObject {
     private struct Link {
         let source: RigMIDISource
+        let selection: RigEndpointSelection
         let serial: Int
         let connectedAt: Date
         let returned: Bool
@@ -22,8 +21,7 @@ final class RigPreflightMonitor: ObservableObject {
     @Published private(set) var notice: String?
     /// Called for every note or controller message from a selected input: role, address, value (0 is release).
     var onRoleInput: ((RigEndpointRole, String, Int) -> Void)?
-    /// Called when a role's live connection ends: unplugged, reselected, cleared, or the monitor stopped
-    /// or restarted. Not called when a connection attempt fails, because nothing was ever attached.
+    /// Ends a live connection, never a failed attempt.
     var onDeparture: ((RigEndpointRole) -> Void)?
 
     private let backend: RigMIDIBackend
@@ -36,6 +34,7 @@ final class RigPreflightMonitor: ObservableObject {
     private var departed: Set<RigEndpointRole> = []
     private var serial = 0
     private var running = false
+    private var needsConnectRetry = false
     private var dirty = false
     private var service = RigServiceState.unknown
     private var serviceObservedAt: Date?
@@ -59,8 +58,6 @@ final class RigPreflightMonitor: ObservableObject {
         recompute()
     }
 
-    // MARK: Lifecycle
-
     func start() {
         guard !running else { return }
         do {
@@ -77,7 +74,8 @@ final class RigPreflightMonitor: ObservableObject {
         timer = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
-                self?.tick()
+                guard let self, !Task.isCancelled else { return }
+                tick()
             }
         }
     }
@@ -216,12 +214,21 @@ final class RigPreflightMonitor: ObservableObject {
 extension RigPreflightMonitor {
     func tick() {
         guard running else { return }
-        recompute()
+        // A source can appear before CoreMIDI is ready to connect it. Do not wait for another setup notification.
+        if needsConnectRetry {
+            refresh()
+        } else {
+            recompute()
+        }
     }
 
     private func refresh() {
         guard running else { return }
-        sources = backend.sources()
+        needsConnectRetry = false
+        let available = backend.sources()
+        if sources != available {
+            sources = available
+        }
         let matches = RigEndpointRole.allCases.map { ($0, resolve($0)) }
         for (role, source) in matches {
             guard let linked = links[role]?.source else { continue }
@@ -263,6 +270,16 @@ extension RigPreflightMonitor {
         if let exact = sources.first(where: { $0.id == selection.id }) {
             return usable(exact) ? exact : nil
         }
+        // A verified, still-connected fallback is no longer a guess. Discovering a twin must not drop its holds.
+        if let link = links[role], link.selection == selection, link.heardInput {
+            let linked = sources.first {
+                $0.id == link.source.id && $0.connectionID == link.source.connectionID
+                    && $0.name == selection.name && usable($0)
+            }
+            if let linked {
+                return linked
+            }
+        }
         guard !selections.contains(where: { $0.key != role && $0.value.name == selection.name }) else { return nil }
         let named = sources.filter { usable($0) && $0.name == selection.name }
         guard named.count == 1, let source = named.first,
@@ -279,14 +296,18 @@ extension RigPreflightMonitor {
     }
 
     private func connect(_ role: RigEndpointRole, to source: RigMIDISource) {
-        guard otherRoleClaiming(source.id, for: role) == nil else { return }
+        guard let selection = selections[role], otherRoleClaiming(source.id, for: role) == nil else { return }
         serial += 1
         let token = serial
         guard backend.connect(source.id, handler: { [weak self] message in
             self?.ingest(role, serial: token, message)
-        }) else { return }
+        }) else {
+            needsConnectRetry = true
+            return
+        }
         links[role] = Link(
-            source: source, serial: token, connectedAt: now(), returned: departed.remove(role) != nil
+            source: source, selection: selection, serial: token, connectedAt: now(),
+            returned: departed.remove(role) != nil
         )
     }
 

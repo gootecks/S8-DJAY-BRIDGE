@@ -52,6 +52,7 @@ final class RigService: ObservableObject {
     private let runtime: any RigServiceRuntime
     private var active = false
     private var connected = false
+    private var restart = 0
     private var worker: Task<Void, Never>?
     private var child: (any RigServiceChild)?
     private var detail = "Checking for djaykit…"
@@ -65,16 +66,25 @@ final class RigService: ObservableObject {
         self.runtime = runtime
     }
 
+    var isUsingBundled: Bool {
+        active && connected && child?.isRunning == true
+    }
+
     func observe(_ readout: RigReadout) {
         let connected = readout.isServiceConnected
         guard connected != self.connected else { return }
         self.connected = connected
+        // A compatible feed ends the current failure streak, even without fresh OSC.
+        if connected {
+            restart = 0
+        }
         publishStatus()
     }
 
     func start() {
         guard !active else { return }
         active = true
+        restart = 0
         schedule()
     }
 
@@ -123,7 +133,6 @@ final class RigService: ObservableObject {
     }
 
     private func monitor() async throws {
-        var restart = 0
         var recheck = Self.recheckDelay
         while true {
             try Task.checkCancellation()
@@ -140,17 +149,22 @@ final class RigService: ObservableObject {
                 report("Bundled djaykit is missing or not executable. Reinstall DJ Rig to restore it.")
                 return // Keep observing external connections without attempting another launch.
             case let .started(child):
+                recheck = Self.recheckDelay
                 self.child = child
                 try Task.checkCancellation()
                 try await monitorChild(child)
                 guard restart < Self.restartDelays.count else {
                     report("Bundled djaykit stopped repeatedly. Relaunch DJ Rig to try again.")
-                    return
+                    // Stop spawning, but a later compatible external feed can rearm recovery.
+                    while restart == Self.restartDelays.count {
+                        try await runtime.pause(milliseconds: Self.maximumRecheckDelay)
+                    }
+                    continue
                 }
-                report("Bundled djaykit exited; retrying…")
-                try await runtime.pause(milliseconds: Self.restartDelays[restart])
+                let delay = Self.restartDelays[restart]
                 restart += 1
-                recheck = Self.recheckDelay
+                report("Bundled djaykit exited; retrying…")
+                try await runtime.pause(milliseconds: delay)
             }
         }
     }
@@ -198,7 +212,7 @@ final class RigService: ObservableObject {
 
     private func publishStatus() {
         let message = if connected {
-            child == nil ? "Using an existing djaykit service." : "Using bundled djaykit."
+            isUsingBundled ? "Using bundled djaykit." : "Using an existing djaykit service."
         } else {
             detail
         }

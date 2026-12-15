@@ -92,6 +92,82 @@ final class RigLoopbackTests: XCTestCase {
         XCTAssertNil(feed.snapshot().decks[4]?.elapsed)
     }
 
+    func testStopAndImmediateRestartIgnoreCallbacksFromPreviousConnection() throws {
+        let ready = expectation(description: "loopback listener ready")
+        let first = expectation(description: "initial socket")
+        let restarted = expectation(description: "one new socket after restarting the feed")
+        let extra = expectation(description: "no second reconnect from stale callbacks")
+        extra.isInverted = true
+        let server = try RigLoopback { index in
+            switch index {
+            case 0: first.fulfill()
+            case 1: restarted.fulfill()
+            default: extra.fulfill()
+            }
+        }
+        server.start { ready.fulfill() }
+        defer { server.stop() }
+        wait(for: [ready], timeout: 3)
+        let feed = try RigFeed(port: XCTUnwrap(server.port))
+        feed.start()
+        defer { feed.stop() }
+        wait(for: [first], timeout: 3)
+        let before = RigMonotonicClock.now()
+        try server.send([rigSource(1, at: before), rigDeck(2, at: before, elapsed: 22)], to: 0)
+        awaitRigReadout(feed, "first session loaded") { $0.decks[3]?.elapsed == 22 }
+
+        server.disconnectFirst()
+        feed.stop()
+        feed.start()
+        feed.start()
+        wait(for: [restarted], timeout: 3)
+        let after = RigMonotonicClock.now()
+        try server.send([
+            rigSource(1, at: after, session: otherRigSession),
+            rigDeck(2, at: after, deck: 4, elapsed: 13, with: ["session_id": otherRigSession])
+        ], to: 1)
+        awaitRigReadout(feed, "only replacement socket supplies data") {
+            $0.source?.sessionId == otherRigSession && $0.decks[4]?.elapsed == 13 && $0.decks[3]?.title == nil
+        }
+        wait(for: [extra], timeout: 0.5)
+        XCTAssertEqual(feed.snapshot().source?.sessionId, otherRigSession)
+    }
+
+    func testLoopbackIgnoresMalformedFramesButRejectsUnsupportedVersion() throws {
+        let ready = expectation(description: "loopback listener ready")
+        let connected = expectation(description: "loopback socket open")
+        let server = try RigLoopback { index in
+            if index == 0 {
+                connected.fulfill()
+            }
+        }
+        server.start { ready.fulfill() }
+        defer { server.stop() }
+        wait(for: [ready], timeout: 3)
+        let feed = try RigFeed(port: XCTUnwrap(server.port))
+        feed.start()
+        defer { feed.stop() }
+        wait(for: [connected], timeout: 3)
+
+        let now = RigMonotonicClock.now()
+        try server.send([
+            ["schema": 2, "type": "source"],
+            ["type": "source"],
+            rigDeck(1, at: now, elapsed: 17)
+        ], to: 0)
+        awaitRigReadout(feed, "malformed envelopes do not establish a baseline") {
+            $0.health == "No deck-state/2 baseline" && !$0.isServiceConnected && $0.decks[3]?.title == nil
+        }
+
+        let fresh = RigMonotonicClock.now()
+        try server.send([rigSource(2, at: fresh), rigDeck(3, at: fresh)], to: 0)
+        awaitRigReadout(feed, "valid traffic on the same socket still works") { $0.decks[3]?.elapsed == 7 }
+        try server.send([["schema": "deck-state/20", "type": "source"]], to: 0)
+        awaitRigReadout(feed, "explicitly unsupported version revokes the feed") {
+            $0.health == "Incompatible deck-state feed" && !$0.isServiceConnected && $0.decks[3]?.title == nil
+        }
+    }
+
     func testHTTPOnFeedPortIsNotOfflineOrNoTelemetry() throws {
         let listenerReady = expectation(description: "plain HTTP listener ready")
         let server = try RigLoopback(upgrade: false) { _ in }
@@ -148,6 +224,7 @@ private final class RigLoopback: @unchecked Sendable {
             options.autoReplyPing = true
             options.setClientRequestHandler(queue) { _, headers in
                 let hasOrigin = headers.contains { $0.name.lowercased() == "origin" }
+                XCTAssertTrue(headers.contains { $0.name.lowercased() == "x-dj-rig-coach" && $0.value == "1" })
                 return .init(status: hasOrigin ? .reject : .accept, subprotocol: nil)
             }
             parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)

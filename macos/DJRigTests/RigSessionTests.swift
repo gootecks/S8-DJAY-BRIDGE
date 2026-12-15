@@ -273,11 +273,11 @@ extension RigSessionTests {
         XCTAssertEqual(session.sample(running: false, selection: RigSelection()).deckReadings[3]?.loadUnknown, true)
     }
 
-    private static func source(_ identifier: String, age: Double = 20) -> RigSourceReading {
+    static func source(_ identifier: String, age: Double = 20) -> RigSourceReading {
         RigSourceReading(sessionId: identifier, state: .receiving, observationAgeMilliseconds: age)
     }
 
-    private static func reading(
+    static func reading(
         _ generation: UInt64, age: Double = 50, hasLoadedTrack: Bool = true, playing: Bool? = true
     ) -> RigDeckReading {
         RigDeckReading(

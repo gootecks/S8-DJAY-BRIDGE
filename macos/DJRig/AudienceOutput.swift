@@ -16,6 +16,7 @@ final class AudienceOutput: ObservableObject {
     private var host: NSHostingView<PublicCanvas>?
     private var target: UInt32?
     private var observers: [NSObjectProtocol] = []
+    private var sleepObserver: NSObjectProtocol?
     private let orderWindow: @MainActor (NSWindow) -> Void
 
     init(orderWindow: @escaping @MainActor (NSWindow) -> Void = { $0.orderFrontRegardless() }) {
@@ -111,9 +112,20 @@ final class AudienceOutput: ObservableObject {
             ObserverSpec(name: NSWindow.willCloseNotification, object: shown, reason: .closed)
         ]
         observers = specs.map { spec in
-            center.addObserver(forName: spec.name, object: spec.object, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.handle(spec.reason) }
+            center.addObserver(forName: spec.name, object: spec.object, queue: .main) { [weak self, weak shown] _ in
+                switch spec.reason {
+                case .closed:
+                    // Let the originating close finish before teardown tries to close the window.
+                    Task { @MainActor in self?.handle(spec.reason, for: shown) }
+                default:
+                    MainActor.assumeIsolated { self?.handle(spec.reason, for: shown) }
+                }
             }
+        }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self, weak shown] _ in
+            MainActor.assumeIsolated { self?.handle(.sleep, for: shown) }
         }
     }
 
@@ -124,7 +136,7 @@ final class AudienceOutput: ObservableObject {
     }
 
     private enum Reason {
-        case topology, quit, closed
+        case topology, quit, closed, sleep
     }
 
     /// The window must still sit on the chosen, still-safe display and cover it exactly.
@@ -134,8 +146,9 @@ final class AudienceOutput: ObservableObject {
         return Self.displayID(current) == display && window?.frame == screen.frame
     }
 
-    private func handle(_ reason: Reason) {
-        guard active else { return }
+    private func handle(_ reason: Reason, for shown: NSWindow?) {
+        // A queued close for a retired window must not disarm its replacement.
+        guard active, let shown, window === shown else { return }
         switch reason {
         case .topology:
             refreshDestinations()
@@ -145,6 +158,8 @@ final class AudienceOutput: ObservableObject {
             teardown(notify: false, message: "Audience output is off.")
         case .closed:
             teardown(notify: true, message: "Audience window closed.")
+        case .sleep:
+            teardown(notify: true, message: "Mac sleeping; audience output closed.")
         }
     }
 
@@ -153,6 +168,10 @@ final class AudienceOutput: ObservableObject {
             NotificationCenter.default.removeObserver(token)
         }
         observers = []
+        if let sleepObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver)
+            self.sleepObserver = nil
+        }
         present(.blackout)
         window?.orderOut(nil)
         window?.contentView = nil

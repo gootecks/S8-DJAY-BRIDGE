@@ -114,12 +114,13 @@ package struct WaveformSnapshot: Decodable, Equatable {
     }
 
     var elapsed: Double? {
-        guard hasCurrentLoad, let time, time >= 0, time < Double(Int.max) else { return nil }
+        guard hasCurrentLoad, let time, time >= 0, time < Double(Int.max),
+              total.map({ time <= $0 }) != false else { return nil }
         return time
     }
 
     var progress: Double? {
-        guard let total, let elapsed, elapsed <= total else { return nil }
+        guard let total, let elapsed else { return nil }
         return elapsed / total
     }
 
@@ -177,7 +178,7 @@ package struct WaveformSnapshot: Decodable, Equatable {
 }
 
 package struct WaveformTile: Decodable {
-    struct Peak: Decodable {
+    struct Peak: Decodable, Equatable {
         let minimum: Int16
         let maximum: Int16
 
@@ -246,6 +247,28 @@ package struct WaveformTile: Decodable {
             }
         }
         return true
+    }
+
+    /// Validate one PCM grid before using any tile as the overview or merging detail.
+    /// Fine grids come first; equal-stride tiles are ordered along the recording.
+    static func orderedBundle(_ tiles: [Self]) -> [Self]? {
+        guard let first = tiles.first, let overview = first.overview, tiles.allSatisfy({
+            $0.sampleRate == first.sampleRate && $0.frameCount == first.frameCount
+                && $0.overview == overview && $0.zoom != nil
+        }) else { return nil }
+        let ordered = tiles.sorted {
+            guard let lhs = $0.zoom, let rhs = $1.zoom else { return false }
+            return (lhs.strideFrames, lhs.originFrame) < (rhs.strideFrames, rhs.originFrame)
+        }
+        for index in ordered.indices.dropFirst() {
+            guard let prior = ordered[index - 1].zoom, let next = ordered[index].zoom,
+                  prior.strideFrames == next.strideFrames, let end = prior.endFrame(),
+                  next.originFrame < end else { continue }
+            // Equal-width, aligned tiles have identical bins wherever they overlap.
+            let count = (end - next.originFrame) / prior.strideFrames
+            guard prior.extrema.suffix(count).elementsEqual(next.extrema.prefix(count)) else { return nil }
+        }
+        return ordered
     }
 
     var duration: Double? {

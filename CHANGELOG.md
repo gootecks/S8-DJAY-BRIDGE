@@ -10,6 +10,21 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Added
+
+- DJ Rig can try to recover missing titles at startup with permission. It leaves
+  the sender alone during playback or when a safe refresh cannot be established.
+  The bundled receiver can restart after a drop without restoring old deck data.
+  See [live deck data](docs/s8/app.md#connect-live-deck-data). Not yet on the S8.
+- [Coach](docs/s8/user-guide.md#coach-and-waveforms) separates the deck sharing a
+  panel from the chosen mix pair. Next Up can show ranked suggestions from djaykit.
+  Verified C/D waveforms can scroll across adjacent pieces of analysis. Not yet on
+  the S8.
+- DJ Rig keeps separate browsing positions and shows why an independent Browse
+  press cannot load. Reconnecting a controller no longer needs another device
+  change after a failed connection. An assigned MIDI knob can send zero without
+  releasing a held button. Not yet on the S8.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
@@ -17,6 +32,7 @@ their detailed notes stay in `docs/release-*.md`.
 - DJ Rig releases get their own version tags and release notes. Maintainers can
   [upload the macOS zip](docs/s8/releasing.md#upload-the-macos-zip) from a
   checked-out release tag ([#214](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/214)).
+
 - DJ Rig shows [saved cue flags](docs/s8/user-guide.md#coach-and-waveforms) on Deck
   and waveform views. The bundled service matches accented titles and artists.
   Small differences in track length no longer hide cues. An outline means no known

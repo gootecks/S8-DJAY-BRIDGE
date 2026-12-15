@@ -293,8 +293,13 @@ per-deck load and a shifted library toggle. The [Evan catalog][evan]
 binds one unshifted Browse MIDI note to **both** load and library toggle,
 with shifted library Back on A/B. Intercepting the physical press, rather
 than filtering a load action or a later stdout event, prevents **both**
-unshifted actions. In DJ Rig a native Browse press can dismiss a browser
-layer or return to Deck; it does not dispatch a load.
+unshifted actions.
+
+Without a custom binding, pressing Browse on an independent list keeps
+the list open and shows why loading is blocked.
+A submitted picture is not proof that the S8 showed it. Choose Deck or
+close the overlay to leave. Linked browsing retains its navigation
+action. Neither path dispatches a load.
 
 ```sh
 cargo test --bin s4mk3-hid-midi-bridge s8::translator::rig_tests::

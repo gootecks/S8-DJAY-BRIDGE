@@ -16,11 +16,7 @@ extension RigBrowser {
         switch page {
         case .browser: browserList()
         case .upNext, .requests, .parkingLot: queueList(page)
-        case .nextUp:
-            RigList(
-                source: page.title, rows: [], selection: nil,
-                message: "Recommendations unavailable · no djaykit candidates"
-            )
+        case .nextUp: nextUpList()
         case .coach, .deck: RigList(source: "", rows: [], selection: nil, message: nil)
         }
     }
@@ -43,7 +39,9 @@ extension RigBrowser {
             let items = queues.items(page)
             objectWillChange.send()
             queueCursors[page, default: BrowserCursor()].move(delta, in: items.lazy.map(\.id), window: window)
-        case .coach, .deck, .nextUp:
+        case .nextUp:
+            moveNextUp(delta)
+        case .coach, .deck:
             break
         }
     }
@@ -104,6 +102,26 @@ extension RigBrowser {
             notes.append("\(missing) missing from library")
         }
         return notes.joined(separator: " · ")
+    }
+
+    private func nextUpList() -> RigList {
+        guard let nextUp else {
+            return RigList(
+                source: RigPage.nextUp.title, rows: [], selection: nil,
+                message: "Recommendations unavailable · no djaykit candidates"
+            )
+        }
+        var cursor = nextUpCursor
+        let (visible, selection) = slice(&cursor, ids: nextUp.rows.lazy.map(\.trackID)) { index in
+            let candidate = nextUp.rows[index]
+            return candidate.rendered(loaded: nextUp.loaded.contains(candidate.trackID))
+        }
+        let missing = !visible.isEmpty && isNextUpSelectionMissing
+        return RigList(
+            source: nextUp.reference?.heading ?? RigPage.nextUp.title, rows: visible,
+            selection: missing ? nil : selection,
+            message: missing ? "Selected row missing · Browse only" : nextUp.message
+        )
     }
 
     private func queueList(_ page: RigPage) -> RigList {

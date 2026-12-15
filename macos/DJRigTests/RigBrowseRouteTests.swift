@@ -35,7 +35,7 @@ final class RigBrowseRouteTests: XCTestCase {
         XCTAssertEqual(workspace.deck(.right), 4)
     }
 
-    func testOnlyOwnedBrowseKnobOpensAndDismissesItsOverlay() {
+    func testOnlyOwnedBrowseKnobOpensAnOverlayAndReportsRefusal() {
         for (route, side) in [(RigBrowseRoute.left, PanelSide.left), (.right, .right)] {
             let workspace = makeWorkspace(browseRoute: route)
             let other = side.workspaceOpposite
@@ -51,13 +51,16 @@ final class RigBrowseRouteTests: XCTestCase {
             workspace.handle("S8_RIG press \(side.workspaceName) down")
             workspace.handle("S8_RIG press \(side.workspaceName) down")
             XCTAssertTrue(workspace.isPressed(side))
-            XCTAssertEqual(workspace.page(side), .deck)
+            XCTAssertEqual(workspace.page(side), .browser)
+            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("load refused") == true)
             workspace.handle("S8_RIG press \(side.workspaceName) up")
             XCTAssertFalse(workspace.isPressed(side))
+            workspace.close(side)
+            XCTAssertEqual(workspace.page(side), .deck)
         }
     }
 
-    func testOwnedBrowsePressReturnsOnlyTheCurrentPanelAndDeckToDeck() {
+    func testOwnedBrowsePressOnlyReturnsToDeckInLinkedMode() {
         for (route, side, linked) in [(RigBrowseRoute.left, PanelSide.left, false), (.right, .right, true)] {
             let workspace = makeWorkspace(browseRoute: route)
             let other = side.workspaceOpposite
@@ -73,7 +76,7 @@ final class RigBrowseRouteTests: XCTestCase {
             workspace.close(side)
             XCTAssertEqual(workspace.page(side), .browser, "Generic close is only for overlays and expansion")
             workspace.handle("S8_RIG press \(side.workspaceName) down")
-            XCTAssertEqual(workspace.page(side), .deck)
+            XCTAssertEqual(workspace.page(side), linked ? .deck : .browser)
             XCTAssertEqual(workspace.page(other), linked ? .browser : .requests)
             XCTAssertEqual(workspace.linked, linked)
 
@@ -85,7 +88,7 @@ final class RigBrowseRouteTests: XCTestCase {
         }
     }
 
-    func testOwnedBrowsePressRestoresThenClosesThenLeavesOrdinaryBrowse() {
+    func testIndependentExpandedListRefusesInPlaceAndExplicitCloseRestoresEachLayer() {
         let workspace = makeWorkspace(browseRoute: .left)
         workspace.show(.browser, on: .left)
         workspace.overlay(.coach, on: .left)
@@ -93,21 +96,17 @@ final class RigBrowseRouteTests: XCTestCase {
         workspace.expand(from: .left)
 
         workspace.handle("S8_RIG press left down")
+        XCTAssertTrue(workspace.expanded)
+        XCTAssertTrue(workspace.input(.left, decks: [:]).list?.message?.contains("load refused") == true)
+        XCTAssertFalse(workspace.input(.right, decks: [:]).list?.message?.contains("load refused") == true)
+
+        workspace.close(.left)
         XCTAssertFalse(workspace.expanded)
-        workspace.handle("S8_RIG press left down")
         XCTAssertEqual(workspace.overlayPage(.left), .coach)
         XCTAssertEqual(workspace.overlayPage(.right), .requests)
-
-        workspace.handle("S8_RIG press left up")
-        workspace.handle("S8_RIG press left down")
-        XCTAssertNil(workspace.overlayPage(.left))
-        workspace.handle("S8_RIG press left down")
+        workspace.close(.left)
         XCTAssertEqual(workspace.page(.left), .browser)
-
-        workspace.handle("S8_RIG press left up")
-        workspace.handle("S8_RIG press left down")
-        XCTAssertEqual(workspace.page(.left), .deck)
-        XCTAssertEqual(workspace.overlayPage(.right), .requests)
+        XCTAssertFalse(workspace.input(.left, decks: [:]).list?.message?.contains("load refused") == true)
     }
 
     func testOwnedBrowsePressLeavesPinnedBrowseAndOtherPinsIntact() {
@@ -118,7 +117,8 @@ final class RigBrowseRouteTests: XCTestCase {
             workspace.overlay(.requests, on: .left)
 
             workspace.handle("S8_RIG press left down")
-            XCTAssertNil(workspace.overlayPage(.left))
+            XCTAssertEqual(workspace.overlayPage(.left), .requests)
+            workspace.close(.left)
             XCTAssertEqual(workspace.page(.left), pinned)
 
             workspace.handle("S8_RIG press left up")

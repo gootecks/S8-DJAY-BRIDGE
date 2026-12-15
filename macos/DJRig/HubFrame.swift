@@ -17,7 +17,9 @@ struct HubFrame: Decodable {
         let artist: String?
         let time: Double?
         let duration: Double?
+        let loopActive: Bool?
         var resolvedTrackID: String?
+        var coach: DeckCoach?
 
         var valid: Bool {
             guard (1 ... 4).contains(deck) else { return false }
@@ -66,7 +68,7 @@ struct HubFrame: Decodable {
                 deck: deck, title: shownTitle, artist: shownArtist,
                 elapsed: elapsed, duration: safeDuration,
                 playing: state == .playing, playbackInferred: playingSource != .observed,
-                notice: notice
+                notice: notice, loopActive: loopActive, coach: coach
             )
         }
 
@@ -125,7 +127,7 @@ struct HubFrame: Decodable {
 
     private enum Keys: String, CodingKey {
         case schema, type, sessionId, sequence, publishedMonotonicMs, publishedAt, observationAgeMs, state
-        case identity, trackId
+        case identity, trackId, coach
     }
 
     let payload: Payload
@@ -159,6 +161,10 @@ struct HubFrame: Decodable {
             if hasResolvedIdentity, let track = try? fields.decode(String.self, forKey: .trackId) {
                 deck.resolvedTrackID = track.allSatisfy(\.isWhitespace) ? nil : track
             }
+            // An absent or incompatible extension must not drop the base deck frame.
+            if deck.hasLoadedTrack {
+                deck.coach = try? fields.decode(DeckCoach.self, forKey: .coach)
+            }
             payload = try .deck(deck, Self.decodeTiming(fields))
         default:
             payload = .ignored
@@ -190,6 +196,6 @@ struct HubFrame: Decodable {
 
 extension HubFrame.Deck {
     private enum CodingKeys: String, CodingKey {
-        case deck, state, loadGeneration, loaded, playing, playingSource, title, artist, time, duration
+        case deck, state, loadGeneration, loaded, playing, playingSource, title, artist, time, duration, loopActive
     }
 }

@@ -98,7 +98,7 @@ struct RigDispatcher {
         if kind == .momentary, owned[key] != nil {
             return []
         }
-        if kind != .momentary, value == 0 {
+        if kind != .absolute, value == 0 {
             return []
         }
         var resolving = context
@@ -168,7 +168,8 @@ struct RigDispatcher {
 
     private func fire(_ owner: String, _ binding: RigBinding, kind: RigControlKind, value: Int) -> [RigAction] {
         var actions: [RigAction] = []
-        if binding.modifierName == nil {
+        // An absolute zero is a CC level, not a trigger for a native action or macro.
+        if binding.modifierName == nil, kind != .absolute || value > 0 {
             if let macro = binding.macroID {
                 actions.append(.startMacro(id: macro, owner: owner))
                 actions.append(.releaseMacro(owner: owner))

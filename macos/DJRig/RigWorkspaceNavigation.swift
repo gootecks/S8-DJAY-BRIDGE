@@ -55,20 +55,31 @@ extension RigWorkspace {
     ) -> RigPageInput {
         let page = override ?? page(side)
         let layout = overrideLayout ?? layoutDocument.resolved(for: side)
-        // Coach shows the explicit mix pair, not whichever decks the panels happen to display.
+        let displayed = deck(side)
+        let sideDecks = side.workspaceDecks
+        let other = sideDecks[displayed == sideDecks[0] ? 1 : 0]
         let isCoach = page == .coach
-        let number = isCoach ? coachDeck(side) : deck(side)
+        // Coach shows the explicit mix pair in the main region; its footer still follows the display.
+        let number = isCoach ? coachDeck(side) : displayed
         let current = decks[number] ?? DeckSnapshot(deck: number, notice: "No live deck data")
-        let partnerNumber: Int = if isCoach {
-            coachDeck(side.workspaceOpposite)
+        let physicalPartner = decks[other] ?? DeckSnapshot(deck: other, notice: "No live deck data")
+        let partner: DeckSnapshot? = if isCoach {
+            decks[coachDeck(side.workspaceOpposite)]
         } else {
-            side.workspaceDecks.first { $0 != number } ?? number
+            // A blank snapshot is empty; known timing and feed notices are useful without a title.
+            physicalPartner == DeckSnapshot(deck: other) ? nil : physicalPartner
         }
-        let partner = decks[partnerNumber].flatMap { isCoach || $0.hasTrack ? $0 : nil }
-        var input = RigPageInput(
-            page: page, deck: current, partner: partner,
-            list: page.showsList ? browser(side).list(for: page) : nil, layout: layout
-        )
+        var list = page.showsList ? browser(side).list(for: page) : nil
+        if override == nil, let rows = list, let refusal = protectedLoads[side]?.refusal {
+            list = RigList(
+                source: rows.source, rows: rows.rows, selection: rows.selection,
+                message: "Deck \(deckLetter(number)): load refused — \(refusal.rawValue)"
+            )
+        }
+        var input = RigPageInput(page: page, deck: current, partner: partner, list: list, layout: layout)
+        if isCoach {
+            input.physicalPartner = physicalPartner
+        }
         if page == .deck, layout.deckMode == .waveform, number >= 3 {
             input.waveform = waveform(for: current)
         }

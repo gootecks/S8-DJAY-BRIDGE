@@ -44,7 +44,28 @@ struct RigReadout: Equatable {
     }
 
     var playbackDetected: Bool {
-        (1 ... 4).contains { decks[$0]?.playing == true || deckReadings[$0]?.observedPlaying == true }
+        (1 ... 4).contains {
+            decks[$0]?.playing == true || deckReadings[$0]?.observedPlaying == true
+                || freshReading($0)?.startupTransport == .moving
+        }
+    }
+
+    /// This evidence is private to startup recovery. It never fills a title, marks a deck as loaded,
+    /// or supplies confirmed transport to the rest of the rig.
+    var stoppedStartupEvidence: RigTitleRecovery.Evidence? {
+        guard let session = source?.sessionId else { return nil }
+        var stopped: [RigTitleRecovery.Deck] = []
+        var missingTitle = false
+        for deck in 1 ... 4 {
+            guard let reading = freshReading(deck), let transport = reading.startupTransport else { return nil }
+            switch transport {
+            case .moving: return nil
+            case .empty: break
+            case let .stationary(_, hasTitle): missingTitle = missingTitle || !hasTitle
+            }
+            stopped.append(.init(generation: reading.loadGeneration, transport: transport))
+        }
+        return missingTitle ? RigTitleRecovery.Evidence(session: session, decks: stopped) : nil
     }
 
     var recoveryInstructions: String {
@@ -104,10 +125,31 @@ struct RigSourceReading: Equatable {
 }
 
 struct RigDeckReading: Equatable {
+    enum StartupTransport: Equatable {
+        case empty, moving
+        case stationary(position: Double, hasTitle: Bool)
+    }
+
     let loadGeneration: UInt64
     let observationAgeMilliseconds: Double?
     let hasLoadedTrack: Bool
     let observedPlaying: Bool?
     var loadUnknown = false
     var trackID: String?
+    var startupTransport: StartupTransport?
+}
+
+extension HubFrame.Deck {
+    var startupTransport: RigDeckReading.StartupTransport? {
+        guard state != .stale else { return nil }
+        if playing == true {
+            return .moving
+        }
+        if state == .unloaded {
+            return .empty
+        }
+        guard loaded != false, playing == false, playingSource != nil, let time,
+              time.isFinite, time >= 0 else { return nil }
+        return .stationary(position: time, hasTitle: title?.allSatisfy(\.isWhitespace) == false)
+    }
 }

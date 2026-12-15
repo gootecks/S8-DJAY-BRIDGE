@@ -142,16 +142,19 @@ final class RigControls: ObservableObject {
     }
 
     private func route(_ input: RigControlInput) {
-        if !input.isRelative {
+        let kind = RigBinding.kind(of: input.control)
+        if kind == .momentary {
             let key = RigDispatcher.key(input.control, source: input.owner)
             if !input.isPress {
                 release(input, key: key)
                 return
             }
             guard bypassed[key] == nil, !dispatcher.isHeld(input.control, source: input.owner) else { return }
+        } else if kind != .absolute, input.value == 0 {
+            return
         }
-        if onCapture != nil, preflight?.locked != true, input.isPress, !input.control.hasSuffix(".deck") {
-            capture(input)
+        if onCapture != nil, preflight?.locked != true, input.isPress, kind != .discrete {
+            capture(input, momentary: kind == .momentary)
             return
         }
         // Selector reports always reach the workspace: it follows the physical deck even when overridden.
@@ -167,7 +170,7 @@ final class RigControls: ObservableObject {
         let binding = RigResolver.resolve(control: input.control, context: context, bindings: config.bindings)
         let rows = input.screenEncoder.flatMap { listEncoderRows(input, slot: $0, binding: binding, context: context) }
         guard binding != nil else {
-            if RigBinding.kind(of: input.control) == .momentary {
+            if kind == .momentary {
                 bypassed[RigDispatcher.key(input.control, source: input.owner)] = .unbound
             }
             routeUnbound(input, rows: rows)
@@ -252,10 +255,10 @@ final class RigControls: ObservableObject {
         learning = false
     }
 
-    private func capture(_ input: RigControlInput) {
+    private func capture(_ input: RigControlInput, momentary: Bool) {
         let handler = onCapture
         cancelLearn()
-        if !input.isRelative {
+        if momentary {
             bypassed[RigDispatcher.key(input.control, source: input.owner)] = .learn
         }
         handler?(input)

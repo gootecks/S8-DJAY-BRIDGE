@@ -24,9 +24,11 @@ final class RigWorkspaceRulesTests: XCTestCase {
                        observedPlaying: playing, loadUnknown: loadUnknown)
     }
 
-    private func readout(_ readings: [Int: RigDeckReading], health: String = "Live") -> RigReadout {
+    private func readout(
+        _ readings: [Int: RigDeckReading], health: String = "Live", elapsed: Double = 4
+    ) -> RigReadout {
         let decks = Dictionary(uniqueKeysWithValues: readings.map { deck, reading in
-            (deck, DeckSnapshot(deck: deck, title: "Track \(deck)", elapsed: 4, duration: 120,
+            (deck, DeckSnapshot(deck: deck, title: "Track \(deck)", elapsed: elapsed, duration: 120,
                                 playing: reading.observedPlaying ?? true,
                                 playbackInferred: reading.observedPlaying == nil))
         })
@@ -110,6 +112,156 @@ final class RigWorkspaceRulesTests: XCTestCase {
         XCTAssertFalse(workspace.isPressed(.left))
         workspace.close(.right)
         XCTAssertEqual(workspace.page(.right), .coach)
+    }
+}
+
+extension RigWorkspaceRulesTests {
+    private func workspaceWithCrate() -> RigWorkspace {
+        let tracks = (1 ... 12).map { track("\($0)", "Track \($0)") }
+        let crate = PlaylistSpec(id: "crate", name: "Crate", tracks: Array(tracks.reversed()), missing: 0)
+        let library = catalog(tracks, playlists: [crate])
+        return RigWorkspace(
+            defaults: makeWorkspaceDefaults(for: self),
+            left: RigBrowser(queues: RigQueues(), linked: nil, loader: { library }, window: 3),
+            right: RigBrowser(queues: RigQueues(), linked: nil, loader: { library }, window: 3)
+        )
+    }
+
+    private func pinnedBrowseWorkspace() -> RigWorkspace {
+        let workspace = workspaceWithCrate()
+        workspace.setCoachPair(left: 3, right: 2)
+        workspace.show(.coach, on: .left)
+        workspace.handle("S8_RIG deck left 3")
+        workspace.show(.deck, on: .left)
+        workspace.handle("S8_RIG deck left 1")
+        workspace.handle("S8_RIG deck right 4")
+        workspace.select(4, on: .right)
+        workspace.show(.deck, on: .right)
+        workspace.setPagePinned(true, on: .right)
+        workspace.overlay(.browser, on: .right)
+        workspace.browseRoute = .right
+        return workspace
+    }
+
+    func testBrowseExpansionRestoresListAndPinsWithoutFreezingOppositeCoach() async {
+        let workspace = pinnedBrowseWorkspace()
+        let right = workspace.right
+        await right.settle()
+
+        let initial = readout([1: reading(false), 2: reading(false), 3: reading(true), 4: reading(false)])
+        workspace.observe(initial)
+        right.select(.playlist("crate"))
+        workspace.handle("S8_RIG browse right 6")
+        workspace.handle("S8_RIG browse right -1")
+        let before = workspace.input(.right, decks: initial.decks)
+        XCTAssertEqual(before.deck.deck, 4)
+        XCTAssertEqual(before.list?.rows.map(\.id), ["p:8", "p:7", "p:6"])
+        XCTAssertEqual(before.list?.selection, 1)
+        let coach = workspace.input(.left, decks: initial.decks)
+        XCTAssertEqual(coach.page, .coach)
+        XCTAssertEqual(coach.deck.deck, 3)
+        XCTAssertTrue(coach.deck.playing)
+        XCTAssertEqual(coach.partner?.deck, 2, "Coach does not follow the pinned browse target")
+
+        workspace.expand(from: .right)
+        XCTAssertEqual(workspace.page(.left), .browser)
+        workspace.handle("S8_RIG browse right -5")
+        XCTAssertNotEqual(workspace.input(.right, decks: initial.decks).list, before.list)
+        right.select(.library)
+        workspace.handle("S8_RIG browse right 8")
+        workspace.handle("S8_RIG deck right 2")
+        workspace.handle("S8_RIG deck left 3")
+        let later = readout(initial.deckReadings, elapsed: 17)
+        workspace.observe(later)
+        workspace.close(.left)
+
+        XCTAssertEqual(workspace.pinnedDeck(.right), 4)
+        XCTAssertEqual(workspace.pinnedPage(.right), .deck)
+        XCTAssertEqual(workspace.input(.right, decks: later.decks).list, before.list)
+        let leftDeck = workspace.input(.left, decks: later.decks)
+        XCTAssertEqual(leftDeck.page, .deck)
+        XCTAssertEqual(leftDeck.deck, later.decks[3])
+        XCTAssertEqual(leftDeck.partner, later.decks[1])
+
+        workspace.handle("S8_RIG deck left 1")
+        let restoredCoach = workspace.input(.left, decks: later.decks)
+        XCTAssertEqual(restoredCoach.page, .coach)
+        XCTAssertEqual(restoredCoach.deck.elapsed, 17, "Restoring Coach uses live playback, not a saved frame")
+        XCTAssertTrue(restoredCoach.deck.playing)
+        XCTAssertEqual(restoredCoach.partner, later.decks[2])
+
+        workspace.close(.right)
+        workspace.unpinDeck(on: .right)
+        XCTAssertEqual(workspace.deck(.right), 2)
+        workspace.handle("S8_RIG deck right 4")
+        XCTAssertEqual(workspace.deck(.right), 4)
+        workspace.overlay(.browser, on: .right)
+        XCTAssertEqual(workspace.input(.right, decks: later.decks).list, before.list)
+    }
+
+    func testLeftBrowseOpensAloneAndKeepsRightCoachLiveDuringFocusSwap() async {
+        let workspace = workspaceWithCrate()
+        workspace.setCoachPair(left: 1, right: 4)
+        workspace.handle("S8_RIG deck right 4")
+        workspace.show(.coach, on: .right)
+        workspace.setPagePinned(true, on: .right)
+        workspace.browseRoute = .left
+        await workspace.left.reload().value
+        workspace.handle("S8_RIG browse left 1")
+        workspace.handle("S8_RIG browse left 5")
+        workspace.handle("S8_RIG browse left -1")
+        workspace.handle("S8_RIG deck left 3")
+        workspace.handle("S8_RIG deck right 2")
+
+        let later = readout([1: reading(false), 2: reading(false), 3: reading(false), 4: reading(true)], elapsed: 23)
+        workspace.observe(later)
+        let browser = workspace.input(.left, decks: later.decks)
+        XCTAssertEqual(browser.page, .browser)
+        XCTAssertEqual(browser.deck.deck, 3)
+        XCTAssertEqual(browser.list?.rows.map(\.id), ["5", "6", "7"])
+        XCTAssertEqual(browser.list?.selection, 1)
+        let coach = workspace.input(.right, decks: later.decks)
+        XCTAssertEqual(workspace.deck(.right), 2)
+        XCTAssertEqual(coach.page, .coach)
+        XCTAssertEqual(coach.deck, later.decks[4])
+        XCTAssertTrue(coach.deck.playing)
+        XCTAssertEqual(coach.deck.elapsed, 23)
+        XCTAssertEqual(workspace.right.loadState, .idle)
+
+        workspace.close(.left)
+        XCTAssertEqual(workspace.page(.left), .deck)
+        XCTAssertEqual(workspace.input(.right, decks: later.decks).deck, coach.deck)
+    }
+
+    func testLinkedReadStaysOffWhenHiddenOrSuspendedEvenWhenSourceChanges() {
+        let snapshot = LinkedSnapshot(source: "Library", rows: [LinkedRow(title: "Track", subtitle: "")], selected: 0)
+        let source = LinkedLibraryTestSource(.snapshot(snapshot))
+        let scheduler = LinkedLibraryTestScheduler()
+        let linked = LinkedLibrary(source: source, scheduler: scheduler, pollInterval: nil)
+        let left = RigBrowser(queues: RigQueues(), linked: linked, loader: { .empty })
+        let workspace = RigWorkspace(
+            defaults: makeWorkspaceDefaults(for: self), left: left,
+            right: RigBrowser(queues: RigQueues(), linked: nil, loader: { .empty })
+        )
+        left.select(.linked)
+        XCTAssertTrue(scheduler.queuedBackground.isEmpty, "The initial Deck page must not start hidden AX work")
+
+        workspace.overlay(.browser, on: .left)
+        scheduler.step()
+        XCTAssertEqual(source.targets, [.sidebar])
+        workspace.suspend()
+        scheduler.step() // Tear down the observer.
+        left.select(.library)
+        left.select(.linked)
+        left.follow(.mainList)
+        XCTAssertTrue(scheduler.queuedBackground.isEmpty, "Changing linked sources cannot undo suspension")
+        XCTAssertFalse(left.canAddSelection)
+
+        workspace.resume()
+        scheduler.step()
+        XCTAssertEqual(source.targets, [.sidebar, .mainList])
+        XCTAssertTrue(left.canAddSelection)
+        XCTAssertEqual(workspace.page(.right), .deck)
     }
 
     func testUnverifiedWaveformIgnoresZoomAndBrowseStillOwnsTheList() throws {

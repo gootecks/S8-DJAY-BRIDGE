@@ -13,6 +13,8 @@ extension RigFeed: RigFeeding {}
 final class RigSession {
     private let feed: any RigFeeding
     private let savedCues: RigSavedCues?
+    private let now: () -> Double
+    private var coachEvidence = RigCoachEvidence()
     private var started = false
     private(set) var state = SessionState()
 
@@ -20,9 +22,12 @@ final class RigSession {
         self.init(feed: RigFeed(), savedCues: RigSavedCues())
     }
 
-    init(feed: any RigFeeding, savedCues: RigSavedCues? = nil) {
+    init(
+        feed: any RigFeeding, savedCues: RigSavedCues? = nil, now: @escaping () -> Double = RigMonotonicClock.now
+    ) {
         self.feed = feed
         self.savedCues = savedCues
+        self.now = now
     }
 
     var allowsPanels: Bool {
@@ -46,7 +51,10 @@ final class RigSession {
         else {
             return nil
         }
-        return RigDeckPair(left: state.panelDeck(left), right: state.panelDeck(right))
+        return RigDeckPair(
+            left: state.panelDeck(left, bassClash: coachEvidence.hasClash(on: left)),
+            right: state.panelDeck(right, bassClash: coachEvidence.hasClash(on: right))
+        )
     }
 
     func start() {
@@ -60,11 +68,15 @@ final class RigSession {
         started = false
         feed.stop()
         savedCues?.reset()
+        coachEvidence = RigCoachEvidence()
         state = SessionState()
     }
 
-    func sample(running: Bool, selection: RigSelection, feedbackAvailable: Bool = true) -> RigReadout {
-        guard started else { return state.readout }
+    func sample(
+        running: Bool, selection: RigSelection, feedbackAvailable: Bool = true,
+        coachPair: (left: Int, right: Int) = (1, 2)
+    ) -> RigReadout {
+        guard started else { return state.readout(coachEvidence: coachEvidence) }
         let readout = feed.snapshot()
         savedCues?.observe(readout)
         var capabilities: SessionCapabilities = []
@@ -81,7 +93,8 @@ final class RigSession {
             decks: liveDecks(from: readout, source: source),
             interface: SessionState.Interface(capabilities: capabilities, selection: [selection.left, selection.right])
         )
-        return state.readout
+        coachEvidence.observe(state, pair: coachPair, running: running, now: now())
+        return state.readout(coachEvidence: coachEvidence)
     }
 
     private func liveDecks(from readout: RigReadout, source: SessionState.Source?) -> [Int: SessionState.Deck] {
@@ -91,7 +104,7 @@ final class RigSession {
         for (deck, snapshot) in readout.decks {
             let reading = readout.deckReadings[deck]
             var evidence: SessionState.TrackEvidence?
-            if let reading, reading.hasLoadedTrack {
+            if let reading, reading.hasLoadedTrack, !reading.loadUnknown {
                 var display = snapshot
                 if let savedCues {
                     display.cues = savedCues.points(for: deck, duration: snapshot.duration)
@@ -139,36 +152,40 @@ private extension SessionState.DeckReading {
     init(_ reading: RigDeckReading) {
         self.init(
             generation: reading.loadGeneration, ageMilliseconds: reading.observationAgeMilliseconds,
-            loadUnknown: reading.loadUnknown
+            loadUnknown: reading.loadUnknown, startupTransport: reading.startupTransport
         )
     }
 }
 
 private extension SessionState {
-    var readout: RigReadout {
+    func readout(coachEvidence: RigCoachEvidence) -> RigReadout {
         var snapshots: [Int: DeckSnapshot] = [:]
         var readings: [Int: RigDeckReading] = [:]
         snapshots.reserveCapacity(decks.count)
         for (deck, live) in decks {
-            snapshots[deck] = snapshot(deck, live: live)
+            snapshots[deck] = snapshot(deck, live: live, bassClash: coachEvidence.hasClash(on: deck))
             if let reading = live.reading {
                 readings[deck] = RigDeckReading(
                     loadGeneration: reading.generation, observationAgeMilliseconds: reading.ageMilliseconds,
                     hasLoadedTrack: live.track != nil, observedPlaying: live.track?.evidence.observedPlaying,
-                    loadUnknown: reading.loadUnknown, trackID: live.track?.evidence.trackID
+                    loadUnknown: reading.loadUnknown, trackID: live.track?.evidence.trackID,
+                    startupTransport: reading.startupTransport
                 )
             }
         }
         return RigReadout(health: health, decks: snapshots, source: source?.readout, deckReadings: readings)
     }
 
-    func panelDeck(_ number: Int) -> DeckSnapshot {
+    func panelDeck(_ number: Int, bassClash: Bool) -> DeckSnapshot {
         guard let live = decks[number] else { return DeckSnapshot(deck: number, notice: "No live deck data") }
-        return snapshot(number, live: live)
+        return snapshot(number, live: live, bassClash: bassClash)
     }
 
-    private func snapshot(_ number: Int, live: Deck) -> DeckSnapshot {
-        live.track?.evidence.snapshot
-            ?? DeckSnapshot(deck: number, notice: live.revoked ? "Deck telemetry stale" : live.notice)
+    private func snapshot(_ number: Int, live: Deck, bassClash: Bool) -> DeckSnapshot {
+        guard var snapshot = live.track?.evidence.snapshot else {
+            return DeckSnapshot(deck: number, notice: live.revoked ? "Deck telemetry stale" : live.notice)
+        }
+        snapshot.bassClash = bassClash
+        return snapshot
     }
 }

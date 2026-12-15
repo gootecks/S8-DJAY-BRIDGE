@@ -149,6 +149,81 @@ extension RigFeedTests {
         XCTAssertNil(titleOnly.metadataGuidance(for: 3))
     }
 
+    private func coldDecks() throws -> RigFeedState {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        for deck in 1 ... 4 {
+            try deliver(coldDeck(UInt64(deck + 1), at: 5010, deck: deck), to: &state)
+        }
+        return state
+    }
+
+    private func coldDeck(
+        _ sequence: UInt64, at time: Double, deck: Int, with overrides: [String: Any] = [:]
+    ) -> [String: Any] {
+        let parked: [String: Any] = [
+            "state": "unknown", "loaded": NSNull(), "playing": false, "playing_source": "inferred"
+        ]
+        return rigDeck(sequence, at: time, deck: deck, with: parked.merging(untitled) { $1 }.merging(overrides) { $1 })
+    }
+
+    func testColdPausedObservationsCanQualifyWithoutClaimingLoadedTracks() throws {
+        var state = try coldDecks()
+        let initial = state.snapshot(at: 5010)
+        XCTAssertNotNil(initial.stoppedStartupEvidence)
+        XCTAssertTrue(initial.needsSenderRefresh)
+        XCTAssertFalse(initial.hasLiveDeckData)
+        XCTAssertEqual(initial.recoveryStatus(for: 4), "Waiting for deck data")
+        XCTAssertNil(initial.deckReadings[4]?.observedPlaying)
+
+        var recovery = RigTitleRecovery()
+        recovery.begin(at: 5)
+        XCTAssertNil(recovery.observe(initial.stoppedStartupEvidence, at: 5.01))
+        XCTAssertNil(recovery.observe(state.snapshot(at: 5510).stoppedStartupEvidence, at: 5.51))
+        XCTAssertNil(state.snapshot(at: 6010).stoppedStartupEvidence, "Replayed paused samples aren't new evidence")
+        for deck in 1 ... 4 {
+            try deliver(coldDeck(UInt64(deck + 5), at: 6011, deck: deck), to: &state)
+        }
+        let resumed = try XCTUnwrap(state.snapshot(at: 6011).stoppedStartupEvidence)
+        XCTAssertEqual(recovery.observe(resumed, at: 6.011), resumed)
+        XCTAssertTrue(recovery.continueAttempt(at: 6.512))
+        XCTAssertFalse(recovery.continueAttempt(at: 7.513), "A blocked main actor cannot keep stale permission")
+        XCTAssertNil(recovery.observe(resumed, at: 7.513), "Never restart the sender again this session")
+    }
+
+    func testUnknownOrMovingHiddenDeckPreventsAutomaticRefresh() throws {
+        var state = try coldDecks()
+        try deliver(coldDeck(6, at: 5020, deck: 4, with: ["time": NSNull()]), to: &state)
+        XCTAssertNil(state.snapshot(at: 5020).stoppedStartupEvidence)
+        try deliver(coldDeck(7, at: 5030, deck: 4, with: ["playing": NSNull()]), to: &state)
+        XCTAssertNil(state.snapshot(at: 5030).stoppedStartupEvidence)
+        try deliver(coldDeck(8, at: 5040, deck: 4, with: ["playing": true]), to: &state)
+        XCTAssertNil(state.snapshot(at: 5040).stoppedStartupEvidence)
+        XCTAssertTrue(state.snapshot(at: 5040).playbackDetected)
+        try deliver(rigSource(9, at: 5050, state: "stale"), to: &state)
+        XCTAssertNil(state.snapshot(at: 5050).stoppedStartupEvidence)
+    }
+
+    func testStartupStabilityIsResetByPositionChangeRevocationAndLongPollGap() throws {
+        var state = try coldDecks()
+        let initial = try XCTUnwrap(state.snapshot(at: 5010).stoppedStartupEvidence)
+        try deliver(coldDeck(6, at: 5100, deck: 4, with: ["time": 8]), to: &state)
+        let moved = try XCTUnwrap(state.snapshot(at: 5100).stoppedStartupEvidence)
+
+        var recovery = RigTitleRecovery()
+        recovery.begin(at: 0)
+        XCTAssertNil(recovery.observe(initial, at: 0))
+        XCTAssertNil(recovery.observe(initial, at: 0.5))
+        XCTAssertNil(recovery.observe(moved, at: 1))
+        XCTAssertNil(recovery.observe(moved, at: 1.5))
+        XCTAssertNil(recovery.observe(nil, at: 1.75))
+        XCTAssertNil(recovery.observe(moved, at: 2))
+        XCTAssertNil(recovery.observe(moved, at: 3))
+        XCTAssertNil(recovery.observe(moved, at: 29))
+        XCTAssertNil(recovery.observe(moved, at: 29.5))
+        XCTAssertNil(recovery.observe(moved, at: 30))
+    }
+
     func testMetadataAdviceExpiresWithTelemetryAndOnReplacement() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)

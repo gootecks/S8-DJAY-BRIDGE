@@ -91,9 +91,11 @@ final class MainListTests: XCTestCase {
 
     func testFocusedSidebarIsNotMainListEvenWithSameSchema() {
         let built = build(selected: 0)
+        let reader = built.reader
+        _ = reader.read()
         built.root.focus = built.sidebar
-        XCTAssertEqual(built.reader.read(), .notFocused)
-        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertEqual(reader.read(), .notFocused)
         XCTAssertTrue(built.sidebar.selectedRows.isEmpty)
         XCTAssertTrue(built.main.selectedRows.isEmpty)
     }
@@ -104,16 +106,17 @@ final class MainListTests: XCTestCase {
         unrelated.elementLists = built.main.elementLists
         let window = try XCTUnwrap(built.root.node as? FakeNode)
         window.children.append(FakeNode("AXScrollArea", children: [unrelated]))
+        let reader = built.reader
+        _ = reader.read()
         built.root.focus = unrelated
-        XCTAssertEqual(built.reader.read(), .notFocused)
-        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertEqual(reader.read(), .notFocused)
         XCTAssertTrue(unrelated.selectedRows.isEmpty)
     }
 
     func testNoTableAndNoWindowAreNotFound() {
         XCTAssertEqual(DjayMainList(root: FakeRoot(nil)).read(), .notFound)
         XCTAssertEqual(DjayMainList(root: FakeRoot(Tree.library().window)).read(), .notFound)
-        XCTAssertFalse(DjayMainList(root: FakeRoot(nil)).moveSelection(by: 1))
     }
 
     func testTwoMainListCandidatesAreAmbiguousNotGuessed() throws {
@@ -121,9 +124,11 @@ final class MainListTests: XCTestCase {
         let second = FakeNode("AXTable")
         second.elementLists = built.main.elementLists
         let window = try XCTUnwrap(built.root.node as? FakeNode)
+        let reader = built.reader
+        _ = reader.read()
         window.children.append(librarySplit(second))
-        XCTAssertEqual(built.reader.read(), .notFocused)
-        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertEqual(reader.read(), .notFocused)
     }
 
     func testSelectionRefreshFollowsDuplicateAcrossPlaceholderButRejectsReorderedRows() {
@@ -161,10 +166,13 @@ final class MainListTests: XCTestCase {
     func testMovesByBulkRowHandleAcrossPlaceholderAndDuplicateTitle() {
         let built = build(selected: 1)
         let reader = built.reader
+        _ = reader.read()
         XCTAssertTrue(reader.moveSelection(by: 1))
         XCTAssertTrue(built.main.selectedRows.first === built.rows[2])
+        _ = reader.read()
         XCTAssertTrue(reader.moveSelection(by: Int.max))
         XCTAssertTrue(built.main.selectedRows.first === built.rows[3])
+        _ = reader.read()
         XCTAssertTrue(reader.moveSelection(by: Int.min))
         XCTAssertTrue(built.main.selectedRows.first === built.rows[0])
         XCTAssertFalse(reader.moveSelection(by: 0))
@@ -173,13 +181,11 @@ final class MainListTests: XCTestCase {
     func testDoesNotMoveWithoutExactlyOneVerifiedSelectedTrack() {
         let built = build()
         let reader = built.reader
-        XCTAssertFalse(reader.moveSelection(by: 1))
-        built.main.elementLists["AXSelectedRows"] = [built.rows[0], built.rows[1]]
-        XCTAssertFalse(reader.moveSelection(by: 1))
-        built.main.elementLists["AXSelectedRows"] = [built.placeholder]
-        XCTAssertFalse(reader.moveSelection(by: 1))
-        built.main.elementLists["AXSelectedRows"] = [musicRow("Alpha", artist: "A")]
-        XCTAssertFalse(reader.moveSelection(by: 1))
+        for selection in [[], [built.rows[0], built.rows[1]], [built.placeholder], [musicRow("Alpha", artist: "A")]] {
+            built.main.elementLists["AXSelectedRows"] = selection
+            _ = reader.read()
+            XCTAssertFalse(reader.moveSelection(by: 1))
+        }
         XCTAssertTrue(built.main.selectedRows.isEmpty)
     }
 
@@ -197,13 +203,64 @@ final class MainListTests: XCTestCase {
         let built = build(selected: 0)
         let main = built.main
         let sidebar = built.sidebar
+        let reader = built.reader
+        _ = reader.read()
         var currentFocus = main
         built.root.readFocus = {
             defer { currentFocus = sidebar }
             return currentFocus
         }
-        XCTAssertFalse(built.reader.moveSelection(by: 1))
+        XCTAssertFalse(reader.moveSelection(by: 1))
         XCTAssertTrue(main.selectedRows.isEmpty)
         XCTAssertTrue(sidebar.selectedRows.isEmpty)
+    }
+
+    func testRejectsReplacementTableWithIdenticalVisibleRowsAndSelection() throws {
+        let built = build(selected: 1)
+        let replacement = build(selected: 1)
+        let reader = built.reader
+        let snapshot = reader.read()
+        let revision = try XCTUnwrap(reader.revision)
+        let window = try XCTUnwrap(built.root.node as? FakeNode)
+        window.children[window.children.count - 1] = librarySplit(replacement.main)
+        built.root.focus = replacement.main
+
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertTrue(built.main.selectedRows.isEmpty)
+        XCTAssertTrue(replacement.main.selectedRows.isEmpty)
+        XCTAssertEqual(reader.read(), snapshot)
+        let replacementRevision = try XCTUnwrap(reader.revision)
+        XCTAssertNotEqual(replacementRevision, revision)
+        XCTAssertTrue(reader.moveSelection(by: 1), "only a new reading can authorize a turn on the replacement")
+        XCTAssertTrue(replacement.main.selectedRows.first === replacement.rows[2])
+    }
+
+    func testRejectsReorderedDuplicateRowsAndMouseSelectionAfterReading() throws {
+        let built = build(selected: 0)
+        let reader = built.reader
+        let snapshot = reader.read()
+        let revision = try XCTUnwrap(reader.revision)
+        built.main.elementLists["AXRows"]?.swapAt(1, 3)
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertEqual(reader.read(), snapshot)
+        let reordered = try XCTUnwrap(reader.revision)
+        XCTAssertNotEqual(reordered, revision)
+
+        built.main.elementLists["AXSelectedRows"] = [built.rows[2]]
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertTrue(built.main.selectedRows.isEmpty)
+        _ = reader.read()
+        XCTAssertEqual(reader.revision, reordered)
+        XCTAssertTrue(reader.moveSelection(by: 1))
+        XCTAssertTrue(built.main.selectedRows.first === built.rows[1])
+    }
+
+    func testRejectsReusedDestinationHandleWithChangedTrack() {
+        let built = build(selected: 0)
+        let reader = built.reader
+        _ = reader.read()
+        built.rows[1].children = musicRow("Replacement", artist: "Different").children
+        XCTAssertFalse(reader.moveSelection(by: 1))
+        XCTAssertTrue(built.main.selectedRows.isEmpty)
     }
 }

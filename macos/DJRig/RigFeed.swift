@@ -17,6 +17,8 @@ enum RigMonotonicClock {
 
 /// One read-only subscription. All transport and cache mutations stay on the serial queue.
 final class RigFeed: @unchecked Sendable {
+    private static let initialRetryDelay = 0.25
+
     private let endpoint: URL
     private let queue = DispatchQueue(label: "dj-rig.deck-state.socket")
     private let decoder = HubFrame.makeDecoder()
@@ -25,7 +27,7 @@ final class RigFeed: @unchecked Sendable {
     private var socketRequestedAt = 0.0
     private var rejectedRedirect = false
     private var state = RigFeedState()
-    private var retryDelay = 0.25
+    private var retryDelay = RigFeed.initialRetryDelay
 
     init(port: UInt16 = 10002) {
         endpoint = URL(string: "ws://127.0.0.1:\(port)/v2")!
@@ -50,7 +52,7 @@ final class RigFeed: @unchecked Sendable {
                 delegateQueue: nil
             )
             self.session = session
-            retryDelay = 0.25
+            retryDelay = Self.initialRetryDelay
             state = RigFeedState(phase: .connecting)
             connect(session)
         }
@@ -70,7 +72,9 @@ final class RigFeed: @unchecked Sendable {
     }
 
     private func connect(_ session: URLSession) {
-        let socket = session.webSocketTask(with: endpoint)
+        var request = URLRequest(url: endpoint)
+        request.setValue("1", forHTTPHeaderField: "X-DJ-Rig-Coach")
+        let socket = session.webSocketTask(with: request)
         socket.maximumMessageSize = 16 * 1024
         self.socket = socket
         socketRequestedAt = RigMonotonicClock.now()
@@ -82,7 +86,6 @@ final class RigFeed: @unchecked Sendable {
         queue.async { [weak self] in
             guard let self, self.socket === socket else { return }
             state = RigFeedState(phase: .open, requestedAt: socketRequestedAt, openedAt: RigMonotonicClock.now())
-            retryDelay = 0.25
             receive(on: socket)
         }
     }
@@ -98,12 +101,16 @@ final class RigFeed: @unchecked Sendable {
                         let data = Data(text.utf8)
                         if let frame = try? decoder.decode(HubFrame.self, from: data) {
                             state.receive(frame, at: RigMonotonicClock.now())
+                            // A successful upgrade can still be an incompatible or silent service.
+                            if retryDelay > Self.initialRetryDelay, state.hasBaseline {
+                                retryDelay = Self.initialRetryDelay
+                            }
                         }
                     }
                     receive(on: socket)
                 }
-            case .failure:
-                didClose(socket)
+            case let .failure(error):
+                didClose(socket, error: error)
             }
         }
     }
@@ -184,6 +191,10 @@ struct RigFeedState {
 
     var didUpgrade: Bool {
         phase == .open || phase == .incompatible
+    }
+
+    var hasBaseline: Bool {
+        source != nil
     }
 
     mutating func receive(_ frame: HubFrame, at now: Double) {
@@ -288,8 +299,9 @@ struct RigFeedState {
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
                     hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying,
-                    loadUnknown: freshDeck == nil || freshDeck?.state == .unknown,
-                    trackID: slot.conflictingTrack ? nil : freshDeck?.resolvedTrackID
+                    loadUnknown: freshDeck == nil || freshDeck?.state == .unknown || freshDeck?.state == .stale,
+                    trackID: slot.conflictingTrack ? nil : freshDeck?.resolvedTrackID,
+                    startupTransport: freshDeck?.startupTransport
                 )
             }
         }

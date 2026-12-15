@@ -14,14 +14,22 @@ final class RigSavedCuesTests: XCTestCase {
         return url
     }
 
-    private nonisolated static func savedMarkers(color: String = "#F042B3") -> DjaySavedCues {
-        let user = DjayValue.object(className: nil, fields: [
-            "cuePoints": .list([
-                .object(className: "ADCCuePoint", fields: ["time": .double(51.428), "number": .int(7)]),
-                .object(className: "ADCCuePoint", fields: ["time": .double(96), "comment": .string("Break")]),
-                .object(className: "ADCCuePoint", fields: ["time": .double(180), "color": .string(color)])
-            ])
-        ])
+    private nonisolated static func savedMarkers(color: String = "#F042B3") throws -> DjaySavedCues {
+        let cuePoints: [[String: Any]] = [
+            // The colourless cue 7 from #101. The other entries are synthetic, not a v6 section capture.
+            ["time": 51.428, "endTime": -1.0, "number": 7, "comment": ""],
+            ["time": 96.0, "number": 7, "comment": "Break"],
+            ["time": 150.0, "number": 7, "color": "#F42"],
+            ["time": 180.0, "number": 7, "color": color]
+        ]
+        let userData: [String: Any] = [
+            "cuePoints": cuePoints,
+            "sections": [["time": 120.0, "comment": "Chorus", "color": color]]
+        ]
+        let archive = try PropertyListSerialization.data(
+            fromPropertyList: ["$objects": ["$null", userData] as [Any]], format: .binary, options: 0
+        )
+        let user = try KeyedArchive.decode(archive)
         return DjaySavedCues(duration: 300, points: DjayLibrarySnapshot.makeCuePoints(user))
     }
 
@@ -80,7 +88,7 @@ final class RigSavedCuesTests: XCTestCase {
 
     func testOnlyCurrentResolvedLoadGetsSavedColorsAndBothDeckViewsLoseThemOnRevocation() async throws {
         let saved = try RigSavedCues(url: cueDatabase()) { _, ids in
-            ids.contains("recording") ? ["recording": Self.savedMarkers()] : [:]
+            try ids.contains("recording") ? ["recording": Self.savedMarkers()] : [:]
         }
         let feed = FakeRigFeed()
         let session = RigSession(feed: feed, savedCues: saved)
@@ -93,8 +101,9 @@ final class RigSavedCuesTests: XCTestCase {
         await saved.settle()
         let marked = session.sample(running: true, selection: selection)
         let cues = try XCTUnwrap(marked.decks[3]?.cues)
-        XCTAssertEqual(cues.map(\.time), [51.428, 96, 180])
-        XCTAssertEqual(cues.map(\.color), [nil, nil, "#F042B3"])
+        XCTAssertEqual(cues.map(\.time), [51.428, 96, 150, 180])
+        XCTAssertEqual(cues.map(\.color), [nil, nil, "#F42", "#F042B3"])
+        XCTAssertEqual(cues.first { $0.time == 96 }?.name, "Break")
         XCTAssertEqual(session.selectedPanelPair?.left.cues, cues)
 
         feed.readout = cueReading(duration: 301)
@@ -128,14 +137,45 @@ final class RigSavedCuesTests: XCTestCase {
             let visible = try captureWorkspace(workspace, decks: marked.decks)
             workspace.observe(revoked)
             let hidden = try captureWorkspace(workspace, decks: revoked.decks)
-            XCTAssertNotEqual(visible[.left]?.digest, hidden[.left]?.digest)
+            let panel = try XCTUnwrap(visible[.left])
+            let baseline = try XCTUnwrap(hidden[.left])
+            assertCueFlags(panel.bitmap, comparedTo: baseline.bitmap, mode: mode)
             XCTAssertEqual(visible[.right]?.digest, hidden[.right]?.digest)
             if let path = ProcessInfo.processInfo.environment["RIG_WORKSPACE_CAPTURE"], !path.isEmpty {
                 let folder = URL(fileURLWithPath: path, isDirectory: true)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let file = folder.appendingPathComponent("saved-cues-\(mode.rawValue).png")
-                XCTAssertTrue(try XCTUnwrap(visible[.left]).bitmap.writePNG(to: file))
+                XCTAssertTrue(panel.bitmap.writePNG(to: file))
             }
+        }
+    }
+
+    private func assertCueFlags(_ marked: Bitmap, comparedTo revoked: Bitmap, mode: RigDeckMode) {
+        // The flag heads are sampled in the fixed standard page, or in its fitted waveform overview.
+        let main = RigPageLayout.standard.main
+        let scale = mode == .standard ? 1 : main.height / CGFloat(Metrics.height)
+        let width = (main.width - 16) * scale
+        let left = main.midX - width / 2
+        let top = mode == .standard ? main.minY + 52 : main.minY + 212 * scale
+        let topRow = Int(top + scale)
+        let centerRow = Int(top + 4.5 * scale)
+        func column(_ seconds: Double) -> Int {
+            Int(left + width * seconds / 300)
+        }
+        let empty = S8Frame.rgb565(Pixel(red: 8, green: 10, blue: 14))
+        let override = S8Frame.rgb565(Pixel(red: 0xF0, green: 0x42, blue: 0xB3))
+        for time in [51.428, 96, 150] {
+            let cueColumn = column(time)
+            XCTAssertEqual(S8Frame.rgb565(marked.pixel(column: cueColumn, row: centerRow)), empty, "\(mode): \(time)")
+            let outline = marked.pixel(column: cueColumn, row: topRow)
+            XCTAssertNotEqual(outline, revoked.pixel(column: cueColumn, row: topRow), "\(mode): no outline at \(time)")
+        }
+        XCTAssertEqual(S8Frame.rgb565(marked.pixel(column: column(180), row: centerRow)), override, "\(mode)")
+        XCTAssertNotEqual(revoked.pixel(column: column(180), row: centerRow),
+                          marked.pixel(column: column(180), row: centerRow), "\(mode): stale override")
+        for row in topRow ... centerRow {
+            XCTAssertEqual(marked.pixel(column: column(120), row: row), revoked.pixel(column: column(120), row: row),
+                           "\(mode): separate section metadata is not a cue")
         }
     }
 
@@ -144,7 +184,7 @@ final class RigSavedCuesTests: XCTestCase {
         let wal = URL(fileURLWithPath: url.path + "-wal")
         let saved = RigSavedCues(url: url) { _, _ in
             let changed = FileManager.default.fileExists(atPath: wal.path)
-            return ["recording": Self.savedMarkers(color: changed ? "#111111" : "#222222")]
+            return try ["recording": Self.savedMarkers(color: changed ? "#111111" : "#222222")]
         }
         let live = cueReading()
         saved.observe(live, now: 0)

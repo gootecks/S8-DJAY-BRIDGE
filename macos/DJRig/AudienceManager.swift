@@ -66,8 +66,11 @@ final class AudienceManager: ObservableObject {
         schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: 0)
         timeZoneText = zone
         latencyText = "0"
-        audience.onLoss = { [weak self] in self?.outputLost() }
-        remainingSeconds = computeRemaining()
+        audience.onLoss = { [weak self] in
+            guard let self else { return }
+            outputLost(message: "\(output.status) Choose a display and arm again.")
+        }
+        remainingSeconds = computeRemaining(to: schedule.target, at: now())
     }
 
     deinit { timer?.invalidate() }
@@ -227,7 +230,6 @@ final class AudienceManager: ObservableObject {
         timeZoneText = zone
         latencyText = String(delay)
         schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: delay)
-        remainingSeconds = computeRemaining()
         publish(force: false)
     }
 
@@ -237,37 +239,30 @@ final class AudienceManager: ObservableObject {
             return
         }
         guard armed, !locked, !cutActive, scheduleError == nil else { return }
+        let current = now()
+        clock.suspend()
         rehearsalClock = AudienceClock()
-        rehearsalTarget = now().addingTimeInterval(35 * 60)
+        rehearsalTarget = current.addingTimeInterval(35 * 60)
         status = "Rehearsing for 35 minutes. The real midnight cue is suspended."
         mode = .countdown
-        tick()
+        publish(force: false, at: current)
     }
+}
 
-    // MARK: Internals
-
+extension AudienceManager {
     func tick() {
-        if let rehearsalTarget {
-            let elapsed = now().timeIntervalSince(rehearsalTarget) + schedule.latency
-            if elapsed >= AudienceClock.celebrationSeconds {
-                safe()
-            }
-        }
-        let remaining = computeRemaining()
-        if remainingSeconds != remaining {
-            remainingSeconds = remaining
-        }
         publish(force: false)
     }
 
     /// Display lost: already blanked by the output. No automatic reconnect.
-    func outputLost() {
-        reset(message: "Display lost. Output closed. Choose a display and arm again.")
+    func outputLost(message: String = "Display lost. Output closed. Choose a display and arm again.") {
+        reset(message: message)
         display = nil
     }
 
     private func reset(message: String) {
         stopTimer()
+        clock.suspend()
         if rehearsalTarget != nil {
             rehearsalTarget = nil
             mode = .blackout
@@ -275,27 +270,48 @@ final class AudienceManager: ObservableObject {
         armed = false
         cutActive = false
         shareTrack = false
+        track = nil
         scene = .blackout
         status = message
+        remainingSeconds = computeRemaining(to: schedule.target, at: now())
     }
 
-    private func computeRemaining() -> Int? {
-        guard let target = rehearsalTarget ?? schedule.target else { return nil }
-        return max(0, Int((target.timeIntervalSince(now()) - schedule.latency).rounded(.up)))
+    private func computeRemaining(to target: Date?, at current: Date) -> Int? {
+        guard let target else { return nil }
+        let cue = target.addingTimeInterval(-schedule.latency)
+        return max(0, Int(cue.timeIntervalSince(current).rounded(.up)))
     }
 
-    private func publish(force: Bool) {
+    private func publish(force: Bool, at current: Date? = nil) {
+        let current = current ?? now()
+        let latency = schedule.latency
+        let rehearsalCue = rehearsalTarget?.addingTimeInterval(-latency)
+        if let rehearsalCue, current.timeIntervalSince(rehearsalCue) >= AudienceClock.celebrationSeconds {
+            rehearsalTarget = nil
+            mode = .blackout
+            cutActive = false
+            status = "Rehearsal ended. Output is black."
+        }
+        let target = rehearsalTarget ?? schedule.target
+        let remaining = computeRemaining(to: target, at: current)
+        if remainingSeconds != remaining {
+            remainingSeconds = remaining
+        }
         guard armed else { return }
-        let next: PublicScene
-        if cutActive {
-            next = .blackout
-        } else if let rehearsalTarget, let midnight = schedule.target {
-            let shifted = midnight.addingTimeInterval(now().timeIntervalSince(rehearsalTarget))
-            next = rehearsalClock.scene(at: shifted, schedule: schedule, mode: .countdown, track: nil)
+        let effectiveMode = cutActive ? .blackout : mode
+        let next: PublicScene = if rehearsalTarget != nil {
+            rehearsalClock.scene(at: current, target: target, latency: latency, mode: effectiveMode, track: nil)
         } else {
-            next = clock.scene(at: now(), schedule: schedule, mode: mode, track: shareTrack ? track : nil)
+            clock.scene(
+                at: current, target: target, latency: latency, mode: effectiveMode, track: shareTrack ? track : nil
+            )
         }
         guard force || next != scene else { return }
+        // Remove the old canvas immediately; otherwise it can keep drawing the
+        // previous title until SwiftUI has processed the scene change.
+        if case .nowPlaying(.some) = scene, next != scene, next != .blackout {
+            presenter.present(.blackout)
+        }
         scene = next
         presenter.present(next)
     }
@@ -303,7 +319,7 @@ final class AudienceManager: ObservableObject {
     private func startTimer() {
         stopTimer()
         let ticker = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+            MainActor.assumeIsolated { self?.tick() }
         }
         ticker.tolerance = 0.02
         RunLoop.main.add(ticker, forMode: .common)

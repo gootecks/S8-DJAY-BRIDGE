@@ -26,11 +26,11 @@ final class AssignmentModel: ObservableObject {
         let start = shows.staged ?? shows.active
         base = start.bindings
         pending = start.bindings
-        // @Published emits before it stores, so hop a run-loop turn to read the new show.
-        shows.$active.dropFirst().receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.showChanged() }.store(in: &cancellables)
-        shows.$staged.dropFirst().receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.showChanged() }.store(in: &cancellables)
+        // @Published emits before it stores. Use the emitted documents so the next edit sees the new preview.
+        shows.$active.combineLatest(shows.$staged)
+            .dropFirst()
+            .sink { [weak self] active, staged in self?.showChanged((staged ?? active).bindings) }
+            .store(in: &cancellables)
     }
 
     /// The preview being edited: a staged show when one exists, otherwise the live one.
@@ -57,15 +57,17 @@ final class AssignmentModel: ObservableObject {
         AssignmentEdit.conflicts(in: pending)
     }
 
-    /// The active show changed underneath us. Unsaved edits are kept; a clean editor follows it.
-    private func showChanged() {
-        guard current.bindings != base else { return }
-        guard !dirty else {
+    /// Unsaved edits are kept when a different show is staged or made live; a clean editor follows the preview.
+    private func showChanged(_ bindings: [RigBinding]) {
+        guard bindings != base else { return }
+        guard !dirty || pending == bindings else {
             message = "The show changed. Your unstaged edits are kept."
             return
         }
-        base = current.bindings
-        pending = base
+        base = bindings
+        if pending != bindings {
+            pending = bindings
+        }
         staged = false
     }
 

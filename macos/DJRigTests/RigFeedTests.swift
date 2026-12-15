@@ -37,6 +37,24 @@ final class RigFeedTests: XCTestCase {
         XCTAssertNil(idle.decks[3]?.title)
     }
 
+    func testLateJoinUsesFreshBaselineOfAlreadyPausedDeck() throws {
+        var state = RigFeedState(phase: .open, requestedAt: 5000, openedAt: 5010)
+        try deliver(rigSource(20, at: 5020), to: &state)
+        let paused = rigDeck(21, at: 5020, deck: 4, elapsed: 32, with: [
+            "state": "paused", "playing": false, "playing_source": "inferred",
+            "title": "Already loaded", "observation_age_ms": 70
+        ])
+        try deliver(paused, to: &state, now: 5030)
+
+        let joined = state.snapshot(at: 5030)
+        XCTAssertTrue(joined.hasLiveDeckData)
+        XCTAssertEqual(joined.decks[4]?.title, "Already loaded")
+        XCTAssertEqual(joined.decks[4]?.elapsed, 32)
+        XCTAssertEqual(joined.decks[4]?.playing, false)
+        XCTAssertNil(joined.deckReadings[4]?.observedPlaying)
+        XCTAssertEqual(joined.deckReadings[4]?.observationAgeMilliseconds, 80)
+    }
+
     func testPreconnectionPlaybackIsNotDisplayedEvenWithinTransportLag() throws {
         var state = RigFeedState(phase: .open, requestedAt: 5010, openedAt: 5020)
         try deliver(rigSource(1, at: 5000), to: &state, now: 5020)
@@ -203,6 +221,13 @@ final class RigFeedTests: XCTestCase {
         XCTAssertEqual(split.decks[4]?.elapsed, 7)
         XCTAssertEqual(split.deckReadings[4]?.observedPlaying, true)
         XCTAssertEqual(split.deckReadings[4]?.observationAgeMilliseconds, 0)
+
+        try deliver(rigDeck(4, at: 6020, elapsed: 18, with: ["title": "Recovered"]), to: &state)
+        let recovered = state.snapshot(at: 6020)
+        XCTAssertEqual(recovered.decks[3]?.title, "Recovered")
+        XCTAssertEqual(recovered.decks[3]?.elapsed, 18)
+        XCTAssertEqual(recovered.deckReadings[3]?.observationAgeMilliseconds, 0)
+        XCTAssertEqual(recovered.deckReadings[4]?.observationAgeMilliseconds, 10)
     }
 
     func testIncompatibleFramesRevokeReadingsAndBlockFurtherFramesOnSocket() throws {

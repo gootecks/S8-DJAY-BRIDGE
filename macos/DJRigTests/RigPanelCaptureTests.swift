@@ -56,6 +56,25 @@ final class RigPanelCaptureTests: XCTestCase {
     }
 
     @MainActor
+    func testDeckAndBrowseKeepPartnerTimingAndDistinguishUnavailableFromEmpty() {
+        let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self))
+        let live = DeckSnapshot(deck: 3, remaining: 15, playing: true)
+        let stale = DeckSnapshot(deck: 4, notice: "Deck telemetry stale")
+        let empty = DeckSnapshot(deck: 4, notice: "No track loaded")
+        let decks = [3: live, 4: stale]
+        let left = workspace.input(.left, decks: decks, page: .deck)
+        XCTAssertEqual(left.partner, live)
+        XCTAssertNil(left.physicalPartner)
+        XCTAssertEqual(workspace.input(.right, decks: decks, page: .browser).partner, stale)
+        XCTAssertEqual(workspace.input(.right, decks: [4: empty], page: .deck).partner, empty)
+        XCTAssertNil(workspace.input(.right, decks: [4: DeckSnapshot(deck: 4)], page: .deck).partner)
+        XCTAssertEqual(
+            workspace.input(.right, decks: [:], page: .deck).partner,
+            DeckSnapshot(deck: 4, notice: "No live deck data")
+        )
+    }
+
+    @MainActor
     func testCapturedPanels() throws {
         let environment = ProcessInfo.processInfo.environment
         let input = environment["RIG_PANEL_CAPTURE_INPUT"]
@@ -79,7 +98,9 @@ final class RigPanelCaptureTests: XCTestCase {
         let folder = URL(fileURLWithPath: output, isDirectory: true)
         try save(records, from: result, to: folder)
         let pair = result.pair
-        let coach = RigPageInput(page: .coach, deck: pair.left, partner: pair.right)
+        let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self))
+        let decks = result.readout.decks
+        let coach = workspace.input(.left, decks: decks, page: .coach)
         let requests = RigPageInput(
             page: .requests, deck: pair.right,
             list: RigList(source: "Requests", rows: [], selection: nil, message: "No requests")
@@ -88,6 +109,13 @@ final class RigPanelCaptureTests: XCTestCase {
         for (side, name) in [(PanelSide.left, "coach"), (.right, "requests")] {
             let record = try XCTUnwrap(pages[side])
             XCTAssertTrue(record.bitmap.writePNG(to: folder.appendingPathComponent("\(name).png")))
+        }
+        // Render the second layer from the same replay sample, not another time or a fabricated track.
+        workspace.physical(3, on: .left)
+        workspace.physical(4, on: .right)
+        let secondLayer = try captureWorkspace(workspace, decks: decks)
+        for (side, name) in [(PanelSide.left, "left-c"), (.right, "right-d")] {
+            try saveRecord(XCTUnwrap(secondLayer[side]), named: name, to: folder)
         }
     }
 }
@@ -308,6 +336,16 @@ private struct CaptureMetadata: Encodable {
     let panels: [Panel]
 }
 
+@discardableResult
+private func saveRecord(_ record: CapturedRecord, named name: String, to folder: URL) throws -> URL {
+    let destination = folder.appendingPathComponent("\(name).png")
+    guard record.bitmap.writePNG(to: destination) else {
+        throw CaptureFailure("Could not write \(destination.path)")
+    }
+    try record.bytes.write(to: folder.appendingPathComponent("\(name).s8fr"))
+    return destination
+}
+
 private func save(_ records: [PanelSide: CapturedRecord], from result: ReplayResult, to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let sides: [(side: PanelSide, snapshot: DeckSnapshot)] = [
@@ -315,10 +353,7 @@ private func save(_ records: [PanelSide: CapturedRecord], from result: ReplayRes
     ]
     let panels = try sides.map { side in
         let record = try XCTUnwrap(records[side.side])
-        let destination = folder.appendingPathComponent(side.side == .left ? "left.png" : "right.png")
-        guard record.bitmap.writePNG(to: destination) else {
-            throw CaptureFailure("Could not write \(destination.path)")
-        }
+        let destination = try saveRecord(record, named: side.side == .left ? "left" : "right", to: folder)
         let reading = result.readout.deckReadings[side.snapshot.deck]
         return CaptureMetadata.Panel(
             file: destination.path, recordSHA256: record.digest, snapshot: side.snapshot,
