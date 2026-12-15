@@ -3,7 +3,7 @@ import S8Views
 import XCTest
 
 @MainActor
-final class RigControlsOwnershipTests: XCTestCase {
+final class RigControlsOwnershipTests: RigPreflightTestCase {
     private let shared = "midi.1.note.64"
     private let leftDown = "S8_CONTROL display_button left 6 down"
     private let leftUp = "S8_CONTROL display_button left 6 up"
@@ -40,6 +40,7 @@ final class RigControlsOwnershipTests: XCTestCase {
             let controls = rig.controls
             let name = side.workspaceName
             workspace.browseRoute = side == .left ? .left : .right
+            workspace.setLinked(true)
             workspace.overlay(.browser, on: side)
             workspace.overlay(.requests, on: side.workspaceOpposite)
             controls.active = {
@@ -217,6 +218,62 @@ final class RigControlsOwnershipTests: XCTestCase {
         XCTAssertEqual(sent, ["\(shared)=90"])
         controls.handle(leftUp)
         XCTAssertEqual(sent, ["\(shared)=90", "\(shared)=0"])
+    }
+}
+
+extension RigControlsOwnershipTests {
+    func testReconnectedInputCannotReleaseAnotherOwnerOrItsNewPageBinding() throws {
+        let rig = makeRig()
+        let controls = rig.controls
+        let workspace = rig.workspace
+        let midi = FakeMIDI()
+        let monitor = make(midi, Clock())
+        let shows = RigShows(store: ShowArchiveStore(directory: directory))
+        controls.attach(workspace: workspace, shows: shows, preflight: monitor)
+        controls.output = nil
+        controls.active = {
+            RigControlsConfig(bindings: [
+                self.bind("left.button.6", midi: self.shared),
+                self.bind("midi.1.note.65", midi: self.shared),
+                RigBinding(control: self.shared, scope: .page, match: "deck", midi: self.shared),
+                RigBinding(control: self.shared, scope: .page, match: "browser", midi: "midi.2.note.70")
+            ])
+        }
+        midi.available = [pad, daw]
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.select(.launchpad, source: pad)
+        monitor.select(.daw, source: daw)
+        let stale = try XCTUnwrap(midi.live[pad.id])
+        monitor.lock()
+        controls.handle(leftDown)
+        midi.press(daw.id, 65)
+        midi.press(pad.id)
+        controls.handle("S8_RIG deck right 4")
+        controls.handle("S8_RIG deck left 3")
+        workspace.overlay(.requests, on: .right)
+        workspace.overlay(.browser, on: .left)
+        let returned = RigMIDISource(id: pad.id, name: pad.name, isOnline: true, connectionID: 1)
+        midi.setSources([returned, daw])
+
+        stale(RigMIDIMessage(kind: .note, channel: 1, number: 64, value: 127))
+        let sharedOn: [[UInt8]] = [[0x90, 64, 127]]
+        XCTAssertEqual(midi.sent, sharedOn, "the other holds survive, and the old press cannot use the new page")
+        midi.press(pad.id)
+        let browseHeld = sharedOn + [[0x91, 70, 127]]
+        stale(RigMIDIMessage(kind: .note, channel: 1, number: 64, value: 0))
+        XCTAssertEqual(midi.sent, browseHeld, "the old release cannot end the new connection's hold")
+
+        workspace.close(.left)
+        midi.press(pad.id, 64, 0)
+        midi.press(pad.id, 64, 0)
+        midi.press(daw.id, 65, 0)
+        XCTAssertEqual(midi.sent, browseHeld + [[0x81, 70, 0]])
+        controls.handle(leftUp)
+        XCTAssertEqual(midi.sent, browseHeld + [[0x81, 70, 0], [0x80, 64, 0]])
+        XCTAssertEqual(workspace.deck(.left), 3)
+        XCTAssertEqual(workspace.deck(.right), 4)
+        XCTAssertEqual(workspace.page(.right), .requests)
     }
 
     func testLockCancelsArmedLearnBeforeTheFirstPerformancePress() {

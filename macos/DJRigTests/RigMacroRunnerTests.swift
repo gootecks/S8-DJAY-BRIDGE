@@ -95,7 +95,11 @@ final class RigMacroRunnerTests: XCTestCase {
         XCTAssertFalse(sent.contains("\(other)=127"))
         XCTAssertEqual(finished, ["m"])
     }
+}
 
+// MARK: - Conditions and waits
+
+extension RigMacroRunnerTests {
     func testBranchUsesConfirmedStateOnly() {
         let condition = RigCondition(fact: .playing, value: "1")
         let steps = [RigMacroStep.branch(condition, then: [.native("close")], otherwise: [.native("coach")])]
@@ -138,6 +142,95 @@ final class RigMacroRunnerTests: XCTestCase {
         XCTAssertEqual(sent, [])
     }
 
+    func testCancelledWaitAndDelayCannotResumeReplacementRun() {
+        let condition = RigCondition(fact: .playing, value: "1")
+        let steps: [RigMacroStep] = [.send(note, tap: 1), .wait(condition, timeout: 2), .delay(0.3), .send(other)]
+        let entry = macro(steps)
+        let pulse = ["\(note)=127", "\(note)=0"]
+
+        runner.start(entry, owner: "pad")
+        runner.cancel(owner: "pad")
+        runner.start(entry, owner: "pad")
+        playing[1] = true
+        timers.advance(0.1, firingCancelled: true)
+        runner.cancel(owner: "pad")
+        XCTAssertEqual(sent, pulse + pulse)
+        XCTAssertEqual(finished, ["m", "m"])
+        XCTAssertEqual(runner.outcomes["m"], .cancelled)
+
+        playing[1] = nil
+        runner.start(entry, owner: "pad")
+        timers.advance(0.5, firingCancelled: true)
+        XCTAssertEqual(sent, pulse + pulse + ["\(note)=127"])
+        XCTAssertEqual(runner.running, ["m"])
+
+        playing[1] = true
+        timers.advance(2.1, firingCancelled: true)
+        XCTAssertEqual(sent, pulse + pulse + ["\(note)=127", "\(other)=127", "\(other)=0", "\(note)=0"])
+        XCTAssertEqual(finished, ["m", "m", "m"])
+        XCTAssertEqual(runner.outcomes["m"], .completed)
+    }
+
+    func testWaitTimeoutInsideBranchPreservesOtherOwnersOfHeldCC() {
+        let controller = "midi.1.cc.8"
+        let page = RigCondition(fact: .page, value: "coach")
+        let playing = RigCondition(fact: .playing, value: "1")
+        let entry = macro([
+            .branch(
+                page, then: [.hold(controller), .wait(playing, timeout: 0.2), .send(other)],
+                otherwise: [.native("close")]
+            ),
+            .native("queue")
+        ])
+        runner.start(entry, owner: "pad")
+        runner.start(RigMacro(id: "steady", steps: [.hold(controller)]), owner: "daw")
+        runner.sendDirect(controller, value: 127)
+        timers.advance(0.5)
+
+        XCTAssertEqual(runner.outcomes["m"], .timedOut)
+        XCTAssertEqual(natives, [], "timeout aborts the branch and its enclosing sequence")
+        XCTAssertEqual(sent, ["\(controller)=127"], "timeout must not reset another owner's CC")
+        runner.release(owner: "daw")
+        XCTAssertEqual(sent, ["\(controller)=127"], "the direct momentary binding still owns the CC")
+        runner.sendDirect(controller, value: 0)
+        XCTAssertEqual(sent, ["\(controller)=127", "\(controller)=0"])
+    }
+
+    func testBranchAfterDelayUsesCurrentContextAndFreshConfirmation() {
+        let transport = RigCondition(fact: .playing, value: "1")
+        let requests = RigCondition(fact: .page, value: "requests")
+        let snapshot = RigReadout(
+            health: "Live", decks: [:],
+            source: .init(sessionId: "session", state: .receiving, observationAgeMilliseconds: 10),
+            deckReadings: [1: .init(
+                loadGeneration: 1, observationAgeMilliseconds: 900, hasLoadedTrack: true, observedPlaying: true
+            )]
+        )
+        var sampledAt: Double?
+        var page = "coach"
+        runner.context = { _ in RigContext(page: page) }
+        runner.confirmedPlaying = { [unowned self] deck in
+            PerformanceEvidence.playing(deck: deck, readout: snapshot, sampledAt: sampledAt, now: timers.now)
+        }
+
+        runner.start(macro([
+            .wait(transport, timeout: 0.5), .delay(0.2),
+            .branch(transport, then: [.native("coach")], otherwise: [
+                .branch(requests, then: [.native("requests")], otherwise: [.native("close")])
+            ])
+        ]), owner: "pad")
+        sampledAt = timers.now
+        timers.advance(0.1)
+        XCTAssertEqual(natives, [])
+        page = "requests"
+        timers.advance(0.2)
+        XCTAssertEqual(natives, ["requests"], "neither the opening page nor earlier confirmation still applies")
+    }
+}
+
+// MARK: - Execution and output ownership
+
+extension RigMacroRunnerTests {
     func testStartWhileRunningIsIgnored() {
         let steps = [RigMacroStep.send(note), .delay(1), .send(other)]
         runner.start(macro(steps, timeout: 30), owner: "c")

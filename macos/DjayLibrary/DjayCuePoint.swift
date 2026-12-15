@@ -5,8 +5,10 @@ public struct DjayCuePoint: Equatable, Sendable {
     public let endTime: TimeInterval?
     public let name: String?
     public let number: Int?
+    /// The saved string, if present. This does not resolve djay's display defaults.
     package let storedColorHex: String?
 
+    /// Legacy deck presentation (#103), not evidence of the colour djay 6 displays.
     public var colorHex: String? {
         if let storedColorHex, !storedColorHex.isEmpty {
             return storedColorHex

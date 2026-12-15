@@ -23,6 +23,7 @@ struct SessionState {
         let ageMilliseconds: Double?
         /// The source has not yet said whether this deck holds a track.
         var loadUnknown = false
+        var startupTransport: RigDeckReading.StartupTransport?
     }
 
     struct TrackIdentity: Equatable {

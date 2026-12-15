@@ -67,8 +67,8 @@ final class RigMacroRunner {
     private let schedule: RigSchedule
     private var runs: [Trigger: Run] = [:]
     private var outputs: [UUID: Output] = [:]
-    /// Includes the dispatcher's aggregate direct hold and each independent macro claim.
-    private var noteClaims: [String: Int] = [:]
+    /// The dispatcher's aggregate direct holds, macro holds and timed note taps.
+    private var claims: [String: Int] = [:]
 
     private struct Trigger: Hashable {
         let macroID: String
@@ -106,7 +106,6 @@ final class RigMacroRunner {
         let owner: String
         let source: String
         let address: String
-        let isNote: Bool
         /// A nil timer denotes a hold tied to the triggering control.
         let timer: RigCancellable?
     }
@@ -280,19 +279,19 @@ final class RigMacroRunner {
 }
 
 extension RigMacroRunner {
-    /// The dispatcher already collapses direct momentary ownership. One-shot notes never release that claim.
+    /// The dispatcher already collapses direct momentary ownership. Continuous CCs are not holds.
     func sendDirect(_ address: String, value: Int, momentary: Bool = true) {
-        guard RigBinding.parseMIDI(address)?.isNote == true else {
+        if !momentary, RigBinding.parseMIDI(address)?.isNote != true {
             send?(address, value)
             return
         }
         if value > 0 {
-            acquireNote(address, value: value)
+            acquire(address, value: value)
             if !momentary {
-                releaseNote(address)
+                release(address)
             }
         } else if momentary {
-            releaseNote(address)
+            release(address)
         }
     }
 
@@ -300,7 +299,7 @@ extension RigMacroRunner {
         guard let address = step.target, let midi = RigBinding.parseMIDI(address) else { return }
         let value = step.value ?? 127
         guard midi.isNote, value > 0 else {
-            if !midi.isNote || noteClaims[address] == nil {
+            if !midi.isNote || claims[address] == nil {
                 send?(address, value)
             }
             return
@@ -310,8 +309,8 @@ extension RigMacroRunner {
         )
         let id = UUID()
         let timer = schedule(length) { [weak self] in self?.releaseOutput(id, cancelTimer: false) }
-        trackOutput(id, address: address, isNote: true, timer: timer, in: run)
-        acquireNote(address, value: value)
+        trackOutput(id, address: address, timer: timer, in: run)
+        acquire(address, value: value)
     }
 
     private func hold(_ step: RigMacroStep, in run: Run) {
@@ -321,25 +320,16 @@ extension RigMacroRunner {
             tap(step, in: run)
             return
         }
-        if outputs.values.contains(where: {
-            $0.address == address && $0.timer == nil && (!midi.isNote || $0.runID == run.id)
-        }) {
+        if outputs.values.contains(where: { $0.address == address && $0.timer == nil && $0.runID == run.id }) {
             return
         }
-        trackOutput(UUID(), address: address, isNote: midi.isNote, timer: nil, in: run)
-        if midi.isNote {
-            acquireNote(address, value: value)
-        } else {
-            send?(address, value)
-        }
+        trackOutput(UUID(), address: address, timer: nil, in: run)
+        acquire(address, value: value)
     }
 
-    private func trackOutput(
-        _ id: UUID, address: String, isNote: Bool, timer: RigCancellable?, in run: Run
-    ) {
+    private func trackOutput(_ id: UUID, address: String, timer: RigCancellable?, in run: Run) {
         outputs[id] = Output(
-            runID: run.id, owner: run.trigger.owner, source: run.origin.source,
-            address: address, isNote: isNote, timer: timer
+            runID: run.id, owner: run.trigger.owner, source: run.origin.source, address: address, timer: timer
         )
     }
 
@@ -357,28 +347,24 @@ extension RigMacroRunner {
         if cancelTimer {
             output.timer?.cancel()
         }
-        if output.isNote {
-            releaseNote(output.address)
-        } else {
-            send?(output.address, 0)
-        }
+        release(output.address)
     }
 
-    private func acquireNote(_ address: String, value: Int) {
-        let previous = noteClaims[address, default: 0]
-        noteClaims[address] = previous + 1
+    private func acquire(_ address: String, value: Int) {
+        let previous = claims[address, default: 0]
+        claims[address] = previous + 1
         if previous == 0 {
             send?(address, value)
         }
     }
 
-    private func releaseNote(_ address: String) {
-        guard let count = noteClaims[address] else { return }
+    private func release(_ address: String) {
+        guard let count = claims[address] else { return }
         if count == 1 {
-            noteClaims[address] = nil
+            claims[address] = nil
             send?(address, 0)
         } else {
-            noteClaims[address] = count - 1
+            claims[address] = count - 1
         }
     }
 }

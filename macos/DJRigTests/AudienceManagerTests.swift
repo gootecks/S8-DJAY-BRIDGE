@@ -142,19 +142,79 @@ final class AudienceManagerTests: XCTestCase {
         guard case .countdown = manager.scene else { return XCTFail("expected countdown after resume") }
     }
 
-    func testCountdownRunsFromWallClockWithoutTrackOrSessionInput() {
+    func testBlackoutDoesNotPauseTheCountdownDeadline() {
+        let manager = make(Recorder())
+        defer { manager.shutdown() }
+        manager.selectMode(.countdown)
+        manager.armPreview()
+        manager.cutToBlack()
+
+        clockTime = Self.midnight.addingTimeInterval(30)
+        manager.tick()
+        clockTime = Self.midnight.addingTimeInterval(3)
+        manager.resume()
+        XCTAssertEqual(manager.scene, .blackout, "a clock rollback must not revive an expired celebration")
+    }
+
+    func testCountdownRunsOfflineAndSkipsMissingTicksWithoutDrift() {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.display = 3
         manager.mode = .countdown
         manager.armDisplay()
-        clockTime = Self.midnight.addingTimeInterval(1)
+        clockTime = Self.midnight.addingTimeInterval(-2.2)
+        manager.tick()
+        XCTAssertEqual(manager.scene, .countdown(3))
+        clockTime = Self.midnight.addingTimeInterval(12)
         manager.tick()
         XCTAssertEqual(manager.scene, .celebration)
-        XCTAssertEqual(recorder.scenes.filter { $0 == .celebration }.count, 1)
         manager.tick()
+        clockTime = Self.midnight.addingTimeInterval(30)
         manager.tick()
+        XCTAssertEqual(manager.scene, .blackout)
         XCTAssertEqual(recorder.scenes.filter { $0 == .celebration }.count, 1)
+    }
+
+    func testCutDuringRehearsalEndsTheVisibleCelebration() {
+        let recorder = Recorder()
+        let manager = make(recorder)
+        defer { manager.shutdown() }
+        manager.armPreview()
+        manager.toggleRehearsal()
+        guard let target = manager.rehearsalTarget else { return XCTFail("expected a rehearsal target") }
+        clockTime = target.addingTimeInterval(-2)
+        manager.cutToBlack()
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        manager.resume()
+        XCTAssertEqual(recorder.scenes.last, .countdown(2))
+
+        clockTime = target
+        manager.tick()
+        XCTAssertEqual(recorder.scenes.last, .celebration)
+        manager.cutToBlack()
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        clockTime = target.addingTimeInterval(1)
+        manager.resume()
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        XCTAssertEqual(recorder.scenes.filter { $0 == .celebration }.count, 1)
+    }
+
+    func testRearmAfterMissingTheCueDoesNotStartLate() {
+        let recorder = Recorder()
+        let manager = make(recorder)
+        defer { manager.shutdown() }
+        manager.display = 3
+        manager.selectMode(.countdown)
+        manager.armDisplay()
+        manager.outputLost()
+        clockTime = Self.midnight.addingTimeInterval(5)
+
+        manager.armDisplay()
+        XCTAssertEqual(recorder.opens, [3], "select the display again after a loss")
+        manager.display = 3
+        manager.armDisplay()
+        XCTAssertEqual(manager.scene, .blackout)
+        XCTAssertFalse(recorder.scenes.contains(.celebration))
     }
 
     func testLossClosesStateAndNeverReconnects() {
@@ -188,7 +248,9 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertFalse(manager.armed)
         XCTAssertEqual(recorder.closes, 2)
     }
+}
 
+extension AudienceManagerTests {
     func testNowPlayingShowsOnlyInjectedTrackAndClearsIt() {
         let recorder = Recorder()
         let manager = make(recorder)
@@ -202,9 +264,23 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertEqual(manager.scene, .nowPlaying(track))
         manager.update(track: nil)
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
+        XCTAssertEqual(Array(recorder.scenes.suffix(2)), [.blackout, .nowPlaying(nil)])
         manager.update(track: track)
         manager.setShareTrack(false)
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
+        XCTAssertEqual(Array(recorder.scenes.suffix(2)), [.blackout, .nowPlaying(nil)])
+    }
+
+    func testUnsafeInjectedTitleFallsBackEvenWithSharingOn() {
+        let manager = make(Recorder())
+        defer { manager.shutdown() }
+        manager.armPreview()
+        manager.selectMode(.nowPlaying)
+        manager.setShareTrack(true)
+        manager.update(track: PublicTrack(title: "Loading (/tmp/private-mix)", artist: "Artist"))
+        XCTAssertEqual(manager.scene, .nowPlaying(nil))
+        manager.update(track: PublicTrack(title: "Song", artist: "Path: C:\\Music\\Artist"))
+        XCTAssertEqual(manager.scene, .nowPlaying(PublicTrack(title: "Song", artist: "")))
     }
 
     func testSharingIsRevokedOnDisarmAndLoss() {
@@ -221,8 +297,15 @@ final class AudienceManagerTests: XCTestCase {
         manager.setShareTrack(true)
         manager.outputLost()
         XCTAssertFalse(manager.shareTrack)
+        manager.armPreview()
+        manager.setShareTrack(true)
+        XCTAssertEqual(manager.scene, .nowPlaying(nil), "rearming must not reveal the cached title")
+        manager.update(track: track)
+        XCTAssertEqual(manager.scene, .nowPlaying(track))
     }
+}
 
+extension AudienceManagerTests {
     func testReconnectKeepsOneCelebration() {
         let recorder = Recorder()
         let manager = make(recorder)
@@ -233,11 +316,11 @@ final class AudienceManagerTests: XCTestCase {
         manager.tick()
         manager.outputLost()
         XCTAssertNil(manager.display)
-        clockTime = Self.midnight.addingTimeInterval(60)
+        clockTime = Self.midnight.addingTimeInterval(5)
         manager.display = 3
         manager.armDisplay()
         XCTAssertTrue(manager.armed)
-        XCTAssertEqual(manager.scene, .blackout)
+        XCTAssertEqual(manager.scene, .blackout, "reconnect within the celebration cannot replay it")
         clockTime = Self.midnight.addingTimeInterval(1)
         manager.applySchedule()
         manager.disarm()
@@ -246,9 +329,7 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertEqual(manager.scene, .blackout)
         XCTAssertEqual(recorder.scenes.filter { $0 == .celebration }.count, 1)
     }
-}
 
-extension AudienceManagerTests {
     func testScheduleEditsAreRefusedUnderLock() {
         let manager = make(Recorder())
         let good = manager.schedule

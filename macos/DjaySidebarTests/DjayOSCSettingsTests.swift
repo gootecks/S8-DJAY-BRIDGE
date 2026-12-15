@@ -14,16 +14,55 @@ final class DjayOSCSettingsTests: XCTestCase {
         ])
     }
 
-    func testRestoresSenderEvenIfPermissionToStartChangesAfterFirstPress() async throws {
+    func testRestoresSenderEvenIfCancelledAfterFirstPress() async throws {
         var transitions: [String] = []
         toggle.onPress = { [toggle] in
             let value = toggle.text == "1" ? "0" : "1"
             toggle.strings["AXValue"] = value
             transitions.append(value)
+            if value == "0" {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
             return false // An AX timeout need not mean the press was lost.
         }
-        try await DjayOSCSettings.restart(in: sender()) { transitions.isEmpty }
+        let group = sender()
+        try await Task { @MainActor in
+            try await DjayOSCSettings.restart(in: group) { transitions.isEmpty }
+        }.value
         XCTAssertEqual(transitions, ["0", "1"])
+    }
+
+    func testDoesNotReenableSenderIfDestinationChangesAfterTurningOff() async {
+        let group = sender()
+        let host = group.children[2] as? FakeNode
+        var presses = 0
+        toggle.onPress = { [toggle] in
+            presses += 1
+            toggle.strings["AXValue"] = "0"
+            host?.strings["AXValue"] = "192.168.0.1"
+            return true
+        }
+        do {
+            try await DjayOSCSettings.restart(in: group) { true }
+            XCTFail("Should have refused to enable OSC on a different destination")
+        } catch {
+            XCTAssertEqual(error as? DjayOSCSettings.Failure, .restore)
+        }
+        XCTAssertEqual(presses, 1)
+    }
+
+    func testDoesNotTurnOffSenderIfSafetyChangesWhileReadingSettings() async {
+        var checks = 0
+        toggle.onPress = { XCTFail("must leave the sender alone"); return false }
+        do {
+            try await DjayOSCSettings.restart(in: sender()) {
+                checks += 1
+                return checks == 1
+            }
+            XCTFail("Should have refused to interrupt the sender")
+        } catch {
+            XCTAssertEqual(error as? DjayOSCSettings.Failure, .interrupted)
+        }
     }
 
     func testRefusesChangedDestinationDisabledSenderAndLatePlaybackBeforePress() async {

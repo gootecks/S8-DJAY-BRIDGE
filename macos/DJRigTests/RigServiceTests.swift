@@ -14,9 +14,10 @@ final class RigServiceTests: XCTestCase {
         service.start()
         service.start()
         await fulfillment(of: [started], timeout: 1)
-        XCTAssertFalse(service.status.contains("Using bundled"))
+        XCTAssertFalse(service.isUsingBundled)
         try service.observe(idleReadout())
         XCTAssertEqual(service.status, "Using bundled djaykit.")
+        XCTAssertTrue(service.isUsingBundled)
         service.start()
         await service.stop()
 
@@ -41,6 +42,7 @@ final class RigServiceTests: XCTestCase {
         service.start()
         await fulfillment(of: [waiting], timeout: 1)
         XCTAssertEqual(service.status, "Using an existing djaykit service.")
+        XCTAssertFalse(service.isUsingBundled)
         await service.stop()
 
         XCTAssertEqual(runtime.calls, [.delay(1000)])
@@ -143,39 +145,94 @@ final class RigServiceTests: XCTestCase {
         XCTAssertEqual(runtime.calls, [.claim, .probe, .launch])
         XCTAssertTrue(runtime.children.isEmpty)
     }
+}
 
+extension RigServiceTests {
     @MainActor
     func testCrashRechecksPortsWithBoundedBackoff() async {
         let runtime = ServiceRuntime()
         let service = RigService(runtime: runtime)
-        runtime.crashOnMonitor = true
-        let (exhausted, subscription) = observe("stopped repeatedly", on: service)
-        defer { subscription.cancel() }
+        runtime.startupCrashes = 4
 
-        service.start()
-        await fulfillment(of: [exhausted], timeout: 1)
+        await start(service, runtime: runtime, advancingBackoffs: 3)
+        XCTAssertTrue(service.status.contains("stopped repeatedly"))
+        await waitForPause(in: runtime, after: runtime.resumeMonitor)
         await service.stop()
 
         XCTAssertEqual(runtime.calls, [
             .claim, .probe, .launch, .delay(500), .delay(250),
             .claim, .probe, .launch, .delay(500), .delay(500),
             .claim, .probe, .launch, .delay(500), .delay(1000),
-            .claim, .probe, .launch, .delay(500)
+            .claim, .probe, .launch, .delay(500), .delay(8000), .delay(8000)
         ])
         XCTAssertEqual(runtime.children.map(\.stopCount), [0, 0, 0, 0])
+    }
+
+    @MainActor
+    func testHealthyBundledChildRestoresRestartBudgetAndLosesOwnershipOnExit() async throws {
+        let readout = try idleReadout()
+        let runtime = ServiceRuntime()
+        runtime.startupCrashes = 3
+        let service = RigService(runtime: runtime)
+        await start(service, runtime: runtime, advancingBackoffs: 3)
+
+        service.observe(readout)
+        XCTAssertTrue(service.isUsingBundled)
+        runtime.children.last?.isRunning = false
+        XCTAssertFalse(service.isUsingBundled)
+        service.observe(RigFeedState().snapshot(at: 6000))
+
+        let retry = expectation(description: "fresh restart backoff")
+        runtime.onPause = { retry.fulfill() }
+        runtime.resumeMonitor()
+        await fulfillment(of: [retry], timeout: 1)
+        XCTAssertEqual(runtime.calls.last, .delay(250))
+
+        let restarted = expectation(description: "replacement child remains running")
+        runtime.onPause = { restarted.fulfill() }
+        runtime.resumeMonitor()
+        await fulfillment(of: [restarted], timeout: 1)
+        service.observe(readout)
+        XCTAssertTrue(service.isUsingBundled)
+        await service.stop()
+
+        XCTAssertEqual(Array(runtime.calls.suffix(4)), [.claim, .probe, .launch, .delay(500)])
+        XCTAssertEqual(runtime.children.map(\.stopCount), [0, 0, 0, 0, 1])
+    }
+
+    @MainActor
+    func testExhaustedSupervisorRecoversAfterCompatibleExternalReceiverExits() async throws {
+        let readout = try idleReadout()
+        let runtime = ServiceRuntime()
+        runtime.startupCrashes = 4
+        let service = RigService(runtime: runtime)
+        await start(service, runtime: runtime, advancingBackoffs: 3)
+        XCTAssertEqual(runtime.calls.last, .delay(8000))
+
+        service.observe(readout)
+        XCTAssertFalse(service.isUsingBundled)
+        XCTAssertEqual(service.status, "Using an existing djaykit service.")
+        service.observe(RigFeedState().snapshot(at: 6000))
+
+        let restarted = expectation(description: "free ports permit a new owned child")
+        runtime.onPause = { restarted.fulfill() }
+        runtime.resumeMonitor()
+        await fulfillment(of: [restarted], timeout: 1)
+        await service.stop()
+
+        XCTAssertEqual(Array(runtime.calls.suffix(4)), [.claim, .probe, .launch, .delay(500)])
+        XCTAssertEqual(runtime.children.map(\.stopCount), [0, 0, 0, 0, 1])
     }
 
     @MainActor
     func testCrashDoesNotReplaceAnExternalServiceThatTakesOverTheEndpoint() async throws {
         let runtime = ServiceRuntime()
         let service = RigService(runtime: runtime)
-        runtime.crashOnMonitor = true
+        runtime.startupCrashes = 1
         runtime.availability = [.available, .telemetryOccupied]
-        let (blocked, subscription) = observe("Deck feed port 10002 is in use", on: service)
-        defer { subscription.cancel() }
 
-        service.start()
-        await fulfillment(of: [blocked], timeout: 1)
+        await start(service, runtime: runtime, advancingBackoffs: 1)
+        XCTAssertTrue(service.status.contains("Deck feed port 10002 is in use"))
         try service.observe(idleReadout())
         XCTAssertEqual(service.status, "Using an existing djaykit service.")
         await service.stop()
@@ -229,6 +286,23 @@ final class RigServiceTests: XCTestCase {
         XCTAssertEqual(runtime.children.map(\.stopCount), [2])
     }
 
+    @MainActor
+    private func start(_ service: RigService, runtime: ServiceRuntime, advancingBackoffs count: Int) async {
+        await waitForPause(in: runtime, after: service.start)
+        for _ in 0 ..< count {
+            await waitForPause(in: runtime, after: runtime.resumeMonitor)
+        }
+    }
+
+    @MainActor
+    private func waitForPause(in runtime: ServiceRuntime, after action: () -> Void) async {
+        let paused = expectation(description: "supervisor suspended")
+        runtime.onPause = { paused.fulfill() }
+        action()
+        await fulfillment(of: [paused], timeout: 1)
+        runtime.onPause = nil
+    }
+
     func testFreshSourceAloneIsNotFreshDeckTelemetry() throws {
         var state = RigFeedState(phase: .open, requestedAt: 5000, openedAt: 5001)
         let decoder = HubFrame.makeDecoder()
@@ -272,116 +346,5 @@ final class RigServiceTests: XCTestCase {
         let reached = expectation(description: text)
         let subscription = service.$status.first { $0.contains(text) }.sink { _ in reached.fulfill() }
         return (reached, subscription)
-    }
-}
-
-@MainActor
-private final class ServiceRuntime: RigServiceRuntime {
-    enum Call: Equatable {
-        case claim
-        case probe
-        case launch
-        case delay(UInt64)
-    }
-
-    private(set) var calls: [Call] = []
-    private(set) var children: [ServiceChild] = []
-    var availability: [RigServicePorts] = []
-    var claimAvailable = true
-    var bundleAvailable = true
-    var failLaunch = false
-    var crashOnMonitor = false
-    var refuseStop = false
-    var onDeferredLaunch: (() -> Void)?
-    var onLaunchCancelled: (@Sendable () -> Void)?
-    var onPause: (() -> Void)?
-    private var pendingLaunch: CheckedContinuation<Void, Never>?
-    private var monitor: Task<Void, any Error>?
-    private var crashBackoffPending = false
-
-    func acquire() async throws -> (any RigServiceLease)? {
-        calls.append(.claim)
-        return claimAvailable ? ServiceLease() : nil
-    }
-
-    func ports() async -> RigServicePorts {
-        calls.append(.probe)
-        return availability.isEmpty ? .available : availability.removeFirst()
-    }
-
-    func launchBundled(holding _: any RigServiceLease) async throws -> (any RigServiceChild)? {
-        calls.append(.launch)
-        if failLaunch {
-            throw CocoaError(.fileReadNoPermission)
-        }
-        guard bundleAvailable else { return nil }
-        if let onDeferredLaunch, let onLaunchCancelled {
-            await withTaskCancellationHandler {
-                await withCheckedContinuation { continuation in
-                    pendingLaunch = continuation
-                    onDeferredLaunch()
-                }
-            } onCancel: {
-                onLaunchCancelled()
-            }
-        }
-        let child = ServiceChild(refusesStop: refuseStop)
-        children.append(child)
-        return child
-    }
-
-    func finishLaunch() {
-        pendingLaunch?.resume()
-        pendingLaunch = nil
-    }
-
-    func resumeMonitor() {
-        monitor?.cancel()
-    }
-
-    func pause(milliseconds: UInt64) async throws {
-        calls.append(.delay(milliseconds))
-        if let child = children.last, child.isRunning, crashOnMonitor {
-            crashBackoffPending = true
-            child.isRunning = false
-            return
-        }
-        if crashBackoffPending {
-            crashBackoffPending = false
-            return
-        }
-        // Tests control rechecks; cancellation still wakes a paused supervisor on quit.
-        let monitor = Task { try await Task.sleep(nanoseconds: 60_000_000_000) }
-        self.monitor = monitor
-        onPause?()
-        await withTaskCancellationHandler {
-            _ = await monitor.result
-        } onCancel: {
-            monitor.cancel()
-        }
-        self.monitor = nil
-        try Task.checkCancellation()
-    }
-}
-
-private final class ServiceLease: RigServiceLease {}
-
-/// The test runtime and all test inspection run on the main actor.
-private final class ServiceChild: RigServiceChild, @unchecked Sendable {
-    private(set) var stopCount = 0
-    var isRunning = true
-    var refusesStop: Bool
-
-    init(refusesStop: Bool) {
-        self.refusesStop = refusesStop
-    }
-
-    func stop() async -> Bool {
-        stopCount += 1
-        if refusesStop {
-            return false
-        }
-        isRunning = false
-        return true
     }
 }

@@ -14,17 +14,23 @@ final class AudienceFeedTests: XCTestCase {
 
     private func readout(
         _ readings: [Int: RigDeckReading], titles: [Int: String] = [:], artist: String? = "Artist",
-        health: String = "Live"
+        health: String = "Live", fillEmptyDecks: Bool = true
     ) -> RigReadout {
         var decks: [Int: DeckSnapshot] = [:]
         for number in 1 ... 4 {
             let title = titles[number]
             decks[number] = DeckSnapshot(deck: number, title: title, artist: title == nil ? nil : artist)
         }
+        var deckReadings = readings
+        if fillEmptyDecks {
+            for deck in 1 ... 4 where deckReadings[deck] == nil {
+                deckReadings[deck] = reading(loaded: false, playing: nil)
+            }
+        }
         return RigReadout(
             health: health, decks: decks,
             source: RigSourceReading(sessionId: "session", state: .receiving, observationAgeMilliseconds: 50),
-            deckReadings: readings
+            deckReadings: deckReadings
         )
     }
 
@@ -54,6 +60,14 @@ final class AudienceFeedTests: XCTestCase {
         XCTAssertEqual(track(rig)?.title, "Loud")
     }
 
+    func testMissingOrStaleEmptyDeckMakesThePlayingDeckAmbiguous() {
+        let missing = readout([2: reading()], titles: [2: "Loud"], fillEmptyDecks: false)
+        XCTAssertNil(track(missing))
+        let oldEmpty = readout([1: reading(loaded: false, playing: nil, age: 900), 2: reading()], titles: [2: "Loud"])
+        XCTAssertEqual(track(oldEmpty, now: 10.05)?.title, "Loud")
+        XCTAssertNil(track(oldEmpty, now: 10.2), "a previously empty deck is no longer confirmed empty")
+    }
+
     func testStaleInferredOrOfflineReadingsPublishNothing() {
         let live = readout([2: reading()], titles: [2: "Loud"])
         XCTAssertNotNil(track(live))
@@ -65,8 +79,11 @@ final class AudienceFeedTests: XCTestCase {
     }
 
     func testMachineSpecificTextIsNeverPublic() {
-        let paths = ["/Users/dj/Music/a.mp3", "~/Music/x", "file:///tmp/x", "https://example.com/a", "C:\\Music\\a",
-                     "Volumes/x/Users/y /Users/y", "song.mp3", "Mix.FLAC"]
+        let paths = [
+            "/Users/dj/Music/a.mp3", "~/Music/x", "file:///tmp/x", "https://example.com/a", "C:\\Music\\a",
+            "Volumes/x/Users/y /Users/y", "song.mp3", "Mix.FLAC", "Loading (/tmp/private-mix)",
+            "Opening “session 2.flac”", "Listen at www.example.com", "Music/Set/private-mix", "Path: D:\\Music\\Artist"
+        ]
         for text in paths {
             XCTAssertNil(AudienceFeed.clean(text), text)
         }

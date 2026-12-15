@@ -1,0 +1,184 @@
+@testable import DJRig
+@testable import S8Views
+import XCTest
+
+extension RigWorkspaceTests {
+    func testLinkedPagesLoadBothCatalogsAndReleaseBrowserFocus() async {
+        let left = RigBrowser(queues: RigQueues(), linked: nil, loader: { .empty })
+        let right = RigBrowser(queues: RigQueues(), linked: nil, loader: { .empty })
+        let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self), left: left, right: right)
+        XCTAssertEqual(left.loadState, .idle)
+        XCTAssertEqual(right.loadState, .idle)
+        workspace.setLinked(true)
+        workspace.show(.browser, on: .right)
+        await left.settle()
+        await right.settle()
+        XCTAssertEqual(left.loadState, .ready)
+        XCTAssertEqual(right.loadState, .ready)
+        workspace.show(.deck, on: .left)
+        XCTAssertEqual(left.focusPage, .deck)
+        XCTAssertEqual(right.focusPage, .deck)
+    }
+
+    private func queuedWorkspace(items: Int) -> RigWorkspace {
+        let queues = RigQueues()
+        for index in 0 ..< items {
+            queues.add(trackID: nil, title: "T\(index)", subtitle: "", to: .upNext)
+        }
+        let workspace = RigWorkspace(
+            defaults: makeWorkspaceDefaults(for: self),
+            left: RigBrowser(queues: queues, linked: nil, loader: { .empty }),
+            right: RigBrowser(queues: queues, linked: nil, loader: { .empty })
+        )
+        workspace.browseRoute = .left
+        workspace.show(.upNext, on: .left)
+        return workspace
+    }
+
+    private func selection(_ workspace: RigWorkspace) -> Int? {
+        let list = workspace.browser(.left).list(for: .upNext)
+        guard let index = list.selection else { return nil }
+        return Int(list.rows[index].title.dropFirst())
+    }
+
+    func testOnlyDefaultEncoderOneMovesRowsAndBrowseReversesAtOnce() {
+        let workspace = queuedWorkspace(items: 50)
+        let controls = RigControls()
+        controls.attach(workspace: workspace)
+        controls.handle("S8_RIG browse left 5")
+        XCTAssertEqual(selection(workspace), 5)
+        controls.handle("S8_RIG browse left -2")
+        XCTAssertEqual(selection(workspace), 3)
+        controls.handle("S8_CONTROL screen_encoder left 1 50")
+        XCTAssertEqual(selection(workspace), 4)
+        controls.handle("S8_CONTROL screen_encoder left 1 -100")
+        XCTAssertEqual(selection(workspace), 2)
+        controls.handle("S8_CONTROL screen_encoder left 2 50")
+        XCTAssertEqual(selection(workspace), 2, "Only encoder 1 scrolls by default")
+    }
+
+    func testBrowseDeltaIsBoundedAndStopsAtListEdges() {
+        let workspace = queuedWorkspace(items: 50)
+        workspace.handle("S8_RIG browse left 1000")
+        XCTAssertEqual(selection(workspace), RigWorkspace.maxDetentsPerEvent)
+        workspace.handle("S8_RIG browse left -9223372036854775807")
+        XCTAssertEqual(selection(workspace), 0)
+        workspace.handle("S8_RIG browse left -1")
+        XCTAssertEqual(selection(workspace), 0, "Stops at the top")
+        let short = queuedWorkspace(items: 3)
+        short.handle("S8_RIG browse left 9")
+        XCTAssertEqual(selection(short), 2, "Stops at the bottom")
+        short.handle("S8_RIG browse left 0")
+        XCTAssertEqual(selection(short), 2)
+    }
+
+    func testProtectedBrowseRevalidatesSelectionAndIgnoresRepeatedDownUntilRelease() async {
+        let workspace = await protectedBrowser()
+        workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+
+        // Return to the same selected occurrence without publishing a new frame.
+        workspace.right.move(1, on: .browser)
+        workspace.right.move(-1, on: .browser)
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(
+            workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — list or target changed"
+        )
+
+        workspace.right.move(1, on: .browser)
+        workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+        workspace.handle("S8_RIG press right down")
+        workspace.handle("S8_RIG press right up")
+        XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, "Browse only")
+
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(
+            workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — no fresh deck evidence"
+        )
+    }
+
+    func testProtectedBrowseDoesNotTakeAnOldTargetOrFallBackToDeckB() async {
+        let workspace = await protectedBrowser()
+        workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+        workspace.handle("S8_RIG deck right 4")
+        workspace.show(.browser, on: .right)
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(
+            workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — list or target changed"
+        )
+        workspace.handle("S8_RIG press right up")
+
+        workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(
+            workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — target visibility unverified"
+        )
+        XCTAssertEqual(workspace.deck(.right), 4)
+    }
+
+    private struct ProtectedTargetCase {
+        let loaded: Bool
+        let playing: Bool?
+        var unknown = false
+        var age: Double = 0
+        let reason: String
+    }
+
+    func testProtectedBrowseRefusesPlayingUnknownAndUnprovenEmptyTargetsInPlace() async {
+        let workspace = await protectedBrowser()
+        let source = RigSourceReading(sessionId: "test", state: .receiving, observationAgeMilliseconds: 0)
+        let cases = [
+            ProtectedTargetCase(loaded: true, playing: true, reason: "target is playing"),
+            ProtectedTargetCase(loaded: true, playing: false, reason: "target is occupied"),
+            ProtectedTargetCase(loaded: false, playing: nil, unknown: true, reason: "no fresh deck evidence"),
+            ProtectedTargetCase(
+                loaded: false, playing: nil, age: RigFeedState.maxObservationAge, reason: "no fresh deck evidence"
+            ),
+            ProtectedTargetCase(loaded: false, playing: nil, reason: "exact file and empty target unverified")
+        ]
+        for target in cases {
+            let reading = RigDeckReading(
+                loadGeneration: 1, observationAgeMilliseconds: target.age, hasLoadedTrack: target.loaded,
+                observedPlaying: target.playing, loadUnknown: target.unknown
+            )
+            workspace.observe(RigReadout(health: "Live", decks: [:], source: source, deckReadings: [2: reading]))
+            workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+            workspace.handle("S8_RIG press right down")
+            XCTAssertEqual(workspace.page(.right), .browser)
+            XCTAssertEqual(
+                workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — \(target.reason)"
+            )
+            workspace.handle("S8_RIG press right up")
+        }
+    }
+
+    func testProtectedBrowseRefusesAVisibleStaleCacheAndAnUnsupportedQueueOccurrence() async {
+        let browser = await protectedBrowser()
+        let reload = browser.right.reload()
+        browser.submitLoadContext(browser.input(.right, decks: [:]), on: .right)
+        browser.handle("S8_RIG press right down")
+        XCTAssertEqual(
+            browser.input(.right, decks: [:]).list?.message, "Deck B: load refused — library is not current"
+        )
+        await reload.value
+
+        let queue = queuedWorkspace(items: 2)
+        queue.submitLoadContext(queue.input(.left, decks: [:]), on: .left)
+        queue.handle("S8_RIG press left down")
+        XCTAssertEqual(queue.input(.left, decks: [:]).list?.message, "Deck A: load refused — source is browse only")
+        XCTAssertEqual(queue.page(.left), .upNext)
+    }
+
+    private func protectedBrowser() async -> RigWorkspace {
+        let tracks = ["edit-23", "edit-37"].map {
+            BrowserTrack(id: $0, title: "Same song", artist: "Fixture", genre: "", bpm: nil, key: nil)
+        }
+        let catalog = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: [], history: [], historyMissing: 0)
+        let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: { catalog })
+        let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self), right: browser)
+        workspace.browseRoute = .right
+        workspace.handle("S8_RIG deck right 2")
+        workspace.show(.browser, on: .right)
+        await browser.settle()
+        return workspace
+    }
+}

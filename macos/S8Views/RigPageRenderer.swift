@@ -23,9 +23,10 @@ public enum RigPageRenderer {
         if input.layout.footerModule != .hidden {
             clipped(canvas, input.layout.footer) {
                 if input.layout.footerModule == .status {
-                    drawStatusFooter(canvas, input.deck, in: input.layout.footer)
+                    drawStatusFooter(canvas, input.deck, in: input.layout.footer, mixFocus: input.page == .coach)
                 } else {
-                    drawPartnerFooter(canvas, input.partner, in: input.layout.footer)
+                    let physicalPartner = input.page == .coach ? input.physicalPartner : input.partner
+                    drawPartnerFooter(canvas, physicalPartner, in: input.layout.footer)
                 }
             }
         }
@@ -82,14 +83,14 @@ public enum RigPageRenderer {
         canvas.context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
 
-    private static func drawStatusFooter(_ canvas: Canvas, _ deck: DeckSnapshot, in rect: CGRect) {
+    private static func drawStatusFooter(_ canvas: Canvas, _ deck: DeckSnapshot, in rect: CGRect, mixFocus: Bool) {
         canvas.fill(rect, Palette.surface, radius: 6)
         let left = rect.minX + 8
         let loaded = RigPageContent.isLoaded(deck)
         let timing = RigPageContent.timing(deck)
         let twoLines = rect.height >= 40
         let baseline = twoLines ? rect.minY + 17 : rect.midY + 5
-        let label = RigPageContent.deckName(deck.deck)
+        let label = mixFocus ? "MIX FOCUS \(RigPageContent.letter(deck.deck))" : RigPageContent.deckName(deck.deck)
         let state = loaded ? RigPageContent.status(deck) : "NO TRACK"
         let labelStyle = TextStyle(size: 11, bold: true, color: Palette.amber)
         let stateColor = deck.playing ? Palette.key : Palette.text
@@ -112,34 +113,50 @@ public enum RigPageRenderer {
     private static func drawPartnerFooter(_ canvas: Canvas, _ partner: DeckSnapshot?, in rect: CGRect) {
         canvas.fill(rect, Palette.surface, radius: 6)
         let left = rect.minX + 8
-        guard let partner else {
-            let style = TextStyle(size: 13, bold: true, color: Palette.faint)
-            canvas.text("Partner deck: no data", at: CGPoint(x: left, y: rect.midY + 5), style)
-            return
-        }
+        let right = rect.maxX - 8
+        let width = right - left
+        let label = TextStyle(size: 11, bold: true, color: Palette.amber, maxWidth: width)
         let twoLines = rect.height >= 40
         let baseline = twoLines ? rect.minY + 17 : rect.midY + 5
-        let label = TextStyle(size: 11, bold: true, color: Palette.amber)
-        canvas.text(RigPageContent.deckName(partner.deck), at: CGPoint(x: left, y: baseline), label)
+        guard let partner else {
+            canvas.text("S8 PARTNER · No data", at: CGPoint(x: left, y: baseline), label)
+            return
+        }
+
+        let name = "S8 PARTNER \(RigPageContent.letter(partner.deck))"
+        let labelWidth = canvas.measure(name, label)
+        canvas.text(name, at: CGPoint(x: left, y: baseline), label)
+
         let loaded = RigPageContent.isLoaded(partner)
+        let stacked = rect.width < 260 && rect.height >= 76
+        let title = loaded ? (partner.title ?? partner.artist ?? "Unknown title") : (partner.notice ?? "No track data")
         let timing = RigPageContent.timing(partner)
-        let state = loaded ? RigPageContent.status(partner) : "NO TRACK"
+        let state = RigPageContent.status(partner)
         let stateStyle = TextStyle(
             size: 11, bold: true, color: partner.playing ? Palette.key : Palette.dim, align: .right
         )
-        let right = twoLines ? state : "\(timing.text)  \(state)"
-        canvas.text(right, at: CGPoint(x: rect.maxX - 8, y: baseline), stateStyle)
-        let room = rect.width - 16 - canvas.measure(right, stateStyle) - 62
-        let title = partner.title ?? (loaded ? "Unknown title" : "")
-        let titleStyle = TextStyle(size: 13, bold: true, color: Palette.text, maxWidth: max(0, room))
-        canvas.text(title, at: CGPoint(x: left + 58, y: baseline), titleStyle)
-        guard twoLines, loaded else { return }
-        let timeColor = timing.ending ? Palette.amber : (timing.known ? Palette.text : Palette.faint)
-        let timeStyle = TextStyle(size: 13, bold: true, color: timeColor, maxWidth: rect.width / 2)
-        canvas.text(timing.text, at: CGPoint(x: left, y: rect.minY + 36), timeStyle)
-        let tags = [partner.bpm.map { "\($0) BPM" } ?? "BPM ?", partner.key ?? "KEY ?"].joined(separator: "  ")
-        let tagStyle = TextStyle(size: 12, bold: true, color: Palette.dim, align: .right, maxWidth: rect.width / 2 - 8)
-        canvas.text(tags, at: CGPoint(x: rect.maxX - 8, y: rect.minY + 36), tagStyle)
+        let stateAndTime = "\(timing.text)  \(state)"
+        let timeInLine = !twoLines && canvas.measure(stateAndTime, stateStyle) + labelWidth + 80 <= width
+        let trailing = timeInLine ? stateAndTime : state
+        let stateWidth = loaded && !stacked ? canvas.measure(trailing, stateStyle) + 8 : 0
+        let titleOnSecondLine = stacked || (!loaded && twoLines)
+        let titleX = titleOnSecondLine ? left : left + labelWidth + 8
+        let titleWidth = right - titleX - stateWidth
+        if titleWidth > 0 {
+            let titleStyle = TextStyle(
+                size: 13, bold: loaded, color: loaded ? Palette.text : Palette.dim, maxWidth: titleWidth
+            )
+            canvas.text(title, at: CGPoint(x: titleX, y: baseline + (titleOnSecondLine ? 19 : 0)), titleStyle)
+        }
+        guard loaded else { return }
+        if stacked || stateWidth + labelWidth <= width {
+            canvas.text(trailing, at: CGPoint(x: right, y: baseline + (stacked ? 37 : 0)), stateStyle)
+        }
+        if twoLines {
+            let timeColor = timing.ending || partner.loopActive == true ? Palette.amber : Palette.dim
+            let timeStyle = TextStyle(size: 13, bold: true, color: timeColor, maxWidth: width)
+            canvas.text(timing.text, at: CGPoint(x: left, y: baseline + (stacked ? 53 : 19)), timeStyle)
+        }
     }
 }
 

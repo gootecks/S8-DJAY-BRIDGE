@@ -3,33 +3,6 @@ import DjaySidebar
 import Foundation
 import S8Views
 
-struct RigDeckPair: Equatable {
-    let left: DeckSnapshot
-    let right: DeckSnapshot
-}
-
-struct RigPanels {
-    var selection = RigSelection()
-    var readout = RigReadout(health: "Waiting for djaykit…", decks: [:])
-    var example: DeckSnapshot?
-
-    func laptopDeck(on side: RigSelection.Side) -> DeckSnapshot? {
-        if let example {
-            return side.decks.contains(example.deck) ? example : nil
-        }
-        return liveDeck(on: side)
-    }
-
-    var livePair: RigDeckPair {
-        RigDeckPair(left: liveDeck(on: .left), right: liveDeck(on: .right))
-    }
-
-    private func liveDeck(on side: RigSelection.Side) -> DeckSnapshot {
-        let deck = selection[side]
-        return readout.decks[deck] ?? DeckSnapshot(deck: deck, notice: "No live deck data")
-    }
-}
-
 @MainActor
 final class RigModel: ObservableObject {
     enum Phase: Equatable {
@@ -48,12 +21,14 @@ final class RigModel: ObservableObject {
     @Published private(set) var retryingService = false
     @Published private(set) var titleRefresh: Task<Void, Never>?
     @Published private(set) var refreshFailure: String?
+    @Published private(set) var automaticTitleRefreshEnabled: Bool
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
     @Published private(set) var exampleError: String?
 
     private static let layoutKey = "DJRig.layout"
     private static let migratedKey = "DJRig.pinsMigrated"
+    private static let automaticTitleRefreshKey = "DJRig.automaticTitleRefresh"
     private let defaults: UserDefaults
     private let session: RigSession
     private var monitor: Task<Void, Never>?
@@ -64,6 +39,8 @@ final class RigModel: ObservableObject {
     private var pollScheduled = false
     private var serviceRetry: Task<Void, Never>?
     private var readoutUptime: TimeInterval?
+    private var startupTitleRecovery = RigTitleRecovery()
+    private var automaticTitleEvidence: RigTitleRecovery.Evidence?
 
     init(
         defaults: UserDefaults = .standard,
@@ -83,6 +60,7 @@ final class RigModel: ObservableObject {
         self.shows = shows
         self.controls = controls
         layout = RigLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .standard
+        automaticTitleRefreshEnabled = defaults.bool(forKey: Self.automaticTitleRefreshKey)
         restoreSelection()
         mirrorSelection()
         shows.isLocked = { [weak preflight] in preflight?.locked ?? false }
@@ -99,41 +77,8 @@ final class RigModel: ObservableObject {
         apply(layout: shows.resolved.layout)
     }
 
-    var isLocked: Bool {
-        preflight.locked
-    }
-
-    var showingExample: Bool {
-        panels.example != nil
-    }
-
-    /// A locked restart can use an existing mapping, but cannot install or update it.
-    var canStart: Bool {
-        phase == .ready && hardware.isIdle && !hardware.needsRecovery && !showingExample && titleRefresh == nil
-    }
-
-    /// Stopping is disruptive, so it needs an explicit unlock. Quitting always cleans up regardless.
-    var canStop: Bool {
-        !isLocked && (phase == .starting || (phase == .ready && !hardware.isIdle))
-    }
-
-    var canChangeLayout: Bool {
-        phase == .ready && hardware.isIdle && !isLocked
-    }
-
-    var canRetryRecovery: Bool {
-        canChangeLayout && hardware.needsRecovery
-    }
-
-    var canRetryService: Bool {
-        !isLocked && phase == .ready && !retryingService && titleRefresh == nil && !panels.readout.isServiceConnected
-    }
-
-    var lockedGuidance: String? {
-        isLocked ? "Performance locked. Open Setup and unlock to change this." : nil
-    }
-
     func launch() {
+        startupTitleRecovery.begin(at: ProcessInfo.processInfo.systemUptime)
         preflight.start()
         session.start()
         service.start()
@@ -190,6 +135,7 @@ final class RigModel: ObservableObject {
 
     func startConfirmed() {
         guard canStart else { return }
+        startupTitleRecovery.consume()
         let selectedLayout = layout.rawValue
         let browseRoute = workspace.browseRoute
         perform(.starting) { [weak self] hardware in
@@ -234,10 +180,11 @@ final class RigModel: ObservableObject {
         audience.shutdown()
         controls.cancel()
         preflight.stop()
-        session.stop()
         serviceRetry?.cancel()
-        await serviceRetry?.value
+        titleRefresh?.cancel()
         await titleRefresh?.value
+        session.stop()
+        await serviceRetry?.value
         async let stoppedService: Void = service.stop()
         await hardware.stop()
         await operation?.value
@@ -291,16 +238,57 @@ extension RigModel {
             && panels.readout.needsSenderRefresh && !panels.readout.playbackDetected
     }
 
+    func setAutomaticTitleRefresh(_ enabled: Bool) {
+        guard !enabled || !isLocked else { return }
+        automaticTitleRefreshEnabled = enabled
+        defaults.set(enabled, forKey: Self.automaticTitleRefreshKey)
+        if !enabled {
+            automaticTitleEvidence = nil
+            _ = startupTitleRecovery.observe(nil, at: ProcessInfo.processInfo.systemUptime)
+        }
+    }
+
     func refreshTitlesConfirmed() {
         guard canRefreshTitles else { return }
+        startupTitleRecovery.consume()
+        refreshTitles(automatically: false)
+    }
+
+    private func observeStartupTitles(at now: TimeInterval) {
+        if panels.readout.playbackDetected {
+            startupTitleRecovery.consume()
+        }
+        guard automaticTitleEvidence != nil || startupTitleRecovery.isWatching(at: now) else { return }
+        let eligible = automaticTitleRefreshEnabled && service.isUsingBundled && refreshAllowed
+            && hardware.failure == nil && startupTitleRecovery.isInStartup(at: now)
+        let evidence = eligible ? panels.readout.stoppedStartupEvidence : nil
+
+        if let automaticTitleEvidence {
+            // A change is terminal for this attempt, even if the same state returns while AX is waiting.
+            if automaticTitleEvidence != evidence || !startupTitleRecovery.continueAttempt(at: now) {
+                self.automaticTitleEvidence = nil
+            }
+        } else if titleRefresh == nil, let stable = startupTitleRecovery.observe(evidence, at: now) {
+            automaticTitleEvidence = stable
+            refreshTitles(automatically: true)
+        }
+    }
+
+    private func refreshTitles(automatically: Bool) {
         refreshFailure = nil
         titleRefresh = Task { [self] in
-            defer { titleRefresh = nil }
+            defer {
+                automaticTitleEvidence = nil
+                titleRefresh = nil
+            }
             do {
                 try await DjayOSCSettings.refresh {
-                    guard phase == .ready else { return false }
+                    guard !Task.isCancelled, phase == .ready else { return false }
+                    let probe = RigLiveProbe()
+                    guard probe.competingOwners().isEmpty, probe.blockingApplications().isEmpty,
+                          !probe.isControllerEditorRunning() else { return false }
                     poll()
-                    return refreshAllowed
+                    return refreshAllowed && (!automatically || automaticTitleEvidence != nil)
                 }
             } catch let failure as DjayOSCSettings.Failure {
                 refreshFailure = failure.rawValue
@@ -333,7 +321,8 @@ extension RigModel {
         mirrorSelection()
         let running = phase == .ready && hardware.isRunning
         let readout = session.sample(
-            running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable
+            running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable,
+            coachPair: workspace.coachPair
         )
         let now = ProcessInfo.processInfo.systemUptime
         readoutUptime = now
@@ -344,6 +333,7 @@ extension RigModel {
             service.observe(readout)
         }
         preflight.observeService(readout)
+        observeStartupTitles(at: now)
         publishAudience(now: now)
         render()
     }
@@ -361,6 +351,7 @@ extension RigModel {
         mirrorSelection()
         guard session.allowsPanels else {
             output.reset()
+            workspace.clearLoadSubmissions()
             return
         }
         let decks = panels.readout.decks
@@ -368,6 +359,8 @@ extension RigModel {
             left: workspace.input(.left, decks: decks), right: workspace.input(.right, decks: decks)
         ) else { return }
         hardware.present(left: pair.left, right: pair.right)
+        workspace.submitLoadContext(pair.left, on: .left)
+        workspace.submitLoadContext(pair.right, on: .right)
     }
 
     private func publishAudience(now: TimeInterval) {

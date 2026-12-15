@@ -3,90 +3,6 @@ import Foundation
 import XCTest
 
 @MainActor
-class RigPreflightTestCase: XCTestCase {
-    @MainActor
-    final class FakeMIDI: RigMIDIBackend {
-        var onSetupChange: (@MainActor () -> Void)?
-        var available: [RigMIDISource] = []
-        var live: [Int32: @MainActor (RigMIDIMessage) -> Void] = [:]
-        var everConnected: [(id: Int32, handler: @MainActor (RigMIDIMessage) -> Void)] = []
-        var sent: [[UInt8]] = []
-        var started = false
-        var failStart = false
-
-        func start() throws {
-            if failStart {
-                throw RigHardwareError("no midi")
-            }
-            started = true
-        }
-
-        func stop() {
-            live = [:]
-            started = false
-        }
-
-        func sources() -> [RigMIDISource] {
-            available
-        }
-
-        func connect(_ source: Int32, handler: @escaping @MainActor (RigMIDIMessage) -> Void) -> Bool {
-            live[source] = handler
-            everConnected.append((source, handler))
-            return true
-        }
-
-        func disconnect(_ source: Int32) {
-            live[source] = nil
-        }
-
-        func send(_ bytes: [UInt8]) -> Bool {
-            guard started else { return false }
-            sent.append(bytes)
-            return true
-        }
-
-        func setSources(_ sources: [RigMIDISource]) {
-            available = sources
-            onSetupChange?()
-        }
-
-        func press(_ source: Int32, _ number: Int = 64, _ value: Int = 100) {
-            live[source]?(RigMIDIMessage(kind: .note, channel: 1, number: number, value: value))
-        }
-    }
-
-    final class Clock {
-        var date = Date(timeIntervalSince1970: 1000)
-
-        func advance(_ seconds: TimeInterval) {
-            date = date.addingTimeInterval(seconds)
-        }
-    }
-
-    let pad = RigMIDISource(id: 10, name: "Launchpad X MIDI Out", isOnline: true)
-    let daw = RigMIDISource(id: 20, name: "IAC Bus 1", isOnline: true)
-    private(set) var directory: URL!
-
-    override func setUp() {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    }
-
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: directory)
-    }
-
-    func make(_ midi: FakeMIDI, _ clock: Clock) -> RigPreflightMonitor {
-        let store = RigPreflightStore(url: directory.appendingPathComponent("preflight.json"))
-        return RigPreflightMonitor(backend: midi, store: store, now: { clock.date })
-    }
-
-    func status(_ monitor: RigPreflightMonitor, _ id: String) -> RigPreflightStatus? {
-        monitor.items.first { $0.id == id }?.status
-    }
-}
-
-@MainActor
 final class RigPreflightMonitorTests: RigPreflightTestCase {
     func testPresentButSilentLaunchpadWarnsUntilARealEventArrives() {
         let midi = FakeMIDI()
@@ -155,6 +71,77 @@ final class RigPreflightMonitorTests: RigPreflightTestCase {
         midi.press(10)
         XCTAssertEqual(count, 1)
         XCTAssertEqual(status(monitor, "launchpad"), .ready)
+    }
+}
+
+extension RigPreflightMonitorTests {
+    func testConnectFailureRecoversWhileLockedWithoutAnotherSetupNotification() {
+        let midi = FakeMIDI()
+        midi.available = [pad, daw]
+        midi.refused = [pad.id]
+        let clock = Clock()
+        let monitor = make(midi, clock)
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.select(.launchpad, source: pad)
+        monitor.select(.daw, source: daw)
+        midi.press(daw.id)
+        monitor.lock()
+        XCTAssertEqual(status(monitor, "launchpad"), .warning)
+        XCTAssertEqual(status(monitor, "daw"), .ready)
+
+        var inputs: [RigEndpointRole] = []
+        monitor.onRoleInput = { role, _, _ in inputs.append(role) }
+        midi.refused = []
+        monitor.tick()
+        XCTAssertEqual(status(monitor, "launchpad"), .pending)
+        clock.advance(11)
+        monitor.tick()
+        XCTAssertEqual(status(monitor, "launchpad"), .warning, "an attached but silent input is still not live")
+        XCTAssertEqual(monitor.level, .partial)
+        midi.press(pad.id)
+        midi.press(daw.id)
+        XCTAssertEqual(inputs, [.launchpad, .daw])
+        XCTAssertEqual(status(monitor, "launchpad"), .ready)
+        XCTAssertTrue(monitor.locked)
+    }
+
+    func testProvenFallbackKeepsItsRoleWhenATwinAppearsWhileLocked() {
+        let midi = FakeMIDI()
+        midi.available = [pad]
+        let monitor = make(midi, Clock())
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.select(.launchpad, source: pad)
+        midi.press(pad.id)
+        monitor.lock()
+
+        let returned = RigMIDISource(id: 30, name: pad.name, isOnline: true)
+        let twin = RigMIDISource(id: 31, name: pad.name, isOnline: true)
+        let another = RigMIDISource(id: 32, name: pad.name, isOnline: true)
+        midi.setSources([returned])
+        midi.press(returned.id)
+        var roles: [RigEndpointRole] = []
+        var departures: [RigEndpointRole] = []
+        monitor.onRoleInput = { role, _, _ in roles.append(role) }
+        monitor.onDeparture = { departures.append($0) }
+
+        midi.setSources([twin, returned])
+        midi.press(twin.id)
+        midi.press(returned.id, 64, 0)
+        XCTAssertEqual(roles, [.launchpad])
+        XCTAssertTrue(departures.isEmpty)
+        XCTAssertEqual(status(monitor, "launchpad"), .ready)
+
+        midi.setSources([twin, another])
+        XCTAssertEqual(departures, [.launchpad])
+        XCTAssertTrue(midi.live.isEmpty, "now recovery is ambiguous, so neither twin may route")
+        let store = RigPreflightStore(url: directory.appendingPathComponent("preflight.json"))
+        XCTAssertEqual(store.load().lastWorking["launchpad"]?.id, pad.id)
+        monitor.unlock()
+        let reloaded = make(midi, Clock())
+        XCTAssertTrue(reloaded.restoreLastWorking())
+        XCTAssertEqual(reloaded.selections[.launchpad]?.id, returned.id)
     }
 
     func testStopDisconnectsEverythingAndDropsLateCallbacks() {

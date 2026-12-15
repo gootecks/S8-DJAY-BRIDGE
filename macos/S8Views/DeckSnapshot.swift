@@ -67,17 +67,21 @@ public struct DeckSnapshot: Equatable, Codable {
     public let analysis: Analysis?
     public package(set) var cues: [Cue]
     public let analysisSource: AnalysisSource?
+    public let loopActive: Bool?
+    package let coach: DeckCoach?
+    /// Current session comparison, not an observation that survives serialization.
+    package var bassClash = false
 
     private enum CodingKeys: String, CodingKey {
         case schema, deck, capturedAt, title, artist, bpm, key, elapsed, remaining, duration
-        case playing, playbackInferred, notice, analysis, cues, analysisSource
+        case playing, playbackInferred, notice, analysis, cues, analysisSource, loopActive, coach
     }
 
     public init(
         deck: Int, capturedAt: String? = nil, title: String? = nil, artist: String? = nil, bpm: String? = nil,
         key: String? = nil, elapsed: Double? = nil, remaining: Double? = nil, duration: Double? = nil,
         playing: Bool = false, playbackInferred: Bool = false, notice: String? = nil, analysis: Analysis? = nil,
-        cues: [Cue] = [], analysisSource: AnalysisSource? = nil
+        cues: [Cue] = [], analysisSource: AnalysisSource? = nil, loopActive: Bool? = nil, coach: DeckCoach? = nil
     ) {
         schema = Self.supportedSchema
         self.deck = deck
@@ -95,6 +99,8 @@ public struct DeckSnapshot: Equatable, Codable {
         self.analysis = analysis
         self.cues = cues
         self.analysisSource = analysisSource
+        self.loopActive = loopActive
+        self.coach = coach
     }
 
     public init(from decoder: Decoder) throws {
@@ -115,6 +121,8 @@ public struct DeckSnapshot: Equatable, Codable {
         analysis = try container.decodeIfPresent(Analysis.self, forKey: .analysis)
         cues = try container.decodeIfPresent([Cue].self, forKey: .cues) ?? []
         analysisSource = try container.decodeIfPresent(AnalysisSource.self, forKey: .analysisSource)
+        loopActive = try container.decodeIfPresent(Bool.self, forKey: .loopActive)
+        coach = try? container.decode(DeckCoach.self, forKey: .coach)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -137,6 +145,8 @@ public struct DeckSnapshot: Equatable, Codable {
         try container.encodeIfPresent(analysis, forKey: .analysis)
         try container.encode(cues, forKey: .cues)
         try container.encodeIfPresent(analysisSource, forKey: .analysisSource)
+        try container.encodeIfPresent(loopActive, forKey: .loopActive)
+        try container.encodeIfPresent(coach, forKey: .coach)
     }
 
     public var hasTrack: Bool {

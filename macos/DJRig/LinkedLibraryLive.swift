@@ -51,7 +51,10 @@ final class LiveLinkedSource: LinkedSource, @unchecked Sendable {
             return .snapshot(LinkedSnapshot(sidebar: snapshot))
         case .mainList:
             switch mainList.read() {
-            case let .snapshot(snapshot): return .snapshot(LinkedSnapshot(sidebar: snapshot, target: target))
+            case let .snapshot(snapshot):
+                var linked = LinkedSnapshot(sidebar: snapshot, target: target)
+                linked.mainListRevision = mainList.revision
+                return .snapshot(linked)
             case .notFound: return .unavailable(.noTrackList)
             case .notFocused: return .unavailable(.listNotFocused)
             }

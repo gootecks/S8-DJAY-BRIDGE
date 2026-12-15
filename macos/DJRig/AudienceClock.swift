@@ -28,8 +28,8 @@ struct AudienceSchedule: Codable, Equatable, Sendable {
     }
 }
 
-/// Maps wall time to a public scene. A latch per target guarantees one celebration
-/// across rearming, delay changes, clock rollback, reconnects and expiry.
+/// Maps wall time to a public scene. A finished target is never replayed in this
+/// session, even if the clock rolls back or the schedule changes and returns.
 struct AudienceClock {
     static let celebrationSeconds: TimeInterval = 30
     /// A first look this long after the cue is a late entry, not a live crossing.
@@ -37,22 +37,29 @@ struct AudienceClock {
     /// Countdowns further away than this are treated as a wrong clock.
     static let maximumCountdownSeconds: TimeInterval = 7 * 24 * 3600
     static let maximumTextLength = 200
-    static let maximumLatches = 16
 
     private enum Phase {
         case pending
-        case celebrating
-        case finished
+        case eligible
+        case showing
     }
 
-    private struct Latch {
-        let target: Date
-        var phase: Phase
-    }
-
-    private var latches: [Latch] = []
+    private var target: Date?
+    private var phase: Phase?
+    /// Only fired or expired target instants are retained, not each time zone or schedule edit.
+    private var finished: Set<Date> = []
 
     init() {}
+
+    /// Disarming or leaving this target ends a visible celebration. An unseen
+    /// crossing after a gap must pass the same late-entry check as a first arm.
+    mutating func suspend() {
+        if let target, phase == .showing {
+            finished.insert(target)
+        }
+        target = nil
+        phase = nil
+    }
 
     mutating func scene(
         at now: Date,
@@ -60,73 +67,51 @@ struct AudienceClock {
         mode: AudienceMode,
         track: PublicTrack?
     ) -> PublicScene {
-        let phase = observe(now: now, schedule: schedule)
+        scene(at: now, target: schedule.target, latency: schedule.latency, mode: mode, track: track)
+    }
+
+    mutating func scene(
+        at now: Date,
+        target: Date?,
+        latency: TimeInterval,
+        mode: AudienceMode,
+        track: PublicTrack?
+    ) -> PublicScene {
+        let countdown = countdown(at: now, target: target, latency: latency, visible: mode == .countdown)
         switch mode {
         case .blackout:
             return .blackout
         case .nowPlaying:
-            return .nowPlaying(Self.sanitized(track))
+            return .nowPlaying(AudienceFeed.clean(track: track, limit: Self.maximumTextLength))
         case .visual:
             return .visual
         case .countdown:
-            return countdownScene(at: now, schedule: schedule, phase: phase)
+            return countdown
         }
     }
 
-    private func countdownScene(at now: Date, schedule: AudienceSchedule, phase: Phase?) -> PublicScene {
-        guard let cue = schedule.cue, let phase else { return .blackout }
-        switch phase {
-        case .finished:
+    private mutating func countdown(
+        at now: Date, target nextTarget: Date?, latency: TimeInterval, visible: Bool
+    ) -> PublicScene {
+        if target != nextTarget {
+            suspend()
+            target = nextTarget
+        }
+        guard let target, !finished.contains(target) else { return .blackout }
+        let elapsed = now.timeIntervalSince(target.addingTimeInterval(-latency))
+        let startedLate = phase == nil && elapsed >= Self.lateEntryGraceSeconds
+        let interrupted = phase == .showing && !visible
+        let rolledBack = elapsed < 0 && (phase == .showing || phase == .eligible)
+        if startedLate || elapsed >= Self.celebrationSeconds || interrupted || rolledBack {
+            finished.insert(target)
             return .blackout
-        case .celebrating:
-            return .celebration
-        case .pending:
-            let remaining = cue.timeIntervalSince(now)
-            guard remaining > 0, remaining <= Self.maximumCountdownSeconds else { return .blackout }
-            return .countdown(Int(remaining.rounded(.up)))
         }
-    }
-
-    /// Advances the latch for the schedule's target on every call, whatever the mode,
-    /// so a manual override cannot hide a crossing or let it repeat afterwards.
-    private mutating func observe(now: Date, schedule: AudienceSchedule) -> Phase? {
-        guard let target = schedule.target, let cue = schedule.cue else { return nil }
-        let end = cue.addingTimeInterval(Self.celebrationSeconds)
-        guard let index = latches.firstIndex(where: { $0.target == target }) else {
-            let first: Phase = if now < cue {
-                .pending
-            } else if now < cue.addingTimeInterval(Self.lateEntryGraceSeconds) {
-                .celebrating
-            } else {
-                .finished
-            }
-            latches.append(Latch(target: target, phase: first))
-            if latches.count > Self.maximumLatches {
-                latches.removeFirst()
-            }
-            return first
+        if elapsed >= 0 {
+            phase = visible ? .showing : .eligible
+            return visible ? .celebration : .blackout
         }
-        let next: Phase = switch latches[index].phase {
-        case .pending:
-            if now >= end {
-                .finished
-            } else {
-                now >= cue ? .celebrating : .pending
-            }
-        case .celebrating:
-            (now >= end || now < cue) ? .finished : .celebrating
-        case .finished:
-            .finished
-        }
-        latches[index].phase = next
-        return next
-    }
-
-    private static func sanitized(_ track: PublicTrack?) -> PublicTrack? {
-        guard let track else { return nil }
-        let title = String(track.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maximumTextLength))
-        let artist = String(track.artist.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maximumTextLength))
-        guard !title.isEmpty else { return nil }
-        return PublicTrack(title: title, artist: artist)
+        phase = .pending
+        guard visible, -elapsed <= Self.maximumCountdownSeconds else { return .blackout }
+        return .countdown(Int((-elapsed).rounded(.up)))
     }
 }

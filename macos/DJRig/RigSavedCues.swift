@@ -26,6 +26,7 @@ final class RigSavedCues {
 
         init(_ saved: DjaySavedCues) {
             duration = saved.duration
+            // An uncoloured marker has no saved RGB, even if djay resolves a number or section colour.
             cues = saved.points.map { DeckSnapshot.Cue(time: $0.time, name: $0.name, color: $0.storedColorHex) }
             latestCueTime = saved.points.lazy.map(\.time).max() ?? 0
         }

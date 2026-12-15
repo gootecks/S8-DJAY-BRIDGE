@@ -1,3 +1,4 @@
+import Foundation
 import S8Views
 
 public enum MainListReading: Equatable {
@@ -21,12 +22,27 @@ public final class DjayMainList {
     private let root: AXRoot
     private var lastRead: SelectionReference?
 
+    /// Identity of the last observed table and ordered row handles, not of the songs.
+    /// Selection-only changes do not create a new revision.
+    public var revision: UUID? {
+        lastRead?.revision
+    }
+
     private struct SelectionReference {
+        let revision: UUID
         let table: TrackTable
         let title: String
         let limit: Int
         let nodes: [AXNode]
         let tracks: [TableRow]
+
+        func matches(_ candidate: TrackTable, title: String, limit: Int, nodes: [AXNode]) -> Bool {
+            self.limit == limit && self.title == title && table.matches(candidate) && hasSameRows(nodes)
+        }
+
+        func hasSameRows(_ other: [AXNode]) -> Bool {
+            nodes.count == other.count && zip(nodes, other).allSatisfy { $0.isSameNode(as: $1) }
+        }
     }
 
     public init(root: AXRoot) {
@@ -34,6 +50,7 @@ public final class DjayMainList {
     }
 
     public func read(limit: Int = DjayMainList.rowLimit) -> MainListReading {
+        let previous = lastRead
         lastRead = nil
         switch resolve() {
         case .none: return .notFound
@@ -42,7 +59,14 @@ public final class DjayMainList {
             let nodes = table.node.nodes("AXRows", limit: limit) ?? []
             let tracks = table.musicRows(in: nodes, selected: table.selectedRow())
             let title = table.node.title
-            lastRead = SelectionReference(table: table, title: title, limit: limit, nodes: nodes, tracks: tracks)
+            let revision = if let previous, previous.matches(table, title: title, limit: limit, nodes: nodes) {
+                previous.revision
+            } else {
+                UUID()
+            }
+            lastRead = SelectionReference(
+                revision: revision, table: table, title: title, limit: limit, nodes: nodes, tracks: tracks
+            )
             let heading = title.isEmpty ? "Main library" : title
             return .snapshot(SidebarSnapshot(tabs: [], heading: heading, rows: tracks.map(\.row)))
         }
@@ -54,8 +78,7 @@ public final class DjayMainList {
         guard let reference = lastRead,
               let node = focusedTable(), node.isSameNode(as: reference.table.node),
               node.title == reference.title,
-              let nodes = node.nodes("AXRows", limit: reference.limit), nodes.count == reference.nodes.count,
-              zip(nodes, reference.nodes).allSatisfy({ $0.isSameNode(as: $1) }),
+              let nodes = node.nodes("AXRows", limit: reference.limit), reference.hasSameRows(nodes),
               let selected = reference.table.selectedRow(),
               let index = reference.tracks.firstIndex(where: { $0.node.isSameNode(as: selected) }) else { return nil }
         let previous = reference.tracks[index].row
@@ -65,18 +88,26 @@ public final class DjayMainList {
         return index
     }
 
+    /// Move only from the last full reading, never by adopting a replacement table,
+    /// selection or destination that happens to be under focus when the turn arrives.
     @discardableResult
     public func moveSelection(by delta: Int) -> Bool {
-        guard delta != 0, case let .some(.focused(table)) = resolve(),
-              let selected = table.selectedRow(),
-              let nodes = table.node.nodes("AXRows", limit: Self.rowLimit) else { return false }
-        let rows = table.musicRows(in: nodes, selected: selected)
-        let step = min(max(delta, -rows.count), rows.count)
-        guard let current = rows.firstIndex(where: \.row.selected),
-              let target = DjaySidebar.targetIndex(count: rows.count, current: current, delta: step),
-              focusedTable()?.isSameNode(as: table.node) == true,
-              table.selectedRow()?.isSameNode(as: selected) == true else { return false }
-        return target == current || table.node.selectRows([rows[target].node])
+        guard delta != 0, let reference = lastRead,
+              let current = reference.tracks.firstIndex(where: \.row.selected) else { return false }
+        let count = reference.tracks.count
+        let step = min(max(delta, -count), count)
+        guard let target = DjaySidebar.targetIndex(count: count, current: current, delta: step),
+              case let .some(.focused(table)) = resolve(), reference.table.matches(table) else { return false }
+
+        let selected = reference.tracks[current]
+        let destination = reference.tracks[target]
+        guard table.track(selected.node, selected: true) == selected.row,
+              target == current || table.track(destination.node, selected: false) == destination.row,
+              table.node.title == reference.title,
+              let nodes = table.node.nodes("AXRows", limit: reference.limit), reference.hasSameRows(nodes),
+              table.selectedRow()?.isSameNode(as: selected.node) == true,
+              focusedTable()?.isSameNode(as: table.node) == true else { return false }
+        return target == current || table.node.selectRows([destination.node])
     }
 
     // MARK: Resolution
@@ -163,6 +194,10 @@ private struct TrackTable {
         guard columns.values.contains(.name), columns.count > 1 else { return nil }
         self.node = node
         self.columns = columns
+    }
+
+    func matches(_ other: Self) -> Bool {
+        node.isSameNode(as: other.node) && columns == other.columns
     }
 
     func selectedRow() -> AXNode? {

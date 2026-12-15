@@ -16,6 +16,17 @@ struct ServiceView: View {
             Text(connected ? "Connection: Connected" : "Connection: Not connected")
                 .font(.callout.weight(.semibold))
             Text(service.status).font(.callout).foregroundStyle(.secondary)
+            Toggle(
+                "Automatically refresh missing titles at startup",
+                isOn: Binding(
+                    get: { model.automaticTitleRefreshEnabled },
+                    set: { model.setAutomaticTitleRefresh($0) }
+                )
+            )
+            .disabled(model.isLocked && !model.automaticTitleRefreshEnabled)
+            Text("Off by default. When it can verify all four decks are stopped and the S8 is off, "
+                + "DJ Rig can briefly interrupt its local OSC feed once at startup.")
+                .font(.caption).foregroundStyle(.secondary)
             if waiting {
                 Text("No fresh deck data. Check djay’s OSC destination: 127.0.0.1:10000.")
                     .font(.callout)
@@ -38,11 +49,13 @@ struct ServiceView: View {
                 }
                 if readout.playbackDetected {
                     Text("Playback detected. Wait until the set is over.").font(.callout)
+                } else if !service.isUsingBundled, model.titleRefresh == nil {
+                    Text("DJ Rig won’t interrupt another receiver. See the manual instructions below.").font(.callout)
                 } else if !model.canRefreshTitles, model.titleRefresh == nil {
                     Text("Unlock, stop the S8 and return to live mode before refreshing.").font(.callout)
                 }
             }
-            if let failure = model.refreshFailure, recovering {
+            if let failure = model.refreshFailure {
                 Text(failure).font(.callout).foregroundStyle(.orange)
             }
             if recovering || readout.needsSenderRefresh {

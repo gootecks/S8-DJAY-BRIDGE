@@ -78,6 +78,8 @@ struct LinkedSnapshot: Equatable, Sendable {
     let selected: Int?
     /// AX tab and subtab identity, separate from a user-editable list title.
     var context: [String] = []
+    /// Main-list AX table and ordered row handles can change without changing any visible text.
+    var mainListRevision: UUID?
 
     /// The current Queue and Match results can change asynchronously underneath AX.
     var allowsNavigation: Bool {
@@ -85,7 +87,8 @@ struct LinkedSnapshot: Equatable, Sendable {
     }
 
     func sameResults(as other: Self) -> Bool {
-        source == other.source && context == other.context && rows == other.rows
+        source == other.source && context == other.context && mainListRevision == other.mainListRevision
+            && rows == other.rows
     }
 
     func selection(after delta: Int, from selection: Int?) -> Int? {
@@ -121,6 +124,7 @@ protocol LinkedSource: AnyObject, Sendable {
     /// An observed index in the last full reading, or nil if it cannot be verified cheaply.
     func readSelection(_ target: LinkedTarget) -> Int?
     func read(_ target: LinkedTarget) -> LinkedReading
+    /// Main-list moves must still match the last full reading at the write boundary.
     @discardableResult func move(_ target: LinkedTarget, by delta: Int) -> Bool
 }
 

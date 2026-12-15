@@ -9,6 +9,7 @@ enum RigPageContent {
     static func isLoaded(_ deck: DeckSnapshot) -> Bool {
         deck.hasTrack || deck.duration != nil || deck.elapsed != nil || deck.remaining != nil
             || deck.bpm != nil || deck.key != nil || deck.analysis != nil
+            || deck.loopActive == true || deck.coach != nil
     }
 
     /// Decks 1-4 are labelled A-D, matching the DJ software; other numbers keep their digits.
@@ -30,6 +31,10 @@ enum RigPageContent {
         let total = deck.totalDuration
         let remaining = deck.remaining ?? total.flatMap { total in deck.position.map { max(0, total - $0) } }
         let estimate = deck.playbackInferred ? " est." : ""
+        if deck.loopActive == true {
+            let position = deck.position.map { " · at " + DeckTime.format($0) + estimate } ?? ""
+            return Timing(text: "LOOP ACTIVE" + position, known: true, ending: false)
+        }
         if let remaining {
             if deck.playing, remaining <= endingThreshold {
                 let text = remaining < 1 ? "ENDED" : "ENDING " + DeckTime.format(remaining, negative: true)
@@ -52,48 +57,65 @@ enum RigPageContent {
         let text = deck.playing ? "PLAYING" : "PAUSED"
         return deck.playbackInferred ? "\(text) (EST.)" : text
     }
+}
+
+// MARK: - Coach
+
+extension RigPageContent {
+    private static func validTempo(_ bpm: Double) -> Bool {
+        bpm.isFinite && bpm > 0
+    }
 
     private static func tempo(_ text: String?) -> Double? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
         let number = text.hasSuffix(" BPM") ? text.dropLast(4) : text[...]
-        guard let bpm = Double(number), bpm.isFinite, bpm > 0 else { return nil }
+        guard let bpm = Double(number), validTempo(bpm) else { return nil }
         return bpm
     }
 
-    // MARK: Coach
+    static func drawCoach(_ canvas: Canvas, _ deck: DeckSnapshot, _ reference: DeckSnapshot?, in rect: CGRect) {
+        let left = rect.minX + 8
+        let width = rect.width - 16
+        let header = TextStyle(size: 12, bold: true, color: Palette.amber, maxWidth: width)
+        canvas.text(scopeLine(deck, reference), at: CGPoint(x: left, y: rect.minY + 16), header)
 
-    static func drawCoach(_ canvas: Canvas, _ deck: DeckSnapshot, _ partner: DeckSnapshot?, in rect: CGRect) {
-        let gap: CGFloat = 8
-        let column = (rect.width - 16 - gap) / 2
-        let first = CGRect(x: rect.minX + 8, y: rect.minY, width: column, height: rect.height)
-        drawColumn(canvas, deck, in: first)
-        if let partner {
-            drawColumn(canvas, partner, in: first.offsetBy(dx: column + gap, dy: 0))
+        let lines = pairLines(deck, reference)
+        let compact = rect.height < 130
+        let evidenceTop = rect.maxY - CGFloat(compact ? 1 : lines.count) * 16 - 22
+        let column = (width - 8) / 2
+        let first = CGRect(x: left, y: rect.minY + 21, width: column, height: evidenceTop - rect.minY - 21)
+        drawColumn(canvas, deck, label: "FOCUS", in: first)
+        if let reference {
+            drawColumn(canvas, reference, label: "REFERENCE", in: first.offsetBy(dx: column + 8, dy: 0))
+        }
+
+        let style = TextStyle(size: 12, bold: true, color: Palette.text, maxWidth: width)
+        if compact {
+            canvas.text(lines.joined(separator: " · "), at: CGPoint(x: left, y: evidenceTop + 15), style)
         } else {
-            let style = TextStyle(size: 13, bold: true, color: Palette.faint, maxWidth: column)
-            canvas.text("No partner deck", at: CGPoint(x: first.maxX + gap, y: rect.minY + 17), style)
+            for (index, line) in lines.enumerated() {
+                canvas.text(line, at: CGPoint(x: left, y: evidenceTop + 15 + CGFloat(index) * 16), style)
+            }
         }
-        let lines = [scopeLine(deck, partner)] + evidence(deck, partner)
-        let evidenceTop = rect.maxY - CGFloat(lines.count) * 18 - 4
-        let missing = lines.last?.hasPrefix("Pair evidence") == true
-        let style = TextStyle(
-            size: missing ? 12 : 13, bold: true, color: missing ? Palette.faint : Palette.text,
-            maxWidth: rect.width - 16
-        )
-        for (index, line) in lines.enumerated() {
-            canvas.text(line, at: CGPoint(x: rect.minX + 8, y: evidenceTop + CGFloat(index + 1) * 18 - 4), style)
+        let warning = sustainedBassOverlap(deck, reference)
+        if warning || !(isAudible(deck) && reference.map(isAudible) == true) {
+            let status = warning ? "BASS OVERLAP · Reduce bass on one deck" : "Live mix not confirmed audible"
+            let color = warning ? Palette.amber : Palette.dim
+            let style = TextStyle(size: 11, bold: warning, color: color, maxWidth: width)
+            canvas.text(status, at: CGPoint(x: left, y: rect.maxY - 7), style)
         }
     }
 
-    /// Names exactly which decks the evidence covers; no other provider or history is implied.
-    static func scopeLine(_ deck: DeckSnapshot, _ partner: DeckSnapshot?) -> String {
-        guard let partner else { return "Deck data only: \(letter(deck.deck))" }
-        let pair = [deck.deck, partner.deck].sorted()
-        let names = "\(letter(pair[0])) + \(letter(pair[1]))"
-        return "\(names) only · Track tags, not audibility"
+    /// A configured mix pair is independent of whichever same-side deck is visible in the footer.
+    static func scopeLine(_ deck: DeckSnapshot, _ reference: DeckSnapshot?) -> String {
+        guard let reference else { return "MIX FOCUS \(letter(deck.deck)) · No reference" }
+        let first = letter(min(deck.deck, reference.deck))
+        let second = letter(max(deck.deck, reference.deck))
+        let hasLiveEvidence = deck.coach != nil || reference.coach != nil
+        return "MIX PAIR \(first) + \(second)" + (hasLiveEvidence ? "" : " · Track tags only")
     }
 
-    private static func letter(_ deck: Int) -> String {
+    static func letter(_ deck: Int) -> String {
         String(deckName(deck).dropFirst(5))
     }
 
@@ -112,7 +134,67 @@ enum RigPageContent {
         return lines.isEmpty ? ["Pair evidence needs BPM or Camelot keys on both decks"] : lines
     }
 
-    /// Direction is from this panel's deck to its partner, not between the left and right columns.
+    static func pairLines(_ deck: DeckSnapshot, _ reference: DeckSnapshot?) -> [String] {
+        guard let reference, deck.coach != nil || reference.coach != nil else {
+            return evidence(deck, reference)
+        }
+        guard isAudible(deck), isAudible(reference), let mine = deck.coach, let theirs = reference.coach else {
+            return ["Live BPM/key need audible playback on both decks"]
+        }
+
+        var lines: [String] = []
+        if let origin = mine.bpm, let target = theirs.bpm, validTempo(origin), validTempo(target) {
+            let gap = String(format: "%+.1f", target - origin)
+            lines.append("Live tempo: \(letter(reference.deck)) \(gap) BPM vs \(letter(deck.deck))")
+        }
+        if let origin = mine.key, let target = theirs.key, let relation = keyRelation(from: origin, to: target) {
+            lines.append("Live key \(origin) → \(target): \(relation)")
+        }
+        return lines.isEmpty ? ["Live BPM/key unavailable for this pair"] : lines
+    }
+
+    private static func isAudible(_ deck: DeckSnapshot) -> Bool {
+        guard deck.playing, let coach = deck.coach, coach.audible == true, let fader = coach.lineFader,
+              fader > 0, fader <= 1
+        else { return false }
+        return hasStemSignal(coach.drums) || hasStemSignal(coach.bass)
+            || hasStemSignal(coach.harmonic) || hasStemSignal(coach.vocals)
+    }
+
+    static func sustainedBassOverlap(_ deck: DeckSnapshot, _ reference: DeckSnapshot?) -> Bool {
+        guard let reference, deck.deck != reference.deck, deck.bassClash, reference.bassClash,
+              isAudible(deck), isAudible(reference)
+        else { return false }
+        return hasStemSignal(deck.coach?.bass) && hasStemSignal(reference.coach?.bass)
+    }
+
+    private static func hasStemSignal(_ value: Double?) -> Bool {
+        stemLevel(value).map { $0 > 0 } == true
+    }
+
+    private static func stemLevel(_ value: Double?) -> Double? {
+        guard let value, (0 ... 2).contains(value) else { return nil }
+        return value / 2
+    }
+
+    static func phraseLines(_ coach: DeckCoach?) -> [String] {
+        guard let coach else { return ["Phrase data unavailable"] }
+        let section = coach.section?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var description = section
+        if !section.isEmpty, let bar = coach.barIn, bar > 0 {
+            description += " · Bar \(bar) in section"
+        } else if let bar = coach.bar, bar > 0 {
+            description += section.isEmpty ? "Deck bar \(bar)" : " · Deck bar \(bar)"
+        }
+        var lines = [description.isEmpty ? "Phrase data unavailable" : description]
+        if let next = coach.next?.trimmingCharacters(in: .whitespacesAndNewlines), !next.isEmpty {
+            let countdown = coach.barsToNext.flatMap { $0 >= 0 ? " · in \($0) bars" : nil } ?? ""
+            lines.append("Next: \(next)" + countdown)
+        }
+        return lines
+    }
+
+    /// Direction is from the mix focus deck to the configured reference.
     private static func keyRelation(from source: String, to target: String) -> String? {
         guard let origin = camelotKey(source), let destination = camelotKey(target) else { return nil }
         if origin.mode != destination.mode {
@@ -135,38 +217,80 @@ enum RigPageContent {
         return (number, mode)
     }
 
-    private static func drawColumn(_ canvas: Canvas, _ deck: DeckSnapshot, in rect: CGRect) {
-        let label = TextStyle(size: 12, bold: true, color: Palette.amber)
-        canvas.text(deckName(deck.deck), at: CGPoint(x: rect.minX, y: rect.minY + 17), label)
+    private static func drawColumn(_ canvas: Canvas, _ deck: DeckSnapshot, label: String, in rect: CGRect) {
+        let caption = TextStyle(size: 10, bold: true, color: Palette.amber, maxWidth: rect.width)
+        canvas.text("\(label) \(letter(deck.deck))", at: CGPoint(x: rect.minX, y: rect.minY + 12), caption)
+        let details = TextStyle(size: 12, color: Palette.dim, maxWidth: rect.width)
         guard isLoaded(deck) else {
-            let style = TextStyle(size: 13, bold: true, color: Palette.faint, maxWidth: rect.width)
-            canvas.text(deck.notice ?? "Track data unavailable", at: CGPoint(x: rect.minX, y: rect.minY + 40), style)
+            canvas.text(deck.notice ?? "Track data unavailable", at: CGPoint(x: rect.minX, y: rect.minY + 30), details)
             return
         }
         let titleStyle = TextStyle(size: 15, bold: true, color: Palette.text, maxWidth: rect.width)
-        let titleLines = canvas.wrap(deck.title ?? "Unknown title", titleStyle, maxWidth: rect.width, maxLines: 2)
-        var cursor = rect.minY + 38
+        let title = deck.title ?? deck.artist ?? "Unknown title"
+        let maxLines = rect.height >= 72 && deck.coach == nil ? 2 : 1
+        let titleLines = canvas.wrap(title, titleStyle, maxWidth: rect.width, maxLines: maxLines)
+        var cursor = rect.minY + 30
         for line in titleLines {
             canvas.text(line, at: CGPoint(x: rect.minX, y: cursor), titleStyle)
-            cursor += 18
+            cursor += 17
         }
-        if let artist = deck.artist {
-            let style = TextStyle(size: 12, color: Palette.dim, maxWidth: rect.width)
-            canvas.text(artist, at: CGPoint(x: rect.minX, y: cursor), style)
-            cursor += 20
+        if let coach = deck.coach {
+            for line in phraseLines(coach) where cursor <= rect.maxY {
+                canvas.text(line, at: CGPoint(x: rect.minX, y: cursor), details)
+                cursor += 16
+            }
+            if cursor + 14 <= rect.maxY {
+                drawStems(canvas, coach, at: CGPoint(x: rect.minX, y: cursor), width: rect.width)
+            }
+            return
         }
-        let caption = TextStyle(size: 10, bold: true, color: Palette.dim)
-        let value = TextStyle(size: 20, bold: true, color: Palette.text, maxWidth: rect.width / 2 - 4)
-        var key = value
-        key.color = Palette.key
-        canvas.text("BPM", at: CGPoint(x: rect.minX, y: cursor + 6), caption)
-        canvas.text(deck.bpm ?? "\u{2013}", at: CGPoint(x: rect.minX, y: cursor + 28), value)
-        canvas.text("KEY", at: CGPoint(x: rect.minX + rect.width / 2, y: cursor + 6), caption)
-        canvas.text(deck.key ?? "\u{2013}", at: CGPoint(x: rect.minX + rect.width / 2, y: cursor + 28), key)
+        if cursor <= rect.maxY {
+            canvas.text("Phrase / stems unavailable", at: CGPoint(x: rect.minX, y: cursor), details)
+            cursor += 17
+        }
+        if cursor + 17 <= rect.maxY, deck.title != nil, let artist = deck.artist {
+            canvas.text(artist, at: CGPoint(x: rect.minX, y: cursor), details)
+            cursor += 17
+        }
+        if cursor <= rect.maxY {
+            let bpm = tempo(deck.bpm).map { String(format: "%.1f BPM", $0) }
+            let key = deck.key.flatMap { camelotKey($0) == nil ? nil : "KEY \($0)" }
+            let tags = [bpm, key].compactMap { $0 }.joined(separator: " · ")
+            canvas.text(tags.isEmpty ? status(deck) : tags, at: CGPoint(x: rect.minX, y: cursor), details)
+        }
     }
 
-    // MARK: Lists
+    private static func drawStems(_ canvas: Canvas, _ coach: DeckCoach, at point: CGPoint, width: CGFloat) {
+        let stemWidth = width / 4
+        let volumes = [
+            stemLevel(coach.drums), stemLevel(coach.bass), stemLevel(coach.harmonic), stemLevel(coach.vocals)
+        ]
+        if volumes.allSatisfy({ $0 == nil }) {
+            let style = TextStyle(size: 11, color: Palette.dim, maxWidth: width)
+            canvas.text("Stem levels unavailable", at: point, style)
+            return
+        }
+        let style = TextStyle(size: 9, bold: true, color: Palette.dim, maxWidth: stemWidth - 2)
+        for (index, name) in ["DRUMS", "BASS", "HARM", "VOX"].enumerated() {
+            let stemX = point.x + CGFloat(index) * stemWidth
+            canvas.text(name, at: CGPoint(x: stemX, y: point.y), style)
+            guard let volume = volumes[index] else {
+                canvas.text("–", at: CGPoint(x: stemX, y: point.y + 12), style)
+                continue
+            }
+            let track = CGRect(x: stemX, y: point.y + 5, width: stemWidth - 4, height: 5)
+            canvas.fill(track, Palette.surface)
+            if volume > 0 {
+                let fill = CGRect(x: stemX, y: track.minY, width: track.width * volume, height: track.height)
+                canvas.fill(fill, Palette.key)
+            }
+        }
+    }
+}
 
+// MARK: - Lists
+
+extension RigPageContent {
     static func drawList(_ canvas: Canvas, _ list: RigList?, in rect: CGRect, accent: RGB) {
         let left = rect.minX + 8
         let width = rect.width - 16

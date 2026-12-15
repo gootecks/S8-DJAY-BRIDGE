@@ -251,6 +251,44 @@ extension RigBrowserTests {
         XCTAssertEqual(browser.loadState, .ready)
     }
 
+    func testQueryReversalKeepsSourceAnchorWhenReloadRemovesTheSelection() async {
+        let tracks = (1 ... 10).map { track("\($0)", [1, 7].contains($0) ? "Match" : "Other") }
+        let crate = PlaylistSpec(id: "crate", name: "Crate", tracks: tracks, missing: 0)
+        let box = RigBrowserTestBox(catalog(tracks, playlists: [crate]))
+        let browser = browser(box)
+        await browser.reload().value
+        browser.select(.playlist("crate"))
+        browser.movePage(1, on: .browser)
+        browser.movePage(1, on: .browser)
+        XCTAssertEqual(selectedID(browser.list(for: .browser)), "p:7")
+
+        browser.query = "Match"
+        XCTAssertEqual(selectedID(browser.list(for: .browser)), "p:7")
+        browser.select(.library)
+        browser.movePage(1, on: .browser)
+        let library = browser.list(for: .browser)
+
+        let remaining = tracks.filter { !["5", "7"].contains($0.id) }
+        box.value = catalog(tracks, playlists: [
+            PlaylistSpec(id: "crate", name: "Crate", tracks: remaining, missing: 0)
+        ])
+        await browser.reload().value
+        browser.select(.playlist("crate"))
+        XCTAssertFalse(browser.addSelected(to: .requests), "A missing result must not copy an adjacent recording")
+        browser.query = ""
+        let restored = browser.list(for: .browser)
+        XCTAssertEqual(restored.rows.map(\.id), ["p:6", "p:8", "p:9"])
+        XCTAssertNil(restored.selection)
+        XCTAssertFalse(browser.addSelected(to: .requests))
+
+        browser.move(-1, on: .browser)
+        XCTAssertEqual(selectedID(browser.list(for: .browser)), "p:8")
+        XCTAssertTrue(browser.addSelected(to: .requests))
+        XCTAssertEqual(browser.queues.items(.requests).map(\.trackID), ["8"])
+        browser.select(.library)
+        XCTAssertEqual(browser.list(for: .browser), library)
+    }
+
     func testFolderSearchCountsOnlyItsDescendantsAndReportsMissingRows() async {
         let warmup = track("one", "Warmup", genre: "House")
         let closer = track("two", "Closer", genre: "DnB")

@@ -50,6 +50,8 @@ public struct RigPageInput: Equatable {
     public let partner: DeckSnapshot?
     public let list: RigList?
     public let layout: RigPageLayout
+    /// Coach's same-side S8 partner, separate from the explicit mix pair.
+    package var physicalPartner: DeckSnapshot?
     package var waveform: RigWaveformPresentation?
 
     public init(

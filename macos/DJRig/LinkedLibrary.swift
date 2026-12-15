@@ -1,11 +1,11 @@
 import Foundation
 import S8Views
 
-/// Optional linked browser that follows djay's sidebar (#155, #90).
+/// Optional linked browser that follows djay's sidebar or main list (#155, #90).
 ///
-/// The highlight moves locally on every detent and the list is redrawn from cache at once.
+/// The highlight moves locally and the list is redrawn from cache at once.
 /// djay is only touched off the main actor, one batch at a time: turns that arrive while a
-/// batch runs are summed (a reversal cancels), so there is never a round trip per detent.
+/// batch runs update the queued destination instead of making a round trip per turn.
 /// Each reading replaces the cache and corrects the highlight; readings from before a
 /// `close` or `open` are dropped. This type can browse only: it has no way to load a
 /// track, and it never matches rows by title.
@@ -28,6 +28,7 @@ final class LinkedLibrary: ObservableObject {
     private var selectionWanted = false
     private var inFlight = 0
     private var queued = 0
+    /// Browse-only cursor for this cache; retained on close but discarded when the results change.
     private var localSelection: Int?
     private var cache: LinkedSnapshot?
     private var verified = false
@@ -98,7 +99,6 @@ final class LinkedLibrary: ObservableObject {
         selectionWanted = false
         inFlight = 0
         queued = 0
-        localSelection = nil
     }
 
     /// Switches what is followed. The old cache is dropped; it described another list.
@@ -110,6 +110,7 @@ final class LinkedLibrary: ObservableObject {
         }
         target = newTarget
         cache = nil
+        localSelection = nil
         unavailable = nil
         if wasOpen {
             open()
@@ -128,7 +129,13 @@ final class LinkedLibrary: ObservableObject {
         }
         let clamped = min(max(delta, -Self.maxPending), Self.maxPending)
         if target.allowsNavigation, cache.allowsNavigation {
-            queued = min(max(queued + clamped, -Self.maxPending), Self.maxPending)
+            let base = inFlight == 0 ? cache.selected : cache.selection(after: inFlight, from: cache.selected)
+            if let base, let next = cache.selection(after: clamped, from: displayedSelection(cache)) {
+                // Discard movement past the edge now, so a turn back leaves the edge immediately.
+                queued = min(max(next - base, -Self.maxPending), Self.maxPending)
+            } else {
+                queued = min(max(queued + clamped, -Self.maxPending), Self.maxPending)
+            }
             pump()
         } else {
             localSelection = cache.selection(after: clamped, from: localSelection ?? cache.selected)
@@ -192,7 +199,8 @@ final class LinkedLibrary: ObservableObject {
                     return Self.read(source, target: target, operation: operation, expected: expected, delta: delta)
                 }
                 let snapshot = LinkedSnapshot(
-                    source: expected.source, rows: expected.rows, selected: index, context: expected.context
+                    source: expected.source, rows: expected.rows, selected: index, context: expected.context,
+                    mainListRevision: expected.mainListRevision
                 )
                 return Update(reading: .snapshot(snapshot), moved: false, selectionOnly: true)
             }
@@ -234,10 +242,9 @@ final class LinkedLibrary: ObservableObject {
                 }
             }
             hasUnreconciledSelection = update.selectionOnly
-                && (hasUnreconciledSelection || previous?.selected != snapshot.selected)
-            // Keep a full AX scan out of a continuous turn. After the last change,
-            // reconcile promptly so copying does not wait for the next regular poll.
-            if hasUnreconciledSelection, previous?.selected != snapshot.selected {
+            // An index check may be correct even while the surrounding results have changed.
+            // Validate the entire list after a burst before making any row actionable.
+            if hasUnreconciledSelection {
                 startPolling(afterTurn: true)
             }
             cache = snapshot
@@ -300,7 +307,7 @@ extension LinkedLibrary {
         let slice = snapshot.rows[start ..< min(count, start + visibleRows)]
         let rows = slice.enumerated().map { offset, row in
             let index = start + offset
-            let selectedInDjay = verified && index == snapshot.selected
+            let selectedInDjay = verified && !hasUnreconciledSelection && index == snapshot.selected
             let detail = selectedInDjay ? "DJAY · \(row.subtitle)" : row.subtitle
             return RigListRow(id: "linked-\(index)", title: row.title, subtitle: detail)
         }
@@ -311,7 +318,7 @@ extension LinkedLibrary {
 
     private func status(_ snapshot: LinkedSnapshot) -> String {
         let base = "Linked \(target.name), browse only"
-        if !verified {
+        if !verified || hasUnreconciledSelection {
             return "\(base) · stale cache, checking djay"
         }
         if inFlight != 0 || queued != 0 {

@@ -7,7 +7,7 @@ import XCTest
 /// Uses a temporary proof manifest, synthetic deck-state frames, and the real panel record pipe.
 @MainActor
 final class WorkspaceCaptureWaveformTests: XCTestCase {
-    private let originalID = "fixture-verified-recording"
+    let originalID = "fixture-verified-recording"
 
     func testVerifiedDeckCZoomAndDeckDBrowserStayIndependentAfterReplacement() async throws {
         let cache = try makeProofCache()
@@ -124,35 +124,28 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
     }
 
     func testVerifiedDeckDUsesCurrentTimingAfterSeekLoopPauseAndReconnect() throws {
-        let cache = try makeProofCache()
-        let tile = try loadVerifiedTile(cache, reading: verifiedReading(deck: 4))
-        let workspace = try makeWorkspace(cache: cache)
-        workspace.close(.right)
+        let workspace = try seamWorkspace().workspace
         let controls = attach(workspace)
-        var replay = WaveformCaptureReplay()
-        try replay.deliver(rigSource(1, at: 5000), at: 5000)
-        try replay.deliver(recording(2, at: 5010, deck: 3), at: 5010)
-        try replay.deliver(recording(3, at: 5020, deck: 4), at: 5020)
-        let start = replay.read(at: 5020, in: workspace)
-        let baseline = try captureWorkspace(workspace, decks: start.decks)
+        var replay = try startSeamReplay()
+        let baseline = try replay.capture(at: 5020, in: workspace)
         controls.handle("S8_CONTROL screen_encoder right 4 250")
         controls.handle("S8_CONTROL screen_encoder right 4 250")
-        var prior = try captureWorkspace(workspace, decks: start.decks)
+        var prior = try replay.capture(at: 5020, in: workspace)
         XCTAssertEqual(prior[.left]?.bytes, baseline[.left]?.bytes)
         XCTAssertNotEqual(prior[.right]?.bytes, baseline[.right]?.bytes)
 
+        // At 4 seconds per lane, column 300 observes a point about half a second ahead.
+        let tallPeak = [false, true, true, true, false]
         for (index, sample) in WaveformTransportSample.sequence.enumerated() {
             let now = 5030 + Double(index) * 10
-            try replay.deliver(recording(UInt64(index + 4), at: now, deck: 4, with: sample.fields), at: now)
-            let current = replay.read(at: now, in: workspace)
-            let input = workspace.input(.right, decks: current.decks)
-            try assertWaveform(
-                input, reading: verifiedReading(deck: 4, elapsed: sample.elapsed, playing: sample.playing),
-                tile: tile, zoom: 4
-            )
-            let pair = try captureWorkspace(workspace, decks: current.decks)
+            try deliverSeam(sample, sequence: UInt64(index + 4), at: now, deck: 4, in: &replay)
+            let pair = try replay.capture(at: now, in: workspace)
+            let panel = try XCTUnwrap(pair[.right]?.bitmap)
+            XCTAssertEqual(panel.pixel(column: 300, row: 116) == seamTint, tallPeak[index], sample.transition)
+            assertCenteredPlayhead(panel)
             XCTAssertEqual(pair[.left]?.bytes, baseline[.left]?.bytes, sample.transition)
             XCTAssertNotEqual(pair[.right]?.bytes, prior[.right]?.bytes, sample.transition)
+            try export(pair, named: "\(index + 1)-\(sample.transition)", series: "waveform-d-transport")
             prior = pair
         }
         try assertReconnectRevokesDeckD(in: workspace, controls: controls, replay: &replay, prior: prior)
@@ -172,7 +165,8 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         replay.reset(RigFeedState(phase: .open, requestedAt: 5090, openedAt: 5100))
         try replay.deliver(rigSource(1, at: 5100, session: otherRigSession), at: 5100)
         let fields: [String: Any] = [
-            "time": 16, "state": "paused", "playing": false, "session_id": otherRigSession
+            "time": 16, "state": "paused", "playing": false, "session_id": otherRigSession,
+            "track_id": WaveformSeamFixture.track(4)
         ]
         try replay.deliver(recording(2, at: 5110, deck: 4, with: fields), at: 5110)
         let reconnected = replay.read(at: 5110, in: workspace)
@@ -187,6 +181,85 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         let timingOnly = try capture((workspace.input(.left, decks: reconnected.decks), expected))
         XCTAssertEqual(current[.right]?.bytes, timingOnly[.right]?.bytes)
         XCTAssertNotEqual(current[.right]?.bytes, prior[.right]?.bytes)
+    }
+}
+
+extension WorkspaceCaptureWaveformTests {
+    func testPairedVerifiedRecordingsScrollAcrossStrideSeamsAfterHiddenMotion() throws {
+        let workspace = try seamWorkspace().workspace
+        let controls = attach(workspace)
+        var replay = try startSeamReplay()
+        let initial = try replay.capture(at: 5020, in: workspace)
+        // Both seams sit at panel x=202 after scaling the waveform into the page's main region.
+        // Probe either side of each seam in the record, without using the renderer as an oracle.
+        try assertDetail(initial, on: .left, absentAt: 200, presentAt: 204)
+        try assertDetail(initial, on: .right, absentAt: 204, presentAt: 200)
+        try export(initial, named: "1-initial", series: "waveform-c-d-scroll")
+
+        controls.handle("S8_CONTROL screen_encoder left 2 500")
+        let zoomed = try replay.capture(at: 5020, in: workspace)
+        // C's 4-second window relocates its seam to panel x=164; D stays paused with its own span.
+        try assertDetail(zoomed, on: .left, absentAt: 162, presentAt: 166)
+        XCTAssertEqual(zoomed[.right]?.bytes, initial[.right]?.bytes)
+        try export(zoomed, named: "2-zoomed", series: "waveform-c-d-scroll")
+
+        workspace.handle("S8_RIG deck left 1")
+        workspace.handle("S8_RIG deck right 2")
+        let hiddenMotion = WaveformTransportSample(transition: "motion", elapsed: 6, playing: true)
+        try deliverSeam(hiddenMotion, sequence: 4, at: 5030, deck: 3, in: &replay)
+        _ = replay.read(at: 5030, in: workspace)
+        workspace.handle("S8_RIG deck left 3")
+        workspace.handle("S8_RIG deck right 4")
+        let restored = try replay.capture(at: 5030, in: workspace)
+        // At 6 seconds the window spans 4…8 s. The seam has moved to the left edge,
+        // so the region that was quiet at 5 seconds must now contain tall peaks.
+        let moving = try XCTUnwrap(restored[.left]?.bitmap)
+        XCTAssertEqual(moving.pixel(column: 162, row: 116), seamTint)
+        XCTAssertEqual(moving.pixel(column: 255, row: 116), seamTint)
+        assertCenteredPlayhead(moving)
+        XCTAssertEqual(restored[.right]?.bytes, initial[.right]?.bytes)
+        try export(restored, named: "3-restored-after-motion", series: "waveform-c-d-scroll")
+
+        // At 4 seconds, the decoded audio's extra 40 ms would cover panel column 242.
+        controls.handle("S8_CONTROL screen_encoder right 4 500")
+        let end = WaveformTransportSample(transition: "playback", elapsed: 15.96, playing: false)
+        let staleAt = 5030 + RigFeedState.maxObservationAge
+        try deliverSeam(end, sequence: 5, at: staleAt, deck: 4, duration: 15.96, in: &replay)
+        let ended = try replay.capture(at: staleAt, in: workspace)
+        let deckD = try XCTUnwrap(ended[.right]?.bitmap)
+        XCTAssertEqual(deckD.pixel(column: 180, row: 129), seamTint)
+        XCTAssertEqual(deckD.pixel(column: 242, row: 129), Pixel(red: 8, green: 8, blue: 8),
+                       "Only background beyond the deck's end")
+        XCTAssertNotEqual(ended[.left]?.bitmap.pixel(column: 255, row: 116), seamTint)
+        try export(ended, named: "4-deck-d-end", series: "waveform-c-d-scroll")
+    }
+
+    func testConflictingOverlapWithdrawsVerifiedPeaksFromThePairedOutput() throws {
+        let fixture = try seamWorkspace()
+        let replay = try startSeamReplay()
+        let verified = try replay.capture(at: 5020, in: fixture.workspace)
+        let readings = [3, 4].map { deck in
+            verifiedReading(deck: deck, trackID: WaveformSeamFixture.track(deck))
+        }
+        let revision = fixture.cache.latest(for: readings[0]).revision
+
+        // A conflict in C invalidates the entire manifest, including the otherwise valid D binding.
+        try WaveformSeamFixture.writeManifest(fixture.manifest, conflictingTile: true)
+        awaitProof("Conflicting manifest revoked on both decks") { [cache = fixture.cache] in
+            readings.allSatisfy { reading in
+                let current = cache.latest(for: reading)
+                return current.revision != revision && current.tiles.isEmpty
+            }
+        }
+        let withdrawn = try replay.capture(at: 5020, in: fixture.workspace)
+        for side in [PanelSide.left, .right] {
+            let before = try XCTUnwrap(verified[side]?.bitmap)
+            let after = try XCTUnwrap(withdrawn[side]?.bitmap)
+            // Use the lane's center so even D's shorter peaks are sampled before withdrawal.
+            XCTAssertEqual(before.pixel(column: 220, row: 129), seamTint)
+            XCTAssertNotEqual(after.pixel(column: 220, row: 129), seamTint)
+            XCTAssertEqual(after.pixel(column: 100, row: 190), seamTint, "Measured progress survives on \(side)")
+        }
     }
 
     func testProofArrivalRefreshesAnUnchangedReadoutWithoutReplayingTurns() throws {
@@ -232,152 +305,5 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
 
         workspace.turnWaveform(Int.min, on: .left)
         try assertWaveform(workspace.input(.left, decks: decks), reading: reading, tile: tile, zoom: 120)
-    }
-}
-
-// MARK: - Workspace and analysis fixtures
-
-extension WorkspaceCaptureWaveformTests {
-    private func attach(_ workspace: RigWorkspace) -> RigControls {
-        let controls = RigControls()
-        controls.active = {
-            RigControlsConfig(bindings: [
-                RigBinding(control: "left.encoder.2", scope: .page, match: "deck", native: RigBinding.pageParameter),
-                RigBinding(control: "right.encoder.4", scope: .page, match: "deck", native: RigBinding.pageParameter)
-            ])
-        }
-        controls.attach(workspace: workspace)
-        return controls
-    }
-
-    private func makeWorkspace(cache: LiveWaveformProofCache) throws -> RigWorkspace {
-        let suite = "WorkspaceCaptureWaveformTests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
-        let tracks = (0 ..< 3).map { index in
-            BrowserTrack(id: "browse-\(index)", title: "Synthetic selection \(index)",
-                         artist: "Fixture artist", genre: "House", bpm: nil, key: nil)
-        }
-        let catalog = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: [], history: [], historyMissing: 0)
-        let queues = RigQueues()
-        let workspace = RigWorkspace(
-            defaults: defaults, left: RigBrowser(queues: queues, linked: nil, loader: { catalog }),
-            right: RigBrowser(queues: queues, linked: nil, loader: { catalog }), waveforms: RigWaveforms(cache: cache)
-        )
-        workspace.handle("S8_RIG deck left 3")
-        workspace.handle("S8_RIG deck right 4")
-        workspace.layoutDocument.layout.deckMode = .waveform
-        workspace.browseRoute = .right
-        XCTAssertTrue(workspace.overlay(.browser, on: .right))
-        return workspace
-    }
-
-    private func selectedTrack(_ input: RigPageInput) throws -> String {
-        XCTAssertEqual(input.page, .browser)
-        XCTAssertEqual(input.deck.deck, 4)
-        let list = try XCTUnwrap(input.list)
-        let selection = try XCTUnwrap(list.selection)
-        return try XCTUnwrap(list.rows.indices.contains(selection) ? list.rows[selection].id : nil)
-    }
-
-    private func assertWaveform(
-        _ input: RigPageInput, reading: LiveWaveformReading, tile: WaveformTile, zoom: Double
-    ) throws {
-        let rendered = try XCTUnwrap(input.waveform).render()
-        XCTAssertTrue(rendered == WaveformPanel.render(reading, verified: [tile], zoomSeconds: zoom),
-                      "Expected the verified recording at \(zoom) seconds")
-    }
-
-    private func captureWithoutProof(
-        _ workspace: RigWorkspace, decks: [Int: DeckSnapshot]
-    ) throws -> [PanelSide: CapturedRecord] {
-        var left = workspace.input(.left, decks: decks)
-        left.waveform = RigWaveformPresentation(
-            deck: left.deck, sessionID: nil, generation: nil, trackID: nil, cache: nil, zoom: 8
-        )
-        return try capture((left, workspace.input(.right, decks: decks)))
-    }
-
-    private func export(_ records: [PanelSide: CapturedRecord], named name: String) throws {
-        let path = ProcessInfo.processInfo.environment["RIG_WORKSPACE_CAPTURE"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !path.isEmpty else { return }
-        let folder = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for side in [PanelSide.left, .right] {
-            let record = try XCTUnwrap(records[side])
-            let url = folder.appendingPathComponent("waveform-c-browser-d-\(name)-\(side.workspaceName).png")
-            XCTAssertTrue(record.bitmap.writePNG(to: url), "Could not write \(url.path)")
-        }
-    }
-
-    private func verifiedReading(deck: Int = 3, elapsed: Double = 8, playing: Bool = true) -> LiveWaveformReading {
-        LiveWaveformReading(
-            snapshot: WaveformSnapshot(liveDeck: deck, state: playing ? .playing : .paused,
-                                       time: elapsed, duration: 16),
-            resolvedKey: WaveformProofKey(deck: deck, sessionID: rigSession, generation: 1, trackID: originalID)
-        )
-    }
-
-    private func recording(
-        _ sequence: UInt64, at now: Double, deck: Int = 3, with overrides: [String: Any] = [:]
-    ) -> [String: Any] {
-        let fields: [String: Any] = [
-            "duration": 16, "title": "Synthetic recording", "identity": "resolved", "track_id": originalID
-        ]
-        return rigDeck(sequence, at: now, deck: deck, elapsed: 8, with: fields.merging(overrides) { _, preferred in
-            preferred
-        })
-    }
-
-    private func makeProofCache() throws -> LiveWaveformProofCache {
-        try LiveWaveformProofCache(url: makeProofManifest())
-    }
-
-    private func makeProofManifest() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
-        let digest = String(repeating: "ab", count: 32)
-        let tileName = "tile.json"
-        let bindings: [[String: Any]] = [3, 4].map { deck in
-            [
-                "session_id": rigSession, "deck": deck, "load_generation": 1,
-                "track_id": originalID, "recording_id": originalID, "digest": digest,
-                "deck_duration_seconds": 16, "origin_seconds": 0, "tiles": [tileName]
-            ]
-        }
-        let overview = (0 ..< 480).map { index in index < 240 ? [-26000, 26000] : [-9000, 9000] }
-        let detail: [Any] = (0 ..< 480).map { index -> Any in
-            guard index < 64 else { return NSNull() }
-            return index < 32 ? [-26000, 26000] : [-9000, 9000]
-        }
-        let tile: [String: Any] = [
-            "version": 1, "session_id": rigSession, "generation": 1, "recording_id": originalID,
-            "digest": digest, "status": "available", "sample_rate": 1024, "frame_count": 16384,
-            "overview": overview, "zoom": ["origin_frame": 0, "stride_frames": 256, "extrema": detail]
-        ]
-        try JSONSerialization.data(withJSONObject: tile).write(to: directory.appendingPathComponent(tileName))
-        let manifest = directory.appendingPathComponent("proof.json")
-        try JSONSerialization.data(withJSONObject: ["version": 1, "bindings": bindings]).write(to: manifest)
-        return manifest
-    }
-
-    private func loadVerifiedTile(
-        _ cache: LiveWaveformProofCache, reading: LiveWaveformReading
-    ) throws -> WaveformTile {
-        let ready = XCTestExpectation(description: "Verified waveform proof loaded")
-        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "test.workspace.waveform.proof"))
-        timer.schedule(deadline: .now(), repeating: .milliseconds(10))
-        timer.setEventHandler {
-            guard !cache.latest(for: reading).tiles.isEmpty else { return }
-            timer.cancel()
-            ready.fulfill()
-        }
-        timer.resume()
-        defer { timer.cancel() }
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 3), .completed)
-        return try XCTUnwrap(cache.latest(for: reading).tiles.first)
     }
 }
