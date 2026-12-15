@@ -13,7 +13,7 @@ final class HiddenDeckReplayTests: XCTestCase {
             let clock: Double
             switch frame.payload {
             case let .deck(_, timing), let .source(_, timing): clock = timing.published
-            case .ignored, .incompatible: throw CocoaError(.fileReadCorruptFile)
+            case .tagAck, .ignored, .incompatible: throw CocoaError(.fileReadCorruptFile)
             }
             feed.receive(frame, at: clock)
             return feed.snapshot(at: clock)
