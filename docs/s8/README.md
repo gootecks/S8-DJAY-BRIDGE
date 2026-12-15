@@ -115,11 +115,13 @@ deck pages with djay's deck data
 
 ### DJ Rig V2
 
-[DJ Rig 0.1.0](app.md#dj-rig-010-v2) is a separate Apple Silicon source-build
-preview alongside the working V1, not a performance build or a published
-download. `mise run rig:app` builds it. The regular window shows live decks
+[DJ Rig 0.6.0](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.6.0)
+is available for Apple Silicon alongside V1. It is not yet ready for sets.
+`mise run rig:app` builds it from source. The regular window shows live decks
 or an opt-in, laptop-only offline example. Starting the S8 requires
-confirmation. A second development Mac passed the scoped bundle check (#175),
+confirmation.
+
+A second development Mac passed the scoped bundle check (#175),
 not a clean, toolchain-free run. See #219 for clean-Mac start and rollback
 and #220 for the remaining attended checks.
 
@@ -132,15 +134,19 @@ performance experience. djaykit owns music intelligence, recording identity,
 analysis, discovery and the sole local OSC receiver. V2 uses one `deck-state/2`
 subscription, tracks source age per deck and shows no stale track data. It
 doesn't fall back to Accessibility or depend on the feed for manual MIDI and
-LED feedback. Recovery of loaded deck titles after receiver restart is in #218.
+LED feedback.
 
 **Session details** lists source age, generation and transport evidence for all
 four decks. Gaps are sampling gaps, not display latency. DJ Rig
 [starts its bundled service](app.md#connect-live-deck-data) unless one is already
-running. **Automatically refresh missing titles at startup** is off by default.
-It needs fresh stopped evidence for A–D, the bundled receiver and the S8 stopped.
-After recovery, verify fresh titles per deck without reloading tracks
-([#205](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/205)).
+running. Version 0.6.0 includes [#212](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/212):
+DJ Rig can replace its own receiver without restoring old deck data.
+
+**Automatically refresh missing titles at startup** is off by default. It allows
+one attempt with the bundled receiver, fresh evidence that A–D are stopped,
+the rig unlocked and the S8 stopped. A connection alone does not restore titles.
+[Recovery checks (#218)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/218)
+remain open for tracks already loaded at startup or when the receiver drops.
 
 DJ Rig has independent panel pages, pins, local and linked browsing and a layout
 composer ([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Panel buttons
@@ -149,14 +155,14 @@ djay or route one to its panel. The left and right Browse returns and left
 temporary list passed scoped [attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)
 with paused tracks and no load.
 
-The [V2 operator guidance](user-guide.md#trying-dj-rig-010) describes the current
-source preview: Browse remembers each source's cursor and refuses native loads;
-Learn accepts notes and MIDI CC input, and losing one optional input does not stop
-the others. The C/D peak replay checks fixture panel bytes, not live alignment.
-Coach keeps the A/B mix pair separate from the S8 partner and needs a compatible
-feed for live evidence. **NEXT UP** browses the offline `next-up.json` sidecar only.
-**Close / Stop**, display loss and Mac sleep disarm audience output. None of this
-adds packaged or attended evidence.
+In 0.6.0, [Browse](user-guide.md#browse-knobs) remembers separate positions
+and explains why a native load was refused. A controller can reconnect after a
+failed attempt. Sending zero from an assigned MIDI knob leaves held buttons down.
+
+[Coach](user-guide.md#coach-and-waveforms) keeps the A/B mix pair separate from
+the S8 partner. **NEXT UP** shows ranked suggestions from the offline `next-up.json`
+file. Verified C/D waveforms can scroll across adjacent sections of analysis.
+**Close / Stop**, display loss and Mac sleep disarm audience output.
 
 The [morning checklist](rig-overnight-validation.md) separates offline previews from
 the packaged and attended checks for the new layouts, browser, shows and lock. See
@@ -164,7 +170,8 @@ the packaged and attended checks for the new layouts, browser, shows and lock. S
 
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
-- [S8 acceptance batch (#220)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)
+- [0.6.0 S8 acceptance batch (#220)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)
+  includes the outstanding 0.5.0 rows.
 - [Laptop-free set rehearsal (#221)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/221)
 - [Separate venue output rehearsal (#187)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/187)
 
