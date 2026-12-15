@@ -110,7 +110,7 @@ extension RigWorkspaceTests {
         workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
         workspace.handle("S8_RIG press right down")
         XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — target visibility unverified"
+            workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — no fresh deck evidence"
         )
         XCTAssertEqual(workspace.deck(.right), 4)
     }
@@ -125,6 +125,8 @@ extension RigWorkspaceTests {
 
     func testProtectedBrowseRefusesPlayingOccupiedAndUnknownTargetsInPlace() async {
         let workspace = await protectedBrowser()
+        workspace.handle("S8_RIG deck right 4")
+        workspace.show(.browser, on: .right)
         let source = RigSourceReading(sessionId: "test", state: .receiving, observationAgeMilliseconds: 0)
         let cases = [
             ProtectedTargetCase(loaded: true, playing: true, reason: "target is playing"),
@@ -140,13 +142,13 @@ extension RigWorkspaceTests {
                 observedPlaying: target.playing, loadUnknown: target.unknown
             )
             workspace.browseReadout = {
-                RigReadout(health: "Live", decks: [:], source: source, deckReadings: [2: reading])
+                RigReadout(health: "Live", decks: [:], source: source, deckReadings: [4: reading])
             }
             workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
             workspace.handle("S8_RIG press right down")
             XCTAssertEqual(workspace.page(.right), .browser)
             XCTAssertEqual(
-                workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — \(target.reason)"
+                workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — \(target.reason)"
             )
             workspace.handle("S8_RIG press right up")
         }

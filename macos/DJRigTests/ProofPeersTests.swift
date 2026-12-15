@@ -22,6 +22,47 @@ final class ProofPeersTests: XCTestCase {
         }
     }
 
+    func testSecondaryLoadNeedsNamedNewPausedGenerationAndStablePeers() throws {
+        for deck in [3, 4] {
+            var snapshot = secondaryReadout(deck)
+            let peers = try ProofPeers(deck: deck) { snapshot }
+            XCTAssertTrue(peers.safeToLoad())
+            let rejectedLoads: [(UInt64, Bool?)] = [(1, false), (2, nil), (2, true), (3, false)]
+            for rejected in rejectedLoads {
+                snapshot = secondaryReadout(deck, landed: rejected)
+                XCTAssertFalse(peers.loadedAndPaused())
+            }
+            snapshot = secondaryReadout(deck, landed: (2, false))
+            XCTAssertTrue(peers.loadedAndPaused())
+            snapshot = secondaryReadout(deck, landed: (2, false), peerChanged: true)
+            XCTAssertFalse(peers.loadedAndPaused())
+        }
+    }
+
+    private func secondaryReadout(
+        _ target: Int, landed: (UInt64, Bool?)? = nil, peerChanged: Bool = false
+    ) -> RigReadout {
+        var readings: [Int: RigDeckReading] = [:]
+        var decks: [Int: DeckSnapshot] = [:]
+        for deck in 1 ... 4 {
+            if deck == target {
+                readings[deck] = RigDeckReading(
+                    loadGeneration: landed?.0 ?? 1, observationAgeMilliseconds: 0,
+                    hasLoadedTrack: landed != nil, observedPlaying: landed?.1
+                )
+            } else {
+                readings[deck] = RigDeckReading(
+                    loadGeneration: peerChanged && deck == target - 2 ? 2 : 1,
+                    observationAgeMilliseconds: 0, hasLoadedTrack: true, observedPlaying: false,
+                    trackID: "peer-\(deck)"
+                )
+                decks[deck] = DeckSnapshot(deck: deck, elapsed: 1)
+            }
+        }
+        let source = RigSourceReading(sessionId: rigSession, state: .receiving, observationAgeMilliseconds: 0)
+        return RigReadout(health: "Live", decks: decks, source: source, deckReadings: readings)
+    }
+
     private func readout(
         track: String? = "one", playing: Bool? = false, age: Double = 1, position: Double = 1,
         generation: UInt64 = 1, session: String = rigSession

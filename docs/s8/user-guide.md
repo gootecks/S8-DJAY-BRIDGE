@@ -333,8 +333,8 @@ Linked movement can change djay's selected row, not the track on a deck. Match k
 a read-only highlight and restores it only if the results still agree. Use local
 sources for DJ Rig search and filters. There is no native live search or streaming catalog.
 
-See [Browse load setup](exact-load-validation.md#protected-local-loading). Only a verified,
-paused load onto empty A or B shows **DECK**. If loading is unconfirmed, check djay.
+See [Browse load setup](exact-load-validation.md#protected-local-loading) (C/D need **Four Decks**).
+A verified paused load shows **DECK**. If unconfirmed, check the named deck in djay.
 
 ### Queue tracks locally
 

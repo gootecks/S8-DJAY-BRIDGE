@@ -83,6 +83,31 @@ final class HiddenDeckReplayTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testProtectedLoadCannotUseWarmHiddenOrColdTransportAsEmptyEvidence() throws {
+        let warm = try XCTUnwrap(replay("hidden").last)
+        let cold = try XCTUnwrap(replay("restart").last)
+        let dropped = try replay("moving")
+        let moving = try XCTUnwrap(dropped.dropLast().last)
+        let stale = try XCTUnwrap(dropped.last)
+        for deck in [3, 4] {
+            assertRefusal(.occupied, deck: deck, snapshot: warm)
+            assertRefusal(.deckStale, deck: deck, snapshot: cold)
+            assertRefusal(.playing, deck: deck, snapshot: moving)
+        }
+        assertRefusal(.deckStale, deck: 4, snapshot: stale)
+    }
+
+    @MainActor
+    private func assertRefusal(
+        _ refusal: RigProtectedLoad.Refusal, deck: Int, snapshot: RigReadout,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertThrowsError(try ProofPeers(deck: deck) { snapshot }, file: file, line: line) { error in
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, refusal, file: file, line: line)
+        }
+    }
+
     func testReturnToZeroIsNotEjectionOrObservedPause() throws {
         let states = try replay("end")
         let last = try XCTUnwrap(states.last)

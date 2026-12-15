@@ -74,9 +74,14 @@ struct ProofFile: Equatable, Sendable {
 
 struct ArtworkReceipt: Equatable {
     let file: ProofFile
+    let deck: Int
     let sequence: Int
     let before: Int
     let after: Int
+
+    func confirms(_ expected: ProofFile, on target: Int) -> Bool {
+        deck == target && file == expected && sequence > 0 && before >= 0 && after > before
+    }
 }
 
 @MainActor

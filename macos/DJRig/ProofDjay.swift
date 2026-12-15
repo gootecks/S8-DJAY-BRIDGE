@@ -111,9 +111,11 @@ final class ProofDjay {
             let window: AXUIElement? = AXRead.get(app, "AXFocusedWindow")
             let focused: AXUIElement? = AXRead.get(app, "AXFocusedUIElement")
             if let window, let focused, mainTable(window, focused) {
-                return try ProofDjay(
+                let djay = try ProofDjay(
                     app: app, pid: front.processIdentifier, window: window, focus: focused, peers: peers
                 )
+                guard djay.wave() != nil else { throw RigProtectedLoad.Refusal.targetUnverified }
+                return djay
             }
             try await Task.sleep(nanoseconds: 30_000_000)
         } while DispatchTime.now().uptimeNanoseconds < limit
@@ -180,18 +182,31 @@ final class ProofDjay {
             .filter { AXRead.string($0, "AXDescription") == "\(name), \(deckName)" }
     }
 
+    nonisolated static func canTarget(_ deck: Int, markedLayouts: [String], visibleWaveCount: Int) -> Bool {
+        guard visibleWaveCount == 1 else { return false }
+        switch deck {
+        case 1, 2: return markedLayouts == ["Two Decks"]
+        case 3, 4: return markedLayouts == ["Four Decks"]
+        default: return false
+        }
+    }
+
     func wave() -> AXUIElement? {
-        let waves = controls("Waveform")
-        guard waves.count == 1, frame.contains(AXRead.frame(waves[0])),
-              AXRead.frame(waves[0]).height > 45 else { return nil }
-        return waves[0]
+        let markedLayouts = items("View").compactMap { item -> String? in
+            let title = AXRead.string(item, "AXTitle")
+            guard ["One Deck", "Two Decks", "Four Decks"].contains(title),
+                  AXRead.string(item, "AXMenuItemMarkChar") == "✓" else { return nil }
+            return title
+        }
+        let waves = controls("Waveform").filter {
+            let waveFrame = AXRead.frame($0)
+            return waveFrame.height > 45 && frame.contains(waveFrame)
+        }
+        return Self.canTarget(deck, markedLayouts: markedLayouts, visibleWaveCount: waves.count) ? waves[0] : nil
     }
 
     private func target(occupied: Bool) -> Bool {
-        guard focused(), wave() != nil,
-              items("View").contains(where: {
-                  AXRead.string($0, "AXTitle") == "Two Decks" && AXRead.string($0, "AXMenuItemMarkChar") == "✓"
-              }) else { return false }
+        guard focused(), wave() != nil else { return false }
         // The on-screen Play button reports disabled even for a loaded, paused deck.
         // Use the deck-specific menu and the independent live load/transport reading.
         let menu = items(deckName)

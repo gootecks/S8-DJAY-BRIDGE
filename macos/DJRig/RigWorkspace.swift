@@ -192,7 +192,7 @@ final class RigWorkspace: ObservableObject {
 
     /// Dismisses the overlay on `side`; during an expansion restores both panels.
     func close(_ side: PanelSide) {
-        if protectedLoads[side]?.refusal != nil {
+        if protectedLoads[side]?.refusedLoad != nil {
             objectWillChange.send()
             protectedLoads[side]?.invalidate()
         }
@@ -316,7 +316,7 @@ extension RigWorkspace {
     }
 
     func clearLoadSubmissions() {
-        if protectedLoads.values.contains(where: { $0.refusal != nil }) {
+        if protectedLoads.values.contains(where: { $0.refusedLoad != nil }) {
             objectWillChange.send()
         }
         for side in [PanelSide.left, .right] {
