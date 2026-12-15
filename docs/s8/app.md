@@ -39,13 +39,14 @@ The build number is the commit count; `S8BridgeCommit` names the commit.
 
 ## Contents
 
-| Path in `Contents/`           | Source                                   |
-| ----------------------------- | ---------------------------------------- |
-| `MacOS/S8App`                 | `macos/S8App`, the menu-bar app.         |
-| `MacOS/S8Host`                | Release build of `macos/S8Host`.         |
-| `MacOS/s4mk3-hid-midi-bridge` | Release build of the Rust bridge.        |
-| `Resources/Mappings/`         | Checked Default r9 and Evan r4 mappings. |
-| `Resources/AppIcon.icns`      | `macos/Assets/AppIcon.png`.              |
+| Path in `Contents/`             | Source                                   |
+| ------------------------------- | ---------------------------------------- |
+| `MacOS/S8App`                   | `macos/S8App`, the menu-bar app.         |
+| `MacOS/S8Host`                  | Release build of `macos/S8Host`.         |
+| `MacOS/s4mk3-hid-midi-bridge`   | Release build of the Rust bridge.        |
+| `Resources/Mappings/`           | Checked Default r9 and Evan r4 mappings. |
+| `Resources/Mapping Candidates/` | DJ Rig only: unverified Evan r5 (#147).  |
+| `Resources/AppIcon.icns`        | `macos/Assets/AppIcon.png`.              |
 
 ## Build
 
@@ -57,8 +58,9 @@ It sends nothing. Output: `dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app
 `dist/Kontrol S8 Bridge <commit>.zip`. `<commit>` ends in `-dirty` when tracked files have
 uncommitted changes. The build stops when that output exists, or when the generated
 Default mapping differs from its newest frozen revision in [mappings](mappings/README.md).
-Both app builds copy checked Evan r4, not the
-[CAPTURE candidate](mapping-evan.md#capture-candidate).
+Both app builds copy checked Evan r4. DJ Rig also bundles the unverified
+[Evan r5 CAPTURE candidate](mapping-evan.md#capture-candidate) under
+`Resources/Mapping Candidates/`, outside the mapping installer.
 
 ### Signing
 

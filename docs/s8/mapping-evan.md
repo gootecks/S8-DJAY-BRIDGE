@@ -91,7 +91,9 @@ before pressing FX 4 again.
   remains available; it is not the display-encoder monitor-level control.
 - Source rows with only a bare application, mixer or deck target (e.g. on FX 1, A's
   CAPTURE, shifted B PLAY, modified A FX+, quantize/snap and the touchstrips) do not name
-  actions and were not copied. The CAPTURE candidate adds an explicit action for A;
+  actions and were not copied.
+  [The CAPTURE candidate](mappings/Kontrol%20S8%20Bridge%20Evan%20r5%202026-12-15.djayMidiMapping)
+  adds an explicit action for A;
   there is still no action on C/D. Mic 2 and Snap remain unassigned.
 - The bridge retains mixer PFL, crossfader assign, mic, quantize, headphone mix and booth/
   master mappings; these are not extra Controller Editor assignments.
@@ -113,6 +115,8 @@ The [Evan r5 candidate](mappings/Kontrol%20S8%20Bridge%20Evan%20r5%202026-12-15.
 matches the Evan export byte for byte. DJ Rig V2 bundles it under
 `Contents/Resources/Mapping Candidates`, outside the mapping installer.
 The normal V2 install and the V1 kit continue to use r4.
+
+**Do not install Evan r4 and r5 side by side.** They share a mapping ID.
 
 Test in a separate djay setup where you can select r5 without changing the gig setup.
 Injecting MIDI without an active r5 mapping would not test this file. Use the
