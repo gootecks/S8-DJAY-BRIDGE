@@ -22,10 +22,12 @@ final class RigSavedCues {
     private struct Track: Sendable {
         let duration: Double
         let cues: [DeckSnapshot.Cue]
+        let latestCueTime: Double
 
         init(_ saved: DjaySavedCues) {
             duration = saved.duration
             cues = saved.points.map { DeckSnapshot.Cue(time: $0.time, name: $0.name, color: $0.storedColorHex) }
+            latestCueTime = saved.points.lazy.map(\.time).max() ?? 0
         }
     }
 
@@ -77,9 +79,12 @@ final class RigSavedCues {
     }
 
     func points(for deck: Int, duration: Double?) -> [DeckSnapshot.Cue] {
-        guard let track = tracks[deck], let duration, duration > 0,
-              matchingWaveformDuration(track.duration, duration) else { return [] }
-        return track.cues
+        // The resolved library ID already establishes identity; duration is a separate sanity check.
+        guard let track = tracks[deck], let duration, duration.isFinite, duration > 0,
+              track.duration.isFinite, track.duration > 0,
+              abs(track.duration - duration) <= min(0.1, duration * 0.01) else { return [] }
+        guard track.latestCueTime > duration else { return track.cues }
+        return track.cues.filter { $0.time <= duration }
     }
 
     private nonisolated static func refresh(

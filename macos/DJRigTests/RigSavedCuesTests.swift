@@ -26,17 +26,56 @@ final class RigSavedCuesTests: XCTestCase {
     }
 
     private func cueReading(
-        track: String? = "recording", generation: UInt64 = 1, session: String = rigSession, duration: Double = 300
+        track: String? = "recording", generation: UInt64 = 1, session: String = rigSession,
+        duration: Double = 300, deck: Int = 3
     ) -> RigReadout {
         let reading = RigDeckReading(
             loadGeneration: generation, observationAgeMilliseconds: 50, hasLoadedTrack: true,
             observedPlaying: false, trackID: track
         )
         return RigReadout(
-            health: "Live", decks: [3: DeckSnapshot(deck: 3, title: "Same title", elapsed: 80, duration: duration)],
+            health: "Live",
+            decks: [deck: DeckSnapshot(deck: deck, title: "Same title", elapsed: 80, duration: duration)],
             source: RigSourceReading(sessionId: session, state: .receiving, observationAgeMilliseconds: 20),
-            deckReadings: [3: reading]
+            deckReadings: [deck: reading]
         )
+    }
+
+    func testResolvedDeckDAcceptsSavedCueDriftButOmitsCuesPastLiveEnd() async throws {
+        let libraryDuration = 219.45469665527344
+        let liveDuration = 219.4035
+        let endCue = DjayCuePoint(time: liveDuration, endTime: nil, name: "End", number: nil, storedColorHex: "#F042B3")
+        let pastEndCue = DjayCuePoint(time: 219.44, endTime: nil, name: nil, number: nil, storedColorHex: nil)
+        let saved = try RigSavedCues(url: cueDatabase()) { _, ids in
+            guard ids.contains("recording") else { return [:] }
+            return ["recording": DjaySavedCues(duration: libraryDuration, points: [endCue, pastEndCue])]
+        }
+        saved.observe(cueReading(duration: liveDuration, deck: 4), now: 0)
+        await saved.settle()
+
+        XCTAssertEqual(saved.points(for: 4, duration: liveDuration), [
+            DeckSnapshot.Cue(time: liveDuration, name: "End", color: "#F042B3")
+        ])
+        XCTAssertEqual(saved.points(for: 4, duration: libraryDuration + 0.09).map(\.time), [liveDuration, 219.44])
+        XCTAssertTrue(saved.points(for: 4, duration: libraryDuration - 0.101).isEmpty)
+        XCTAssertTrue(saved.points(for: 4, duration: libraryDuration + 0.101).isEmpty)
+    }
+
+    func testShortClipKeepsRelativeDurationLimitAndRejectsInvalidLiveDurations() async throws {
+        let point = DjayCuePoint(time: 1, endTime: nil, name: nil, number: nil, storedColorHex: nil)
+        let saved = try RigSavedCues(url: cueDatabase()) { _, ids in
+            guard ids.contains("recording") else { return [:] }
+            return ["recording": DjaySavedCues(duration: 5, points: [point])]
+        }
+        saved.observe(cueReading(duration: 4.96), now: 0)
+        await saved.settle()
+
+        XCTAssertEqual(saved.points(for: 3, duration: 4.96).map(\.time), [1])
+        // A 50 ms difference is greater than 1% of the shorter live duration.
+        XCTAssertTrue(saved.points(for: 3, duration: 4.95).isEmpty)
+        for duration: Double? in [nil, 0, -1, .nan, .infinity] {
+            XCTAssertTrue(saved.points(for: 3, duration: duration).isEmpty)
+        }
     }
 
     func testOnlyCurrentResolvedLoadGetsSavedColorsAndBothDeckViewsLoseThemOnRevocation() async throws {
