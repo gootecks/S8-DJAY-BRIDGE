@@ -2,25 +2,27 @@ import S8Views
 import SwiftUI
 
 /// Sheet for editing a rig layout document: the base layout and the optional left and right overrides.
-/// Edits a draft; only Apply writes the binding. Requirements and name stay in the draft, so nothing is dropped.
+/// Preview, imports and shelf operations edit a draft; only Apply changes the performing layout.
 @MainActor
 struct LayoutStudio: View {
-    @Binding var document: RigLayoutDocument
-    let sample: RigPageInput
+    @ObservedObject var model: RigModel
+    @ObservedObject var workspace: RigWorkspace
+    private let libraryStore: LayoutLibraryStore?
     @Environment(\.dismiss) private var dismiss
     @State private var draft: RigLayoutDocument
+    @State private var library = LayoutLibrary()
+    @State private var themeName = ""
     @State private var target = Target.base
-    @State private var page: RigPage
-    @State private var simulation = Simulation.none
+    @State private var section = Section.page
+    @State private var basePreviewSide: PanelSide = .left
+    @State private var page: RigPage?
+    @State private var simulation: LayoutPreviewSimulation
     @State private var feedback: String?
     @State private var status: String?
     @State private var failures: [String] = []
 
-    /// Which layout the controls edit. Left and Right edit the effective frames and create an override on change.
     enum Target: String, CaseIterable, Identifiable {
-        case base = "Base"
-        case left = "Left"
-        case right = "Right"
+        case base = "Base", left = "Left", right = "Right"
 
         var id: String {
             rawValue
@@ -35,26 +37,27 @@ struct LayoutStudio: View {
         }
     }
 
-    enum Simulation: String, CaseIterable, Identifiable {
-        case none = "Sample as supplied"
-        case empty = "Simulation: partner empty"
-        case playing = "Simulation: partner playing"
-        case nearEnd = "Simulation: partner near end"
-
-        var id: String {
-            rawValue
-        }
-
-        var isSimulated: Bool {
-            self != .none
-        }
+    private enum Section: String, CaseIterable {
+        case page = "Page", regions = "Regions", shelf = "Shelf"
     }
 
-    init(document: Binding<RigLayoutDocument>, sample: RigPageInput) {
-        _document = document
-        self.sample = sample
-        _draft = State(initialValue: document.wrappedValue)
-        _page = State(initialValue: sample.page)
+    init(
+        model: RigModel, workspace: RigWorkspace, libraryStore: LayoutLibraryStore? = nil,
+        initialSimulation: LayoutPreviewSimulation = .none
+    ) {
+        self.model = model
+        self.workspace = workspace
+        self.libraryStore = libraryStore
+        _draft = State(initialValue: workspace.layoutDocument)
+        _simulation = State(initialValue: initialSimulation)
+    }
+
+    private var previewSide: PanelSide {
+        switch target {
+        case .base: basePreviewSide
+        case .left: .left
+        case .right: .right
+        }
     }
 
     /// The effective layout of the selected target; writing a side target stores it as that side's override.
@@ -69,222 +72,184 @@ struct LayoutStudio: View {
         }
     }
 
-    private var hasOverride: Bool {
-        target.key.map { draft.surfaces[$0] != nil } ?? false
+    private var allProblems: [String] {
+        draft.problems()
     }
 
-    private var allProblems: [String] {
-        draft.problems(capabilities: .current)
+    private var store: LayoutLibraryStore {
+        get throws { try libraryStore ?? .local() }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Page layout").font(.title2.bold())
+            Text("Layout Studio").font(.title2.bold())
             HStack(alignment: .top, spacing: 16) {
-                preview
-                controls
-            }
-            if !allProblems.isEmpty {
-                ForEach(allProblems, id: \.self) {
-                    Label($0, systemImage: "exclamationmark.triangle").foregroundColor(.red)
+                VStack(alignment: .leading, spacing: 8) {
+                    preview
+                    messages
                 }
+                .frame(width: 480)
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("Inspector", selection: $section) {
+                        ForEach(Section.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    ScrollView {
+                        controls.padding(.trailing, 8)
+                    }
+                }
+                .frame(width: 326)
             }
-            if let feedback {
-                Text(feedback).foregroundColor(.orange)
-            }
-            if !failures.isEmpty {
-                importFailures
-            }
-            if let status {
-                Text(status).font(.caption).foregroundColor(.secondary)
-            }
+            .frame(height: 424)
+            Divider()
             HStack {
+                if model.isLocked {
+                    Label("Performance locked. Layout changes are paused.", systemImage: "lock.fill")
+                        .font(.callout)
+                }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Apply") { apply() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!allProblems.isEmpty)
+                    .disabled(model.isLocked || !allProblems.isEmpty)
             }
         }
-        .padding(20)
-        .frame(minWidth: 1080)
+        .padding(16)
+        .onAppear(perform: loadLibrary)
     }
-
-    // MARK: Preview
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 6) {
             if simulation.isSimulated {
-                Text("SIMULATION: invented partner data, not a live deck")
+                Text("SIMULATION: invented deck and list data")
                     .font(.caption.bold())
                     .padding(.horizontal, 6)
                     .background(Color.orange)
                     .foregroundColor(.black)
             } else {
-                Text("Drawn by the panel renderer from the app's sample data. Nothing is sent to the S8.")
+                Text("Observed DJ Rig data • Draft layout • Nothing sent to the S8")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
             ZStack(alignment: .topLeading) {
-                previewImage
-                ForEach(RigPageLayout.Region.allCases, id: \.self) { region in
-                    LayoutRegionOverlay(
-                        region: region, frame: current.frame(region), tint: region == .main ? .green : .pink
-                    ) { propose(region, $0) }
+                LayoutStudioPreviewImage(input: input).equatable()
+                if section == .regions {
+                    ForEach(RigPageLayout.Region.allCases, id: \.self) { region in
+                        if region != .footer || current.footerModule != .hidden {
+                            LayoutRegionOverlay(
+                                region: region, frame: current.frame(region), tint: region == .main ? .green : .pink
+                            ) { propose(region, $0) }
+                        }
+                    }
+                    .allowsHitTesting(!model.isLocked)
                 }
             }
-            .frame(width: 480 * LayoutStudioMetrics.scale, height: 272 * LayoutStudioMetrics.scale)
+            .frame(width: LayoutStudioMetrics.size.width, height: LayoutStudioMetrics.size.height)
+            .coordinateSpace(name: LayoutStudioMetrics.coordinateSpace)
             .clipped()
-            .border(Color.gray)
-        }
-    }
-
-    @ViewBuilder private var previewImage: some View {
-        if let image = RigPageRenderer.render(input).cgImage {
-            Image(decorative: image, scale: 1)
-                .interpolation(.none)
-                .resizable()
-                .frame(width: 480 * LayoutStudioMetrics.scale, height: 272 * LayoutStudioMetrics.scale)
-                .accessibilityLabel("Panel preview")
-        } else {
-            Color.black.overlay(Text("Preview unavailable").foregroundColor(.white))
+            .overlay {
+                if section == .regions {
+                    Rectangle().strokeBorder(Color.gray).allowsHitTesting(false)
+                }
+            }
         }
     }
 
     private var input: RigPageInput {
-        RigPageInput(
-            page: page, deck: sample.deck, partner: partner, list: sample.list, layout: current
-        )
+        simulation.input(side: previewSide, page: page ?? .deck, layout: current)
+            ?? workspace.input(previewSide, decks: model.panels.readout.decks, page: page, layout: current)
     }
 
-    private var partner: DeckSnapshot? {
-        let number = sample.deck.deck % 4 + 1
-        switch simulation {
-        case .none: return sample.partner
-        case .empty: return nil
-        case .playing: return Self.simulatedPartner(number, elapsed: 90)
-        case .nearEnd: return Self.simulatedPartner(number, elapsed: 232)
+    private var messages: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(allProblems.enumerated()), id: \.offset) { _, problem in
+                    Label(problem, systemImage: "exclamationmark.triangle").foregroundColor(.red)
+                }
+                if let feedback {
+                    Text(feedback).foregroundColor(.orange)
+                }
+                ForEach(Array(failures.enumerated()), id: \.offset) { _, failure in
+                    Label(failure, systemImage: "exclamationmark.triangle").foregroundColor(.red)
+                }
+                if let status {
+                    Text(status).foregroundColor(.secondary)
+                }
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    static func simulatedPartner(_ deck: Int, elapsed: Double) -> DeckSnapshot {
-        DeckSnapshot(
-            deck: deck, title: "Simulated track", artist: "Simulation", elapsed: elapsed,
-            remaining: 240 - elapsed, duration: 240, playing: true, playbackInferred: true
-        )
     }
 }
 
 extension LayoutStudio {
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Picker("Editing", selection: $target) {
-                ForEach(Target.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            targetNote
-            Picker("Page", selection: $page) {
-                ForEach(RigPage.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            Picker("Preview data", selection: $simulation) {
-                ForEach(Simulation.allCases) { Text($0.rawValue).tag($0) }
-            }
-            HStack {
-                Menu("Preset") {
-                    ForEach(RigPageLayout.presets, id: \.id) { preset in
-                        Button(preset.title) { current = preset.layout.withAccent(current.accent); feedback = nil }
-                    }
-                }
-                Menu("Theme") {
-                    ForEach(RigPageLayout.themes, id: \.title) { theme in
-                        Button(theme.title) { current = current.withAccent(theme.accent) }
-                    }
-                }
-                Button("Reset") { current = .standard; feedback = nil }
-            }
-            accentField
-            ForEach(RigPageLayout.Region.allCases, id: \.self) { numbers(for: $0) }
-            Divider()
+    @ViewBuilder private var controls: some View {
+        if section == .shelf {
+            shelf.disabled(model.isLocked)
+        } else {
+            LayoutStudioInspector(
+                target: $target,
+                draft: $draft,
+                current: Binding(get: { current }, set: { current = $0 }),
+                basePreviewSide: $basePreviewSide,
+                page: $page,
+                simulation: $simulation,
+                feedback: $feedback,
+                showsRegions: section == .regions,
+                isLocked: model.isLocked,
+                propose: propose
+            )
+        }
+    }
+
+    private var shelf: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Layout and theme shelf").font(.headline)
+            Text("Save replaces an entry with the same name. Reuse and rollback stay in the draft until Apply.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Themes use the accent of the \(target.rawValue) layout.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             TextField("Layout name", text: $draft.name)
+                .accessibilityLabel("Layout name")
+            HStack {
+                Button("Save layout") { saveLayout() }.disabled(!allProblems.isEmpty)
+                Menu("Reuse layout") {
+                    ForEach(library.layouts, id: \.name) { layout in
+                        Button(layout.name) { stage(layout, message: "Loaded “\(layout.name)” into the draft.") }
+                    }
+                }
+                .disabled(library.layouts.isEmpty)
+            }
+            Button("Restore previous layout") {
+                if let previous = library.previous {
+                    stage(previous, message: "Restored “\(previous.name)” into the draft. Apply to roll back.")
+                }
+            }
+            .disabled(library.previous == nil)
+            TextField("Theme name", text: $themeName)
+                .accessibilityLabel("Theme name")
+            HStack {
+                Button("Save theme") { saveTheme() }
+                Menu("Reuse theme") {
+                    ForEach(library.themes, id: \.name) { theme in
+                        Button(theme.name) { current = current.withAccent(theme.accent) }
+                    }
+                }
+                .disabled(library.themes.isEmpty)
+            }
             HStack {
                 Button("Import…") { runImport() }
                 Button("Export…") { runExport() }.disabled(!allProblems.isEmpty)
             }
         }
-        .frame(width: 330, alignment: .leading)
-    }
-
-    @ViewBuilder private var targetNote: some View {
-        if target == .base {
-            Text("Base applies to every side without an override.").font(.caption).foregroundColor(.secondary)
-        } else if hasOverride {
-            HStack {
-                Text("\(target.rawValue) has its own layout.").font(.caption).foregroundColor(.secondary)
-                Button("Remove override") {
-                    if let key = target.key {
-                        draft.surfaces[key] = nil
-                    }
-                    feedback = nil
-                }
-            }
-        } else {
-            Text("\(target.rawValue) follows Base. Editing creates an override.")
-                .font(.caption).foregroundColor(.secondary)
-        }
-    }
-
-    private var accentField: some View {
-        HStack {
-            Text("Accent")
-            TextField("RRGGBB", text: Binding(get: { current.accent }, set: { current.accent = $0.uppercased() }))
-                .frame(width: 80)
-                .font(.system(.body, design: .monospaced))
-                .accessibilityLabel("Accent colour, six hex digits")
-            if RigPageLayout.isHexColour(current.accent), let color = Color(hex: current.accent) {
-                color.frame(width: 18, height: 18).cornerRadius(3)
-            }
-        }
-    }
-
-    private func numbers(for region: RigPageLayout.Region) -> some View {
-        let frame = current.frame(region)
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(region.title).font(.headline)
-            HStack {
-                stepper("X", Int(frame.minX)) { propose(region, rect(frame, left: $0)) }
-                stepper("Y", Int(frame.minY)) { propose(region, rect(frame, top: $0)) }
-            }
-            HStack {
-                stepper("W", Int(frame.width)) { propose(region, rect(frame, width: $0)) }
-                stepper("H", Int(frame.height)) { propose(region, rect(frame, height: $0)) }
-            }
-        }
-    }
-
-    private func rect(
-        _ frame: CGRect, left: CGFloat? = nil, top: CGFloat? = nil, width: CGFloat? = nil, height: CGFloat? = nil
-    ) -> CGRect {
-        CGRect(
-            x: left ?? frame.minX, y: top ?? frame.minY, width: width ?? frame.width, height: height ?? frame.height
-        )
-    }
-
-    private func stepper(_ label: String, _ value: Int, set: @escaping (CGFloat) -> Void) -> some View {
-        Stepper("\(label) \(value)", value: Binding(get: { value }, set: { set(CGFloat($0)) }), in: 0 ... 480)
-            .frame(width: 150, alignment: .leading)
-    }
-
-    private var importFailures: some View {
-        VStack(alignment: .leading) {
-            Text("Import rejected; nothing was changed:").bold()
-            ForEach(failures, id: \.self) { Text("• \($0)") }
-        }
-        .foregroundColor(.red)
     }
 }
 
 extension LayoutStudio {
     private func propose(_ region: RigPageLayout.Region, _ frame: CGRect) {
+        guard !model.isLocked else { return }
         if let next = current.replacing(region, with: frame) {
             current = next
             feedback = nil
@@ -294,42 +259,89 @@ extension LayoutStudio {
     }
 
     private func apply() {
-        guard allProblems.isEmpty else { return }
-        document = draft
+        guard !model.isLocked, allProblems.isEmpty else { return }
+        if draft != workspace.layoutDocument {
+            do {
+                library = try store.remember(workspace.layoutDocument)
+            } catch {
+                report(error, action: "Could not keep the previous layout; nothing was applied")
+                return
+            }
+            model.setLayoutDocument(draft)
+        }
         dismiss()
     }
 
-    private func runImport() {
+    private func stage(_ layout: RigLayoutDocument, message: String) {
+        guard !model.isLocked else { return }
+        draft = layout
+        target = .base
+        feedback = nil
+        status = message
         failures = []
-        switch LayoutStudioFiles.importLayout(apply: { imported in
-            draft = imported
-            target = .base
-            feedback = nil
-            return "Imported “\(imported.name)”."
-        }) {
-        case .cancelled: break
-        case let .done(message): status = message
-        case let .failed(problems): failures = problems
+    }
+
+    private func loadLibrary() {
+        updateShelf(failure: "Could not open the layout and theme shelf") { try $0.load() }
+    }
+
+    private func saveLayout() {
+        guard !model.isLocked else { return }
+        updateShelf(success: "Saved layout “\(draft.name)”.", failure: "Layout was not saved") {
+            try $0.saveLayout(draft)
         }
+    }
+
+    private func saveTheme() {
+        guard !model.isLocked else { return }
+        updateShelf(success: "Saved theme “\(themeName)”.", failure: "Theme was not saved") {
+            try $0.saveTheme(name: themeName, accent: current.accent)
+        }
+    }
+
+    private func updateShelf(
+        success: String? = nil, failure: String, update: (LayoutLibraryStore) throws -> LayoutLibrary
+    ) {
+        do {
+            library = try update(store)
+            failures = []
+            status = success
+        } catch {
+            report(error, action: failure)
+        }
+    }
+
+    private func runImport() {
+        guard !model.isLocked else { return }
+        failures = []
+        showFileOutcome(LayoutStudioFiles.importLayout { imported in
+            guard !model.isLocked else { return "Performance locked; import discarded." }
+            let message = "Imported “\(imported.name)” into the draft. Nothing applied."
+            stage(imported, message: message)
+            return message
+        })
     }
 
     private func runExport() {
-        failures = []
-        guard allProblems.isEmpty else { failures = allProblems; return }
-        switch LayoutStudioFiles.exportLayout(draft) {
-        case .cancelled: break
-        case let .done(message): status = message
-        case let .failed(problems): failures = problems
+        guard !model.isLocked else { return }
+        failures = allProblems
+        if failures.isEmpty {
+            showFileOutcome(LayoutStudioFiles.exportLayout(draft))
         }
     }
-}
 
-private extension Color {
-    init?(hex: String) {
-        guard let value = UInt32(hex, radix: 16), hex.count == 6 else { return nil }
-        self.init(
-            red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255,
-            blue: Double(value & 0xFF) / 255
-        )
+    private func showFileOutcome(_ outcome: LayoutStudioFiles.Outcome) {
+        switch outcome {
+        case .cancelled: break
+        case let .done(message): status = message
+        case let .failed(problems):
+            status = nil
+            failures = problems
+        }
+    }
+
+    private func report(_ error: Error, action: String) {
+        let problems = (error as? RigLayoutImportError)?.problems ?? [error.localizedDescription]
+        showFileOutcome(.failed([action + "."] + problems))
     }
 }

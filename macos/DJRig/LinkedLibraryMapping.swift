@@ -4,7 +4,7 @@ import S8Views
 extension LinkedSnapshot {
     /// Keeps the rows `DjaySidebar.moveSelection` can land on (tracks and actions), so an
     /// index here is an index there. Headers are dropped.
-    init(sidebar: SidebarSnapshot) {
+    init(sidebar: SidebarSnapshot, target: LinkedTarget = .sidebar) {
         let selectable = sidebar.rows.filter(\.isSelectable)
         let rows = selectable.map { row -> LinkedRow in
             switch row.kind {
@@ -15,11 +15,17 @@ extension LinkedSnapshot {
                 return LinkedRow(title: row.text ?? row.title ?? "", subtitle: "")
             }
         }
-        let tabLabel = sidebar.tabs.first(where: \.selected)?.label
+        let tab = sidebar.tabs.first(where: \.selected)
+        let subtab = sidebar.subtabs.first(where: \.selected)
+        let systemLabel = switch tab?.id {
+        case "queue": LinkedTarget.queue.name
+        case "match": LinkedTarget.match.name
+        default: sidebar.heading ?? tab?.label ?? target.name
+        }
+        let source = target == .mainList ? "Main list · \(systemLabel)" : systemLabel
         self.init(
-            source: sidebar.heading ?? tabLabel ?? LinkedTarget.sidebar.name,
-            rows: rows,
-            selected: selectable.firstIndex(where: \.selected)
+            source: source, rows: rows, selected: selectable.firstIndex(where: \.selected),
+            context: [tab?.id, subtab?.id].compactMap { $0 }
         )
     }
 }

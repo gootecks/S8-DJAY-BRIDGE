@@ -157,6 +157,14 @@ struct RigFeedState {
         let ejected: Bool
         var reading: HubFrame.Deck?
         var observation: Double?
+        var resolvedTrackID: String?
+        var conflictingTrack = false
+
+        mutating func recordIdentity(_ trackID: String?) {
+            guard let trackID else { return }
+            conflictingTrack = conflictingTrack || resolvedTrackID.map { $0 != trackID } == true
+            resolvedTrackID = trackID
+        }
     }
 
     private let phase: Phase
@@ -226,10 +234,16 @@ struct RigFeedState {
         let timely = now - timing.published < Self.maxTransportLag
         establishedSession = establishedSession || timely
         // Delayed frames can revoke evidence (especially an eject/new load), but never establish it.
-        slots[deck.deck] = Slot(
+        var next = Slot(
             timing: timing, generation: deck.loadGeneration, ejected: alreadyEjected || deck.state == .unloaded,
             reading: timely ? deck : nil, observation: timely ? timing.observation(at: now) : nil
         )
+        if let previous, previous.generation == next.generation {
+            next.resolvedTrackID = previous.resolvedTrackID
+            next.conflictingTrack = previous.conflictingTrack
+        }
+        next.recordIdentity(deck.resolvedTrackID)
+        slots[deck.deck] = next
     }
 
     private func observation(_ timing: HubFrame.Timing, at now: Double) -> Double? {
@@ -274,7 +288,8 @@ struct RigFeedState {
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
                     hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying,
-                    loadUnknown: freshDeck == nil || freshDeck?.state == .unknown
+                    loadUnknown: freshDeck == nil || freshDeck?.state == .unknown,
+                    trackID: slot.conflictingTrack ? nil : freshDeck?.resolvedTrackID
                 )
             }
         }

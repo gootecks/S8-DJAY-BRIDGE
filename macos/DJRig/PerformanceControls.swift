@@ -29,7 +29,7 @@ struct PerformanceControls: View {
                 Spacer()
                 Button("Setup…") { openSetup(.devices) }
                     .help("Check devices, assign controls and manage shows")
-                LayoutStudioButton(model: model, workspace: model.workspace)
+                LayoutStudioButton(model: model)
                 AudienceButton(manager: model.audience)
                 if model.canRetryRecovery {
                     Button("Retry recovery", action: model.retryRecovery)
@@ -135,9 +135,9 @@ struct AudienceButton: View {
     }
 }
 
+@MainActor
 struct LayoutStudioButton: View {
     @ObservedObject var model: RigModel
-    @ObservedObject var workspace: RigWorkspace
     @State private var showing = false
 
     var body: some View {
@@ -145,14 +145,7 @@ struct LayoutStudioButton: View {
             .help("Edit how pages are laid out on the S8 panels")
             .disabled(model.isLocked)
             .sheet(isPresented: $showing) {
-                LayoutStudio(
-                    // Edits made after the lock engages are dropped by the model.
-                    document: Binding(
-                        get: { workspace.layoutDocument },
-                        set: { model.setLayoutDocument($0) }
-                    ),
-                    sample: workspace.input(.left, decks: model.panels.readout.decks)
-                )
+                LayoutStudio(model: model, workspace: model.workspace)
             }
     }
 }

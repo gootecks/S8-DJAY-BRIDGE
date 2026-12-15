@@ -20,6 +20,7 @@ class ExactLoadProofTests(unittest.TestCase):
     def setUp(self):
         checked = {
             "selection": {
+                "source": "myFiles",
                 "scope": "local-test-folder",
                 "revision": "results-1",
                 "occurrence": "visible-row-2",
@@ -32,38 +33,95 @@ class ExactLoadProofTests(unittest.TestCase):
             "occupancy": "empty",
             "pause": True,
             "protect": True,
+            "sourceAvailable": True,
             "readableFile": True,
             "deckAState": "a-before",
         }
         self.evidence = {"confirmed": copy.deepcopy(checked), "current": checked}
 
-    def assess(self, code, verdict):
+    def assess(self, code, *reasons):
         result = subprocess.run(
             [self.proof], input=json.dumps(self.evidence), text=True, capture_output=True, check=False
         )
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
-        self.assertIn(verdict, result.stdout)
+        expected = "refused: " + ", ".join(reasons) if code == 2 else reasons[0]
+        self.assertEqual(result.stdout.strip(), expected)
 
-    def test_same_title_and_location_cannot_mask_different_file_bytes(self):
-        self.evidence["current"]["selection"]["recording"]["content"] = "c" * 64
+    def test_source_destination_matrix_with_otherwise_complete_file_evidence(self):
+        sources = (
+            "myCollection", "playlists", "myFiles", "localMusic", "appleMusic",
+            "soundCloud", "queue", "match", "liveSearch",
+        )
+        for source in sources:
+            for deck in range(1, 5):
+                for layout, visible in (("twoDecks", deck <= 2), ("fourDecks", True)):
+                    with self.subTest(source=source, deck=deck, layout=layout, visible=visible):
+                        for check in self.evidence.values():
+                            check["selection"]["source"] = source
+                            check.update(deck=deck, layout=layout, visible=visible)
+                        blockers = []
+                        if source not in ("myCollection", "myFiles"):
+                            blockers.append("local_source_unverified")
+                        if layout != "twoDecks":
+                            blockers.append("two_deck_layout_required")
+                        if deck != 2:
+                            blockers.append("visible_deck_b_required")
+                        if blockers:
+                            self.assess(2, *blockers)
+                        else:
+                            self.assess(0, "eligible_for_attended_proof_only")
+
+    def test_equal_title_artist_and_row_do_not_bind_different_edits(self):
+        for check in self.evidence.values():
+            check["selection"].update(title="Duplicate", artist="Same artist")
+        recording = self.evidence["current"]["selection"]["recording"]
+        # Different bytes at the same URL are a different revision.
+        recording["content"] = "c" * 64
         self.assess(2, "selection_changed")
+        # A second identically labeled edit at a different URL is also distinct.
+        recording["locator"] = "d" * 64
+        self.assess(2, "selection_changed")
+
+    def test_changed_occurrence_or_scope_invalidates_same_recording(self):
+        selection = self.evidence["current"]["selection"]
+        for key in ("occurrence", "scope", "source"):
+            with self.subTest(key=key):
+                original = selection[key]
+                selection[key] = "myCollection" if key == "source" else f"another-{key}"
+                self.assess(2, "selection_changed")
+                selection[key] = original
 
     def test_changed_result_generation_invalidates_same_row_and_recording(self):
         self.evidence["current"]["selection"]["revision"] = "results-2"
         self.assess(2, "selection_changed")
 
-    def test_focus_switch_and_return_invalidates_same_window(self):
-        self.evidence["current"]["focus"]["epoch"] = "focus-2"
-        self.assess(2, "focus_changed")
+    def test_freshness_witnesses_are_required_even_when_snapshots_match(self):
+        for check in self.evidence.values():
+            check["selection"]["revision"] = None
+            check["selection"]["source"] = None
+            check["focus"]["epoch"] = ""
+        self.assess(2, "local_source_unverified", "result_revision_unverified", "focus_unverified")
+
+    def test_focus_change_including_switch_and_return_invalidates_selection(self):
+        focus = self.evidence["current"]["focus"]
+        for key, changed in (("pid", 43), ("window", "window-2"), ("epoch", "focus-2")):
+            with self.subTest(key=key):
+                original = focus[key]
+                focus[key] = changed
+                self.assess(2, "focus_changed")
+                focus[key] = original
 
     def test_deck_switch_is_not_retargeted(self):
-        self.evidence["current"]["deck"] = 1
-        self.assess(2, "deck_changed")
+        for deck in (1, 3, 4):
+            with self.subTest(deck=deck):
+                self.evidence["current"].update(deck=deck, visible=deck == 1)
+                self.assess(2, "deck_changed", "visible_deck_b_required")
 
     def test_hidden_or_unproven_deck_cannot_be_assumed_visible(self):
-        del self.evidence["confirmed"]["visible"]
+        self.evidence["current"]["visible"] = False
         self.assess(2, "visible_deck_b_required")
-        self.evidence["current"].update(deck=3, visible=False)
+        self.evidence["current"]["visible"] = True
+        del self.evidence["confirmed"]["visible"]
         self.assess(2, "visible_deck_b_required")
 
     def test_layout_switch_invalidates_confirmed_target(self):
@@ -84,37 +142,51 @@ class ExactLoadProofTests(unittest.TestCase):
         self.evidence["current"]["readableFile"] = False
         self.assess(2, "file_unavailable_or_unverified")
 
-    def test_valid_preflight_and_exact_independent_paused_outcome(self):
-        self.assess(0, "eligible_for_attended_proof_only")
-        self.evidence["outcome"] = {
+    def test_service_loss_refuses_even_with_a_readable_file(self):
+        for available in (False, None):
+            with self.subTest(available=available):
+                self.evidence["current"]["sourceAvailable"] = available
+                self.assess(2, "source_unavailable_or_unverified")
+
+    @staticmethod
+    def observation():
+        return {
             "status": "observed",
-            "recording": self.evidence["current"]["selection"]["recording"],
+            "recording": {"locator": "a" * 64, "content": "b" * 64},
             "deck": 2,
             "deckAState": "a-before",
             "paused": True,
             "elapsedMilliseconds": 99,
             "deadlineMilliseconds": 100,
         }
+
+    def test_valid_preflight_and_exact_independent_paused_outcome(self):
+        self.assess(0, "eligible_for_attended_proof_only")
+        self.evidence["outcome"] = self.observation()
         self.assess(0, "verified")
         for changed in (
             {"deck": 1},
             {"recording": None},
+            {"recording": {"locator": "a" * 64, "content": "c" * 64}},
             {"deckAState": "a-after"},
             {"paused": None},
             {"elapsedMilliseconds": 100},
             {"deadlineMilliseconds": None},
         ):
             with self.subTest(changed=changed):
-                baseline = self.evidence["outcome"].copy()
-                self.evidence["outcome"].update(changed)
+                self.evidence["outcome"] = self.observation() | changed
                 self.assess(3, "uncertain_do_not_retry")
-                self.evidence["outcome"] = baseline
 
-    def test_timeout_and_failure_do_not_authorize_a_retry(self):
-        self.evidence["outcome"] = {"status": "timedOut"}
-        self.assess(3, "uncertain_do_not_retry")
-        self.evidence["outcome"] = {"status": "failed"}
-        self.assess(3, "failed_do_not_retry")
+    def test_service_loss_timeout_and_failure_do_not_authorize_a_retry(self):
+        for status, verdict in (
+            ("serviceLost", "uncertain_do_not_retry"),
+            ("timedOut", "uncertain_do_not_retry"),
+            ("failed", "failed_do_not_retry"),
+        ):
+            with self.subTest(status=status):
+                # Exact, timely-looking fields cannot override a failed observer.
+                self.evidence["outcome"] = self.observation() | {"status": status}
+                self.assess(3, verdict)
 
 
 if __name__ == "__main__":

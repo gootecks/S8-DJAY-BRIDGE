@@ -2,7 +2,7 @@
 import XCTest
 
 /// Manual timers: nothing fires until `advance`.
-private final class FakeTimers: @unchecked Sendable {
+final class FakeTimers: @unchecked Sendable {
     private struct Item {
         let due: Double
         let work: @MainActor @Sendable () -> Void
@@ -21,12 +21,12 @@ private final class FakeTimers: @unchecked Sendable {
     }
 
     @MainActor
-    func advance(_ seconds: Double) {
+    func advance(_ seconds: Double, firingCancelled: Bool = false) {
         let target = now + seconds
         while let index = items.indices.filter({ items[$0].due <= target }).min(by: { items[$0].due < items[$1].due }) {
             let item = items.remove(at: index)
             now = max(now, item.due)
-            if !item.token.isCancelled {
+            if firingCancelled || !item.token.isCancelled {
                 item.work()
             }
         }
@@ -53,10 +53,10 @@ final class RigMacroRunnerTests: XCTestCase {
         finished = []
         playing = [:]
         runner.send = { [unowned self] address, value in sent.append("\(address)=\(value)") }
-        runner.native = { [unowned self] in natives.append($0) }
+        runner.native = { [unowned self] name, _ in natives.append(name) }
         runner.onFinish = { [unowned self] in finished.append($0) }
         runner.confirmedPlaying = { [unowned self] in playing[$0] }
-        runner.context = { RigContext(page: "coach", workspace: "main", profile: "p") }
+        runner.context = { _ in RigContext(page: "coach", workspace: "main", profile: "p") }
     }
 
     private func macro(_ steps: [RigMacroStep], timeout: Double? = nil) -> RigMacro {
@@ -203,6 +203,50 @@ final class RigMacroRunnerTests: XCTestCase {
         XCTAssertFalse(natives.isEmpty)
         XCTAssertEqual(sent, ["\(note)=127", "\(note)=0"])
         XCTAssertEqual(runner.running, [])
+    }
+
+    func testConcurrentCallsUseTheirOwnDeviceAndCallDefinitions() {
+        let condition = RigCondition(fact: .profile, value: "a")
+        runner.context = { RigContext(profile: $0.device) }
+        let entry = macro([.delay(0.1), .call("inner")])
+        runner.macros = [RigMacro(id: "inner", steps: [.branch(condition, then: [.native("coach")])])]
+        runner.start(entry, owner: "first", origin: .init(device: "a"))
+        timers.advance(0.05)
+        runner.macros = [RigMacro(id: "inner", steps: [.native("browser")])]
+        runner.start(entry, owner: "second", origin: .init(device: "b"))
+        timers.advance(0.2)
+        XCTAssertEqual(natives, ["coach", "browser"])
+    }
+
+    func testTimedOutRunDoesNotReleaseOtherSameOwnerHold() {
+        runner.start(RigMacro(id: "steady", steps: [.hold(note)]), owner: "c")
+        runner.start(macro([.hold(other), .hold(note), .delay(2)], timeout: 0.5), owner: "c")
+        timers.advance(1)
+        XCTAssertEqual(sent, ["\(note)=127", "\(other)=127", "\(other)=0"])
+        runner.release(owner: "c")
+        XCTAssertEqual(sent.last, "\(note)=0")
+        XCTAssertEqual(sent.count, 4)
+    }
+
+    func testCancelledTapCannotReleaseNewOwnerOrEmitALateOff() {
+        runner.start(macro([.send(note, tap: 0.5)]), owner: "first", origin: .init(source: "daw"))
+        runner.start(macro([.send(note, value: 90, tap: 1)]), owner: "second", origin: .init(source: "pad"))
+        runner.start(macro([.send(note, value: 0)]), owner: "third")
+        runner.cancel(source: "daw")
+        timers.advance(0.75, firingCancelled: true)
+        XCTAssertEqual(sent, ["\(note)=127"])
+        timers.advance(0.5)
+        XCTAssertEqual(sent, ["\(note)=127", "\(note)=0"])
+    }
+
+    func testCCSendAndHoldStillEmitValuesIndependentlyOfNoteGate() {
+        let ccAddress = "midi.1.cc.8"
+        runner.start(macro([.hold(ccAddress, value: 42), .send(ccAddress, value: 6, tap: 1)]), owner: "c")
+        runner.sendDirect(ccAddress, value: 53, momentary: false)
+        timers.advance(2)
+        XCTAssertEqual(sent, ["\(ccAddress)=42", "\(ccAddress)=6", "\(ccAddress)=53"])
+        runner.release(owner: "c")
+        XCTAssertEqual(sent, ["\(ccAddress)=42", "\(ccAddress)=6", "\(ccAddress)=53", "\(ccAddress)=0"])
     }
 
     func testValidationRejectsBadMacros() {

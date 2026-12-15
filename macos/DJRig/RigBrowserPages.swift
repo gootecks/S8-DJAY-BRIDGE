@@ -25,16 +25,20 @@ extension RigBrowser {
         }
     }
 
+    func movePage(_ direction: Int, on page: RigPage) {
+        move(direction.signum() * window, on: page)
+    }
+
     func move(_ delta: Int, on page: RigPage) {
+        guard delta != 0 else { return }
         switch page {
         case .browser:
             if source == .linked {
-                linked?.move(delta)
-                return
+                let limit = LinkedLibrary.maxPending
+                linked?.move(min(max(delta, -limit), limit))
+            } else {
+                moveLocal(delta)
             }
-            let found = results(for: source)
-            objectWillChange.send()
-            cursors[source, default: BrowserCursor()].move(delta, in: found.lazy.map(\.id), window: window)
         case .upNext, .requests, .parkingLot:
             let items = queues.items(page)
             objectWillChange.send()
@@ -49,50 +53,57 @@ extension RigBrowser {
         _ cursor: inout BrowserCursor, ids: Ids, row: (Int) -> RigListRow
     ) -> ([RigListRow], Int?) where Ids.Element == String, Ids.Index == Int {
         guard let selected = cursor.resolve(ids, window: window) else { return ([], nil) }
-        let end = min(cursor.top + window, ids.count)
+        let end = cursor.top + min(window, ids.count - cursor.top)
         return ((cursor.top ..< end).map(row), selected - cursor.top)
     }
 
     private func browserList() -> RigList {
         if source == .linked {
-            return linked?.list ?? RigList(source: "djay window", rows: [], selection: nil, message: "Not attached")
-        }
-        let name = catalog.name(of: source)
-        if catalog.tracks.isEmpty {
-            switch loadState {
-            case .idle, .loading:
-                return RigList(source: name, rows: [], selection: nil, message: "Reading djay library…")
-            case let .failed(reason):
-                return RigList(source: name, rows: [], selection: nil, message: "djay library unavailable: \(reason)")
-            case .ready:
-                return RigList(source: name, rows: [], selection: nil, message: "No tracks in the djay library")
+            guard let list = linked?.list else {
+                return RigList(source: "Linked · djay", rows: [], selection: nil, message: "Linked browse unavailable")
             }
+            return RigList(
+                source: "Linked · \(list.source)", rows: list.rows, selection: list.selection, message: list.message
+            )
+        }
+        let heading = localSourceHeading
+        if !hasLoadedCatalog || !catalog.contains(source) {
+            return RigList(source: heading, rows: [], selection: nil, message: status)
         }
         let found = results(for: source)
-        let total = sourceCount
-        var cursor = cursors[source] ?? BrowserCursor()
-        let (visible, selection) = slice(&cursor, ids: found.lazy.map(\.id)) { index in
-            let entry = found[index]
-            return RigListRow(id: entry.id, title: entry.track.title, subtitle: entry.track.subtitle)
+        let position = position(in: found)
+        let top = position.cursor.top
+        let end = top + min(window, found.count - top)
+        let visible = found[top ..< end].map {
+            RigListRow(id: $0.id, title: $0.track.title, subtitle: $0.track.subtitle)
         }
-        cursors[source] = cursor
+        return RigList(
+            source: "\(heading) · \(localCountLabel(shown: found.count))",
+            rows: visible, selection: position.selection.map { $0 - top },
+            message: browserListMessage(isEmpty: found.isEmpty, missingSelection: position.missingSelection)
+        )
+    }
+
+    private func browserListMessage(isEmpty: Bool, missingSelection: Bool) -> String {
         var notes: [String] = []
-        if found.isEmpty {
-            notes.append(params.isNarrowed ? "No tracks match" : "No tracks in \(name)")
+        if case .failed = loadState {
+            notes.append("Stale cache")
+        } else if loadState == .loading {
+            notes.append("Cached · reloading")
+        }
+        if missingSelection {
+            notes.append("Selected row missing")
+        }
+        if isEmpty {
+            notes.append(params.isNarrowed ? "No tracks match" : "No tracks in \(name(of: source))")
         } else {
             notes.append("Browse only")
         }
-        let missing = catalog.missing(in: source)
+        let missing = missingCount
         if missing > 0 {
             notes.append("\(missing) missing from library")
         }
-        if case .failed = loadState {
-            notes.append("reload failed")
-        }
-        let count = found.count == total ? "\(total)" : "\(found.count) of \(total)"
-        return RigList(
-            source: "\(name) · \(count)", rows: visible, selection: selection, message: notes.joined(separator: " · ")
-        )
+        return notes.joined(separator: " · ")
     }
 
     private func queueList(_ page: RigPage) -> RigList {
@@ -109,6 +120,34 @@ extension RigBrowser {
         )
     }
 
+    private var localSourceHeading: String {
+        "Local · \(name(of: source))"
+    }
+
+    private func localCountLabel(shown: Int) -> String {
+        let total = sourceCount
+        return shown == total ? "\(total)" : "\(shown) of \(total)"
+    }
+
+    var status: String {
+        if source == .linked {
+            return linked?.list.message ?? "Linked browse unavailable"
+        }
+        switch loadState {
+        case .idle:
+            return "Local library not loaded"
+        case .loading:
+            return hasLoadedCatalog ? "\(localSourceHeading) · reloading cache…" : "Reading local library…"
+        case let .failed(reason):
+            return hasLoadedCatalog
+                ? "\(localSourceHeading) · stale cache: \(reason)"
+                : "Library unavailable: \(reason)"
+        case .ready:
+            guard catalog.contains(source) else { return "Local source missing from library" }
+            return "\(localSourceHeading) · \(localCountLabel(shown: resultCount)) tracks"
+        }
+    }
+
     // MARK: Queue actions
 
     /// The selected row on `page`, if any. Only library tracks carry their djay track id: the
@@ -116,15 +155,16 @@ extension RigBrowser {
     private func selectedRow(on page: RigPage) -> SelectedRow? {
         guard page == .browser else { return nil }
         if source == .linked {
-            guard let list = linked?.list, let selection = list.selection,
-                  list.rows.indices.contains(selection) else { return nil }
+            guard let linked, linked.canCopySelection,
+                  let selection = linked.list.selection, linked.list.rows.indices.contains(selection)
+            else { return nil }
+            let list = linked.list
             let row = list.rows[selection]
             return SelectedRow(trackID: nil, title: row.title, subtitle: row.subtitle)
         }
+        guard loadState == .ready else { return nil }
         let found = results(for: source)
-        var cursor = cursors[source] ?? BrowserCursor()
-        guard let index = cursor.resolve(found.lazy.map(\.id), window: window) else { return nil }
-        cursors[source] = cursor
+        guard let index = position(in: found).selection else { return nil }
         let track = found[index].track
         return SelectedRow(
             trackID: track.id.hasPrefix("play:") ? nil : track.id, title: track.title, subtitle: track.subtitle

@@ -50,6 +50,7 @@ public struct RigPageInput: Equatable {
     public let partner: DeckSnapshot?
     public let list: RigList?
     public let layout: RigPageLayout
+    package var waveform: RigWaveformPresentation?
 
     public init(
         page: RigPage, deck: DeckSnapshot, partner: DeckSnapshot? = nil, list: RigList? = nil,

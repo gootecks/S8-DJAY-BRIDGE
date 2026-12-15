@@ -9,9 +9,8 @@ struct ShowRevision: Codable, Equatable, Identifiable {
     let name: String
 }
 
-private struct ShowRevisionRecord: Codable {
+private struct ShowRevisionHeader: Decodable {
     let revision: ShowRevision
-    let document: ShowDocument
 }
 
 /// Local files only: live.json (what performs), staged.json (a preview), revisions/NNNNNN.json.
@@ -65,38 +64,49 @@ struct ShowArchiveStore {
         try load(live)
     }
 
-    func loadStaged() throws -> ShowDocument? {
-        try load(staged)
-    }
-
     func saveLive(_ document: ShowDocument) throws {
         try write(ShowArchive.encode(document), to: live)
     }
 
-    private var unresolvedFile: URL {
+    private struct StagedRecord: Codable {
+        let package: Data
+        let unresolved: [String]
+    }
+
+    private var legacyUnresolved: URL {
         directory.appendingPathComponent("staged-unresolved.json")
     }
 
-    /// Writes the sidecar first: a crash between the two files leaves the stricter (blocked) state.
-    func saveStaged(_ document: ShowDocument, unresolved: [String]) throws {
-        let encoded = try ShowArchive.encode(document)
-        try write(JSONEncoder().encode(unresolved), to: unresolvedFile)
-        try write(encoded, to: staged)
+    func loadStaged() throws -> (document: ShowDocument, unresolved: [String])? {
+        guard FileManager.default.fileExists(atPath: staged.path) else { return nil }
+        // Allow the base64 envelope and its slot list, but keep the package's own byte bound.
+        let data = try ShowArchive.read(staged, limit: ShowLimits.packageBytes * 2, label: "The staged show")
+        let decoder = JSONDecoder()
+        if let record = try? decoder.decode(StagedRecord.self, from: data) {
+            return try (ShowArchive.decode(record.package), record.unresolved)
+        }
+        let legacy = try? ShowArchive.read(legacyUnresolved)
+        let slots = legacy.flatMap { try? decoder.decode([String].self, from: $0) } ?? []
+        return try (ShowArchive.decode(data), slots)
     }
 
-    func loadUnresolved() -> [String] {
-        guard let data = try? Data(contentsOf: unresolvedFile) else { return [] }
-        return (try? JSONDecoder().decode([String].self, from: data)) ?? []
+    /// Keep unresolved metadata and its document together across crashes and failed writes.
+    func saveStaged(_ document: ShowDocument, unresolved: [String]) throws {
+        let record = try StagedRecord(package: ShowArchive.encode(document), unresolved: unresolved)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        try write(encoder.encode(record), to: staged)
     }
 
     func removeStaged() throws {
         do {
-            for url in [staged, unresolvedFile] where FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.removeItem(at: url)
+            if FileManager.default.fileExists(atPath: staged.path) {
+                try FileManager.default.removeItem(at: staged)
             }
         } catch {
             throw ShowError.ioFailure("Could not discard the staged show: \(error.localizedDescription)")
         }
+        try? FileManager.default.removeItem(at: legacyUnresolved)
     }
 
     // MARK: Revisions
@@ -109,56 +119,102 @@ struct ShowArchiveStore {
         revisionsDirectory.appendingPathComponent("\(id).json")
     }
 
-    private func encoder() -> JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return encoder
+    /// Legacy envelopes indented the entire package again. Bound the envelope separately
+    /// so a package near its byte limit remains recoverable once wrapped with revision metadata.
+    private static let revisionBytes = 2 * ShowLimits.packageBytes
+
+    private func revisionIDs() throws -> [String] {
+        let names = try FileManager.default.contentsOfDirectory(atPath: revisionsDirectory.path)
+        return names.lazy.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
+            .filter(Self.fileID).sorted(by: >)
     }
 
-    /// Readable revisions, newest first. Unreadable files are skipped, never fatal.
+    /// Readable headers, newest first. A readable header does not establish that restore is safe.
     func revisions() -> [ShowRevision] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: revisionsDirectory.path)) ?? []
-        return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
-            .filter(Self.fileID).sorted(by: >).compactMap { record(for: $0)?.revision }
+        (try? revisionIDs())?.compactMap { id in
+            try? header(in: revisionData(for: id), id: id)
+        } ?? []
     }
 
-    private func record(for id: String) -> ShowRevisionRecord? {
-        guard Self.fileID(id), let data = try? ShowArchive.read(url(for: id)) else { return nil }
+    private func revisionData(for id: String) throws -> Data {
+        guard Self.fileID(id), FileManager.default.fileExists(atPath: url(for: id).path) else {
+            throw ShowError.missingRevision
+        }
+        return try ShowArchive.read(url(for: id), limit: Self.revisionBytes, label: "The revision")
+    }
+
+    private func header(in data: Data, id: String) throws -> ShowRevision {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(ShowRevisionRecord.self, from: data)
+        guard let header = try? decoder.decode(ShowRevisionHeader.self, from: data), header.revision.id == id else {
+            throw ShowError.invalid(["Revision \(id) has damaged or mismatched metadata."])
+        }
+        return header.revision
     }
 
     func document(revision id: String) throws -> (ShowRevision, ShowDocument) {
-        guard let record = record(for: id) else { throw ShowError.missingRevision }
-        guard record.revision.version <= ShowDocument.formatVersion else {
+        let data = try revisionData(for: id)
+        let revision = try header(in: data, id: id)
+        guard revision.version <= ShowDocument.formatVersion else {
             throw ShowError.unsupported("revision \(id) was written by a newer DJ Rig.")
         }
-        let found = record.document.problems()
-        guard found.isEmpty else { throw ShowError.invalid(found) }
-        return (record.revision, record.document)
+        guard let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(envelope.keys) == ["revision", "document"],
+              let metadata = envelope["revision"] as? [String: Any],
+              Set(metadata.keys) == ["id", "date", "note", "version", "name"],
+              let payload = envelope["document"] as? [String: Any]
+        else {
+            throw ShowError.invalid(["Revision \(id) has a damaged or incompatible envelope."])
+        }
+        let document = try ShowArchive.decode(JSONSerialization.data(withJSONObject: payload))
+        guard revision.version == document.version, revision.name == document.name else {
+            throw ShowError.invalid(["Revision \(id) metadata does not match its show."])
+        }
+        return (revision, document)
     }
 
-    /// Saves a revision and prunes beyond the limit.
+    /// Saves the rollback point without touching older history until the live write succeeds.
     @discardableResult
     func saveRevision(_ document: ShowDocument, note: String, date: Date) throws -> ShowRevision {
-        let existing = revisions()
-        let next = (existing.compactMap { Int($0.id) }.max() ?? 0) + 1
+        try prepare()
+        let last = try (revisionIDs().first).flatMap(Int.init) ?? 0
+        guard last < 999_999 else {
+            throw ShowError.ioFailure("Show revision numbers are exhausted; existing revisions were kept.")
+        }
         let revision = ShowRevision(
-            id: String(format: "%06d", next), date: date, note: String(note.prefix(120)),
+            id: String(format: "%06d", last + 1), date: date, note: String(note.prefix(120)),
             version: document.version, name: document.name
         )
-        let record = ShowRevisionRecord(revision: revision, document: document)
-        try write(encoder().encode(record), to: url(for: revision.id))
-        for old in existing.dropFirst(ShowLimits.revisions - 1) {
-            try? FileManager.default.removeItem(at: url(for: old.id))
-        }
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let package = try ShowArchive.encode(document)
+        // Both envelope values are encoded by Foundation, never interpolated as JSON text.
+        var record = Data(#"{"revision":"#.utf8)
+        try record.append(encoder.encode(revision))
+        record.append(contentsOf: #","document":"#.utf8)
+        record.append(package)
+        record.append(contentsOf: "}".utf8)
+        guard record.count <= Self.revisionBytes else { throw ShowError.tooLarge("The revision") }
+        try write(record, to: url(for: revision.id))
         return revision
     }
 
+    /// Call only after committing the live show. Unknown or damaged files never count toward the cap.
+    func pruneRevisions() {
+        guard let ids = try? revisionIDs(), ids.count > ShowLimits.revisions else { return }
+        var retained = 0
+        for id in ids where (try? document(revision: id)) != nil {
+            if retained < ShowLimits.revisions {
+                retained += 1
+            } else {
+                try? FileManager.default.removeItem(at: url(for: id))
+            }
+        }
+    }
+
     func deleteRevision(_ id: String) {
-        guard Self.fileID(id) else { return }
+        guard (try? document(revision: id)) != nil else { return }
         try? FileManager.default.removeItem(at: url(for: id))
     }
 }

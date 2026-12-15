@@ -127,9 +127,7 @@ struct RigMacroStep: Codable, Equatable {
                 throw RigBindingError.invalidMIDI(target ?? "")
             }
         case .native:
-            guard let target, RigBinding.nativeActions.contains(target) else {
-                throw RigBindingError.invalidNative(target ?? "")
-            }
+            try validateNativeTarget()
         case .delay:
             break
         case .wait:
@@ -151,6 +149,15 @@ struct RigMacroStep: Codable, Equatable {
         }
         if let value, !(0 ... 127).contains(value) {
             throw RigBindingError.invalidMacro("value \(value) is not 0-127")
+        }
+    }
+
+    private func validateNativeTarget() throws {
+        guard let target, RigBinding.nativeActions.contains(target) else {
+            throw RigBindingError.invalidNative(target ?? "")
+        }
+        if target == RigBinding.pageParameter {
+            throw RigBindingError.invalidMacro("pageParameter requires an under-screen encoder detent")
         }
     }
 

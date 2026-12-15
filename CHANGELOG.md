@@ -12,6 +12,21 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig [Layout Studio](docs/s8/user-guide.md#layouts-edit-preview-and-share) now
+  saves layouts and themes for reuse. Try a different footer or Deck view on each
+  side, preview a draft, or let playback switch a panel between Deck and Coach.
+  C and D can show a waveform when the recording matches the analysis, or progress
+  when only timing is known. Cancel a search to return to the same list and row
+  without losing a request. Browse still cannot load tracks
+  ([#177](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177),
+  [#162](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/162),
+  [#163](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/163)). Not yet on the S8.
+- DJ Rig [Setup](docs/s8/app.md#dj-rig-controls-shows-and-lock-176) can combine
+  saved rig, venue, profile and workspace settings. Review assignments and conflicts
+  before promotion. Bind a screen knob to the current page, keep delayed actions
+  on their original side and cancel a lost device's actions without cutting off
+  another controller's held note. Performance Lock protects setup during recovery
+  ([#176](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)). Not yet on the S8.
 - DJ Rig **Recover track titles** shows when each deck gets fresh data after you
   restart OSC in djay. It warns about playback on either hidden deck too
   ([#205](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/205)). Mac window only.
@@ -330,6 +345,12 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Changed
 
+- In DJ Rig, the small encoders below the screens now scroll lists at 20 rows per turn.
+  Linked Browse follows selection changes in djay without waiting for the next periodic
+  check, including when djay owns the large Browse knob
+  ([#155](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/155),
+  [#90](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/90)). Not yet on the S8.
+
 - Pressing the DJ Rig Browse knob now returns that panel from unpinned Browse to Deck.
   An expansion or overlay closes first. The left return passed on the S8
   ([#202](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)).
@@ -353,6 +374,15 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- DJ Rig can [refresh missing titles](docs/s8/app.md#connect-live-deck-data) after
+  opening with tracks already loaded. Confirm that all four decks are stopped first.
+  Linked Browse recognises djay's main track list, cancelling a local search restores
+  the sort and scroll position, and the live show counts controls and macros after
+  combining layers. Mac window checks only, not yet on the S8
+  ([#142](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/142),
+  [#155](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/155),
+  [#185](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/185),
+  [#180](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/180)).
 - DJ Rig keeps reading the djay preferences file you chose when you refresh or save
   in **djay Mapping**. This shows the saved choice, not the active MIDI mapping
   ([#203](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/203)).

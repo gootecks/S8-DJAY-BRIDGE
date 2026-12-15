@@ -11,6 +11,12 @@ final class RigShows: ObservableObject {
 
     /// `active` with inheritance applied. Recomputed only when `active` changes; runtime uses this.
     private(set) var resolved: ShowDocument
+
+    var liveSummary: String {
+        "Profile \(resolved.profile) · Workspace \(resolved.workspace) · "
+            + "\(resolved.bindings.count) controls · \(resolved.macros.count) macros"
+    }
+
     @Published private(set) var staged: ShowDocument?
     @Published private(set) var unresolvedEquipment: [String] = []
     @Published private(set) var revisions: [ShowRevision] = []
@@ -42,11 +48,9 @@ final class RigShows: ObservableObject {
         resolved = live.effective
         do {
             if let pending = try store.loadStaged() {
-                staged = pending
-                // Recorded slots plus anything the document still names that is not local: never
-                // trust a missing or damaged sidecar to allow promotion.
-                let open = Set(store.loadUnresolved())
-                    .union(ShowArchive.openSlots(pending, known: knownEquipment))
+                staged = pending.document
+                let open = Set(pending.unresolved)
+                    .union(ShowArchive.openSlots(pending.document, known: knownEquipment))
                 unresolvedEquipment = open.sorted()
             }
         } catch {
@@ -74,6 +78,32 @@ final class RigShows: ObservableObject {
         document.previewLines()
     }
 
+    // MARK: Layers
+
+    private var layers: ShowLayerStore {
+        ShowLayerStore(directory: store.directory)
+    }
+
+    func layerNames(_ kind: ShowLayerKind) throws -> [String] {
+        try layers.names(kind)
+    }
+
+    func saveLayer(_ kind: ShowLayerKind, name: String) throws {
+        try guardUnlocked()
+        try layers.save(kind, name: name, document: staged ?? active)
+    }
+
+    func composition(_ choices: [ShowLayerKind: String], name: String) throws -> ShowDocument {
+        try layers.compose(choices, name: name)
+    }
+
+    func stageComposition(_ document: ShowDocument) throws {
+        try guardUnlocked()
+        let result = try ShowArchive.resolve(document, equipment: [:], known: knownEquipment)
+        guard result.unresolved.isEmpty else { throw ShowError.unresolvedEquipment(result.unresolved) }
+        try put(result.document, unresolved: [])
+    }
+
     // MARK: Staging
 
     private func guardUnlocked() throws {
@@ -83,8 +113,6 @@ final class RigShows: ObservableObject {
     }
 
     private func put(_ document: ShowDocument, unresolved: [String]) throws {
-        let found = document.problems()
-        guard found.isEmpty else { throw ShowError.invalid(found) }
         try store.saveStaged(document, unresolved: unresolved)
         staged = document
         unresolvedEquipment = unresolved
@@ -115,28 +143,36 @@ final class RigShows: ObservableObject {
 
     // MARK: Promotion and revisions
 
-    /// Makes the staged show live. The current live show is kept as a revision first; on any failure
-    /// nothing changes, in memory or on disk.
+    /// Makes the staged show live only after validation and saving a revision of the previous live show.
     func promote(note: String = "") throws {
         try guardUnlocked()
         guard let next = staged else { throw ShowError.noStaged }
-        let open = Set(unresolvedEquipment).union(ShowArchive.openSlots(next, known: knownEquipment)).sorted()
-        guard open.isEmpty else { throw ShowError.unresolvedEquipment(open) }
-        try install(next, before: note.isEmpty ? "Before promoting \(next.name)" : note)
-        try? store.removeStaged()
-        staged = nil
-        unresolvedEquipment = []
+        let revisionNote = note.isEmpty ? "Before promoting \(next.name)" : note
+        try install(next, before: revisionNote, unresolved: unresolvedEquipment)
+        do {
+            try store.removeStaged()
+            staged = nil
+            unresolvedEquipment = []
+        } catch {
+            loadIssues.append("Promoted, but could not clear the staged show: \(error.localizedDescription)")
+        }
+    }
+
+    func revisionDocument(_ id: String) throws -> ShowDocument {
+        try store.document(revision: id).1
     }
 
     func restore(revision id: String) throws {
         try guardUnlocked()
-        let (revision, document) = try store.document(revision: id)
-        try install(document, before: "Before restoring revision \(revision.id)")
+        let document = try revisionDocument(id)
+        try install(document, before: "Before restoring revision \(id)")
     }
 
-    private func install(_ document: ShowDocument, before note: String) throws {
+    private func install(_ document: ShowDocument, before note: String, unresolved: [String] = []) throws {
         let found = document.problems()
         guard found.isEmpty else { throw ShowError.invalid(found) }
+        let open = Set(unresolved).union(ShowArchive.openSlots(document, known: knownEquipment)).sorted()
+        guard open.isEmpty else { throw ShowError.unresolvedEquipment(open) }
         let saved = try store.saveRevision(active, note: note, date: now())
         do {
             try store.saveLive(document)
@@ -144,6 +180,7 @@ final class RigShows: ObservableObject {
             store.deleteRevision(saved.id)
             throw error
         }
+        store.pruneRevisions()
         active = document
         revisions = store.revisions()
         onPromote?(resolved)

@@ -91,6 +91,7 @@ struct BrowserPlaylist: Equatable, Sendable {
     let entries: [BrowserEntry]
     /// Playlist items whose track is absent from the library copy.
     let missing: Int
+    var children: [String] = []
 }
 
 struct RigCatalog: Equatable, Sendable {
@@ -102,12 +103,16 @@ struct RigCatalog: Equatable, Sendable {
     let historyMissing: Int
     let keys: [String]
     let genres: [String]
+    private let playlistIndices: [String: Int]
 
     init(tracks: [BrowserEntry], playlists: [BrowserPlaylist], history: [BrowserEntry], historyMissing: Int) {
         self.tracks = tracks
         self.playlists = playlists
         self.history = history
         self.historyMissing = historyMissing
+        playlistIndices = Dictionary(
+            playlists.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first }
+        )
         keys = Set(tracks.compactMap(\.track.key)).sorted { BrowserSort.keyOrder($0, $1) }
         genres = Set(tracks.map(\.track.genre).filter { !$0.isEmpty }).sorted {
             $0.localizedStandardCompare($1) == .orderedAscending
@@ -124,28 +129,73 @@ struct RigCatalog: Equatable, Sendable {
         }
     }
 
-    init(snapshot: DjayLibrarySnapshot) {
-        let library = snapshot.tracks.map(BrowserTrack.init)
+    /// Collection crates and any Favorites playlists actually present in the copy. djay's
+    /// separate UI shortcuts and service favorites are not part of this catalog.
+    private static func collectionPlaylists(
+        _ snapshot: DjayLibrarySnapshot, tracks: [String: BrowserTrack]
+    ) -> [BrowserPlaylist] {
+        let root = DjayLibrarySnapshot.rootPlaylistID
+        let byID = Dictionary(snapshot.playlists.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var parents: [String: String] = [:]
+        for folder in snapshot.playlists where folder.kind == .folder {
+            for child in folder.childIDs where parents[child] == nil {
+                parents[child] = folder.id
+            }
+        }
+        var childIDs: [String: [String]] = [:]
+        for playlist in snapshot.playlists where playlist.id != root {
+            if let parent = playlist.parentID, byID[parent]?.kind == .folder {
+                parents[playlist.id] = parent
+            }
+            if let parent = parents[playlist.id] {
+                childIDs[parent, default: []].append(playlist.id)
+            }
+        }
+        func label(_ playlist: DjayPlaylist) -> String {
+            let name = playlist.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return name.isEmpty ? (playlist.kind == .folder ? "Untitled folder" : "Untitled playlist") : name
+        }
+        func path(_ playlist: DjayPlaylist) -> String {
+            var labels = [label(playlist)]
+            var seen: Set<String> = [playlist.id, root]
+            var parentID = parents[playlist.id]
+            while let id = parentID, seen.insert(id).inserted, let parent = byID[id] {
+                labels.append(label(parent))
+                parentID = parents[id]
+            }
+            return labels.reversed().joined(separator: " / ")
+        }
         var names: [String: Int] = [:]
-        let playlists = snapshot.playlists.filter { $0.kind != .folder }.map { playlist -> BrowserPlaylist in
-            let trimmed = playlist.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let base = trimmed.isEmpty ? "Untitled playlist" : trimmed
+        return snapshot.playlists.compactMap { playlist in
+            guard playlist.id != root else { return nil }
+            let base = path(playlist)
             names[base, default: 0] += 1
-            let resolved = playlist.trackIDs.compactMap { snapshot.track(id: $0) }
+            let resolved = playlist.trackIDs.compactMap { tracks[$0] }
+            let members = childIDs[playlist.id] ?? []
+            let memberSet = Set(members)
+            let ordered = playlist.childIDs.filter { memberSet.contains($0) }
+            let orderedSet = Set(ordered)
             return BrowserPlaylist(
                 id: playlist.id, name: names[base] == 1 ? base : "\(base) (\(names[base] ?? 1))",
-                entries: Self.entries(resolved.map(BrowserTrack.init), prefix: "p:"),
-                missing: playlist.trackIDs.count - resolved.count
+                entries: Self.entries(resolved, prefix: "p:"),
+                missing: playlist.trackIDs.count - resolved.count,
+                children: ordered + members.filter { !orderedSet.contains($0) }
             )
         }
+    }
+
+    init(snapshot: DjayLibrarySnapshot) {
+        let library = snapshot.tracks.map(BrowserTrack.init)
+        let tracks = Dictionary(library.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let playlists = Self.collectionPlaylists(snapshot, tracks: tracks)
         var history: [BrowserEntry] = []
         var missing = 0
         let plays = snapshot.historySessions.flatMap(\.plays).sorted {
             $0.startTime == $1.startTime ? $0.id > $1.id : $0.startTime > $1.startTime
         }
         for play in plays {
-            if let track = play.trackID.flatMap({ snapshot.track(id: $0) }) {
-                history.append(BrowserEntry(id: "h:\(play.id)", track: BrowserTrack(track)))
+            if let track = play.trackID.flatMap({ tracks[$0] }) {
+                history.append(BrowserEntry(id: "h:\(play.id)", track: track))
             } else if !(play.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty {
                 let track = BrowserTrack(
                     id: "play:\(play.id)", title: play.title, artist: play.artist, duration: play.duration
@@ -160,35 +210,62 @@ struct RigCatalog: Equatable, Sendable {
         )
     }
 
+    private func playlist(_ id: String) -> BrowserPlaylist? {
+        playlistIndices[id].map { playlists[$0] }
+    }
+
+    /// Walks the snapshot's folder edges once, even if the exported hierarchy is cyclic.
+    private func descendants(of root: BrowserPlaylist) -> [BrowserPlaylist] {
+        var result: [BrowserPlaylist] = []
+        var seen: Set<String> = [root.id]
+        var pending = Array(root.children.reversed())
+        while let id = pending.popLast() {
+            guard seen.insert(id).inserted, let child = playlist(id) else { continue }
+            result.append(child)
+            pending.append(contentsOf: child.children.reversed())
+        }
+        return result
+    }
+
     func name(of source: BrowserSource) -> String {
         switch source {
         case .library: "Library"
         case .history: "History"
         case .linked: "djay window"
-        case let .playlist(id): playlists.first { $0.id == id }?.name ?? "Playlist"
+        case let .playlist(id): playlist(id)?.name ?? "Playlist"
         }
     }
 
     func entries(of source: BrowserSource) -> [BrowserEntry]? {
         switch source {
-        case .library: tracks
-        case .history: history
-        case .linked: nil
-        case let .playlist(id): playlists.first { $0.id == id }?.entries
+        case .library: return tracks
+        case .history: return history
+        case .linked: return nil
+        case let .playlist(id):
+            guard let selected = playlist(id) else { return nil }
+            guard !selected.children.isEmpty else { return selected.entries }
+            var entries = selected.entries
+            for child in descendants(of: selected) {
+                let prefix = "folder:\(child.id.utf8.count):\(child.id):"
+                entries += child.entries.map { BrowserEntry(id: prefix + $0.id, track: $0.track) }
+            }
+            return entries
         }
     }
 
     func missing(in source: BrowserSource) -> Int {
         switch source {
-        case .history: historyMissing
-        case let .playlist(id): playlists.first { $0.id == id }?.missing ?? 0
-        default: 0
+        case .history: return historyMissing
+        case let .playlist(id):
+            guard let selected = playlist(id) else { return 0 }
+            return descendants(of: selected).reduce(selected.missing) { $0 + $1.missing }
+        default: return 0
         }
     }
 
     func contains(_ source: BrowserSource) -> Bool {
         switch source {
-        case let .playlist(id): playlists.contains { $0.id == id }
+        case let .playlist(id): playlistIndices[id] != nil
         default: true
         }
     }

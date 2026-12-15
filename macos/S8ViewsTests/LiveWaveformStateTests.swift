@@ -77,6 +77,31 @@ final class LiveWaveformStateTests: XCTestCase {
         XCTAssertNil(receiver.latest(deck: 4, now: 1640).snapshot.elapsed)
     }
 
+    func testProofWaitsForFreshKnownPositionAndDuration() throws {
+        var receiver = LiveWaveformState()
+        try deliver(source(1, at: 100), to: &receiver)
+        struct Sample {
+            let sequence: UInt64
+            let elapsed: Double
+            let duration: Double?
+            let age: Double
+        }
+        let samples = [
+            Sample(sequence: 2, elapsed: 3, duration: 16, age: 201),
+            Sample(sequence: 3, elapsed: 17, duration: 16, age: 0),
+            Sample(sequence: 4, elapsed: 3, duration: nil, age: 0)
+        ]
+        for sample in samples {
+            var frame = deck(sample.sequence, at: 200, time: sample.elapsed, observationAge: sample.age)
+            frame["duration"] = sample.duration.map { $0 as Any } ?? NSNull()
+            try deliver(frame, to: &receiver)
+            XCTAssertNil(receiver.latest(deck: 3, now: 200).proofKey)
+        }
+        try deliver(deck(5, at: 200, time: 16), to: &receiver)
+        XCTAssertNotNil(receiver.latest(deck: 3, now: 200).proofKey)
+        XCTAssertNil(receiver.latest(deck: 3, now: 1200).proofKey)
+    }
+
     func testBackloggedIdentityChangeRevokesProofWithoutRestoringOldTiming() throws {
         var receiver = LiveWaveformState()
         try deliver(source(1, at: 1000), to: &receiver)

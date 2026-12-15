@@ -1,4 +1,5 @@
 import Foundation
+import S8Views
 
 /// Where a binding applies. Resolution order is the declaration order: the first scope with a match wins.
 enum RigScope: String, Codable, CaseIterable {
@@ -19,7 +20,10 @@ enum RigBindingError: Error, Equatable, LocalizedError {
     case invalidNative(String)
     case invalidMIDI(String)
     case noAction(String)
+    case reservedControl(String)
     case protectedControl(String)
+    case parameterRequiresEncoder(String)
+    case holdRequiresRelease(String)
     case duplicateBinding(String)
     case duplicateMacro(String)
     case unknownMacro(String)
@@ -34,7 +38,11 @@ enum RigBindingError: Error, Equatable, LocalizedError {
         case let .invalidNative(value): "Unknown native action “\(value)”."
         case let .invalidMIDI(value): "Invalid MIDI address “\(value)”. Use midi.CHANNEL.note.N or midi.CHANNEL.cc.N."
         case let .noAction(value): "Binding “\(value)” needs a native action, a MIDI output or both."
+        case let .reservedControl(value): "“\(value)” is reserved for Native Instruments."
         case let .protectedControl(value): "“\(value)” is a protected control. Enable the override to bind it."
+        case let .parameterRequiresEncoder(value):
+            "“\(value)” cannot adjust the current page parameter. Choose an under-screen encoder (1–4)."
+        case let .holdRequiresRelease(value): "“\(value)” does not send a release. Use a button or MIDI note for holds."
         case let .duplicateBinding(value): "Another binding already claims “\(value)” in that scope."
         case let .duplicateMacro(value): "Macro id “\(value)” is used twice."
         case let .unknownMacro(value): "Macro “\(value)” does not exist."
@@ -57,9 +65,10 @@ enum RigControlKind: Equatable {
 }
 
 struct RigBinding: Codable, Equatable, Identifiable {
+    static let pageParameter = "pageParameter"
     static let nativeActions = [
         "nextPage", "previousPage", "close", "coach", "browser", "deck", "upNext", "requests", "parkingLot",
-        "move", "queue"
+        "move", "queue", pageParameter
     ]
     static let sides: Set<String> = ["left", "right"]
 
@@ -91,7 +100,12 @@ struct RigBinding: Codable, Equatable, Identifiable {
 
     func validate() throws {
         guard Self.isValidName(id, max: 64) else { throw RigBindingError.invalidID(id) }
-        guard Self.isValidControl(control) else { throw RigBindingError.invalidControl(control) }
+        guard Self.isValidControl(control) else {
+            if AssignmentCatalog.isReservedButton(control) {
+                throw RigBindingError.reservedControl(control)
+            }
+            throw RigBindingError.invalidControl(control)
+        }
         guard match == "*" || Self.isValidName(match, max: 64) else { throw RigBindingError.invalidMatch(match) }
         if scope == .modifier, match == "*" {
             throw RigBindingError.invalidMatch(match)
@@ -99,14 +113,20 @@ struct RigBinding: Codable, Equatable, Identifiable {
         if native == nil, midi == nil {
             throw RigBindingError.noAction(id)
         }
-        if let native, !Self.isValidNative(native) {
-            throw RigBindingError.invalidNative(native)
-        }
+        try validateNative()
         if let midi, !Self.isValidMIDI(midi) {
             throw RigBindingError.invalidMIDI(midi)
         }
         if Self.isProtected(control: control), !protectedOverride {
             throw RigBindingError.protectedControl(control)
+        }
+    }
+
+    private func validateNative() throws {
+        guard let native else { return }
+        guard Self.isValidNative(native) else { throw RigBindingError.invalidNative(native) }
+        if native == Self.pageParameter, !Self.supportsPageParameter(on: control) {
+            throw RigBindingError.parameterRequiresEncoder(control)
         }
     }
 
@@ -161,6 +181,15 @@ struct RigBinding: Codable, Equatable, Identifiable {
         kind(of: value) != nil
     }
 
+    /// Only the four bridge-reported screen encoders on each side supply page parameter detents.
+    static func supportsPageParameter(on control: String) -> Bool {
+        let parts = control.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3, sides.contains(String(parts[0])), parts[1] == "encoder",
+              let slot = Int(parts[2]), (1 ... 4).contains(slot)
+        else { return false }
+        return String(slot) == parts[2]
+    }
+
     /// The control's reporting kind, or nil when the address is not a control.
     static func kind(of control: String) -> RigControlKind? {
         if let midi = parseMIDI(control) {
@@ -185,17 +214,15 @@ struct RigBinding: Codable, Equatable, Identifiable {
             return nil
         }
         switch parts[1] {
-        case "button": return .momentary
+        case "button": return ButtonSlots.reserved[slot] == nil ? .momentary : nil
         case "encoder": return .relative
         default: return nil
         }
     }
 
-    /// Display buttons 1 (colour settings) and 4 (template switch) and the deck selector keep their
-    /// established functions unless a binding deliberately overrides them.
+    /// The deck selector keeps its established function unless a binding deliberately overrides it.
     static func isProtected(control: String) -> Bool {
-        guard kind(of: control) != nil, !control.hasPrefix("midi.") else { return false }
-        return control.hasSuffix(".button.1") || control.hasSuffix(".button.4") || control.hasSuffix(".deck")
+        control == "left.deck" || control == "right.deck"
     }
 
     private static func suffix(_ value: String?, prefix: String) -> String? {
@@ -217,12 +244,7 @@ func validateActions(bindings: [RigBinding], macros: [RigMacro]) throws {
         try macro.validate()
         guard macroIDs.insert(macro.id).inserted else { throw RigBindingError.duplicateMacro(macro.id) }
     }
-    for macro in macros {
-        for target in macro.calledMacroIDs where !macroIDs.contains(target) {
-            throw RigBindingError.unknownMacro(target)
-        }
-    }
-    try validateNoCycles(macros)
+    let requiresRelease = try macrosRequiringRelease(macros)
 
     var ids = Set<String>()
     var claims = Set<String>()
@@ -231,26 +253,44 @@ func validateActions(bindings: [RigBinding], macros: [RigMacro]) throws {
         guard ids.insert(binding.id).inserted else { throw RigBindingError.invalidID(binding.id) }
         let claim = "\(binding.scope.rawValue)|\(binding.match)|\(binding.control)"
         guard claims.insert(claim).inserted else { throw RigBindingError.duplicateBinding(binding.control) }
-        if let macro = binding.macroID, !macroIDs.contains(macro) {
-            throw RigBindingError.unknownMacro(macro)
+        if let macro = binding.macroID {
+            guard macroIDs.contains(macro) else { throw RigBindingError.unknownMacro(macro) }
+            if requiresRelease.contains(macro), RigBinding.kind(of: binding.control) != .momentary {
+                throw RigBindingError.holdRequiresRelease(binding.control)
+            }
         }
     }
 }
 
-private func validateNoCycles(_ macros: [RigMacro]) throws {
-    let graph = Dictionary(macros.map { ($0.id, $0.calledMacroIDs) }, uniquingKeysWith: { first, _ in first })
+/// Walks each call once, rejecting cycles and propagating hold requirements back to callers.
+private func macrosRequiringRelease(_ macros: [RigMacro]) throws -> Set<String> {
+    let graph = Dictionary(uniqueKeysWithValues: macros.map { ($0.id, $0.calledMacroIDs) })
+    var holds = Set(macros.lazy.filter { $0.steps.contains(where: containsHold) }.map(\.id))
+    var visiting = Set<String>()
     var done = Set<String>()
-    func visit(_ id: String, path: Set<String>) throws {
-        if path.contains(id) {
-            throw RigBindingError.macroCycle(id)
-        }
+    func visit(_ id: String) throws {
         guard !done.contains(id) else { return }
+        guard visiting.insert(id).inserted else { throw RigBindingError.macroCycle(id) }
         for next in graph[id] ?? [] {
-            try visit(next, path: path.union([id]))
+            guard graph[next] != nil else { throw RigBindingError.unknownMacro(next) }
+            try visit(next)
+            if holds.contains(next) {
+                holds.insert(id)
+            }
         }
+        visiting.remove(id)
         done.insert(id)
     }
     for macro in macros {
-        try visit(macro.id, path: [])
+        try visit(macro.id)
     }
+    return holds
+}
+
+private func containsHold(_ step: RigMacroStep) -> Bool {
+    if step.kind == .hold {
+        return true
+    }
+    guard step.kind == .branch else { return false }
+    return step.then?.contains(where: containsHold) == true || step.otherwise?.contains(where: containsHold) == true
 }

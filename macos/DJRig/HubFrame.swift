@@ -17,6 +17,7 @@ struct HubFrame: Decodable {
         let artist: String?
         let time: Double?
         let duration: Double?
+        var resolvedTrackID: String?
 
         var valid: Bool {
             guard (1 ... 4).contains(deck) else { return false }
@@ -124,6 +125,7 @@ struct HubFrame: Decodable {
 
     private enum Keys: String, CodingKey {
         case schema, type, sessionId, sequence, publishedMonotonicMs, publishedAt, observationAgeMs, state
+        case identity, trackId
     }
 
     let payload: Payload
@@ -147,9 +149,15 @@ struct HubFrame: Decodable {
             }
             payload = .source(state, timing)
         case "deck":
-            let deck = try Deck(from: decoder)
+            var deck = try Deck(from: decoder)
             guard deck.valid else {
                 throw DecodingError.dataCorruptedError(forKey: .type, in: fields, debugDescription: "Invalid deck")
+            }
+            // Identity is optional evidence. Invalid or unknown values revoke proof without losing real timing.
+            let hasResolvedIdentity =
+                deck.hasLoadedTrack && (try? fields.decode(String.self, forKey: .identity)) == "resolved"
+            if hasResolvedIdentity, let track = try? fields.decode(String.self, forKey: .trackId) {
+                deck.resolvedTrackID = track.allSatisfy(\.isWhitespace) ? nil : track
             }
             payload = try .deck(deck, Self.decodeTiming(fields))
         default:
@@ -177,5 +185,11 @@ struct HubFrame: Decodable {
             throw DecodingError.dataCorruptedError(forKey: .schema, in: fields, debugDescription: "Invalid timing")
         }
         return Timing(sessionId: sessionId, sequence: sequence, published: published, observationAge: age)
+    }
+}
+
+extension HubFrame.Deck {
+    private enum CodingKeys: String, CodingKey {
+        case deck, state, loadGeneration, loaded, playing, playingSource, title, artist, time, duration
     }
 }

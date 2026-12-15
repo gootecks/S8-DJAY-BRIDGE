@@ -14,6 +14,61 @@ enum ShowLimits {
     static let revisions = 50
 }
 
+/// Reject recognizable private values in otherwise free-form names, not ordinary equipment labels or display text.
+private enum ShowPrivateText {
+    private static let patterns = [
+        #"\b[a-z][a-z0-9+.-]*://|\b(?:data|file):\S|\b[a-z]:\\|\\\\|(?:^|\s)(?:~|\.\.?)?/[^\s/]"#,
+        #"(?:^|\s)(?:\$HOME|%USERPROFILE%)[/\\]|\b(?:[\w.-]{2,}/){2}[\w.-]{2,}"#,
+        #"\.(?:mp3|aac|m4a|alac|wav|aiff?|flac|ogg|opus|wma|m3u8?|pls|keychain[-\w]*|p12|pem|kdbx)\b"#,
+        #"\b(?:localhost|[\w-]+\.local)\b|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b"#,
+        #"\b[a-z0-9.-]+\.[a-z]{2,}:[0-9]{1,5}\b|\[[0-9a-f:]*:[0-9a-f:]+\]"#,
+        #"\b(?:[a-f0-9]{1,4}:){7}[a-f0-9]{1,4}\b|(?<![\w:])(?:[a-f0-9]{1,4}:)*[a-f0-9]{0,4}::[a-f0-9:]+(?![\w:])"#,
+        #"\b(?:[a-f0-9]{2}[:-]){5}[a-f0-9]{2}\b|\b[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\b"#,
+        #"\b(?:api[ _-]?key|token|secret|password|passwd)\s*[:=]\s*\S"#,
+        #"\b(?:serial(?:[ _-]?number)?|(?:machine|device)[ _-]?id|ioplatformuuid)(?:\s*[:=]\s*\S|[_-][a-z0-9]{4,}\b)"#,
+        #"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bbearer\s+[a-z0-9._~+/-]{8,}"#,
+        #"\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[a-z0-9_-]{12,}"#
+    ].compactMap { try? NSRegularExpression(pattern: "(?i)" + $0) }
+
+    static func any(_ labels: [String?]) -> Bool {
+        labels.contains { label in
+            guard let label else { return false }
+            let range = NSRange(label.startIndex..., in: label)
+            return patterns.contains { $0.firstMatch(in: label, range: range) != nil }
+        }
+    }
+
+    static func binding(_ binding: RigBinding) -> Bool {
+        // Automatically generated binding UUIDs identify an assignment, not the originating machine.
+        any([binding.control, binding.match, binding.native, binding.midi,
+             UUID(uuidString: binding.id) == nil ? binding.id : nil])
+    }
+
+    static func macro(_ macro: RigMacro) -> Bool {
+        var count = 0
+        return any([macro.id]) || privateSteps(macro.steps, depth: 1, count: &count)
+    }
+
+    private static func privateSteps(_ steps: [RigMacroStep], depth: Int, count: inout Int) -> Bool {
+        for step in steps {
+            count += 1
+            if depth > RigMacroLimits.maxNesting || count > RigMacroLimits.maxSteps {
+                return true
+            }
+            if any([step.target, step.condition?.value]) {
+                return true
+            }
+            if privateSteps(step.then ?? [], depth: depth + 1, count: &count) {
+                return true
+            }
+            if privateSteps(step.otherwise ?? [], depth: depth + 1, count: &count) {
+                return true
+            }
+        }
+        return false
+    }
+}
+
 extension ShowDocument {
     /// Logical equipment roles every rig has; device bindings may name them without a declaration.
     static let builtInRoles: Set<String> = ["s8", "launchpad", "daw"]
@@ -27,21 +82,13 @@ extension ShowDocument {
 
     private static func matches(_ expression: NSRegularExpression?, _ text: String) -> Bool {
         let range = NSRange(text.startIndex..., in: text)
-        return expression?.firstMatch(in: text, range: range) != nil
+        return expression?.firstMatch(in: text, range: range)?.range == range
     }
 
     static func isLabel(_ text: String, limit: Int = 40) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let control = text.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
         return !trimmed.isEmpty && text.count <= limit && !control
-    }
-
-    private static func magic(_ mime: String, _ bytes: Data) -> Bool {
-        switch mime {
-        case "image/png": bytes.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-        case "image/jpeg": bytes.starts(with: [0xFF, 0xD8, 0xFF])
-        default: false
-        }
     }
 
     /// Every problem in this document and its bases, plus cross-references on the resolved result.
@@ -71,6 +118,9 @@ extension ShowDocument {
     }
 
     private func structuralProblems() -> [String] {
+        // Check free text first so validation errors do not repeat obvious private values.
+        let privateContent = privateContentProblems()
+        guard privateContent.isEmpty else { return privateContent }
         var found: [String] = []
         if schema != Self.schema {
             found.append("Unsupported schema '\(schema)'; expected \(Self.schema).")
@@ -88,6 +138,15 @@ extension ShowDocument {
         if macros.count > ShowLimits.macros {
             found.append("Too many macros (limit \(ShowLimits.macros)).")
         }
+        collectAssignmentProblems(into: &found)
+        if let layout {
+            found += layout.problems().map { "Layout: \($0)" }
+        }
+        found += equipmentProblems() + themeProblems() + assetProblems()
+        return found
+    }
+
+    private func collectAssignmentProblems(into found: inout [String]) {
         found += duplicates(bindings.map(\.id), "binding")
         found += duplicates(macros.map(\.id), "macro")
         for binding in bindings.prefix(ShowLimits.bindings) {
@@ -96,10 +155,28 @@ extension ShowDocument {
         for macro in macros.prefix(ShowLimits.macros) {
             do { try macro.validate() } catch { found.append("Macro '\(macro.id)': \(Self.text(error))") }
         }
-        if let layout {
-            found += layout.problems().map { "Layout: \($0)" }
+    }
+
+    private func privateContentProblems() -> [String] {
+        var found: [String] = []
+        if ShowPrivateText.any([name, profile, workspace, layout?.name]) {
+            found.append("Show or layout names contain a private path, credential, endpoint, or system identifier.")
         }
-        found += equipmentProblems() + themeProblems() + assetProblems()
+        if bindings.prefix(ShowLimits.bindings).contains(where: ShowPrivateText.binding) {
+            found.append("A binding contains private data; use portable action and equipment names.")
+        }
+        if macros.prefix(ShowLimits.macros).contains(where: ShowPrivateText.macro) {
+            found.append("An automation contains private data or exceeds its step or nesting limit.")
+        }
+        if equipment.contains(where: { ShowPrivateText.any([$0.id, $0.kind, $0.label]) }) {
+            found.append("Equipment contains private data; use logical equipment roles and labels.")
+        }
+        let hasPrivatePresentation = themes.contains { ShowPrivateText.any([$0.name, $0.accent, $0.background]) }
+            || visuals.contains { ShowPrivateText.any([$0.name, $0.theme, $0.asset]) }
+            || assets.contains { ShowPrivateText.any([$0.name]) }
+        if hasPrivatePresentation {
+            found.append("A theme, visual, or asset contains private data; use portable labels and file names.")
+        }
         return found
     }
 
@@ -160,8 +237,8 @@ extension ShowDocument {
                 continue
             }
             total += bytes.count
-            if !Self.magic(asset.mime, bytes) {
-                found.append("Asset '\(asset.name)' is not a PNG or JPEG image.")
+            if !ShowAssetValidation.isPortable(bytes, mime: asset.mime) {
+                found.append("Asset '\(asset.name)' must be one bounded PNG or JPEG without private metadata.")
             }
         }
         if total > ShowLimits.totalAssetBytes {

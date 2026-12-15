@@ -2,35 +2,11 @@ import Combine
 import Foundation
 import S8Views
 
-extension PanelSide {
-    /// The two decks the physical A/C (left) and B/D (right) selector chooses between.
-    var workspaceDecks: [Int] {
-        self == .left ? [1, 3] : [2, 4]
-    }
-
-    var workspaceOpposite: PanelSide {
-        self == .left ? .right : .left
-    }
-
-    var workspaceName: String {
-        self == .left ? "left" : "right"
-    }
-}
-
-extension RigPage {
-    /// Pages backed by a `RigBrowser` list.
-    var showsList: Bool {
-        switch self {
-        case .browser, .upNext, .requests, .parkingLot, .nextUp: true
-        case .coach, .deck: false
-        }
-    }
-}
-
 /// Per-panel page, deck and overlay state, kept separate for the left (A/C) and right (B/D) panels.
 ///
 /// The displayed deck follows the physical selector unless pinned. The displayed page is, in order:
-/// the temporary overlay, the pinned page, the page remembered for the displayed deck, then Coach.
+/// the temporary overlay, the pinned page, the page remembered for the displayed deck, a matching
+/// transport rule, then Deck.
 /// Nothing here loads a track or sends a hardware command.
 @MainActor
 final class RigWorkspace: ObservableObject {
@@ -50,11 +26,12 @@ final class RigWorkspace: ObservableObject {
     static let layoutKey = "DJRig.pageLayout"
     static let documentKey = "DJRig.layoutDocument"
     static let pinKeys: [PanelSide: String] = [.left: "DJRig.workspace.leftPin", .right: "DJRig.workspace.rightPin"]
-    /// The page every deck shows until the user explicitly picks another.
+    /// The page shown with no explicit choice or eligible rule.
     static let defaultPage = RigPage.deck
 
     let left: RigBrowser
     let right: RigBrowser
+    let waveforms: RigWaveforms
 
     @Published private(set) var surfaces: [PanelSide: Surface] = [
         .left: Surface(physical: 1), .right: Surface(physical: 2)
@@ -67,12 +44,15 @@ final class RigWorkspace: ObservableObject {
     @Published private(set) var coachPair = (left: 1, right: 2)
     @Published var layoutDocument = RigLayoutDocument(name: "My layout", layout: .standard) {
         didSet {
-            guard layoutDocument != oldValue, let data = try? layoutDocument.exported() else { return }
-            defaults.set(data, forKey: Self.documentKey)
+            guard layoutDocument != oldValue else { return }
+            syncBrowsers()
+            if let data = try? layoutDocument.exported() {
+                defaults.set(data, forKey: Self.documentKey)
+            }
         }
     }
 
-    /// The base layout. Setting it replaces the whole document, dropping any side overrides.
+    /// The base layout. Setting it replaces the whole document, dropping overrides and page rules.
     var pageLayout: RigPageLayout {
         get { layoutDocument.layout }
         set { layoutDocument = RigLayoutDocument(name: layoutDocument.name, layout: newValue) }
@@ -89,14 +69,19 @@ final class RigWorkspace: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    private(set) var observedReadout: RigReadout?
     private var active = true
     private var savedOverlays: [PanelSide: RigPage?]?
     private var forwarding: [AnyCancellable] = []
 
-    init(defaults: UserDefaults = .standard, left: RigBrowser? = nil, right: RigBrowser? = nil) {
+    init(
+        defaults: UserDefaults = .standard, left: RigBrowser? = nil, right: RigBrowser? = nil,
+        waveforms: RigWaveforms? = nil
+    ) {
         self.defaults = defaults
         self.left = left ?? RigBrowser()
         self.right = right ?? RigBrowser()
+        self.waveforms = waveforms ?? RigWaveforms()
         browseRoute = defaults.string(forKey: Self.browseRouteKey).flatMap(RigBrowseRoute.init(rawValue:)) ?? .none
         if let stored = Self.storedDocument(in: defaults) {
             layoutDocument = stored
@@ -156,7 +141,26 @@ final class RigWorkspace: ObservableObject {
     /// The page shown with no overlay: what closing the overlay returns to.
     func basePage(_ side: PanelSide) -> RigPage {
         let surface = surface(side)
-        return surface.pinnedPage ?? surface.pages[surface.pinnedDeck ?? surface.physical] ?? Self.defaultPage
+        let deck = surface.pinnedDeck ?? surface.physical
+        if let explicit = surface.pinnedPage ?? surface.pages[deck] {
+            return explicit
+        }
+        guard let rule = layoutDocument.pageRules[side.workspaceName],
+              let playing = observedReadout?.freshLoadedReading(for: deck)?.observedPlaying
+        else { return Self.defaultPage }
+        return playing ? rule.playing : rule.idle
+    }
+
+    func isAutomatic(_ side: PanelSide) -> Bool {
+        let surface = surface(side)
+        return surface.pinnedPage == nil && surface.pages[surface.pinnedDeck ?? surface.physical] == nil
+    }
+
+    /// Clears the displayed deck's remembered page. An overlay still owns the panel until dismissed.
+    func useAutomaticPage(on side: PanelSide) {
+        guard pinnedPage(side) == nil, !isAutomatic(side) else { return }
+        let deck = deck(side)
+        update(side) { $0.pages.removeValue(forKey: deck) }
     }
 
     // MARK: Deck selection
@@ -202,10 +206,8 @@ final class RigWorkspace: ObservableObject {
     func show(_ page: RigPage, on side: PanelSide) {
         restore()
         place(page, on: side)
-        openBrowser(for: page, on: side)
         if linked {
             place(page, on: side.workspaceOpposite)
-            openBrowser(for: page, on: side.workspaceOpposite)
         }
     }
 
@@ -236,7 +238,6 @@ final class RigWorkspace: ObservableObject {
             return false
         }
         update(side) { $0.overlay = page }
-        openBrowser(for: page, on: side)
         return true
     }
 
@@ -257,7 +258,6 @@ final class RigWorkspace: ObservableObject {
         savedOverlays = [.left: surface(.left).overlay, .right: surface(.right).overlay]
         for panel in [PanelSide.left, .right] {
             update(panel) { $0.overlay = target }
-            openBrowser(for: target, on: panel)
         }
     }
 
@@ -313,6 +313,18 @@ final class RigWorkspace: ObservableObject {
 }
 
 extension RigWorkspace {
+    /// Receives the model's existing session sample. Observations never write operator page choices.
+    func observe(_ readout: RigReadout) {
+        let left = page(.left)
+        let right = page(.right)
+        waveforms.observe(readout)
+        observedReadout = readout
+        if page(.left) != left || page(.right) != right {
+            objectWillChange.send()
+            syncBrowsers()
+        }
+    }
+
     /// The saved document if it validates, else a pre-document saved base layout, else nil.
     private static func storedDocument(in defaults: UserDefaults) -> RigLayoutDocument? {
         if let data = defaults.data(forKey: documentKey), let document = try? RigLayoutDocument.imported(data) {
@@ -337,6 +349,9 @@ extension RigWorkspace {
             let shown = page(side)
             if browser.focusPage != shown {
                 browser.focusPage = shown
+            }
+            if shown.showsList {
+                browser.open()
             }
             guard browser.source == .linked else { continue }
             // Linked djay reads run only on the Browser page, never on other lists or Deck, and not while suspended.
@@ -375,12 +390,6 @@ extension RigWorkspace {
             } else {
                 surface.pages[surface.pinnedDeck ?? surface.physical] = page
             }
-        }
-    }
-
-    private func openBrowser(for page: RigPage, on side: PanelSide) {
-        if page.showsList {
-            browser(side).open()
         }
     }
 }

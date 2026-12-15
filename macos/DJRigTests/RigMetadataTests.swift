@@ -114,7 +114,10 @@ extension RigFeedTests {
         XCTAssertEqual(missing.recoveryStatus(for: 1), "Waiting for title")
         XCTAssertEqual(missing.recoveryStatus(for: 3), "La Noche 2 — Skrillex")
         XCTAssertTrue(missing.recoveryInstructions.contains("Enable OSC"))
+        XCTAssertTrue(missing.needsSenderRefresh)
+        XCTAssertFalse(missing.playbackDetected)
         try deliver(rigDeck(7, at: 5060, deck: 4), to: &state)
+        XCTAssertTrue(state.snapshot(at: 5060).playbackDetected)
         XCTAssertTrue(state.snapshot(at: 5060).recoveryInstructions.contains("Playback detected"))
 
         try deliver(rigSource(8, at: 5070, state: "stale"), to: &state)

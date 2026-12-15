@@ -15,6 +15,15 @@ private struct Recording: Decodable, Equatable {
 }
 
 private struct Selection: Decodable, Equatable {
+    enum Source: String, Decodable {
+        case myCollection, playlists, myFiles, localMusic, appleMusic, soundCloud, queue, match, liveSearch
+
+        var supportsLocalFileProof: Bool {
+            self == .myCollection || self == .myFiles
+        }
+    }
+
+    let source: Source?
     let scope: String
     let revision: String?
     let occurrence: String
@@ -48,6 +57,7 @@ private struct Check: Decodable {
     let occupancy: Occupancy?
     let pause: Bool?
     let protect: Bool?
+    let sourceAvailable: Bool?
     let readableFile: Bool?
     let deckAState: String?
 }
@@ -66,6 +76,8 @@ private struct Request: Decodable {
             }
         }
 
+        require("local_source_unverified") { $0.selection?.source?.supportsLocalFileProof == true }
+        require("source_unavailable_or_unverified") { $0.sourceAvailable == true }
         require("exact_selection_unverified") { $0.selection?.hasBoundRecording == true }
         require("result_revision_unverified") { $0.selection?.revision?.isEmpty == false }
         require("focus_unverified") { $0.focus?.valid == true }
@@ -100,7 +112,7 @@ private struct Request: Decodable {
 }
 
 private struct Outcome: Decodable {
-    enum Status: String, Decodable { case observed, failed, timedOut }
+    enum Status: String, Decodable { case observed, failed, timedOut, serviceLost }
 
     let status: Status
     let deck: Int?
@@ -113,7 +125,7 @@ private struct Outcome: Decodable {
     func verdict(for prepared: Check) -> String {
         switch status {
         case .failed: return "failed_do_not_retry"
-        case .timedOut: return "uncertain_do_not_retry"
+        case .timedOut, .serviceLost: return "uncertain_do_not_retry"
         case .observed:
             guard let elapsedMilliseconds, let deadlineMilliseconds, elapsedMilliseconds < deadlineMilliseconds else {
                 return "uncertain_do_not_retry"

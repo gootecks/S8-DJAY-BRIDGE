@@ -7,6 +7,7 @@ struct BrowserCursor: Equatable {
     var id: String?
     var index = 0
     var top = 0
+    var anchor: String?
 
     /// Resolves against current row ids and returns the selected index, or nil for an empty list.
     /// O(1) while the selected row is still at its remembered index; a search only runs after the rows changed.
@@ -15,21 +16,29 @@ struct BrowserCursor: Equatable {
             self = BrowserCursor()
             return nil
         }
-        let fallback = min(max(index, 0), ids.count - 1)
-        let position = ids.index(ids.startIndex, offsetBy: fallback)
-        let selected: Int = if let id, ids[position] != id, let found = ids.firstIndex(of: id) {
-            ids.distance(from: ids.startIndex, to: found)
-        } else {
-            fallback
-        }
+        let selected = Self.locate(id, near: index, in: ids)
+        top = Self.locate(anchor, near: top, in: ids)
         place(selected, of: ids, window: window)
         return selected
     }
 
     mutating func move(_ delta: Int, in ids: some RandomAccessCollection<String>, window: Int) {
         guard let current = resolve(ids, window: window) else { return }
+        place(Self.offset(current, by: delta, count: ids.count), of: ids, window: window)
+    }
+
+    static func offset(_ current: Int, by delta: Int, count: Int) -> Int {
         let (sum, overflow) = current.addingReportingOverflow(delta)
-        place(overflow ? (delta < 0 ? 0 : ids.count - 1) : min(max(sum, 0), ids.count - 1), of: ids, window: window)
+        return min(max(overflow ? (delta < 0 ? 0 : .max) : sum, 0), count - 1)
+    }
+
+    private static func locate(_ id: String?, near index: Int, in ids: some RandomAccessCollection<String>) -> Int {
+        let fallback = min(max(index, 0), ids.count - 1)
+        let position = ids.index(ids.startIndex, offsetBy: fallback)
+        if let id, ids[position] != id, let found = ids.firstIndex(of: id) {
+            return ids.distance(from: ids.startIndex, to: found)
+        }
+        return fallback
     }
 
     private mutating func place(_ selected: Int, of ids: some RandomAccessCollection<String>, window: Int) {
@@ -38,10 +47,11 @@ struct BrowserCursor: Equatable {
         index = selected
         if selected < top {
             top = selected
-        } else if selected >= top + size {
+        } else if selected - top >= size {
             top = selected - size + 1
         }
         top = min(max(top, 0), max(ids.count - size, 0))
+        anchor = ids[ids.index(ids.startIndex, offsetBy: top)]
     }
 }
 
@@ -97,7 +107,7 @@ final class RigQueues: ObservableObject {
     /// Moves one item earlier (negative) or later (positive), stopping at the ends.
     func move(_ id: String, by delta: Int, in page: RigPage) {
         guard var list = lists[page], let from = list.firstIndex(where: { $0.id == id }) else { return }
-        let target = min(max(from + delta, 0), list.count - 1)
+        let target = BrowserCursor.offset(from, by: delta, count: list.count)
         guard target != from else { return }
         list.insert(list.remove(at: from), at: target)
         lists[page] = list

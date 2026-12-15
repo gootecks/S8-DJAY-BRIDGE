@@ -96,6 +96,26 @@ final class RigModelWorkspaceTests: XCTestCase {
         XCTAssertFalse(model.hardware.isRunning)
         XCTAssertEqual(model.workspace.input(.left, decks: [:]).deck.deck, 1)
     }
+
+    func testBackToLiveExitsAnExampleWithoutUnlocking() throws {
+        let rig = try OperatorRig()
+        defer { rig.teardown() }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let example = DeckSnapshot(deck: 1, title: "Recorded example")
+        try example.encoded().write(to: url)
+
+        rig.model.showExample(from: url)
+        XCTAssertEqual(rig.model.panels.laptopDeck(on: .left), example)
+        rig.model.preflight.lock()
+        rig.model.showLive()
+
+        XCTAssertTrue(rig.model.isLocked)
+        XCTAssertFalse(rig.model.showingExample)
+        XCTAssertNil(rig.model.panels.laptopDeck(on: .left)?.title)
+        rig.model.showExample(from: url)
+        XCTAssertFalse(rig.model.showingExample, "entering the example is still blocked while locked")
+    }
 }
 
 final class RigModelTests: XCTestCase {

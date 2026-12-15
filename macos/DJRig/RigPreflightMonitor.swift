@@ -37,7 +37,7 @@ final class RigPreflightMonitor: ObservableObject {
     private var serial = 0
     private var running = false
     private var dirty = false
-    private var serviceLive: Bool?
+    private var service = RigServiceState.unknown
     private var serviceObservedAt: Date?
     private var timer: Task<Void, Never>?
 
@@ -175,10 +175,29 @@ final class RigPreflightMonitor: ObservableObject {
 
     // MARK: Service and output
 
-    /// Report whether djaykit currently delivers fresh deck data. Keep calling it; silence turns stale.
+    /// A connected provider or replayed baseline does not prove current telemetry.
+    func observeService(_ readout: RigReadout) {
+        switch readout.source?.state {
+        case .receiving where readout.health == "Live":
+            let age = readout.source?.observationAgeMilliseconds
+            let fresh = age.map { $0 >= 0 && $0 < RigFeedState.maxObservationAge } == true
+                || readout.deckReadings.keys.contains { readout.freshReading($0) != nil }
+            observeService(state: fresh ? .live : .stale)
+        case .receiving, .stale:
+            observeService(state: .stale)
+        case .unknown, nil:
+            observeService(live: false)
+        }
+    }
+
+    /// Keep reporting observations even when unchanged; silence turns stale.
     func observeService(live: Bool) {
-        let changed = serviceLive != live || serviceState() == .stale
-        serviceLive = live
+        observeService(state: live ? .live : .down)
+    }
+
+    private func observeService(state: RigServiceState) {
+        let changed = service != state || serviceState() != state
+        service = state
         serviceObservedAt = now()
         if changed {
             recompute()
@@ -289,11 +308,11 @@ extension RigPreflightMonitor {
     }
 
     private func serviceState() -> RigServiceState {
-        guard let live = serviceLive, let observed = serviceObservedAt else { return .unknown }
+        guard let observed = serviceObservedAt else { return .unknown }
         if now().timeIntervalSince(observed) > serviceFreshness {
             return .stale
         }
-        return live ? .live : .down
+        return service
     }
 
     private func recompute() {

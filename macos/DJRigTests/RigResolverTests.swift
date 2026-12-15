@@ -17,12 +17,12 @@ final class RigResolverTests: XCTestCase {
     // MARK: Resolution order
 
     func testScopesResolveModifierPageWorkspaceProfileDevice() {
-        let control = "left.button.2"
+        let control = "left.encoder.2"
         let bindings = [
             bind(control, .device, native: "close"),
             bind(control, .profile, "club", native: "queue"),
             bind(control, .workspace, "main", native: "move"),
-            bind(control, .page, "coach", native: "browser"),
+            bind(control, .page, "coach", native: "pageParameter"),
             bind(control, .modifier, "shift", native: "coach")
         ]
         func resolved(_ ctx: RigContext) -> String? {
@@ -31,7 +31,7 @@ final class RigResolverTests: XCTestCase {
         var shifted = context
         shifted.modifiers = ["shift"]
         XCTAssertEqual(resolved(shifted), "coach")
-        XCTAssertEqual(resolved(context), "browser")
+        XCTAssertEqual(resolved(context), "pageParameter")
         var other = context
         other.page = "queue"
         XCTAssertEqual(resolved(other), "move")
@@ -51,15 +51,28 @@ final class RigResolverTests: XCTestCase {
         XCTAssertEqual(winner?.native, "queue")
     }
 
-    func testProtectedControlsNeedDeliberateOverride() {
-        let plain = bind("left.button.1", .device, native: "close")
-        let forced = bind("left.button.1", .device, native: "close", override: true)
-        XCTAssertNil(RigResolver.resolve(control: "left.button.1", context: context, bindings: [plain]))
-        XCTAssertNotNil(RigResolver.resolve(control: "left.button.1", context: context, bindings: [forced]))
-        XCTAssertThrowsError(try plain.validate())
-        XCTAssertNoThrow(try forced.validate())
-        XCTAssertTrue(RigBinding.isProtected(control: "right.deck"))
-        XCTAssertFalse(RigBinding.isProtected(control: "midi.1.note.1"))
+    func testDeckSelectorsNeedDeliberateOverride() {
+        for side in ["left", "right"] {
+            let control = "\(side).deck"
+            let plain = bind(control, .page, "coach", native: "browser")
+            let forced = bind(control, .device, native: "close", override: true)
+            XCTAssertNil(RigResolver.resolve(control: control, context: context, bindings: [plain]))
+            XCTAssertEqual(RigResolver.resolve(control: control, context: context, bindings: [plain, forced]), forced)
+            XCTAssertThrowsError(try plain.validate()) {
+                XCTAssertEqual($0 as? RigBindingError, .protectedControl(control))
+            }
+            XCTAssertNoThrow(try forced.validate())
+        }
+    }
+
+    func testNativeInstrumentsButtonsCannotBeOverridden() {
+        for control in ["left.button.1", "left.button.4", "right.button.1", "right.button.4"] {
+            let forced = bind(control, .device, native: "close", override: true)
+            XCTAssertNil(RigResolver.resolve(control: control, context: context, bindings: [forced]))
+            XCTAssertThrowsError(try validateActions(bindings: [forced], macros: [])) {
+                XCTAssertEqual($0 as? RigBindingError, .reservedControl(control))
+            }
+        }
     }
 
     // MARK: Ownership
@@ -212,6 +225,45 @@ final class RigResolverTests: XCTestCase {
         twin.id = "other"
         XCTAssertThrowsError(try validateActions(bindings: [binding, twin], macros: [macro]))
         XCTAssertThrowsError(try validateActions(bindings: [], macros: [macro, macro]))
+    }
+
+    func testHoldsNeedReleaseFromTheBindingTriggerIncludingCalledBranches() {
+        let latch = RigMacro(id: "latch", steps: [.hold("midi.1.note.42")])
+        let branch = RigCondition(fact: .page, value: "coach")
+        let nested = RigMacro(id: "nested", steps: [.branch(branch, then: [.delay(1)], otherwise: [.call("latch")])])
+        let call = RigMacro(id: "call", steps: [.call("nested")])
+        let pulse = RigMacro(id: "pulse", steps: [.send("midi.1.note.42")])
+        let macros = [call, latch, pulse, nested]
+        for control in ["left.encoder.1", "right.browse", "right.deck", "midi.1.cc.5"] {
+            for name in ["latch", "call"] {
+                let binding = bind(control, .device, native: "macro:\(name)", override: true)
+                XCTAssertThrowsError(try validateActions(bindings: [binding], macros: macros)) {
+                    XCTAssertEqual($0 as? RigBindingError, .holdRequiresRelease(control))
+                }
+            }
+            let binding = bind(control, .device, native: "macro:pulse", override: true)
+            XCTAssertNoThrow(try validateActions(bindings: [binding], macros: macros))
+        }
+        for control in ["left.button.2", "right.press", "midi.1.note.5"] {
+            let binding = bind(control, .device, native: "macro:call")
+            XCTAssertNoThrow(try validateActions(bindings: [binding], macros: macros))
+        }
+    }
+
+    func testPageParameterRejectsNonScreenEncoderBindingsAndNativeMacroSteps() {
+        let controls = [
+            "left.button.2", "right.press", "left.browse", "right.deck", "midi.1.cc.5", "midi.1.note.5",
+            "left.encoder.5", "right.encoder.8"
+        ]
+        for control in controls {
+            let invalid = bind(control, .device, native: "pageParameter", override: true)
+            XCTAssertThrowsError(try validateActions(bindings: [invalid], macros: [])) {
+                XCTAssertEqual($0 as? RigBindingError, .parameterRequiresEncoder(control))
+            }
+            XCTAssertNoThrow(try bind(control, .device, native: "close", override: true).validate())
+        }
+        let macro = RigMacro(id: "go", steps: [.native("pageParameter")])
+        XCTAssertThrowsError(try validateActions(bindings: [], macros: [macro]))
     }
 
     func testBindingRoundTripsThroughJSON() throws {

@@ -3,7 +3,7 @@ import Foundation
 
 /// Draws one rig page: a top page strip, the page body in `layout.main` and a compact `layout.footer`.
 public enum RigPageRenderer {
-    static let stripHeight: CGFloat = 34
+    static let stripHeight = RigPageLayout.stripHeight
 
     public static func render(_ input: RigPageInput) -> Bitmap {
         let canvas = Canvas()
@@ -13,14 +13,21 @@ public enum RigPageRenderer {
         let main = input.layout.main
         clipped(canvas, main) {
             switch input.page {
-            case .deck: RigPageDeck.draw(canvas, input.deck, in: main, accent: accent)
+            case .deck: drawDeck(canvas, input, in: main, accent: accent)
             case .coach: RigPageContent.drawCoach(canvas, input.deck, input.partner, in: main)
-            case .browser, .upNext, .requests, .parkingLot, .nextUp:
+            case .browser: RigPageContent.drawList(canvas, labeledBrowser(input), in: main, accent: accent)
+            case .upNext, .requests, .parkingLot, .nextUp:
                 RigPageContent.drawList(canvas, input.list, in: main, accent: accent)
             }
         }
-        clipped(canvas, input.layout.footer) {
-            drawFooter(canvas, input.partner, in: input.layout.footer)
+        if input.layout.footerModule != .hidden {
+            clipped(canvas, input.layout.footer) {
+                if input.layout.footerModule == .status {
+                    drawStatusFooter(canvas, input.deck, in: input.layout.footer)
+                } else {
+                    drawPartnerFooter(canvas, input.partner, in: input.layout.footer)
+                }
+            }
         }
         return canvas.bitmap
     }
@@ -50,7 +57,59 @@ public enum RigPageRenderer {
         canvas.fill(CGRect(x: 0, y: stripHeight - 1, width: CGFloat(Metrics.width), height: 1), Palette.surface)
     }
 
-    private static func drawFooter(_ canvas: Canvas, _ partner: DeckSnapshot?, in rect: CGRect) {
+    private static func labeledBrowser(_ input: RigPageInput) -> RigList {
+        let label = "\(RigPageContent.deckName(input.deck.deck)) · Browse only"
+        guard let list = input.list else {
+            return RigList(source: label, rows: [], selection: nil, message: "No list available")
+        }
+        return RigList(
+            source: "\(label) · \(list.source)", rows: list.rows, selection: list.selection, message: list.message
+        )
+    }
+
+    private static func drawDeck(_ canvas: Canvas, _ input: RigPageInput, in rect: CGRect, accent: RGB) {
+        guard input.layout.deckMode == .waveform, let image = input.waveform?.render().cgImage else {
+            RigPageDeck.draw(canvas, input.deck, in: rect, accent: accent)
+            return
+        }
+        let scale = min(rect.width / CGFloat(image.width), rect.height / CGFloat(image.height))
+        let width = CGFloat(image.width) * scale
+        let height = CGFloat(image.height) * scale
+        // CGImage's Y direction is opposite to Canvas's top-left coordinates.
+        canvas.context.translateBy(x: rect.midX - width / 2, y: rect.midY + height / 2)
+        canvas.context.scaleBy(x: 1, y: -1)
+        canvas.context.interpolationQuality = .medium
+        canvas.context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    }
+
+    private static func drawStatusFooter(_ canvas: Canvas, _ deck: DeckSnapshot, in rect: CGRect) {
+        canvas.fill(rect, Palette.surface, radius: 6)
+        let left = rect.minX + 8
+        let loaded = RigPageContent.isLoaded(deck)
+        let timing = RigPageContent.timing(deck)
+        let twoLines = rect.height >= 40
+        let baseline = twoLines ? rect.minY + 17 : rect.midY + 5
+        let label = RigPageContent.deckName(deck.deck)
+        let state = loaded ? RigPageContent.status(deck) : "NO TRACK"
+        let labelStyle = TextStyle(size: 11, bold: true, color: Palette.amber)
+        let stateColor = deck.playing ? Palette.key : Palette.text
+        let stateStyle = TextStyle(size: 11, bold: true, color: stateColor, align: .right)
+        let timeStyle = TextStyle(size: 12, color: timing.ending ? Palette.amber : Palette.dim, align: .center)
+        canvas.text(label, at: CGPoint(x: left, y: baseline), labelStyle)
+        canvas.text(state, at: CGPoint(x: rect.maxX - 8, y: baseline), stateStyle)
+        guard loaded else { return }
+        if twoLines {
+            canvas.text(timing.text, at: CGPoint(x: rect.midX, y: rect.minY + 35), timeStyle)
+        } else {
+            let timeLeft = left + canvas.measure(label, labelStyle) + 8
+            let timeRight = rect.maxX - 16 - canvas.measure(state, stateStyle)
+            if canvas.measure(timing.text, timeStyle) <= timeRight - timeLeft {
+                canvas.text(timing.text, at: CGPoint(x: (timeLeft + timeRight) / 2, y: baseline), timeStyle)
+            }
+        }
+    }
+
+    private static func drawPartnerFooter(_ canvas: Canvas, _ partner: DeckSnapshot?, in rect: CGRect) {
         canvas.fill(rect, Palette.surface, radius: 6)
         let left = rect.minX + 8
         guard let partner else {

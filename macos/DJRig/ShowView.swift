@@ -3,17 +3,17 @@ import SwiftUI
 /// Every change to the show asks for confirmation first and is re-checked against the lock.
 private enum ShowAction: Identifiable {
     case importFile(URL)
-    case promote
-    case discard
-    case restore(ShowRevision)
-    case mapEquipment
+    case promote(ShowDocument, replacing: ShowDocument)
+    case discard(ShowDocument)
+    case restore(ShowRevisionReview)
+    case mapEquipment(ShowDocument, [String: String])
 
     var id: String {
         switch self {
         case let .importFile(url): "import:\(url.path)"
         case .promote: "promote"
         case .discard: "discard"
-        case let .restore(revision): "restore:\(revision.id)"
+        case let .restore(review): "restore:\(review.revision.id)"
         case .mapEquipment: "map"
         }
     }
@@ -36,12 +36,18 @@ private enum ShowAction: Identifiable {
             "The staged show becomes live. The current live show is saved as a revision first."
         case .discard:
             "The staged preview is removed. The live show does not change."
-        case let .restore(revision):
-            "Revision \"\(revision.name)\" becomes live. The current live show is kept as a new revision."
+        case let .restore(review):
+            "Revision \"\(review.revision.name)\" becomes live. The current live show is kept as a new revision."
         case .mapEquipment:
             "Imported equipment slots are mapped to the chosen local devices in the staged preview."
         }
     }
+}
+
+private struct ShowRevisionReview {
+    let revision: ShowRevision
+    let preview: ShowPreview
+    let live: ShowDocument
 }
 
 @MainActor
@@ -54,6 +60,7 @@ struct ShowView: View {
     @State private var message = ""
     @State private var note = ""
     @State private var picks: [String: String] = [:]
+    @State private var revisionReview: ShowRevisionReview?
 
     private var locked: Bool {
         preflight.locked || shows.isLocked()
@@ -64,8 +71,7 @@ struct ShowView: View {
             VStack(alignment: .leading, spacing: 12) {
                 header
                 if locked {
-                    Text("Performance Lock is on. Staging, promotion, restore and import are disabled; "
-                        + "export still works. Unlock in Devices to change the show.")
+                    Text("Performance Lock is on. Preview and export still work. Unlock in Devices to change the show.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 if !message.isEmpty {
@@ -73,12 +79,27 @@ struct ShowView: View {
                 }
                 ForEach(shows.loadIssues, id: \.self) { Text($0).font(.callout).foregroundStyle(.red) }
                 stagedSection
-                previewSection
+                Divider()
+                ShowCompositionView(shows: shows, locked: locked) { message = $0 }
+                Divider()
                 ShowEditor(shows: shows, workspace: workspace, locked: locked) { message = $0 }
                 revisionSection
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onChange(of: shows.active) { _ in
+            revisionReview = nil
+            pending = nil
+        }
+        .onChange(of: shows.staged) { _ in
+            picks = [:]
+            pending = nil
+        }
+        .onChange(of: locked) {
+            if $0 {
+                pending = nil
+            }
         }
         .alert(item: $pending) { action in
             Alert(
@@ -93,8 +114,7 @@ struct ShowView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Show: \(shows.active.name)").font(.headline)
-            Text("Profile \(shows.active.profile) · Workspace \(shows.active.workspace) · "
-                + "\(shows.active.bindings.count) controls · \(shows.active.macros.count) macros")
+            Text(shows.liveSummary)
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Button("Import…") { chooseImport() }.disabled(locked)
@@ -107,24 +127,29 @@ struct ShowView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Staged preview").font(.subheadline.weight(.semibold))
             if let staged = shows.staged {
-                Text("\(staged.name): \(staged.bindings.count) controls, \(staged.macros.count) macros")
-                    .font(.callout)
-                equipmentMapping
-                TextField("Revision note (optional)", text: $note)
+                let preview = ShowPreview(
+                    document: staged, shows: shows, unresolvedEquipment: shows.unresolvedEquipment
+                )
+                ShowPreviewDetails(preview: preview)
+                equipmentMapping(staged)
+                TextField("Revision note (optional)", text: $note).disabled(locked)
                 HStack {
-                    Button("Promote…") { pending = .promote }
-                        .disabled(locked || !shows.unresolvedEquipment.isEmpty)
-                    Button("Discard…") { pending = .discard }.disabled(locked)
+                    Button("Promote…") { pending = .promote(staged, replacing: shows.active) }
+                        .disabled(locked || !preview.canApply)
+                    Button("Discard…") { pending = .discard(staged) }.disabled(locked)
                 }
             } else {
-                Text("Nothing staged. Import a package or stage edits to preview before promoting.")
+                Text("Nothing staged. Compose a show, import a package or stage edits before promoting.")
                     .font(.callout).foregroundStyle(.secondary)
+                DisclosureGroup("Live assignments") {
+                    ShowPreviewDetails(preview: ShowPreview(document: shows.active, shows: shows))
+                }
             }
         }
     }
 
     @ViewBuilder
-    private var equipmentMapping: some View {
+    private func equipmentMapping(_ staged: ShowDocument) -> some View {
         if !shows.unresolvedEquipment.isEmpty {
             let choices = shows.knownEquipment.sorted()
             Text("Map each imported equipment slot to S8, Launchpad or DAW before promoting.")
@@ -134,31 +159,10 @@ struct ShowView: View {
                     Text("Choose…").tag("")
                     ForEach(choices, id: \.self) { Text($0).tag($0) }
                 }
+                .disabled(locked)
             }
-            Button("Apply Mapping…") { pending = .mapEquipment }
+            Button("Apply Mapping…") { pending = .mapEquipment(staged, picks) }
                 .disabled(locked || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
-        }
-    }
-
-    private var previewSection: some View {
-        let conflicts = shows.conflicts
-        let lines = shows.previewSummary
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("Effective assignments (\(shows.staged == nil ? "live" : "staged"))")
-                .font(.subheadline.weight(.semibold))
-            if conflicts.isEmpty {
-                Text("No conflicts.").font(.callout).foregroundStyle(.secondary)
-            } else {
-                Text("Conflicts (\(conflicts.count))").font(.callout.weight(.semibold))
-                ForEach(conflicts, id: \.self) { Text($0).font(.callout).foregroundStyle(.orange) }
-            }
-            DisclosureGroup("Assignments (\(lines.count))") {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        Text(line).font(.callout.monospaced())
-                    }
-                }
-            }
         }
     }
 
@@ -178,9 +182,25 @@ struct ShowView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Restore…") { pending = .restore(revision) }.disabled(locked)
+                    Button("Preview") { previewRevision(revision) }
+                }
+                if let review = revisionReview, review.revision.id == revision.id {
+                    ShowPreviewDetails(preview: review.preview, expanded: true)
+                    Button("Restore…") { pending = .restore(review) }.disabled(locked || !review.preview.canApply)
                 }
             }
+        }
+    }
+
+    private func previewRevision(_ revision: ShowRevision) {
+        revisionReview = nil
+        do {
+            let document = try shows.revisionDocument(revision.id)
+            let preview = ShowPreview(document: document, shows: shows)
+            revisionReview = ShowRevisionReview(revision: revision, preview: preview, live: shows.active)
+            message = ""
+        } catch {
+            message = "Could not preview the revision: \(error.localizedDescription)"
         }
     }
 
@@ -213,27 +233,50 @@ struct ShowView: View {
                 picks = [:]
                 return report.warnings
             }
-        case .promote:
+        case let .promote(staged, live):
+            guard shows.active == live, stagedIsCurrent(staged) else {
+                message = "The live or staged show changed. Review the staged preview before promoting."
+                return
+            }
             run("Promoted. The previous show is saved as a revision.") {
                 try shows.promote(note: note)
                 note = ""
                 return []
             }
-        case .discard:
+        case let .discard(staged):
+            guard stagedIsCurrent(staged) else { return }
             run("Staged preview discarded.") {
                 try shows.discardStaged()
                 return []
             }
-        case let .restore(revision):
-            run("Restored \"\(revision.name)\".") {
-                try shows.restore(revision: revision.id)
-                return []
-            }
-        case .mapEquipment:
+        case let .restore(review):
+            restore(review)
+        case let .mapEquipment(staged, choices):
+            guard stagedIsCurrent(staged) else { return }
             run("Equipment mapped.") {
-                try shows.resolveEquipment(picks)
+                try shows.resolveEquipment(choices)
                 return []
             }
+        }
+    }
+
+    private func stagedIsCurrent(_ staged: ShowDocument) -> Bool {
+        guard shows.staged == staged else {
+            message = "The staged show changed. Review it again before continuing."
+            return false
+        }
+        return true
+    }
+
+    private func restore(_ review: ShowRevisionReview) {
+        run("Restored \"\(review.revision.name)\".") {
+            let current = try shows.revisionDocument(review.revision.id)
+            guard current == review.preview.document, shows.active == review.live else {
+                revisionReview = nil
+                throw ShowError.ioFailure("The revision or live show changed. Preview it again before restoring.")
+            }
+            try shows.restore(revision: review.revision.id)
+            return []
         }
     }
 

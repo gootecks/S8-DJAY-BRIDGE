@@ -63,15 +63,32 @@ final class OperatorCaptureTests: XCTestCase {
 
     // MARK: Layout Studio
 
-    func testLayoutStudioRendersTheSampleAndTheNamedDocument() throws {
+    func testLayoutStudioRendersTheWorkspaceAndTheNamedDocument() throws {
         let rig = try OperatorRig()
         defer { rig.teardown() }
-        let sample = rig.model.workspace.input(.left, decks: [:])
-        let document = RigLayoutDocument(name: "NYE layout", layout: .standard)
-        let studio = LayoutStudio(document: .constant(document), sample: sample)
+        let workspace = rig.model.workspace
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("studio-capture-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = LayoutLibraryStore(url: directory.appendingPathComponent("shelf.json"))
         let output = OperatorOutput()
-        _ = try capture(studio, size: CGSize(width: 1120, height: 720), name: "layout-studio", into: output)
+        let size = CGSize(width: 1120, height: 720)
+        let baseline = try capture(
+            LayoutStudio(model: rig.model, workspace: workspace, libraryStore: store),
+            size: size, name: "layout-studio-default", into: output
+        )
 
+        var layout = RigPageLayout.standard.withAccent("FFB832")
+        layout.footerModule = .status
+        let document = RigLayoutDocument(name: "NYE layout", layout: layout)
+        workspace.layoutDocument = document
+        let named = try capture(
+            LayoutStudio(model: rig.model, workspace: workspace, libraryStore: store),
+            size: size, name: "layout-studio", into: output
+        )
+        XCTAssertNotEqual(named.data, baseline.data)
+        XCTAssertEqual(workspace.layoutDocument, document, "opening the composer must not change the performing layout")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.url.path), "previewing must not write the shelf")
         try output.finish()
     }
 
@@ -92,9 +109,8 @@ final class OperatorCaptureTests: XCTestCase {
         .padding(16)
     }
 
-    private func panelImage(_ workspace: RigWorkspace) throws -> OperatorImage {
-        let input = workspace.input(.left, decks: [:])
-        let cgImage = try XCTUnwrap(RigPageRenderer.render(input).cgImage)
+    private func panelImage(_ record: CapturedRecord) throws -> OperatorImage {
+        let cgImage = try XCTUnwrap(record.bitmap.cgImage)
         let rep = NSBitmapImageRep(cgImage: cgImage)
         let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
         return OperatorImage(data: data, colors: OperatorHost.colorCount(rep))
@@ -104,22 +120,31 @@ final class OperatorCaptureTests: XCTestCase {
         let rig = try OperatorRig()
         defer { rig.teardown() }
         let workspace = makeWorkspace(rig)
-        let before = try panelImage(workspace)
-        workspace.show(.browser, on: .left)
+        workspace.show(.coach, on: .right)
+        let before = try captureWorkspace(workspace, decks: [:])
         workspace.select(3, on: .left)
-        workspace.left.open()
+        workspace.show(.browser, on: .left)
         await workspace.left.settle()
-        XCTAssertEqual(workspace.left.status, "3 tracks")
+        XCTAssertEqual(workspace.left.status, "Local · Library · 3 tracks")
         workspace.left.query = "cafe"
-        XCTAssertEqual(workspace.left.status, "2 of 3 tracks")
+        workspace.left.sort = .bpm
+        XCTAssertEqual(workspace.left.status, "Local · Library · 2 of 3 tracks")
+        let browser = workspace.input(.left, decks: [:])
+        XCTAssertEqual(browser.deck.deck, 3)
+        XCTAssertEqual(try XCTUnwrap(browser.list).rows.map(\.id), ["t1", "t0"])
         XCTAssertEqual(workspace.pinnedDeck(.left), 3)
         XCTAssertNil(workspace.pinnedDeck(.right))
+        XCTAssertEqual(workspace.page(.right), .coach)
 
         let output = OperatorOutput()
-        let after = try panelImage(workspace)
-        XCTAssertNotEqual(before.data, after.data, "the browser page must change the drawn panel")
-        XCTAssertGreaterThanOrEqual(after.colors, 4)
-        try output.save(after, named: "browser-panel-left")
+        let after = try captureWorkspace(workspace, decks: [:])
+        XCTAssertNotEqual(before[.left]?.bytes, after[.left]?.bytes, "the browser must change its own panel")
+        XCTAssertEqual(before[.right]?.bytes, after[.right]?.bytes, "Coach must stay on the opposite panel")
+        for (side, name) in [(PanelSide.left, "browser-panel-left"), (.right, "browser-panel-right")] {
+            let image = try panelImage(XCTUnwrap(after[side]))
+            XCTAssertGreaterThanOrEqual(image.colors, 4)
+            try output.save(image, named: name)
+        }
         _ = try capture(bars(workspace), size: CGSize(width: 900, height: 140), name: "browser-pins", into: output)
         try output.finish()
     }
@@ -180,20 +205,18 @@ final class OperatorCaptureTests: XCTestCase {
         let workspace = makeWorkspace(rig)
         let host = OperatorHost(bars(workspace), size: CGSize(width: 900, height: 140))
         defer { host.close() }
-        let key = try XCTUnwrap(RigWorkspace.pinKeys[.left])
         XCTAssertNil(workspace.pinnedDeck(.left))
-        XCTAssertEqual(rig.defaults.integer(forKey: key), 0)
 
         try host.click(23, 24) // Pin deck A
         XCTAssertEqual(workspace.pinnedDeck(.left), 1)
-        XCTAssertEqual(rig.defaults.integer(forKey: key), 1)
+        XCTAssertEqual(makeWorkspace(rig).pinnedDeck(.left), 1, "a fresh workspace restores the same deck")
         XCTAssertNil(workspace.pinnedDeck(.right), "pinning one side must not pin the other")
         let output = OperatorOutput()
         try output.save(host.render(), named: "pin-pressed")
 
         try host.click(23, 24) // Unpin deck A
         XCTAssertNil(workspace.pinnedDeck(.left))
-        XCTAssertEqual(rig.defaults.integer(forKey: key), 0)
+        XCTAssertNil(makeWorkspace(rig).pinnedDeck(.left), "a fresh workspace must follow again")
         try output.finish()
     }
 }

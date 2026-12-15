@@ -81,7 +81,7 @@ final class RigHardware: ObservableObject {
     }
 
     /// Call only after the operator confirms that DJ Rig should take control of the S8.
-    func start(layout: String, browseRoute: RigBrowseRoute = .none) async {
+    func start(layout: String, browseRoute: RigBrowseRoute = .none, allowMappingChanges: Bool = true) async {
         guard isIdle, !Task.isCancelled else { return }
         failure = nil
         feedbackAvailable = true
@@ -94,7 +94,7 @@ final class RigHardware: ObservableObject {
             guard let layout = RigLayout(rawValue: layout) else { throw RigHardwareError("Choose an S8 layout.") }
             let lease = try claim()
             self.lease = lease
-            let state = try prepare(layout: layout, lease: lease)
+            let state = try prepare(layout: layout, lease: lease, allowMappingChanges: allowMappingChanges)
             if !Task.isCancelled {
                 try await stopAgent(lease: lease, state: state)
             }
@@ -129,7 +129,7 @@ final class RigHardware: ObservableObject {
     }
 
     /// Used on application launch after a crash, and on quit after stop has completed.
-    func recover() async {
+    func recover(allowRestore: Bool = true) async {
         guard isIdle else { return }
         phase = .recovering
         do {
@@ -137,6 +137,10 @@ final class RigHardware: ObservableObject {
             self.lease = lease
             let state = try lease.load()
             needsRecovery = state.restoreAgent
+            if state.restoreAgent, !allowRestore {
+                await finish(failure: "Unlock performance to retry NIHardwareAgent recovery.")
+                return
+            }
             recoveryState = state.restoreAgent ? state : nil
             await finish()
         } catch {
@@ -149,7 +153,7 @@ final class RigHardware: ObservableObject {
         driver.present(left: left, right: right)
     }
 
-    private func prepare(layout: RigLayout, lease: RigLease) throws -> RigSavedState {
+    private func prepare(layout: RigLayout, lease: RigLease, allowMappingChanges: Bool) throws -> RigSavedState {
         var state = try lease.load()
         needsRecovery = state.restoreAgent
         guard !state.restoreAgent else {
@@ -161,7 +165,14 @@ final class RigHardware: ObservableObject {
         mappingInstruction = plan.selectionInstruction
         let restartMessage = "Restart djay Pro after mapping installation. \(mappingInstruction)"
         guard !djay.contains(where: state.restartDjay.contains) else {
+            if !allowMappingChanges {
+                throw RigHardwareError("Unlock performance before restarting djay Pro for the mapping change.")
+            }
             throw RigHardwareError(restartMessage)
+        }
+        if !allowMappingChanges {
+            try plan.requireInstalledSelection()
+            return state
         }
         if try plan.installMissing(beforeCopying: {
             state.restartDjay = djay
@@ -186,6 +197,18 @@ final class RigHardware: ObservableObject {
         recoveryState = pending
         needsRecovery = true
         try await agent.stop()
+    }
+}
+
+private extension RigMappingPlan {
+    func requireInstalledSelection() throws {
+        let mapping = destination.appendingPathComponent(selected.lastPathComponent)
+        guard let data = try? ShowArchive.read(mapping, limit: 8 * 1024 * 1024, label: "The installed mapping"),
+              let document = try? S8MappingDocument(data: data),
+              document.inputs.contains(where: { $0.action != nil })
+        else {
+            throw RigHardwareError("Unlock performance to install or repair \(selected.lastPathComponent).")
+        }
     }
 }
 

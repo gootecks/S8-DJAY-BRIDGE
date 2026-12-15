@@ -34,6 +34,7 @@ struct SessionState {
     struct TrackEvidence {
         let snapshot: DeckSnapshot
         let observedPlaying: Bool?
+        var trackID: String?
     }
 
     struct Track {

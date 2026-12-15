@@ -87,7 +87,9 @@ final class RigSession {
         for (deck, snapshot) in readout.decks {
             let reading = readout.deckReadings[deck]
             let evidence: SessionState.TrackEvidence? = if let reading, reading.hasLoadedTrack {
-                SessionState.TrackEvidence(snapshot: snapshot, observedPlaying: reading.observedPlaying)
+                SessionState.TrackEvidence(
+                    snapshot: snapshot, observedPlaying: reading.observedPlaying, trackID: reading.trackID
+                )
             } else {
                 nil
             }
@@ -146,7 +148,7 @@ private extension SessionState {
                 readings[deck] = RigDeckReading(
                     loadGeneration: reading.generation, observationAgeMilliseconds: reading.ageMilliseconds,
                     hasLoadedTrack: live.track != nil, observedPlaying: live.track?.evidence.observedPlaying,
-                    loadUnknown: reading.loadUnknown
+                    loadUnknown: reading.loadUnknown, trackID: live.track?.evidence.trackID
                 )
             }
         }

@@ -12,15 +12,23 @@ package enum WaveformPanel {
     package static func render(
         _ live: LiveWaveformReading, verified tiles: [WaveformTile], zoomSeconds: Double
     ) -> Bitmap {
-        render(live.snapshot, verified: tiles, zoomSeconds: zoomSeconds)
+        render(live, verified: tiles, zoomSeconds: zoomSeconds, playbackInferred: false)
+    }
+
+    static func render(
+        _ live: LiveWaveformReading, verified tiles: [WaveformTile], zoomSeconds: Double, playbackInferred: Bool
+    ) -> Bitmap {
+        render(live.snapshot, verified: live.proofKey == nil ? [] : tiles,
+               zoomSeconds: zoomSeconds, playbackInferred: playbackInferred)
     }
 
     private static func render(
-        _ snapshot: WaveformSnapshot, verified tiles: [WaveformTile], zoomSeconds: Double
+        _ snapshot: WaveformSnapshot, verified tiles: [WaveformTile], zoomSeconds: Double,
+        playbackInferred: Bool = false
     ) -> Bitmap {
         let canvas = Canvas()
         canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), Palette.background)
-        drawHeader(canvas, snapshot)
+        drawHeader(canvas, snapshot, playbackInferred: playbackInferred)
         drawLane(canvas, detail)
         drawLane(canvas, overview)
 
@@ -51,13 +59,14 @@ package enum WaveformPanel {
         return canvas.bitmap
     }
 
-    private static func drawHeader(_ canvas: Canvas, _ snapshot: WaveformSnapshot) {
+    private static func drawHeader(_ canvas: Canvas, _ snapshot: WaveformSnapshot, playbackInferred: Bool) {
         canvas.fill(CGRect(x: 12, y: 12, width: 56, height: 57), Palette.surface, radius: 5)
         canvas.text(snapshot.letter, at: CGPoint(x: 40, y: 57),
                     TextStyle(size: 46, bold: true, color: tint, align: .center))
         canvas.text(DeckTime.format(snapshot.elapsed), at: CGPoint(x: 82, y: 57),
                     TextStyle(size: 44, bold: true, color: Palette.text, maxWidth: 228))
-        canvas.text(snapshot.state.rawValue.uppercased(), at: CGPoint(x: 468, y: 31),
+        let status = snapshot.state.rawValue.uppercased() + (playbackInferred ? " (EST.)" : "")
+        canvas.text(status, at: CGPoint(x: 468, y: 31),
                     TextStyle(size: 16, bold: true, color: Palette.amber, align: .right))
         let total = snapshot.total.map { "OF \(DeckTime.format($0))" } ?? "DURATION UNKNOWN"
         canvas.text(total, at: CGPoint(x: 468, y: 55),
