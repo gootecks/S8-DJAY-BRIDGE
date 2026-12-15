@@ -15,8 +15,8 @@ kit ship Evan r4, the layout [checked on the S8](evan-layout-validation.md).
 
 - In the [S8 kit](kit.md), choose Evan (`e`). In Djay's MIDI settings, select
   `Kontrol S8 Bridge Evan` on `Kontrol S8 MIDI Full`.
-- A source export includes the [CAPTURE candidate](#capture-candidate). Use the checked
-  r4 mapping for a set.
+- The [Evan r5 CAPTURE candidate](#capture-candidate) is available for isolated testing.
+  Use the checked r4 mapping for a set.
 - Start the bridge with `--device s8 --midi full --s8-layout evan`, or launch through
   `S8Host --bridge <path> --layout evan`. The mapping and bridge must use the same layout.
   Leave the layout option out to use the [default layout](mapping.md).
@@ -109,26 +109,23 @@ adds **Set Downbeat** (`turntable1.downBeat`) on A's CAPTURE note 22. B retains
 There is no CAPTURE assignment on C or D and no new LED feedback. The
 default layout does not change.
 
-From the repository root, export to a fresh directory without installing:
+The [Evan r5 candidate](mappings/Kontrol%20S8%20Bridge%20Evan%20r5%202026-12-15.djayMidiMapping)
+matches the Evan export byte for byte. DJ Rig V2 bundles it under
+`Contents/Resources/Mapping Candidates`, outside the mapping installer.
+The normal V2 install and the V1 kit continue to use r4.
 
-```sh
-candidate="$(mktemp -d "${TMPDIR:-/tmp}/evan-r5.XXXXXX")" &&
-    cargo run --locked -- --device s8 --s8-layout evan --generate-mapping "$candidate" &&
-    mv "$candidate/Kontrol S8 Bridge Evan.djayMidiMapping" \
-        "$candidate/Kontrol S8 Bridge Evan r5.djayMidiMapping" &&
-    printf '%s\n' "$candidate/Kontrol S8 Bridge Evan r5.djayMidiMapping"
-```
-
-Test in a separate djay setup with no Evan r4 installed alongside the candidate.
-They share a mapping ID. Use the [virtual MIDI injector](captures/evan-layout-djay-20261120/s8inject.swift)
+Test in a separate djay setup where you can select r5 without changing the gig setup.
+Injecting MIDI without an active r5 mapping would not test this file. Use the
+[virtual MIDI injector](captures/evan-layout-djay-20261120/s8inject.swift)
 with editable tracks paused away from their downbeats on A and B. Send `n 1 22 127` then
 `o 1 22 0`: only A's downbeat should change. Repeat with `n 2 22 127` then `o 2 22 0`:
 only B's downbeat should change.
 
 For the attended S8 check, follow the [safe handoff](user-guide.md#safe-s8-handoff).
 With A selected on the left and B on the right, confirm CAPTURE changes only its own
-deck's downbeat. Switch to C and D and confirm neither has an action. Do not freeze r5
-or replace r4 in the apps or kit until both checks pass.
+deck's downbeat. Switch to C and D and confirm neither has an action. Keep r4
+as the gig and rollback mapping until the isolated djay check and the attended
+S8 check both pass.
 
 ## djay Pro 6.0.2 action audit
 

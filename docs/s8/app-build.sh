@@ -113,7 +113,7 @@ for binary in "$app"/Contents/MacOS/*; do
         END { exit found }' || fail "$binary links a library that another Mac does not have"
 done
 
-# Bundle only mappings checked on the S8, for both app products.
+# Bundle mappings checked on the S8 in the normal installer directory.
 mappings="$app/Contents/Resources/Mappings"
 frozen="$(find docs/s8/mappings -name 'Kontrol S8 Bridge r*.djayMidiMapping' | sort -V | tail -1)"
 [ -n "$frozen" ] || fail "no frozen Default mapping"
@@ -123,9 +123,16 @@ cmp -s "$stage/Kontrol S8 Bridge.djayMidiMapping" "$frozen" ||
     fail "the generated Default mapping differs from $frozen; check it on the S8 and freeze a new revision first"
 mv "$stage/Kontrol S8 Bridge.djayMidiMapping" "$mappings/$revision.djayMidiMapping"
 
-# Bundle checked Evan r4, not the unverified CAPTURE candidate (#147).
 cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r4 2026-11-20.djayMidiMapping' \
     "$mappings/Kontrol S8 Bridge Evan r4.djayMidiMapping"
+
+if [ "$product" = DJRig ]; then
+    # Keep r5 out of Mappings so the installer still selects r4 (#147).
+    candidates="$app/Contents/Resources/Mapping Candidates"
+    mkdir "$candidates"
+    cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r5 2026-12-15.djayMidiMapping' \
+        "$candidates/Kontrol S8 Bridge Evan r5.djayMidiMapping"
+fi
 
 for binary in "${helpers[@]}"; do
     codesign --force --sign "$identity" "$@" "$app/Contents/MacOS/$binary"
