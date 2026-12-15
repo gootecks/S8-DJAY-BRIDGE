@@ -26,9 +26,9 @@ upstream S4 MK3 Bridge do not use this release process.
    release body with editorial notes using the `LLM_GATEWAY` Actions secret. If
    that job fails, use the existing tag to [regenerate the notes](#regenerate-notes).
 
-The first automated release is 0.5.0. Once `dj-rig-v0.5.0` exists, remove
-`release-as` from `release-please-config.json`. The next release then uses
-the commit history to pick a version.
+The first automated release was 0.5.0, forced with `release-as`, which was
+removed once `dj-rig-v0.5.0` existed. Later releases use the commit history
+to pick a version.
 
 When no earlier DJ Rig tag exists, notes start after
 `14e3167e9a2cd800765ad22778d4cb6013bb1c98`. That is the first fork commit on
@@ -42,7 +42,7 @@ use a clean checkout and authenticate GitHub CLI as `gootecks`:
 ```sh
 git fetch origin --tags
 git switch --detach dj-rig-v0.5.0
-docs/s8/rig-release-upload.sh dj-rig-v0.5.0
+mise run rig:release-upload dj-rig-v0.5.0
 ```
 
 The script checks the tag against the GitHub release, builds DJ Rig through the
