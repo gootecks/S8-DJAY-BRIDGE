@@ -82,9 +82,16 @@
                 case .press(.right, true):
                     let selection = try current()
                     workspace.handle(line)
-                    guard workspace.isPressed(.right), try Self.resolve(workspace, folder: folder) == display else {
+                    // The press may add a load-refusal message; the rows, cursor and deck must stay as shown.
+                    let pressed = try Self.resolve(workspace, folder: folder)
+                    guard workspace.isPressed(.right), pressed.selection == display.selection,
+                          pressed.input.list?.rows == display.input.list?.rows,
+                          pressed.input.list?.selection == display.input.list?.selection,
+                          pressed.input.deck == display.input.deck
+                    else {
                         throw ProofFailure("The native right Browse press did not retain the selected Deck B row.")
                     }
+                    display = pressed
                     committed = selection
                     return selection
                 default:
