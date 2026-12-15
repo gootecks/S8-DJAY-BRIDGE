@@ -223,6 +223,11 @@ and the S8 stopped, choose **Refresh titles…** under **djaykit service**. Conf
 only after checking djay. This briefly turns **Enable OSC** off and back on in djay,
 interrupting data for every deck. It never changes the destination or loads a track.
 
+After its receiver exits, DJ Rig clears old titles and can try one refresh for 30 seconds.
+On fresh launch this is off unless **Automatically refresh missing titles at startup**
+is enabled. Both require fresh, stable readings that show A–D stopped or empty,
+with the S8 off and DJ Rig unlocked. DJ Rig leaves external receivers alone.
+
 Allow DJ Rig to control djay Pro in macOS Privacy & Security. Close any djay dialogs
 before refreshing. If DJ Rig cannot find the English settings or verify the sender,
 use **Settings → Advanced** in djay to check the address and restart OSC manually.

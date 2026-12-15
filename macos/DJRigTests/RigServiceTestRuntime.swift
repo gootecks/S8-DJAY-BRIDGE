@@ -92,6 +92,11 @@ final class ServiceChild: RigServiceChild, @unchecked Sendable {
     private(set) var stopCount = 0
     var isRunning = true
     var refusesStop: Bool
+    var ownsPorts = true
+
+    func ownsReceiverPorts() async -> Bool {
+        ownsPorts
+    }
 
     init(refusesStop: Bool) {
         self.refusesStop = refusesStop

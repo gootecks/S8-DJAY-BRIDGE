@@ -50,7 +50,7 @@ struct RigReadout: Equatable {
         }
     }
 
-    /// This evidence is private to startup recovery. It never fills a title, marks a deck as loaded,
+    /// This evidence is private to sender recovery. It never fills a title, marks a deck as loaded,
     /// or supplies confirmed transport to the rest of the rig.
     var stoppedStartupEvidence: RigTitleRecovery.Evidence? {
         guard let session = source?.sessionId else { return nil }

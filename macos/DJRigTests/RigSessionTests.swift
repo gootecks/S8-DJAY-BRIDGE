@@ -273,6 +273,52 @@ extension RigSessionTests {
         XCTAssertEqual(session.sample(running: false, selection: RigSelection()).deckReadings[3]?.loadUnknown, true)
     }
 
+    @MainActor
+    func testOwnedReceiverExitClearsTitlesWithoutRevokingManualControlsAndAcceptsOnlyCurrentDecks() throws {
+        let feed = FakeRigFeed()
+        let session = RigSession(feed: feed)
+        let selection = RigSelection(left: 3, right: 4)
+        session.start()
+        feed.readout = RigReadout(
+            health: "Live", decks: [3: DeckSnapshot(deck: 3, title: "Old", playing: true)],
+            source: Self.source("exited"), deckReadings: [3: Self.reading(9)]
+        )
+        XCTAssertEqual(session.sample(running: true, selection: selection).decks[3]?.title, "Old")
+
+        feed.resetOnStop = true
+        session.replaceReceiver()
+        let disconnected = session.sample(running: true, selection: selection)
+        XCTAssertNil(disconnected.decks[3]?.title)
+        XCTAssertNil(disconnected.deckReadings[3]?.observedPlaying)
+        XCTAssertTrue(session.allowsManualMIDIAndFeedback)
+
+        var incoming = RigFeedState(phase: .open, requestedAt: 6000, openedAt: 6000)
+        func deliver(_ fixture: [String: Any], at now: Double) throws {
+            let bytes = try JSONSerialization.data(withJSONObject: fixture)
+            let frame = try HubFrame.makeDecoder().decode(HubFrame.self, from: bytes)
+            incoming.receive(frame, at: now)
+        }
+        try deliver(rigSource(1, at: 6001, session: otherRigSession), at: 6001)
+        try deliver(rigDeck(2, at: 6002, deck: 3), at: 6002)
+        try deliver(rigDeck(2, at: 5999, deck: 4, with: ["session_id": otherRigSession]), at: 6002)
+        try deliver(rigDeck(3, at: 6003, deck: 3, with: [
+            "session_id": otherRigSession, "title": "New C", "state": "paused", "playing": false
+        ]), at: 6003)
+        feed.readout = incoming.snapshot(at: 6003)
+        let partial = session.sample(running: true, selection: selection)
+        XCTAssertEqual(partial.decks[3]?.title, "New C")
+        XCTAssertNil(partial.decks[4]?.title)
+
+        try deliver(rigDeck(4, at: 7004, deck: 4, with: [
+            "session_id": otherRigSession, "title": "New D", "state": "paused", "playing": false
+        ]), at: 7004)
+        feed.readout = incoming.snapshot(at: 7004)
+        let later = session.sample(running: true, selection: selection)
+        XCTAssertNil(later.decks[3]?.title, "A late fresh D cannot renew stale C")
+        XCTAssertEqual(later.decks[4]?.title, "New D")
+        XCTAssertTrue(session.allowsManualMIDIAndFeedback)
+    }
+
     static func source(_ identifier: String, age: Double = 20) -> RigSourceReading {
         RigSourceReading(sessionId: identifier, state: .receiving, observationAgeMilliseconds: age)
     }
@@ -301,6 +347,7 @@ final class FakeRigFeed: RigFeeding {
     private(set) var starts = 0
     private(set) var stops = 0
     private(set) var samples = 0
+    var resetOnStop = false
 
     func start() {
         starts += 1
@@ -308,6 +355,9 @@ final class FakeRigFeed: RigFeeding {
 
     func stop() {
         stops += 1
+        if resetOnStop {
+            readout = RigReadout(health: "Connecting", decks: [:])
+        }
     }
 
     func snapshot() -> RigReadout {

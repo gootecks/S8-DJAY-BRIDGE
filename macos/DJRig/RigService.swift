@@ -5,6 +5,7 @@ protocol RigServiceLease: AnyObject, Sendable {}
 
 protocol RigServiceChild: AnyObject, Sendable {
     var isRunning: Bool { get }
+    func ownsReceiverPorts() async -> Bool
     func stop() async -> Bool
 }
 
@@ -55,6 +56,8 @@ final class RigService: ObservableObject {
     private var restart = 0
     private var worker: Task<Void, Never>?
     private var child: (any RigServiceChild)?
+    private var reportedExit = false
+    private var lossGeneration: UInt64 = 0
     private var detail = "Checking for djaykit…"
     @Published private(set) var status = "Checking for djaykit…"
 
@@ -68,6 +71,27 @@ final class RigService: ObservableObject {
 
     var isUsingBundled: Bool {
         active && connected && child?.isRunning == true
+    }
+
+    /// A WebSocket failure is not a child exit. Check the process before every deck sample so
+    /// the client can discard its old source without waiting for the supervisor's next wake-up.
+    var receiverLoss: UInt64 {
+        if active, !reportedExit, child?.isRunning == false {
+            reportedExit = true
+            lossGeneration += 1
+        }
+        return lossGeneration
+    }
+
+    /// A compatible WebSocket plus a running child is not proof that the child owns either port.
+    func verifiedReceiver() async -> ObjectIdentifier? {
+        guard isUsingBundled, let child, await child.ownsReceiverPorts(),
+              isUsingBundled, self.child === child else { return nil }
+        return ObjectIdentifier(child)
+    }
+
+    func stillUsesReceiver(_ receiver: ObjectIdentifier) -> Bool {
+        isUsingBundled && child.map(ObjectIdentifier.init) == receiver
     }
 
     func observe(_ readout: RigReadout) {
@@ -151,6 +175,7 @@ final class RigService: ObservableObject {
             case let .started(child):
                 recheck = Self.recheckDelay
                 self.child = child
+                reportedExit = false
                 try Task.checkCancellation()
                 try await monitorChild(child)
                 guard restart < Self.restartDelays.count else {
@@ -174,6 +199,7 @@ final class RigService: ObservableObject {
         while child.isRunning {
             try await runtime.pause(milliseconds: 500)
         }
+        _ = receiverLoss
         self.child = nil
     }
 

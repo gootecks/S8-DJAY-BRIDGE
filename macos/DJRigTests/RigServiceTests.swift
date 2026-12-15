@@ -149,6 +149,49 @@ final class RigServiceTests: XCTestCase {
 
 extension RigServiceTests {
     @MainActor
+    func testOnlyOwnedExitInvalidatesTheReceiverAndRearmsRecovery() async throws {
+        let runtime = ServiceRuntime()
+        let service = RigService(runtime: runtime)
+        let (started, subscription) = observe("waiting for a compatible feed", on: service)
+        defer { subscription.cancel() }
+        service.start()
+        await fulfillment(of: [started], timeout: 1)
+        let feed = try idleReadout()
+        let offline = RigFeedState().snapshot(at: 6000)
+
+        service.observe(feed)
+        let child = try XCTUnwrap(runtime.children.first)
+        let receiver = await service.verifiedReceiver()
+        XCTAssertNotNil(receiver)
+        service.observe(offline)
+        await waitForPause(in: runtime, after: runtime.resumeMonitor)
+        XCTAssertEqual(service.receiverLoss, 0)
+        XCTAssertEqual(runtime.children.count, 1)
+
+        service.observe(feed)
+        let reconnected = await service.verifiedReceiver()
+        XCTAssertEqual(reconnected, receiver)
+        child.ownsPorts = false
+        let mismatched = await service.verifiedReceiver()
+        XCTAssertNil(mismatched)
+
+        await waitForPause(in: runtime) {
+            child.isRunning = false
+            XCTAssertEqual(service.receiverLoss, 1)
+            service.observe(offline)
+            runtime.resumeMonitor()
+        }
+        XCTAssertEqual(service.receiverLoss, 1)
+        await waitForPause(in: runtime, after: runtime.resumeMonitor)
+        service.observe(feed)
+        let replacement = await service.verifiedReceiver()
+        XCTAssertNotNil(replacement)
+        XCTAssertNotEqual(replacement, receiver)
+        XCTAssertEqual(runtime.children.count, 2)
+        await service.stop()
+    }
+
+    @MainActor
     func testCrashRechecksPortsWithBoundedBackoff() async {
         let runtime = ServiceRuntime()
         let service = RigService(runtime: runtime)

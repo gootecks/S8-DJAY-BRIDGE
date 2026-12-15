@@ -1,6 +1,6 @@
 import Foundation
 
-/// The startup window is deliberately short: consenting to preflight never authorizes a later refresh in a set.
+/// A cold start or an owned receiver exit opens one short window. Neither permits a refresh in a set.
 struct RigTitleRecovery {
     struct Deck: Equatable {
         let generation: UInt64
@@ -17,6 +17,7 @@ struct RigTitleRecovery {
     private static let maximumPollGap: TimeInterval = 0.75
 
     private var started: TimeInterval?
+    private(set) var receiverLoss: UInt64 = 0
     private var consumed = false
     private var evidence: Evidence?
     private var stableSince: TimeInterval = 0
@@ -25,6 +26,17 @@ struct RigTitleRecovery {
     mutating func begin(at now: TimeInterval) {
         guard started == nil else { return }
         started = now
+    }
+
+    mutating func receiverExited(_ loss: UInt64, at now: TimeInterval, inhibit: Bool) -> Bool {
+        guard loss != receiverLoss else { return false }
+        self = RigTitleRecovery()
+        receiverLoss = loss
+        begin(at: now)
+        if inhibit {
+            consume()
+        }
+        return true
     }
 
     func isInStartup(at now: TimeInterval) -> Bool {

@@ -13,6 +13,18 @@ final class RigServiceSocketTests: XCTestCase {
         XCTAssertEqual(RigServiceSocketCheck.inspect(process + udp4 + "p513\n" + tcp), .telemetryOccupied)
     }
 
+    func testRefreshRequiresBothPortsOnTheSameExclusiveReceiver() {
+        let osc = "f4\ntIPv4\nPUDP\nn127.0.0.1:10000\n"
+        let telemetry = "f5\ntIPv4\nPTCP\nn127.0.0.1:10002\nTST=LISTEN\n"
+        XCTAssertEqual(RigServiceSocketCheck.receiverPID("p512\n" + osc + telemetry), 512)
+        XCTAssertNil(RigServiceSocketCheck.receiverPID("p512\n" + osc + "p513\n" + telemetry))
+        XCTAssertNil(RigServiceSocketCheck.receiverPID("p512\n" + osc + telemetry + "p513\n" + osc))
+        XCTAssertNil(RigServiceSocketCheck.receiverPID("p512\n" + osc))
+        XCTAssertNil(RigServiceSocketCheck.receiverPID("p512\n" + osc + telemetry + "f9\n"))
+        let established = "f9\ntIPv4\nPTCP\nn127.0.0.1:10002->127.0.0.1:50123\nTST=ESTABLISHED\n"
+        XCTAssertNil(RigServiceSocketCheck.receiverPID("p512\n" + osc + telemetry + "p513\n" + established))
+    }
+
     func testSocketListingAcceptsUnboundDatagramsWithoutHidingASharedPort() {
         let unbound = "p512\nf4\ntIPv4\nPUDP\nn*:*\nf5\ntIPv6\nPUDP\nn*:*\n"
         let occupied = "f6\ntIPv4\nPUDP\nn*:10000\n"
