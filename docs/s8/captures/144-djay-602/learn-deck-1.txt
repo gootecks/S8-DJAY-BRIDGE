@@ -1,0 +1,836 @@
+POINT -250.0 0
+AXMenu 
+ AXMenuItem General
+ AXMenuItem Play / Pause
+ AXMenuItem Pre-Trigger Play / Pause
+ AXMenuItem Reverse
+ AXMenuItem 
+ AXMenuItem Jog Wheels
+ AXMenuItem Jog Wheel Touch
+ AXMenuItem Toggle Jog Pitch Bend Mode
+ AXMenuItem Toggle Jog Seek Mode
+ AXMenuItem 
+ AXMenuItem Tempo
+ AXMenuItem Sync
+ AXMenuItem Set Sync Master
+ AXMenuItem Toggle Key Lock
+ AXMenuItem Pitch Bend -
+ AXMenuItem Pitch Bend +
+ AXMenuItem Tempo -
+ AXMenuItem Tempo +
+ AXMenuItem Tempo - (Coarse)
+ AXMenuItem Tempo + (Coarse)
+ AXMenuItem Reset Tempo
+ AXMenuItem 
+ AXMenuItem Key
+ AXMenuItem Match Key
+ AXMenuItem Toggle Key Shift
+ AXMenuItem Key -
+ AXMenuItem Key +
+ AXMenuItem Key Select
+ AXMenuItem 
+ AXMenuItem Playback Modes
+ AXMenuItem Toggle Slip Mode
+ AXMenuItem Toggle Quantize
+ AXMenuItem Toggle Loop Quantize
+ AXMenuItem 
+ AXMenuItem Filter
+ AXMenuItem Filter FX Select
+ AXMenuItem Filter FX Select Previous
+ AXMenuItem Filter FX Select Next
+ AXMenuItem Reset Filter FX to Filter
+ AXMenuItem Toggle Filter Enabled
+ AXMenuItem 
+ AXMenuItem Sections / Phrase
+ AXMenuItem Jump to Previous Section
+ AXMenuItem Jump to Next Section
+ AXMenuItem Phrase Sync
+ AXMenuItem Phrase Nudge Backward
+ AXMenuItem Phrase Nudge Forward
+ AXMenuItem 
+ AXMenuItem Cue Points
+ AXMenuItem CUE
+ AXMenuItem Set Start CUE
+ AXMenuItem Jump to Start CUE
+ AXMenuItem Jump to Start CUE and Play
+ AXMenuItem Jump to Start CUE and Pause
+ AXMenuItem Jump to 0:00
+ AXMenuItem Jump to 0:00 and Play
+ AXMenuItem Jump to 0:00 and Pause
+ AXMenuItem Jump to First Section
+ AXMenuItem Jump to First Section and Play
+ AXMenuItem Jump to First Section and Pause
+ AXMenuItem Jump to Vocal Start
+ AXMenuItem Jump to Vocal Start and Play
+ AXMenuItem Jump to Vocal Start and Pause
+ AXMenuItem Jump to Most Recent Cue Point
+ AXMenuItem Jump to Most Recent Cue Point and Play
+ AXMenuItem Jump to Most Recent Cue Point and Pause
+ AXMenuItem Jump to Cue Point 1 and Play
+ AXMenuItem Jump to Cue Point 1 and Pause
+ AXMenuItem Clear All Cue Points
+ AXMenuItem 
+ AXMenuItem Cue Point Pads (1-8 / 9-16)
+ AXMenuItem Cue Point Range 1-8
+ AXMenuItem Cue Point Range 9-16
+ AXMenuItem Toggle Cue Point Range
+ AXMenuItem Toggle Magic Cue Points
+ AXMenuItem Cue 1 / 9
+ AXMenuItem Cue 2 / 10
+ AXMenuItem Cue 3 / 11
+ AXMenuItem Cue 4 / 12
+ AXMenuItem Cue 5 / 13
+ AXMenuItem Cue 6 / 14
+ AXMenuItem Cue 7 / 15
+ AXMenuItem Cue 8 / 16
+ AXMenuItem Cue 1 / 9 (Secondary)
+ AXMenuItem Cue 2 / 10 (Secondary)
+ AXMenuItem Cue 3 / 11 (Secondary)
+ AXMenuItem Cue 4 / 12 (Secondary)
+ AXMenuItem Cue 5 / 13 (Secondary)
+ AXMenuItem Cue 6 / 14 (Secondary)
+ AXMenuItem Cue 7 / 15 (Secondary)
+ AXMenuItem Cue 8 / 16 (Secondary)
+ AXMenuItem Pre-Trigger Cue 1 / 9
+ AXMenuItem Pre-Trigger Cue 2 / 10
+ AXMenuItem Pre-Trigger Cue 3 / 11
+ AXMenuItem Pre-Trigger Cue 4 / 12
+ AXMenuItem Pre-Trigger Cue 5 / 13
+ AXMenuItem Pre-Trigger Cue 6 / 14
+ AXMenuItem Pre-Trigger Cue 7 / 15
+ AXMenuItem Pre-Trigger Cue 8 / 16
+ AXMenuItem Delete Cue 1 / 9
+ AXMenuItem Delete Cue 2 / 10
+ AXMenuItem Delete Cue 3 / 11
+ AXMenuItem Delete Cue 4 / 12
+ AXMenuItem Delete Cue 5 / 13
+ AXMenuItem Delete Cue 6 / 14
+ AXMenuItem Delete Cue 7 / 15
+ AXMenuItem Delete Cue 8 / 16
+ AXMenuItem Pre-Align Cue 1 / 9
+ AXMenuItem Pre-Align Cue 2 / 10
+ AXMenuItem Pre-Align Cue 3 / 11
+ AXMenuItem Pre-Align Cue 4 / 12
+ AXMenuItem Pre-Align Cue 5 / 13
+ AXMenuItem Pre-Align Cue 6 / 14
+ AXMenuItem Pre-Align Cue 7 / 15
+ AXMenuItem Pre-Align Cue 8 / 16
+ AXMenuItem Activate Loop of Cue 1 / 9
+ AXMenuItem Activate Loop of Cue 2 / 10
+ AXMenuItem Activate Loop of Cue 3 / 11
+ AXMenuItem Activate Loop of Cue 4 / 12
+ AXMenuItem Activate Loop of Cue 5 / 13
+ AXMenuItem Activate Loop of Cue 6 / 14
+ AXMenuItem Activate Loop of Cue 7 / 15
+ AXMenuItem Activate Loop of Cue 8 / 16
+ AXMenuItem Jump to Cue Point 1 / 9
+ AXMenuItem Jump to Cue Point 2 / 10
+ AXMenuItem Jump to Cue Point 3 / 11
+ AXMenuItem Jump to Cue Point 4 / 12
+ AXMenuItem Jump to Cue Point 5 / 13
+ AXMenuItem Jump to Cue Point 6 / 14
+ AXMenuItem Jump to Cue Point 7 / 15
+ AXMenuItem Jump to Cue Point 8 / 16
+ AXMenuItem Set Cue Point 1 / 9
+ AXMenuItem Set Cue Point 2 / 10
+ AXMenuItem Set Cue Point 3 / 11
+ AXMenuItem Set Cue Point 4 / 12
+ AXMenuItem Set Cue Point 5 / 13
+ AXMenuItem Set Cue Point 6 / 14
+ AXMenuItem Set Cue Point 7 / 15
+ AXMenuItem Set Cue Point 8 / 16
+ AXMenuItem Start CUE Set/Jump
+ AXMenuItem Clear Start CUE
+ AXMenuItem Silent Cue
+ AXMenuItem Gated Cue
+ AXMenuItem 
+ AXMenuItem Cue Point / Loop Pads (1-16)
+ AXMenuItem Cue 1
+ AXMenuItem Cue 2
+ AXMenuItem Cue 3
+ AXMenuItem Cue 4
+ AXMenuItem Cue 5
+ AXMenuItem Cue 6
+ AXMenuItem Cue 7
+ AXMenuItem Cue 8
+ AXMenuItem Cue 9
+ AXMenuItem Cue 10
+ AXMenuItem Cue 11
+ AXMenuItem Cue 12
+ AXMenuItem Cue 13
+ AXMenuItem Cue 14
+ AXMenuItem Cue 15
+ AXMenuItem Cue 16
+ AXMenuItem Cue 1 (Secondary)
+ AXMenuItem Cue 2 (Secondary)
+ AXMenuItem Cue 3 (Secondary)
+ AXMenuItem Cue 4 (Secondary)
+ AXMenuItem Cue 5 (Secondary)
+ AXMenuItem Cue 6 (Secondary)
+ AXMenuItem Cue 7 (Secondary)
+ AXMenuItem Cue 8 (Secondary)
+ AXMenuItem Cue 9 (Secondary)
+ AXMenuItem Cue 10 (Secondary)
+ AXMenuItem Cue 11 (Secondary)
+ AXMenuItem Cue 12 (Secondary)
+ AXMenuItem Cue 13 (Secondary)
+ AXMenuItem Cue 14 (Secondary)
+ AXMenuItem Cue 15 (Secondary)
+ AXMenuItem Cue 16 (Secondary)
+ AXMenuItem Pre-Trigger Cue 1
+ AXMenuItem Pre-Trigger Cue 2
+ AXMenuItem Pre-Trigger Cue 3
+ AXMenuItem Pre-Trigger Cue 4
+ AXMenuItem Pre-Trigger Cue 5
+ AXMenuItem Pre-Trigger Cue 6
+ AXMenuItem Pre-Trigger Cue 7
+ AXMenuItem Pre-Trigger Cue 8
+ AXMenuItem Pre-Trigger Cue 9
+ AXMenuItem Pre-Trigger Cue 10
+ AXMenuItem Pre-Trigger Cue 11
+ AXMenuItem Pre-Trigger Cue 12
+ AXMenuItem Pre-Trigger Cue 13
+ AXMenuItem Pre-Trigger Cue 14
+ AXMenuItem Pre-Trigger Cue 15
+ AXMenuItem Pre-Trigger Cue 16
+ AXMenuItem Delete Cue 1
+ AXMenuItem Delete Cue 2
+ AXMenuItem Delete Cue 3
+ AXMenuItem Delete Cue 4
+ AXMenuItem Delete Cue 5
+ AXMenuItem Delete Cue 6
+ AXMenuItem Delete Cue 7
+ AXMenuItem Delete Cue 8
+ AXMenuItem Delete Cue 9
+ AXMenuItem Delete Cue 10
+ AXMenuItem Delete Cue 11
+ AXMenuItem Delete Cue 12
+ AXMenuItem Delete Cue 13
+ AXMenuItem Delete Cue 14
+ AXMenuItem Delete Cue 15
+ AXMenuItem Delete Cue 16
+ AXMenuItem Pre-Align Cue 1
+ AXMenuItem Pre-Align Cue 2
+ AXMenuItem Pre-Align Cue 3
+ AXMenuItem Pre-Align Cue 4
+ AXMenuItem Pre-Align Cue 5
+ AXMenuItem Pre-Align Cue 6
+ AXMenuItem Pre-Align Cue 7
+ AXMenuItem Pre-Align Cue 8
+ AXMenuItem Pre-Align Cue 9
+ AXMenuItem Pre-Align Cue 10
+ AXMenuItem Pre-Align Cue 11
+ AXMenuItem Pre-Align Cue 12
+ AXMenuItem Pre-Align Cue 13
+ AXMenuItem Pre-Align Cue 14
+ AXMenuItem Pre-Align Cue 15
+ AXMenuItem Pre-Align Cue 16
+ AXMenuItem Activate Loop of Cue 1
+ AXMenuItem Activate Loop of Cue 2
+ AXMenuItem Activate Loop of Cue 3
+ AXMenuItem Activate Loop of Cue 4
+ AXMenuItem Activate Loop of Cue 5
+ AXMenuItem Activate Loop of Cue 6
+ AXMenuItem Activate Loop of Cue 7
+ AXMenuItem Activate Loop of Cue 8
+ AXMenuItem Activate Loop of Cue 9
+ AXMenuItem Activate Loop of Cue 10
+ AXMenuItem Activate Loop of Cue 11
+ AXMenuItem Activate Loop of Cue 12
+ AXMenuItem Activate Loop of Cue 13
+ AXMenuItem Activate Loop of Cue 14
+ AXMenuItem Activate Loop of Cue 15
+ AXMenuItem Activate Loop of Cue 16
+ AXMenuItem Jump to Cue Point 1
+ AXMenuItem Jump to Cue Point 2
+ AXMenuItem Jump to Cue Point 3
+ AXMenuItem Jump to Cue Point 4
+ AXMenuItem Jump to Cue Point 5
+ AXMenuItem Jump to Cue Point 6
+ AXMenuItem Jump to Cue Point 7
+ AXMenuItem Jump to Cue Point 8
+ AXMenuItem Jump to Cue Point 9
+ AXMenuItem Jump to Cue Point 10
+ AXMenuItem Jump to Cue Point 11
+ AXMenuItem Jump to Cue Point 12
+ AXMenuItem Jump to Cue Point 13
+ AXMenuItem Jump to Cue Point 14
+ AXMenuItem Jump to Cue Point 15
+ AXMenuItem Jump to Cue Point 16
+ AXMenuItem Set Cue Point 1
+ AXMenuItem Set Cue Point 2
+ AXMenuItem Set Cue Point 3
+ AXMenuItem Set Cue Point 4
+ AXMenuItem Set Cue Point 5
+ AXMenuItem Set Cue Point 6
+ AXMenuItem Set Cue Point 7
+ AXMenuItem Set Cue Point 8
+ AXMenuItem Set Cue Point 9
+ AXMenuItem Set Cue Point 10
+ AXMenuItem Set Cue Point 11
+ AXMenuItem Set Cue Point 12
+ AXMenuItem Set Cue Point 13
+ AXMenuItem Set Cue Point 14
+ AXMenuItem Set Cue Point 15
+ AXMenuItem Set Cue Point 16
+ AXMenuItem 
+ AXMenuItem Looping
+ AXMenuItem Auto Loop
+ AXMenuItem Auto Loop (Pre-Trigger)
+ AXMenuItem Auto Loop (Phrase aligned)
+ AXMenuItem Loop Half
+ AXMenuItem Loop Double
+ AXMenuItem Loop In / Half
+ AXMenuItem Loop In / Move
+ AXMenuItem Loop Out / Half
+ AXMenuItem Loop Out / Double
+ AXMenuItem Loop Out / Off
+ AXMenuItem Loop Out / Move
+ AXMenuItem Loop In/Out
+ AXMenuItem Toggle Loop
+ AXMenuItem Reloop
+ AXMenuItem Reloop / Loop Off
+ AXMenuItem Cancel Loop In
+ AXMenuItem Toggle Activate Loops on Entry
+ AXMenuItem 
+ AXMenuItem Auto Loop Pads
+ AXMenuItem Auto Loop 1/32
+ AXMenuItem Auto Loop 1/16
+ AXMenuItem Auto Loop 1/8
+ AXMenuItem Auto Loop 1/4
+ AXMenuItem Auto Loop 1/2
+ AXMenuItem Auto Loop 1
+ AXMenuItem Auto Loop 2
+ AXMenuItem Auto Loop 4
+ AXMenuItem Auto Loop 8
+ AXMenuItem Auto Loop 16
+ AXMenuItem Auto Loop 32
+ AXMenuItem Auto Loop 64
+ AXMenuItem Auto Loop 128
+ AXMenuItem Auto Loop Section
+ AXMenuItem Auto Loop 1/3
+ AXMenuItem Auto Loop 3/4
+ AXMenuItem Auto Loop 3/2
+ AXMenuItem Auto Loop 3
+ AXMenuItem Auto Loop 5
+ AXMenuItem Auto Loop 6
+ AXMenuItem Auto Loop 7
+ AXMenuItem Auto Loop 9
+ AXMenuItem Auto Loop 12
+ AXMenuItem 
+ AXMenuItem Auto Loop Pads (Pre-Trigger)
+ AXMenuItem Auto Loop Section (Pre-Trigger)
+ AXMenuItem Auto Loop 1/32 (Pre-Trigger)
+ AXMenuItem Auto Loop 1/16 (Pre-Trigger)
+ AXMenuItem Auto Loop 1/8 (Pre-Trigger)
+ AXMenuItem Auto Loop 1/4 (Pre-Trigger)
+ AXMenuItem Auto Loop 1/2 (Pre-Trigger)
+ AXMenuItem Auto Loop 1 (Pre-Trigger)
+ AXMenuItem Auto Loop 2 (Pre-Trigger)
+ AXMenuItem Auto Loop 4 (Pre-Trigger)
+ AXMenuItem Auto Loop 8 (Pre-Trigger)
+ AXMenuItem Auto Loop 16 (Pre-Trigger)
+ AXMenuItem Auto Loop 32 (Pre-Trigger)
+ AXMenuItem Auto Loop 64 (Pre-Trigger)
+ AXMenuItem Auto Loop 128 (Pre-Trigger)
+ AXMenuItem Auto Loop 1/3 (Pre-Trigger)
+ AXMenuItem Auto Loop 3/4 (Pre-Trigger)
+ AXMenuItem Auto Loop 3/2 (Pre-Trigger)
+ AXMenuItem Auto Loop 3 (Pre-Trigger)
+ AXMenuItem Auto Loop 5 (Pre-Trigger)
+ AXMenuItem Auto Loop 6 (Pre-Trigger)
+ AXMenuItem Auto Loop 7 (Pre-Trigger)
+ AXMenuItem Auto Loop 9 (Pre-Trigger)
+ AXMenuItem Auto Loop 12 (Pre-Trigger)
+ AXMenuItem 
+ AXMenuItem Auto Loop Pads (Phrase aligned)
+ AXMenuItem Auto Loop 1 (Phrase aligned)
+ AXMenuItem Auto Loop 2 (Phrase aligned)
+ AXMenuItem Auto Loop 4 (Phrase aligned)
+ AXMenuItem Auto Loop 8 (Phrase aligned)
+ AXMenuItem Auto Loop 16 (Phrase aligned)
+ AXMenuItem Auto Loop 32 (Phrase aligned)
+ AXMenuItem Auto Loop 64 (Phrase aligned)
+ AXMenuItem Auto Loop 128 (Phrase aligned)
+ AXMenuItem 
+ AXMenuItem Loop Roll Pads
+ AXMenuItem Loop Roll 1/32
+ AXMenuItem Loop Roll 1/16
+ AXMenuItem Loop Roll 1/12
+ AXMenuItem Loop Roll 1/8
+ AXMenuItem Loop Roll 1/6
+ AXMenuItem Loop Roll 1/4
+ AXMenuItem Loop Roll 1/3
+ AXMenuItem Loop Roll 1/2
+ AXMenuItem Loop Roll 2/3
+ AXMenuItem Loop Roll 3/4
+ AXMenuItem Loop Roll 1
+ AXMenuItem Loop Roll 2
+ AXMenuItem Loop Roll 4
+ AXMenuItem Loop Roll 8
+ AXMenuItem Loop Roll 16
+ AXMenuItem Loop Roll 32
+ AXMenuItem Loop Roll Drums 1/32
+ AXMenuItem Loop Roll Drums 1/16
+ AXMenuItem Loop Roll Drums 1/8
+ AXMenuItem Loop Roll Drums 1/4
+ AXMenuItem Loop Roll Drums 1/2
+ AXMenuItem Loop Roll Drums 1
+ AXMenuItem Loop Roll Drums 2
+ AXMenuItem Loop Roll Vocals 1/32
+ AXMenuItem Loop Roll Vocals 1/16
+ AXMenuItem Loop Roll Vocals 1/8
+ AXMenuItem Loop Roll Vocals 1/4
+ AXMenuItem Loop Roll Vocals 1/2
+ AXMenuItem Loop Roll Vocals 1
+ AXMenuItem Loop Roll Vocals 2
+ AXMenuItem 
+ AXMenuItem Loop Roll Routing
+ AXMenuItem Loop Roll Routing Deck
+ AXMenuItem Loop Roll Routing (4ch: Drums)
+ AXMenuItem Loop Roll Routing (4ch: Bass)
+ AXMenuItem Loop Roll Routing (4ch: Harmonic)
+ AXMenuItem Loop Roll Routing (4ch: Vocals)
+ AXMenuItem Loop Roll Routing (3ch: Drums)
+ AXMenuItem Loop Roll Routing (3ch: Harmonic / Bass)
+ AXMenuItem Loop Roll Routing (3ch: Vocals / Melodic)
+ AXMenuItem Loop Roll Routing (2ch: Instrumental / Drums)
+ AXMenuItem Loop Roll Routing (2ch: Acappella / Tonal)
+ AXMenuItem Loop Roll Routing Instrumental
+ AXMenuItem Loop Roll Routing Acappella
+ AXMenuItem Loop Roll Routing (1)
+ AXMenuItem Loop Roll Routing (2)
+ AXMenuItem Loop Roll Routing (3)
+ AXMenuItem Loop Roll Routing (4)
+ AXMenuItem 
+ AXMenuItem Saved Loop Pads
+ AXMenuItem Saved Loop Activate 1
+ AXMenuItem Saved Loop Activate 2
+ AXMenuItem Saved Loop Activate 3
+ AXMenuItem Saved Loop Activate 4
+ AXMenuItem Saved Loop Activate 5
+ AXMenuItem Saved Loop Activate 6
+ AXMenuItem Saved Loop Activate 7
+ AXMenuItem Saved Loop Activate 8
+ AXMenuItem Saved Loop Reloop 1
+ AXMenuItem Saved Loop Reloop 2
+ AXMenuItem Saved Loop Reloop 3
+ AXMenuItem Saved Loop Reloop 4
+ AXMenuItem Saved Loop Reloop 5
+ AXMenuItem Saved Loop Reloop 6
+ AXMenuItem Saved Loop Reloop 7
+ AXMenuItem Saved Loop Reloop 8
+ AXMenuItem Clear Saved Loop 1
+ AXMenuItem Clear Saved Loop 2
+ AXMenuItem Clear Saved Loop 3
+ AXMenuItem Clear Saved Loop 4
+ AXMenuItem Clear Saved Loop 5
+ AXMenuItem Clear Saved Loop 6
+ AXMenuItem Clear Saved Loop 7
+ AXMenuItem Clear Saved Loop 8
+ AXMenuItem Clear Saved Loops
+ AXMenuItem 
+ AXMenuItem FX
+ AXMenuItem FX Active
+ AXMenuItem FX 1 Enabled
+ AXMenuItem FX 1 Select
+ AXMenuItem FX 1 Select Favorite
+ AXMenuItem FX 1 Select Previous
+ AXMenuItem FX 1 Select Next
+ AXMenuItem FX 1 Select Previous Favorite
+ AXMenuItem FX 1 Select Next Favorite
+ AXMenuItem FX 1 Select Favorite
+ AXMenuItem FX 1 Parameter -
+ AXMenuItem FX 1 Parameter +
+ AXMenuItem FX 1 Set Default Parameter
+ AXMenuItem FX 2 Enabled
+ AXMenuItem FX 2 Select
+ AXMenuItem FX 2 Select Favorite
+ AXMenuItem FX 2 Select Previous
+ AXMenuItem FX 2 Select Next
+ AXMenuItem FX 2 Select Previous Favorite
+ AXMenuItem FX 2 Select Next Favorite
+ AXMenuItem FX 2 Select Favorite
+ AXMenuItem FX 2 Parameter -
+ AXMenuItem FX 2 Parameter +
+ AXMenuItem FX 2 Set Default Parameter
+ AXMenuItem FX 3 Enabled
+ AXMenuItem FX 3 Select
+ AXMenuItem FX 3 Select Favorite
+ AXMenuItem FX 3 Select Previous
+ AXMenuItem FX 3 Select Next
+ AXMenuItem FX 3 Select Previous Favorite
+ AXMenuItem FX 3 Select Next Favorite
+ AXMenuItem FX 3 Select Favorite
+ AXMenuItem FX 3 Parameter -
+ AXMenuItem FX 3 Parameter +
+ AXMenuItem FX 3 Set Default Parameter
+ AXMenuItem Increase FX BPM
+ AXMenuItem Decrease FX BPM
+ AXMenuItem Tap FX BPM
+ AXMenuItem Reset FX BPM
+ AXMenuItem Backspin
+ AXMenuItem Forwardspin
+ AXMenuItem Censor
+ AXMenuItem Echo Transition FX
+ AXMenuItem Brake Transition FX
+ AXMenuItem 
+ AXMenuItem FX Routing
+ AXMenuItem FX 1 Routing Deck
+ AXMenuItem FX 1 Routing (4ch: Drums)
+ AXMenuItem FX 1 Routing (4ch: Bass)
+ AXMenuItem FX 1 Routing (4ch: Harmonic)
+ AXMenuItem FX 1 Routing (4ch: Vocals)
+ AXMenuItem FX 1 Routing (3ch: Drums)
+ AXMenuItem FX 1 Routing (3ch: Harmonic / Bass)
+ AXMenuItem FX 1 Routing (3ch: Vocals / Melodic)
+ AXMenuItem FX 1 Routing (2ch: Instrumental / Drums)
+ AXMenuItem FX 1 Routing (2ch: Acappella / Tonal)
+ AXMenuItem FX 1 Routing Instrumental
+ AXMenuItem FX 1 Routing Acappella
+ AXMenuItem FX 1 Routing (1)
+ AXMenuItem FX 1 Routing (2)
+ AXMenuItem FX 1 Routing (3)
+ AXMenuItem FX 1 Routing (4)
+ AXMenuItem FX 2 Routing Deck
+ AXMenuItem FX 2 Routing (4ch: Drums)
+ AXMenuItem FX 2 Routing (4ch: Bass)
+ AXMenuItem FX 2 Routing (4ch: Harmonic)
+ AXMenuItem FX 2 Routing (4ch: Vocals)
+ AXMenuItem FX 2 Routing (3ch: Drums)
+ AXMenuItem FX 2 Routing (3ch: Harmonic / Bass)
+ AXMenuItem FX 2 Routing (3ch: Vocals / Melodic)
+ AXMenuItem FX 2 Routing (2ch: Instrumental / Drums)
+ AXMenuItem FX 2 Routing (2ch: Acappella / Tonal)
+ AXMenuItem FX 2 Routing Instrumental
+ AXMenuItem FX 2 Routing Acappella
+ AXMenuItem FX 2 Routing (1)
+ AXMenuItem FX 2 Routing (2)
+ AXMenuItem FX 2 Routing (3)
+ AXMenuItem FX 2 Routing (4)
+ AXMenuItem FX 3 Routing Deck
+ AXMenuItem FX 3 Routing (4ch: Drums)
+ AXMenuItem FX 3 Routing (4ch: Bass)
+ AXMenuItem FX 3 Routing (4ch: Harmonic)
+ AXMenuItem FX 3 Routing (4ch: Vocals)
+ AXMenuItem FX 3 Routing (3ch: Drums)
+ AXMenuItem FX 3 Routing (3ch: Harmonic / Bass)
+ AXMenuItem FX 3 Routing (3ch: Vocals / Melodic)
+ AXMenuItem FX 3 Routing (2ch: Instrumental / Drums)
+ AXMenuItem FX 3 Routing (2ch: Acappella / Tonal)
+ AXMenuItem FX 3 Routing Instrumental
+ AXMenuItem FX 3 Routing Acappella
+ AXMenuItem FX 3 Routing (1)
+ AXMenuItem FX 3 Routing (2)
+ AXMenuItem FX 3 Routing (3)
+ AXMenuItem FX 3 Routing (4)
+ AXMenuItem Filter Routing Deck
+ AXMenuItem Filter Routing (4ch: Drums)
+ AXMenuItem Filter Routing (4ch: Bass)
+ AXMenuItem Filter Routing (4ch: Harmonic)
+ AXMenuItem Filter Routing (4ch: Vocals)
+ AXMenuItem Filter Routing (3ch: Drums)
+ AXMenuItem Filter Routing (3ch: Harmonic / Bass)
+ AXMenuItem Filter Routing (3ch: Vocals / Melodic)
+ AXMenuItem Filter Routing (2ch: Instrumental / Drums)
+ AXMenuItem Filter Routing (2ch: Acappella / Tonal)
+ AXMenuItem Filter Routing Instrumental
+ AXMenuItem Filter Routing Acappella
+ AXMenuItem Filter Routing (1)
+ AXMenuItem Filter Routing (2)
+ AXMenuItem Filter Routing (3)
+ AXMenuItem Filter Routing (4)
+ AXMenuItem 
+ AXMenuItem Instant FX Pads
+ AXMenuItem Instant FX 1
+ AXMenuItem Instant FX 2
+ AXMenuItem Instant FX 3
+ AXMenuItem Instant FX 4
+ AXMenuItem Instant FX 5
+ AXMenuItem Instant FX 6
+ AXMenuItem Instant FX 7
+ AXMenuItem Instant FX 8
+ AXMenuItem Instant FX Toggle Mode
+ AXMenuItem Toggle Main Instant FX 1
+ AXMenuItem Toggle Main Instant FX 2
+ AXMenuItem 
+ AXMenuItem Neural Mix (Switch)
+ AXMenuItem Neural Mix Instrumental
+ AXMenuItem Neural Mix Acapella
+ AXMenuItem Neural Mix Pre-Trigger Instrumental
+ AXMenuItem Neural Mix Pre-Trigger Acapella
+ AXMenuItem 
+ AXMenuItem Neural Mix (Selected Channels)
+ AXMenuItem Neural Mix Solo (1)
+ AXMenuItem Neural Mix Solo (2)
+ AXMenuItem Neural Mix Solo (3)
+ AXMenuItem Neural Mix Solo (4)
+ AXMenuItem Neural Mix Solo Exclusive (1)
+ AXMenuItem Neural Mix Solo Exclusive (2)
+ AXMenuItem Neural Mix Solo Exclusive (3)
+ AXMenuItem Neural Mix Solo Exclusive (4)
+ AXMenuItem Neural Mix Mute (1)
+ AXMenuItem Neural Mix Mute (2)
+ AXMenuItem Neural Mix Mute (3)
+ AXMenuItem Neural Mix Mute (4)
+ AXMenuItem Neural Mix Active (1)
+ AXMenuItem Neural Mix Active (2)
+ AXMenuItem Neural Mix Active (3)
+ AXMenuItem Neural Mix Active (4)
+ AXMenuItem Neural Mix Pre-Trigger Active (1)
+ AXMenuItem Neural Mix Pre-Trigger Active (2)
+ AXMenuItem Neural Mix Pre-Trigger Active (3)
+ AXMenuItem Neural Mix Pre-Trigger Active (4)
+ AXMenuItem Neural Mix Pre-Trigger Solo (1)
+ AXMenuItem Neural Mix Pre-Trigger Solo (2)
+ AXMenuItem Neural Mix Pre-Trigger Solo (3)
+ AXMenuItem Neural Mix Pre-Trigger Solo (4)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (1)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (2)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (3)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (4)
+ AXMenuItem 
+ AXMenuItem Neural Mix (4 Channels)
+ AXMenuItem Neural Mix Solo (4ch: Drums)
+ AXMenuItem Neural Mix Solo (4ch: Bass)
+ AXMenuItem Neural Mix Solo (4ch: Harmonic)
+ AXMenuItem Neural Mix Solo (4ch: Vocals)
+ AXMenuItem Neural Mix Solo Exclusive (4ch: Drums)
+ AXMenuItem Neural Mix Solo Exclusive (4ch: Bass)
+ AXMenuItem Neural Mix Solo Exclusive (4ch: Harmonic)
+ AXMenuItem Neural Mix Solo Exclusive (4ch: Vocals)
+ AXMenuItem Neural Mix Mute (4ch: Drums)
+ AXMenuItem Neural Mix Mute (4ch: Bass)
+ AXMenuItem Neural Mix Mute (4ch: Harmonic)
+ AXMenuItem Neural Mix Mute (4ch: Vocals)
+ AXMenuItem Neural Mix Active (4ch: Drums)
+ AXMenuItem Neural Mix Active (4ch: Bass)
+ AXMenuItem Neural Mix Active (4ch: Harmonic)
+ AXMenuItem Neural Mix Active (4ch: Vocals)
+ AXMenuItem Neural Mix Pre-Trigger Active (4ch: Drums)
+ AXMenuItem Neural Mix Pre-Trigger Active (4ch: Bass)
+ AXMenuItem Neural Mix Pre-Trigger Active (4ch: Harmonic)
+ AXMenuItem Neural Mix Pre-Trigger Active (4ch: Vocals)
+ AXMenuItem Neural Mix Pre-Trigger Solo (4ch: Drums)
+ AXMenuItem Neural Mix Pre-Trigger Solo (4ch: Bass)
+ AXMenuItem Neural Mix Pre-Trigger Solo (4ch: Harmonic)
+ AXMenuItem Neural Mix Pre-Trigger Solo (4ch: Vocals)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (4ch: Drums)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (4ch: Bass)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (4ch: Harmonic)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (4ch: Vocals)
+ AXMenuItem 
+ AXMenuItem Neural Mix (3 Channels)
+ AXMenuItem Neural Mix Solo (3ch: Drums)
+ AXMenuItem Neural Mix Solo (3ch: Harmonic)
+ AXMenuItem Neural Mix Solo (3ch: Vocals)
+ AXMenuItem Neural Mix Solo Exclusive (3ch: Drums)
+ AXMenuItem Neural Mix Solo Exclusive (3ch: Harmonic)
+ AXMenuItem Neural Mix Solo Exclusive (3ch: Vocals)
+ AXMenuItem Neural Mix Mute (3ch: Drums)
+ AXMenuItem Neural Mix Mute (3ch: Harmonic)
+ AXMenuItem Neural Mix Mute (3ch: Vocals)
+ AXMenuItem Neural Mix Active (3ch: Drums)
+ AXMenuItem Neural Mix Active (3ch: Harmonic)
+ AXMenuItem Neural Mix Active (3ch: Vocals)
+ AXMenuItem Neural Mix Pre-Trigger Active (3ch: Drums)
+ AXMenuItem Neural Mix Pre-Trigger Active (3ch: Harmonic)
+ AXMenuItem Neural Mix Pre-Trigger Active (3ch: Vocals)
+ AXMenuItem Neural Mix Pre-Trigger Solo (3ch: Drums)
+ AXMenuItem Neural Mix Pre-Trigger Solo (3ch: Harmonic)
+ AXMenuItem Neural Mix Pre-Trigger Solo (3ch: Vocals)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (3ch: Drums)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (3ch: Harmonic)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (3ch: Vocals)
+ AXMenuItem 
+ AXMenuItem Neural Mix (2 Channels)
+ AXMenuItem Neural Mix Solo (2ch: Instrumental)
+ AXMenuItem Neural Mix Solo (2ch: Acappella)
+ AXMenuItem Neural Mix Solo Exclusive (2ch: Instrumental)
+ AXMenuItem Neural Mix Solo Exclusive (2ch: Acappella)
+ AXMenuItem Neural Mix Mute (2ch: Instrumental)
+ AXMenuItem Neural Mix Mute (2ch: Acappella)
+ AXMenuItem Neural Mix Active (2ch: Instrumental)
+ AXMenuItem Neural Mix Active (2ch: Acappella)
+ AXMenuItem Neural Mix Pre-Trigger Active (2ch: Instrumental)
+ AXMenuItem Neural Mix Pre-Trigger Active (2ch: Acappella)
+ AXMenuItem Neural Mix Pre-Trigger Solo (2ch: Instrumental)
+ AXMenuItem Neural Mix Pre-Trigger Solo (2ch: Acappella)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (2ch: Instrumental)
+ AXMenuItem Neural Mix Pre-Trigger Solo Exclusive (2ch: Acappella)
+ AXMenuItem 
+ AXMenuItem Neural Mix Split
+ AXMenuItem Split Acapella to Other Deck
+ AXMenuItem Split Instruments to Other Deck
+ AXMenuItem Split Harmonic to Other Deck
+ AXMenuItem Split Drums to Other Deck
+ AXMenuItem Split Acapella to Back Deck
+ AXMenuItem Split Instruments to Back Deck
+ AXMenuItem Split Harmonic to Back Deck
+ AXMenuItem Split Drums to Back Deck
+ AXMenuItem 
+ AXMenuItem Neural Mix Settings
+ AXMenuItem Toggle Neural Mix - EQ
+ AXMenuItem Toggle Neural Mix - Mute/Solo Echo Out
+ AXMenuItem 
+ AXMenuItem Beat Jump
+ AXMenuItem Beat Jump Size -
+ AXMenuItem Beat Jump Size +
+ AXMenuItem Beat Jump Backward
+ AXMenuItem Beat Jump Forward
+ AXMenuItem Beat Jump 1/8 Beat Backward
+ AXMenuItem Beat Jump 1/4 Beat Backward
+ AXMenuItem Beat Jump 1/2 Beat Backward
+ AXMenuItem Beat Jump 1 Beat Backward
+ AXMenuItem Beat Jump 2 Beats Backward
+ AXMenuItem Beat Jump 4 Beats Backward
+ AXMenuItem Beat Jump 8 Beats Backward
+ AXMenuItem Beat Jump 16 Beats Backward
+ AXMenuItem Beat Jump 32 Beats Backward
+ AXMenuItem Beat Jump 64 Beats Backward
+ AXMenuItem Beat Jump 128 Beats Backward
+ AXMenuItem Beat Jump Phrase Backward
+ AXMenuItem Beat Jump Loop Size Backward
+ AXMenuItem Beat Jump 1/8 Beat Forward
+ AXMenuItem Beat Jump 1/4 Beat Forward
+ AXMenuItem Beat Jump 1/2 Beat Forward
+ AXMenuItem Beat Jump 1 Beat Forward
+ AXMenuItem Beat Jump 2 Beats Forward
+ AXMenuItem Beat Jump 4 Beats Forward
+ AXMenuItem Beat Jump 8 Beats Forward
+ AXMenuItem Beat Jump 16 Beats Forward
+ AXMenuItem Beat Jump 32 Beats Forward
+ AXMenuItem Beat Jump 64 Beats Forward
+ AXMenuItem Beat Jump 128 Beats Forward
+ AXMenuItem Beat Jump Phrase Forward
+ AXMenuItem Beat Jump Loop Size Forward
+ AXMenuItem Beat Jump Size 1/8 Beat
+ AXMenuItem Beat Jump Size 1/4 Beat
+ AXMenuItem Beat Jump Size 1/2 Beat
+ AXMenuItem Beat Jump Size 1 Beat
+ AXMenuItem Beat Jump Size 2 Beats
+ AXMenuItem Beat Jump Size 4 Beats
+ AXMenuItem Beat Jump Size 8 Beats
+ AXMenuItem Beat Jump Size 16 Beats
+ AXMenuItem Beat Jump Size 32 Beats
+ AXMenuItem Beat Jump Size 64 Beats
+ AXMenuItem Beat Jump Size 128 Beats
+ AXMenuItem Beat Jump Size Phrase
+ AXMenuItem Beat Jump Size Loop Size
+ AXMenuItem 
+ AXMenuItem Pitch Play
+ AXMenuItem Pitch Play 1
+ AXMenuItem Pitch Play 2
+ AXMenuItem Pitch Play 3
+ AXMenuItem Pitch Play 4
+ AXMenuItem Pitch Play 5
+ AXMenuItem Pitch Play 6
+ AXMenuItem Pitch Play 7
+ AXMenuItem Pitch Play 8
+ AXMenuItem Select Pitch Play Cue Point 1 / 9
+ AXMenuItem Select Pitch Play Cue Point 2 / 10
+ AXMenuItem Select Pitch Play Cue Point 3 / 11
+ AXMenuItem Select Pitch Play Cue Point 4 / 12
+ AXMenuItem Select Pitch Play Cue Point 5 / 13
+ AXMenuItem Select Pitch Play Cue Point 6 / 14
+ AXMenuItem Select Pitch Play Cue Point 7 / 15
+ AXMenuItem Select Pitch Play Cue Point 8 / 16
+ AXMenuItem Select Pitch Play Cue Point 1
+ AXMenuItem Select Pitch Play Cue Point 2
+ AXMenuItem Select Pitch Play Cue Point 3
+ AXMenuItem Select Pitch Play Cue Point 4
+ AXMenuItem Select Pitch Play Cue Point 5
+ AXMenuItem Select Pitch Play Cue Point 6
+ AXMenuItem Select Pitch Play Cue Point 7
+ AXMenuItem Select Pitch Play Cue Point 8
+ AXMenuItem Select Pitch Play Cue Point 9
+ AXMenuItem Select Pitch Play Cue Point 10
+ AXMenuItem Select Pitch Play Cue Point 11
+ AXMenuItem Select Pitch Play Cue Point 12
+ AXMenuItem Select Pitch Play Cue Point 13
+ AXMenuItem Select Pitch Play Cue Point 14
+ AXMenuItem Select Pitch Play Cue Point 15
+ AXMenuItem Select Pitch Play Cue Point 16
+ AXMenuItem Pitch Play Range Up
+ AXMenuItem Pitch Play Range Down
+ AXMenuItem Pitch Glide Level +
+ AXMenuItem Pitch Glide Level -
+ AXMenuItem Reset Pitch Glide Level
+ AXMenuItem 
+ AXMenuItem Slicer
+ AXMenuItem Slicer Loop Activate
+ AXMenuItem Slicer Repeat Interval -
+ AXMenuItem Slicer Repeat Interval +
+ AXMenuItem Slice 1
+ AXMenuItem Slice 2
+ AXMenuItem Slice 3
+ AXMenuItem Slice 4
+ AXMenuItem Slice 5
+ AXMenuItem Slice 6
+ AXMenuItem Slice 7
+ AXMenuItem Slice 8
+ AXMenuItem 
+ AXMenuItem Mixer Settings
+ AXMenuItem Gain -
+ AXMenuItem Gain +
+ AXMenuItem High EQ -
+ AXMenuItem High EQ +
+ AXMenuItem High EQ - (Fine)
+ AXMenuItem High EQ + (Fine)
+ AXMenuItem Kill High EQ
+ AXMenuItem Mid EQ -
+ AXMenuItem Mid EQ +
+ AXMenuItem Mid EQ - (Fine)
+ AXMenuItem Mid EQ + (Fine)
+ AXMenuItem Kill Mid EQ
+ AXMenuItem Low EQ -
+ AXMenuItem Low EQ +
+ AXMenuItem Low EQ - (Fine)
+ AXMenuItem Low EQ + (Fine)
+ AXMenuItem Kill Low EQ
+ AXMenuItem Filter -
+ AXMenuItem Filter +
+ AXMenuItem Filter - (Fine)
+ AXMenuItem Filter + (Fine)
+ AXMenuItem Kill Filter
+ AXMenuItem 
+ AXMenuItem Reset
+ AXMenuItem Reset Key
+ AXMenuItem Reset Gain
+ AXMenuItem Reset High EQ
+ AXMenuItem Reset Mid EQ
+ AXMenuItem Reset Low EQ
+ AXMenuItem Reset Filter
+ AXMenuItem Reset FX
+ AXMenuItem Reset Neural Mix
+ AXMenuItem 
+ AXMenuItem DVS
+ AXMenuItem Toggle Control Mode
+ AXMenuItem Control Mode Internal
+ AXMenuItem Control Mode Absolute
+ AXMenuItem Control Mode Relative
+ AXMenuItem Control Mode Wireless
+ AXMenuItem Control Mode Thru
+ AXMenuItem 
+ AXMenuItem BPM/Grid Edit
+ AXMenuItem BPM Tap
+ AXMenuItem Shift Downbeat Left
+ AXMenuItem Shift Downbeat Right
+ AXMenuItem Shift Beat Grid Left
+ AXMenuItem Shift Beat Grid Right
+ AXMenuItem Restore Analyzed BPM and Grid
+ AXMenuItem 
+ AXMenuItem Library
+ AXMenuItem Load Selected Track
+ AXMenuItem Load Previous Track
+ AXMenuItem Load Next Track
+ AXMenuItem Instant Double
+ AXMenuItem Eject
+ AXMenuItem 
+ AXMenuItem Deck Move
+ AXMenuItem Move Track to Deck 2
+ AXMenuItem Move Track to Deck 3
+ AXMenuItem Move Track to Deck 4
+ AXMenuItem 
+ AXMenuItem Toggle Elapsed/Remaining Time
+ AXMenuItem Record Sample
