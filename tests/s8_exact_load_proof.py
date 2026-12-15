@@ -174,9 +174,17 @@ class ExactLoadProofTests(unittest.TestCase):
             "status": "observed",
             "observerID": "observer-1",
             "dispatchCount": 1,
-            "recording": {"locator": "a" * 64, "content": "b" * 64},
-            "recordingIndependent": True,
             "deck": 2,
+            "artwork": {
+                "deck": 2,
+                "recording": {"locator": "a" * 64, "content": "b" * 64},
+                "sequence": 1,
+                "before": 8,
+                "after": 9,
+                "itemCount": 1,
+                "rejectedDrop": True,
+                "focusUninterrupted": True,
+            },
             "deckAState": "a-before",
             "deckCState": "c-before",
             "deckDState": "d-before",
@@ -185,22 +193,40 @@ class ExactLoadProofTests(unittest.TestCase):
             "deadlineMilliseconds": 100,
         }
 
-    def test_valid_preflight_and_exact_independent_paused_outcome(self):
+    def test_valid_preflight_and_exact_paused_outcome_with_artwork(self):
         self.assess(0, "eligible_for_attended_proof_only")
         self.evidence["outcome"] = self.observation()
         self.assess(0, "verified")
         for changed in (
             {"deck": 1},
-            {"recording": None},
-            {"recording": {"locator": "a" * 64, "content": "c" * 64}},
+            {"artwork": None},
             {"deckAState": "a-after"},
             {"paused": None},
-            {"elapsedMilliseconds": 100},
-            {"deadlineMilliseconds": None},
         ):
             with self.subTest(changed=changed):
                 self.evidence["outcome"] = self.observation() | changed
                 self.assess(3, "uncertain_do_not_retry")
+
+    def test_artwork_receipt_must_be_fresh_and_from_a_single_rejected_drag(self):
+        observed = self.observation()
+        for changed in (
+            {"sequence": -1},
+            {"sequence": 0},
+            {"before": -1},
+            {"after": 8},
+            {"after": 7},
+            {"itemCount": 0},
+            {"itemCount": 2},
+            {"rejectedDrop": False},
+            {"focusUninterrupted": False},
+        ):
+            with self.subTest(changed=changed):
+                self.evidence["outcome"] = observed | {"artwork": observed["artwork"] | changed}
+                self.assess(3, "uncertain_do_not_retry")
+
+        # A first drag can advance from zero without incrementing by exactly one.
+        self.evidence["outcome"] = observed | {"artwork": observed["artwork"] | {"before": 0}}
+        self.assess(0, "verified")
 
     def test_service_loss_timeout_and_failure_do_not_authorize_a_retry(self):
         for status, verdict in (
@@ -218,12 +244,25 @@ class ExactLoadProofTests(unittest.TestCase):
         self.evidence["outcome"] = self.observation()
         self.assess(3, "uncertain_do_not_retry")
 
-    def test_local_drag_and_process_file_do_not_identify_the_recording_on_b(self):
+    def test_local_drag_and_legacy_process_recording_do_not_replace_artwork(self):
         for phase in ("confirmed", "current", "handoff"):
             self.evidence[phase]["selection"]["source"] = "localFile"
         self.assess(0, "eligible_for_attended_proof_only")
-        self.evidence["outcome"] = self.observation() | {"recordingIndependent": False}
+        observed = self.observation()
+        artwork = observed.pop("artwork")
+        observed.update(recording=artwork["recording"], recordingIndependent=True)
+        self.evidence["outcome"] = observed
         self.assess(3, "uncertain_do_not_retry")
+
+        # Mixing old process evidence into the new report must not repair a bad receipt.
+        for changed in (
+            {"deck": 1},
+            {"recording": artwork["recording"] | {"content": "c" * 64}},
+            {"recording": artwork["recording"] | {"locator": "d" * 64}},
+        ):
+            with self.subTest(changed=changed):
+                self.evidence["outcome"] = observed | {"artwork": artwork | changed}
+                self.assess(3, "uncertain_do_not_retry")
 
     def test_matching_snapshots_cannot_substitute_for_drag_handoff(self):
         del self.evidence["handoff"]
@@ -304,15 +343,13 @@ class ExactLoadProofTests(unittest.TestCase):
                 self.assess(2, unverified)
                 confirmed[state] = current[state] = baseline
 
-    def test_observer_must_witness_one_dispatch_and_independently_identify_what_loaded(self):
+    def test_observer_must_witness_one_dispatch_even_with_artwork(self):
         for changed in (
             {"dispatchCount": None},
             {"dispatchCount": 0},
             {"dispatchCount": 2},
             {"observerID": None},
             {"observerID": "other-observer"},
-            {"recordingIndependent": None},
-            {"recordingIndependent": False},
         ):
             with self.subTest(changed=changed):
                 self.evidence["outcome"] = self.observation() | changed
@@ -325,16 +362,25 @@ class ExactLoadProofTests(unittest.TestCase):
                     self.evidence["outcome"] = self.observation() | {f"deck{deck}State": state}
                     self.assess(3, "uncertain_do_not_retry")
 
-    def test_late_observation_cannot_extend_or_revive_the_armed_deadline(self):
-        for status in ("observed", "timedOut"):
-            for elapsed, deadline in ((101, 100), (101, 200)):
-                with self.subTest(status=status, elapsed=elapsed, deadline=deadline):
-                    self.evidence["outcome"] = self.observation() | {
-                        "status": status,
-                        "elapsedMilliseconds": elapsed,
-                        "deadlineMilliseconds": deadline,
-                    }
-                    self.assess(3, "uncertain_do_not_retry")
+    def test_receipt_must_arrive_before_the_original_armed_deadline(self):
+        for status, elapsed, deadline, code, verdict in (
+            ("observed", 1, 100, 0, "verified"),
+            ("observed", 99, 100, 0, "verified"),
+            ("observed", 100, 100, 3, "uncertain_do_not_retry"),
+            ("observed", 101, 100, 3, "uncertain_do_not_retry"),
+            ("observed", 1, None, 3, "uncertain_do_not_retry"),
+            ("observed", 1, 50, 3, "uncertain_do_not_retry"),
+            ("observed", 101, 200, 3, "uncertain_do_not_retry"),
+            ("timedOut", 1, 100, 3, "uncertain_do_not_retry"),
+            ("timedOut", 101, 200, 3, "uncertain_do_not_retry"),
+        ):
+            with self.subTest(status=status, elapsed=elapsed, deadline=deadline):
+                self.evidence["outcome"] = self.observation() | {
+                    "status": status,
+                    "elapsedMilliseconds": elapsed,
+                    "deadlineMilliseconds": deadline,
+                }
+                self.assess(code, verdict)
 
 
 if __name__ == "__main__":

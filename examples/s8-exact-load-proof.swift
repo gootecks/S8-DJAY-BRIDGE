@@ -1,4 +1,5 @@
 // Offline #160 evidence classifier. No AX, load command, MIDI or retry.
+// Build with swiftc -parse-as-library; run the resulting binary with JSON on stdin.
 import Foundation
 
 private struct Recording: Decodable, Equatable {
@@ -171,18 +172,34 @@ private struct Request: Decodable {
 private struct Outcome: Decodable {
     enum Status: String, Decodable { case observed, failed, timedOut, serviceLost }
 
+    /// Receipt from a new, rejected Info artwork drag on the observed deck.
+    struct Artwork: Decodable {
+        let deck: Int
+        let recording: Recording
+        let sequence: Int
+        let before: Int
+        let after: Int
+        let itemCount: Int
+        let rejectedDrop: Bool
+        let focusUninterrupted: Bool
+
+        func verifies(_ prepared: Check) -> Bool {
+            deck == prepared.deck && recording == prepared.selection?.recording &&
+                sequence > 0 && before >= 0 && after > before &&
+                itemCount == 1 && rejectedDrop && focusUninterrupted
+        }
+    }
+
     let status: Status
     let observerID: String?
     let dispatchCount: Int?
     let deck: Int?
-    let recording: Recording?
-    // True only for the file actually loaded on this deck after dispatch, not the drag data.
-    let recordingIndependent: Bool?
+    let artwork: Artwork?
     let deckAState: String?
     let deckCState: String?
     let deckDState: String?
     let paused: Bool?
-    // Duration from dispatch to the paused-deck observation, measured by the armed observer.
+    // Duration from dispatch through the paused-deck observation and artwork receipt.
     let elapsedMilliseconds: UInt64?
     let deadlineMilliseconds: UInt64?
 
@@ -200,9 +217,9 @@ private struct Outcome: Decodable {
             else {
                 return "uncertain_do_not_retry"
             }
-            let verified = deck == prepared.deck && paused == true && recordingIndependent == true &&
-                recording == prepared.selection?.recording && deckAState == prepared.deckAState &&
-                deckCState == prepared.deckCState && deckDState == prepared.deckDState
+            let verified = deck == prepared.deck && paused == true && artwork?.verifies(prepared) == true &&
+                deckAState == prepared.deckAState && deckCState == prepared.deckCState &&
+                deckDState == prepared.deckDState
             return verified ? "verified" : "uncertain_do_not_retry"
         }
     }
