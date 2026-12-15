@@ -214,9 +214,8 @@ Ship a separate Swift app (#175). Never run competing HID owners.
   `priority:high|medium|low`, `device:s8`, `device:s4mk3`, `upstream:bridge`,
   `upstream:encdr`, `fork-only`, `hardware-write`.
 - Workflow: issue, then a `type/N-description` branch from `main`,
-  conventional commits, PR into the fork with `Closes #N`, or `Refs #N`
-  while a check from _Verification_ below is still to be recorded. Never
-  commit on `main` directly.
+  conventional commits, and a PR into the fork with `Closes #N`. See
+  _Verification_ for when to run checks. Never commit on `main` directly.
 - After merging, check issue closure, move closed cards to Done, add follow-up cards
   and refresh `docs/s8/README.md`. Flag the last closed child. With approval, close
   the epic with a summary and close any milestone with no open issues.
@@ -414,15 +413,16 @@ tiers that ran and what stayed unchecked.
    djay with `osascript` or Accessibility, render the page with `S8Preview`
    and put the picture next to a capture of djay's window. Keep the
    pictures under `docs/s8/captures/<name>/` and embed them in the PR.
-3. Attended run on the S8, before the issue closes: what is sent to the S8,
-   physical controls, panel timing, exit and recovery. The PR may merge
-   before the run. Until the run is recorded it says `Refs #N`, and its
-   changelog entry says "not yet on the S8". A PR that changes the bytes
-   sent to the S8 gets its run before the merge.
+3. Attended run on the S8: hardware output, physical controls, panel timing,
+   exit and recovery. The implementation issue closes when its PR merges.
+   Move any outstanding attended rows into the release's S8 acceptance
+   batch. Until the run is recorded, the changelog entry says "not yet on
+   the S8". A PR that changes the bytes sent to the S8 still gets its run
+   before merge.
 
-- Attended runs are done in batches. Collect the rows that merged PRs still
-  need and ask the user for one session. Ask only for the rows the changes
-  need, not for a full plan (row subsets: #108).
+- Ask for one attended session with only the rows the release needs, not a
+  full rerun (row subsets: #108). Mark the release performance-ready only
+  after its S8 acceptance batch passes.
 - This Mac is not used to DJ, and its djay library is a test library. A
   scripted check may load tracks, set and delete cue points, switch the
   deck layout and change the library.
