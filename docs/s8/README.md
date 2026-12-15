@@ -162,7 +162,8 @@ failed attempt. Sending zero from an assigned MIDI knob leaves held buttons down
 [Coach](user-guide.md#coach-and-waveforms) keeps the A/B mix pair separate from
 the S8 partner. **NEXT UP** shows ranked suggestions from the offline `next-up.json`
 file. Verified C/D waveforms can scroll across adjacent sections of analysis.
-**Close / Stop**, display loss and Mac sleep disarm audience output.
+**Close / Stop**, display loss and Mac sleep disarm audience output. None of the 0.6.0
+changes is verified on the S8 yet ([#220](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)).
 
 The [morning checklist](rig-overnight-validation.md) separates offline previews from
 the packaged and attended checks for the new layouts, browser, shows and lock. See
