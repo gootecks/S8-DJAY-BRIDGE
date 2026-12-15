@@ -391,8 +391,10 @@ A compatible djaykit feed must agree to send Coach data. With no live Coach data
 the pair uses **Track tags only** when available. Live tempo and key comparisons
 need current evidence of audible playback on both mix decks. **BASS OVERLAP** needs
 sustained, confirmed bass from both; no warning does not mean there is no overlap.
-**Phrase data unavailable** means Coach cannot report the phrase; a section or bar
-on one deck does not establish phrase alignment between decks. Use your ears.
+
+Coach shows the section bar, known section length, next section and countdown, and
+a repeating 16-bar strip. **No deck-state** means current deck data is missing.
+Section bars do not establish alignment between decks. Use your ears.
 
 **DECK** shows saved cue points when djaykit can identify the track in your library.
 The bundled service recognises accented titles and artists. Small differences in track
