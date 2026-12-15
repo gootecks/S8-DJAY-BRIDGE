@@ -54,12 +54,13 @@ struct RigNextUpCandidate: Decodable, Equatable, Sendable {
     }
 
     func rendered(loaded: Bool) -> RigListRow {
-        var notes: [String] = []
+        // Identify otherwise identical cuts before longer evidence can be clipped on the panel.
+        var notes = [source]
         if loaded {
             notes.append("Loaded")
         }
         if played == true {
-            notes.append("Played before")
+            notes.append("Played")
         }
         switch availability {
         case .available: break
@@ -73,7 +74,7 @@ struct RigNextUpCandidate: Decodable, Equatable, Sendable {
             notes.append("Sound \(Int((similarity * 100).rounded()))%")
         }
         if let keyStep {
-            notes.append("Key \(keyStep > 0 ? "+" : "")\(keyStep)")
+            notes.append("Key \(keyStep == 0 ? "same" : (keyStep > 0 ? "+\(keyStep)" : "−\(-keyStep)"))")
         }
         if let introBars {
             notes.append("Intro \(introBars) bars")
@@ -81,7 +82,6 @@ struct RigNextUpCandidate: Decodable, Equatable, Sendable {
         if let artist, !artist.isEmpty {
             notes.append(artist)
         }
-        notes.append(source)
         return RigListRow(id: trackID, title: title, subtitle: notes.joined(separator: " · "))
     }
 }
@@ -259,12 +259,14 @@ private struct RigNextUpDocument: Decodable {
     let references: [RigNextUpDocumentReference]
 
     func indexed() -> [String: [RigNextUpCandidate]]? {
-        guard schema == "next-up/1", !revision.allSatisfy(\.isWhitespace) else { return nil }
+        guard schema == "next-up/1", !revision.allSatisfy(\.isWhitespace), references.count <= 100 else { return nil }
         var indexed: [String: [RigNextUpCandidate]] = [:]
         for reference in references {
             let trackID = reference.trackID
-            guard !trackID.allSatisfy(\.isWhitespace), indexed[trackID] == nil else { return nil }
-            var seen: Set<String> = []
+            guard !trackID.allSatisfy(\.isWhitespace), indexed[trackID] == nil, reference.rows.count <= 50 else {
+                return nil
+            }
+            var seen: Set<String> = [trackID]
             for row in reference.rows {
                 guard row.isValid, seen.insert(row.trackID).inserted else { return nil }
             }

@@ -29,6 +29,12 @@ their detailed notes stay in `docs/release-*.md`.
   titles once it verifies all four decks are stopped. It leaves playback and
   other receivers alone. Not yet on the S8.
 
+### Changed
+
+- [Next Up](docs/s8/user-guide.md) brings the source forward to distinguish
+  matching titles, and keeps known reasons compact beside loaded and played
+  badges. It still cannot load tracks. Not yet on the S8.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

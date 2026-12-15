@@ -1,0 +1,36 @@
+{
+  "page": "nextUp",
+  "deck": {
+    "schema": 1,
+    "deck": 4,
+    "title": "Track",
+    "playing": false
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 2,
+    "notice": "No live deck data"
+  },
+  "list": {
+    "source": "Next Up · From Deck C",
+    "selection": 1,
+    "message": "Offline djaykit · Browse only",
+    "rows": [
+      {
+        "id": "club",
+        "title": "Paper Comet (Night Remix)",
+        "subtitle": "local · Loaded · Played · After ×2 · Sound 85% · Key −1 · Intro 16 bars · Synthetic Artist B"
+      },
+      {
+        "id": "radio",
+        "title": "Paper Comet (Night Remix)",
+        "subtitle": "soundcloud · Availability unknown · Key same · Synthetic Artist B"
+      },
+      {
+        "id": "missing",
+        "title": "Paper Comet (Radio Edit)",
+        "subtitle": "local · Unavailable"
+      }
+    ]
+  }
+}

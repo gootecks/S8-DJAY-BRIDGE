@@ -5,14 +5,15 @@ import XCTest
 @MainActor
 final class RigNextUpTests: XCTestCase {
     private let evidence = """
-    {"track_id":"club","title":"Remix","artist":"Artist","source":"Local","availability":"available",
-     "played_after":2,"similarity":0.85,"key_step":-1,"intro_bars":16,"played":true}
+    {"track_id":"club","title":"Paper Comet (Night Remix)","artist":"Synthetic Artist B","source":"local",
+     "availability":"available","played_after":2,"similarity":0.85,"key_step":-1,"intro_bars":16,"played":true}
     """
     private let partial = """
-    {"track_id":"radio","title":"Remix","source":"History","availability":"unknown"}
+    {"track_id":"radio","title":"Paper Comet (Night Remix)","artist":"Synthetic Artist B","source":"soundcloud",
+     "availability":"unknown","key_step":0}
     """
     private let unavailable = """
-    {"track_id":"missing","title":"Missing","source":"Local","availability":"unavailable"}
+    {"track_id":"missing","title":"Paper Comet (Radio Edit)","source":"local","availability":"unavailable"}
     """
 
     func testMirroredWorkspaceBrowsesRankedEvidenceAndKeepsEachSelectionAcrossRefresh() async throws {
@@ -31,14 +32,7 @@ final class RigNextUpTests: XCTestCase {
         XCTAssertEqual(input.deck.deck, 4)
         XCTAssertEqual(list.source, "Next Up · From Deck C")
         XCTAssertEqual(list.rows.map(\.id), ["club", "radio", "missing"])
-        XCTAssertEqual(
-            list.rows[0].subtitle,
-            "Loaded · Played before · After ×2 · Sound 85% · Key -1 · Intro 16 bars · Artist · Local"
-        )
-        XCTAssertEqual(
-            list.rows[1].subtitle, "Availability unknown · History", "No invented embedding or analysis evidence"
-        )
-        XCTAssertEqual(list.rows[2].subtitle, "Unavailable · Local")
+        assertEvidence(list.rows)
         XCTAssertEqual(workspace.page(.left), .deck)
         XCTAssertEqual(workspace.right.loadState, .idle, "Next Up does not read the local library")
         XCTAssertFalse(workspace.right.addSelected(to: .nextUp))
@@ -48,6 +42,7 @@ final class RigNextUpTests: XCTestCase {
         await nextUp.settle()
         XCTAssertEqual(selected(workspace, .right), "radio")
         XCTAssertEqual(selected(workspace, .left), "club")
+        try writePreview(workspace, readout: live)
 
         try write([reference("anchor", rows: [unavailable, partial, evidence])], to: url, revision: "second")
         workspace.observe(live)
@@ -121,7 +116,11 @@ final class RigNextUpTests: XCTestCase {
 
         for references in [
             [reference("anchor", rows: [evidence, evidence])],
-            [reference("anchor", rows: [evidence]), reference("anchor", rows: [partial])]
+            [reference("anchor", rows: [evidence]), reference("anchor", rows: [partial])],
+            [reference("club", rows: [evidence]), reference("anchor", rows: [partial])],
+            [reference("anchor", rows: (0 ... 50).map {
+                #"{"track_id":"extra-\#($0)","title":"Extra","source":"local","availability":"unknown"}"#
+            })]
         ] {
             try write(references, to: url)
             workspace.observe(live)
@@ -159,6 +158,27 @@ final class RigNextUpTests: XCTestCase {
         reply.finish()
         await nextUp.settle()
         XCTAssertEqual(selected(workspace, .left), "radio")
+    }
+
+    private func assertEvidence(_ rows: [RigListRow]) {
+        XCTAssertEqual(rows.map(\.subtitle), [
+            "local · Loaded · Played · After ×2 · Sound 85% · Key −1 · Intro 16 bars · Synthetic Artist B",
+            "soundcloud · Availability unknown · Key same · Synthetic Artist B",
+            "local · Unavailable"
+        ], "Identical titles retain separate provenance; missing embedding and intro evidence stay omitted")
+    }
+
+    private func writePreview(_ workspace: RigWorkspace, readout: RigReadout) throws {
+        guard let path = ProcessInfo.processInfo.environment["RIG_NEXT_UP_PNG_DIR"] else { return }
+        let output = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let panels: [(String, PanelSide)] = [("left", .left), ("right", .right)]
+        for (name, side) in panels {
+            let bitmap = RigPageRenderer.render(workspace.input(side, decks: readout.decks))
+            let frame = try XCTUnwrap(S8Frame.make(screen: side, bitmap: bitmap))
+            let decoded = try XCTUnwrap(S8Frame.decodeLiteral(frame))
+            XCTAssertTrue(decoded.writePNG(to: output.appendingPathComponent("next-up-\(name).png")))
+        }
     }
 
     private func makeWorkspace(_ nextUp: RigNextUp) -> RigWorkspace {

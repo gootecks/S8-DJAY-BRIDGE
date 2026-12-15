@@ -353,12 +353,15 @@ uv run python -m djaykit.candidates --input /path/to/djay.json \
   --output "$HOME/Library/Application Support/DJRig/next-up.json"
 ```
 
-DJ Rig does not run the command for you. In live mode, **NEXT UP** needs exactly
-one fresh deck confirmed playing, with a recording ID that matches the file.
-**Loaded** comes from current fresh deck data; **Played before** comes from the
-export. Availability can be unknown. Without a usable file or match, you get a
-status instead of rows. You can scroll candidates but cannot copy them to the
-local lists, send them to djay, or load them from this page.
+**NEXT UP** needs one fresh, identified playing deck with a match in the file.
+Both panels use its export rank, regardless of which deck they show. The source
+helps tell apart copies with the same title. Rows mark loaded, played, unknown
+and unavailable. Reasons appear only when known: **After ×N**, sound similarity,
+key step and intro bars.
+
+Each panel keeps its own highlight by recording when ranks change. Switching the
+reference clears past suggestions. Without a match, you get a status instead of
+rows. Candidates cannot be added to local lists, sent to djay or loaded here.
 
 ### Browse knobs
 
