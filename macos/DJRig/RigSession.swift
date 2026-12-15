@@ -12,15 +12,17 @@ extension RigFeed: RigFeeding {}
 @MainActor
 final class RigSession {
     private let feed: any RigFeeding
+    private let savedCues: RigSavedCues?
     private var started = false
     private(set) var state = SessionState()
 
     convenience init() {
-        self.init(feed: RigFeed())
+        self.init(feed: RigFeed(), savedCues: RigSavedCues())
     }
 
-    init(feed: any RigFeeding) {
+    init(feed: any RigFeeding, savedCues: RigSavedCues? = nil) {
         self.feed = feed
+        self.savedCues = savedCues
     }
 
     var allowsPanels: Bool {
@@ -57,12 +59,14 @@ final class RigSession {
         guard started else { return }
         started = false
         feed.stop()
+        savedCues?.reset()
         state = SessionState()
     }
 
     func sample(running: Bool, selection: RigSelection, feedbackAvailable: Bool = true) -> RigReadout {
         guard started else { return state.readout }
         let readout = feed.snapshot()
+        savedCues?.observe(readout)
         var capabilities: SessionCapabilities = []
         if running {
             capabilities = [.panels, .manualMIDI]
@@ -74,24 +78,27 @@ final class RigSession {
         state = SessionState(
             health: readout.health,
             source: source,
-            decks: Self.liveDecks(from: readout, source: source),
+            decks: liveDecks(from: readout, source: source),
             interface: SessionState.Interface(capabilities: capabilities, selection: [selection.left, selection.right])
         )
         return state.readout
     }
 
-    private static func liveDecks(from readout: RigReadout, source: SessionState.Source?) -> [Int: SessionState.Deck] {
+    private func liveDecks(from readout: RigReadout, source: SessionState.Source?) -> [Int: SessionState.Deck] {
         let maxAge = RigFeedState.maxObservationAge
         var live: [Int: SessionState.Deck] = [:]
         live.reserveCapacity(max(readout.decks.count, readout.deckReadings.count))
         for (deck, snapshot) in readout.decks {
             let reading = readout.deckReadings[deck]
-            let evidence: SessionState.TrackEvidence? = if let reading, reading.hasLoadedTrack {
-                SessionState.TrackEvidence(
-                    snapshot: snapshot, observedPlaying: reading.observedPlaying, trackID: reading.trackID
+            var evidence: SessionState.TrackEvidence?
+            if let reading, reading.hasLoadedTrack {
+                var display = snapshot
+                if let savedCues {
+                    display.cues = savedCues.points(for: deck, duration: snapshot.duration)
+                }
+                evidence = SessionState.TrackEvidence(
+                    snapshot: display, observedPlaying: reading.observedPlaying, trackID: reading.trackID
                 )
-            } else {
-                nil
             }
             let input = SessionState.DeckInput(
                 reading: reading.map(SessionState.DeckReading.init), evidence: evidence, notice: snapshot.notice

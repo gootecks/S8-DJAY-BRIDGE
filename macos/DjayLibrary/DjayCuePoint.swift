@@ -1,11 +1,18 @@
 import Foundation
 
-public struct DjayCuePoint: Equatable {
+public struct DjayCuePoint: Equatable, Sendable {
     public let time: TimeInterval
     public let endTime: TimeInterval?
     public let name: String?
-    public let colorHex: String?
     public let number: Int?
+    package let storedColorHex: String?
+
+    public var colorHex: String? {
+        if let storedColorHex, !storedColorHex.isEmpty {
+            return storedColorHex
+        }
+        return Self.defaultColors[number ?? 1]
+    }
 
     static let defaultColors = [
         1: "#CC0000", 2: "#CC8800", 3: "#0000CC", 4: "#CCCC00",
@@ -25,10 +32,14 @@ public extension DjayLibrarySnapshot {
             guard entry.className == nil || entry.className == "ADCCuePoint",
                   let time = entry["time"]?.numberValue, time.isFinite, time >= 0 else { return nil }
             let end = entry["endTime"]?.numberValue.flatMap { $0 >= 0 ? $0 : nil }
+            let storedColorHex: String? = if case let .string(text)? = entry["color"] {
+                text
+            } else {
+                nil
+            }
             return DjayCuePoint(
                 time: time, endTime: end, name: entry["comment"]?.stringValue,
-                colorHex: entry["color"]?.stringValue ?? DjayCuePoint.defaultColors[entry["number"]?.intValue ?? 1],
-                number: entry["number"]?.intValue
+                number: entry["number"]?.intValue, storedColorHex: storedColorHex
             )
         }.sorted { $0.time < $1.time }
     }

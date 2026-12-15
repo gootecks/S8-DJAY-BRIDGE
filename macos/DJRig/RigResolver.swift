@@ -146,7 +146,7 @@ struct RigDispatcher {
         return actions
     }
 
-    private mutating func release(_ key: String) -> [RigAction] {
+    mutating func release(_ key: String) -> [RigAction] {
         guard let record = owned.removeValue(forKey: key) else { return [] }
         var actions: [RigAction] = []
         if let owner = record.macro {

@@ -91,7 +91,7 @@ final class AssignmentModel: ObservableObject {
     func learn() {
         guard guardUnlocked(), draft?.fixedControl == nil else { return }
         message = "Press a control on the S8 or the selected MIDI input."
-        controls.beginLearn { [weak self] control in self?.captured(control) }
+        controls.beginLearn { [weak self] input in self?.captured(input) }
     }
 
     func cancelLearn() {
@@ -99,38 +99,36 @@ final class AssignmentModel: ObservableObject {
         message = nil
     }
 
-    private func captured(_ control: String) {
+    private func captured(_ input: RigControlInput) {
         guard !isLocked else { return }
+        let control = input.control
         guard !AssignmentCatalog.isReservedButton(control) else {
             message = AssignmentError.reservedButton.errorDescription
             return
         }
         var next = draft ?? AssignmentDraft()
         next.control = control
-        if next.scope == .page, next.id == nil {
-            next.match = AssignmentCatalog.currentPage(of: control, workspace: workspace)
-        }
-        if next.id == nil, let existing = existingAssignment(for: next) {
+        let page = workspace.page(input.side ?? controls.lastSide)
+        if next.id == nil, let existing = AssignmentCatalog.resolve(
+            control, in: pendingEffective, page: page, modifiers: controls.modifiers, device: input.device
+        ) {
             message = "\(AssignmentCatalog.label(control)) is already assigned. Editing that assignment."
-            next = AssignmentDraft(existing)
+            next = AssignmentDraft(existing, inherited: !pending.contains { $0.id == existing.id })
         } else {
+            if next.id == nil {
+                if let role = input.role {
+                    next.scope = .device
+                    next.match = role.rawValue
+                } else if next.scope == .page {
+                    next.match = page.rawValue
+                }
+            }
             message = "Learned \(AssignmentCatalog.label(control))."
         }
         if AssignmentCatalog.displayButton(control) != nil {
             next.fixedControl = control
         }
         draft = next
-    }
-
-    private func existingAssignment(for draft: AssignmentDraft) -> RigBinding? {
-        if RigBinding.parseMIDI(draft.control) != nil {
-            return pending.first { $0.control == draft.control }
-        }
-        let side: PanelSide = draft.control.hasPrefix("right.") ? .right : .left
-        guard let effective = AssignmentCatalog.resolve(
-            draft.control, in: pendingEffective, page: workspace.page(side), modifiers: controls.modifiers
-        ) else { return nil }
-        return pending.first { $0.id == effective.id }
     }
 
     func setControl(_ control: String) {

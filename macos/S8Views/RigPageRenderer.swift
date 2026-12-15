@@ -199,6 +199,12 @@ enum RigPageDeck {
             let filled = CGRect(x: bar.minX, y: bar.minY, width: max(4, bar.width * fraction), height: 10)
             canvas.fill(filled, accent, radius: 4)
         }
+        let canPlaceCues = deck.duration == total && (0 ... total).contains(position)
+        let markers = bar.insetBy(dx: 0, dy: -4)
+        if canPlaceCues, RigCueMarkers.draw(canvas, deck.cues, total: total, in: markers) {
+            let playhead = min(bar.maxX - 2, max(bar.minX, bar.minX + bar.width * fraction - 1))
+            canvas.fill(CGRect(x: playhead, y: bar.minY, width: 2, height: bar.height), Palette.text)
+        }
         let remaining = deck.remaining ?? max(0, total - position)
         let time = TextStyle(size: 16, bold: true, color: Palette.text)
         canvas.text(DeckTime.format(position), at: CGPoint(x: rect.minX, y: bar.maxY + 20), time)

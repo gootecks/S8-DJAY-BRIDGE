@@ -88,21 +88,14 @@ final class RigWaveformsTests: XCTestCase {
         XCTAssertNotEqual(replay.waveforms.input(for: 3), previous)
     }
 
-    func testZoomChangesOnlySelectedDeckAndRetainsItsValueAcrossSamples() throws {
+    func testResolvedIdentityWithoutVerifiedAnalysisRejectsZoom() throws {
         let replay = Replay()
         try replay.receive(rigSource(1, at: 5000), at: 5000)
         try replay.receive(Self.resolved(2, at: 5010), at: 5010)
-        try replay.receive(Self.resolved(3, at: 5020, deck: 4), at: 5020)
-        try assertPresentation(replay, at: 5020, trackID: "original", generation: 1)
-        let right = replay.waveforms.input(for: 4)
+        try assertPresentation(replay, at: 5010, trackID: "original", generation: 1)
 
-        replay.waveforms.adjustZoom(4, deck: 3)
-        try assertPresentation(replay, at: 5020, trackID: "original", generation: 1, zoom: 4)
-        XCTAssertEqual(replay.waveforms.input(for: 4), right)
-        replay.waveforms.adjustZoom(Int.max, deck: 3)
-        try assertPresentation(replay, at: 5020, trackID: "original", generation: 1, zoom: 0.25)
-        replay.waveforms.adjustZoom(Int.min, deck: 3)
-        try assertPresentation(replay, at: 5020, trackID: "original", generation: 1, zoom: 120)
+        XCTAssertFalse(replay.waveforms.adjustZoom(500, deck: 3))
+        try assertPresentation(replay, at: 5010, trackID: "original", generation: 1)
     }
 
     @discardableResult

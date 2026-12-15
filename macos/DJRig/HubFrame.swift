@@ -74,7 +74,7 @@ struct HubFrame: Decodable {
             text.allSatisfy(\.isWhitespace) ? nil : text
         }
 
-        /// djaykit decodes UTF-8 sequences, but djay also sends single Latin-1 bytes as octal.
+        /// Older external receivers can still send Latin-1 octal escapes. Never infer an ID here.
         private static func displayText(_ text: String) -> String {
             guard text.utf8.contains(0x5C) else { return text }
             var rest = text[...]

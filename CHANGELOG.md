@@ -12,6 +12,17 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig shows [saved cue flags](docs/s8/user-guide.md#coach-and-waveforms) on Deck
+  and waveform views. The bundled service matches accented titles and artists.
+  Small differences in track length no longer hide cues. An outline means no known
+  colour. Zoom needs verified analysis and follows the turn of an assigned screen knob
+  ([#101](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/101),
+  [#162](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/162)). Not yet on the S8.
+- DJ Rig keeps held buttons with their original actions across page and deck changes.
+  Learn distinguishes Launchpad and DAW inputs. Reconnecting one needs fresh input
+  and leaves the other controller's holds alone
+  ([#186](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/186),
+  [#179](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/179)). Not yet on the S8.
 - DJ Rig [Layout Studio](docs/s8/user-guide.md#layouts-edit-preview-and-share) now
   saves layouts and themes for reuse. Try a different footer or Deck view on each
   side, preview a draft, or let playback switch a panel between Deck and Coach.

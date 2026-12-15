@@ -296,7 +296,7 @@ extension RigSessionTests {
 }
 
 @MainActor
-private final class FakeRigFeed: RigFeeding {
+final class FakeRigFeed: RigFeeding {
     var readout = RigReadout(health: "Offline", decks: [:])
     private(set) var starts = 0
     private(set) var stops = 0

@@ -7,11 +7,11 @@ import Foundation
 @MainActor
 final class RigPreflightMonitor: ObservableObject {
     private struct Link {
-        var sourceID: Int32
-        var serial: Int
-        var connectedAt: Date
-        var lastInput: Date?
-        var returned: Bool
+        let source: RigMIDISource
+        let serial: Int
+        let connectedAt: Date
+        let returned: Bool
+        var heardInput = false
     }
 
     @Published private(set) var locked = false
@@ -87,17 +87,16 @@ final class RigPreflightMonitor: ObservableObject {
         timer?.cancel()
         timer = nil
         backend.onSetupChange = nil
+        for role in RigEndpointRole.allCases {
+            disconnect(role)
+        }
+        // Departing input holds must release while the virtual output is still open.
         backend.stop()
         running = false
-        let gone = RigEndpointRole.allCases.filter { links[$0] != nil }
-        links = [:]
         departed = []
         sources = []
         flush()
         recompute()
-        for role in gone {
-            onDeparture?(role)
-        }
     }
 
     // MARK: Lock
@@ -126,8 +125,8 @@ final class RigPreflightMonitor: ObservableObject {
                 notice = "\(source.name): \(reason)"
                 return false
             }
-            if let other = selections.first(where: { $0.key != role && $0.value.id == source.id }) {
-                notice = "\(source.name) is already used for \(other.key.title)."
+            if let other = otherRoleClaiming(source.id, for: role) {
+                notice = "\(source.name) is already used for \(other.title)."
                 return false
             }
             selections[role] = RigEndpointSelection(id: source.id, name: source.name)
@@ -223,26 +222,39 @@ extension RigPreflightMonitor {
     private func refresh() {
         guard running else { return }
         sources = backend.sources()
-        for role in RigEndpointRole.allCases {
-            reconcile(role)
+        let matches = RigEndpointRole.allCases.map { ($0, resolve($0)) }
+        for (role, source) in matches {
+            guard let linked = links[role]?.source else { continue }
+            if linked.id != source?.id || linked.connectionID != source?.connectionID {
+                disconnect(role)
+            }
+        }
+        for (role, source) in matches {
+            if let source, links[role] == nil {
+                connect(role, to: source)
+            }
         }
         recompute()
     }
 
     /// A reconnected device may have a new CoreMIDI ID.
     func selectedID(for role: RigEndpointRole) -> Int32? {
-        links[role]?.sourceID ?? selections[role]?.id
+        links[role]?.source.id ?? selections[role]?.id
     }
 
     func candidates(for role: RigEndpointRole) -> [RigMIDISource] {
         sources.filter { source in
-            source.protectionReason == nil
-                && !selections.contains { $0.key != role && $0.value.id == source.id }
+            source.protectionReason == nil && otherRoleClaiming(source.id, for: role) == nil
         }
     }
 
-    /// The exact ID wins. A name is used only when it names exactly one online, allowed source that no
-    /// other role has chosen or attached; same-name twins are never guessed between.
+    private func otherRoleClaiming(_ id: Int32, for role: RigEndpointRole) -> RigEndpointRole? {
+        RigEndpointRole.allCases.first {
+            $0 != role && (selections[$0]?.id == id || links[$0]?.source.id == id)
+        }
+    }
+
+    /// A name fallback must be unique across both saved roles and online sources.
     private func resolve(_ role: RigEndpointRole) -> RigMIDISource? {
         guard let selection = selections[role] else { return nil }
         func usable(_ source: RigMIDISource) -> Bool {
@@ -251,57 +263,57 @@ extension RigPreflightMonitor {
         if let exact = sources.first(where: { $0.id == selection.id }) {
             return usable(exact) ? exact : nil
         }
-        let claimed = Set(
-            selections.filter { $0.key != role }.map(\.value.id)
-                + links.filter { $0.key != role }.map(\.value.sourceID)
-        )
-        let named = sources.filter { usable($0) && $0.name == selection.name && !claimed.contains($0.id) }
-        return named.count == 1 ? named[0] : nil
+        guard !selections.contains(where: { $0.key != role && $0.value.name == selection.name }) else { return nil }
+        let named = sources.filter { usable($0) && $0.name == selection.name }
+        guard named.count == 1, let source = named.first,
+              !selections.contains(where: { $0.key != role && $0.value.id == source.id })
+        else { return nil }
+        return source
     }
 
-    private func reconcile(_ role: RigEndpointRole) {
-        var match = resolve(role)
-        if let candidate = match, links.contains(where: { $0.key != role && $0.value.sourceID == candidate.id }) {
-            match = nil
-        }
-        if let link = links[role], link.sourceID != match?.id {
-            backend.disconnect(link.sourceID)
-            links[role] = nil
-            departed.insert(role)
-            onDeparture?(role)
-        }
-        guard let match, links[role] == nil else { return }
+    private func disconnect(_ role: RigEndpointRole) {
+        guard let link = links.removeValue(forKey: role) else { return }
+        backend.disconnect(link.source.id)
+        departed.insert(role)
+        onDeparture?(role)
+    }
+
+    private func connect(_ role: RigEndpointRole, to source: RigMIDISource) {
+        guard otherRoleClaiming(source.id, for: role) == nil else { return }
         serial += 1
         let token = serial
-        let connected = backend.connect(match.id) { [weak self] message in
+        guard backend.connect(source.id, handler: { [weak self] message in
             self?.ingest(role, serial: token, message)
-        }
-        guard connected else {
-            departed.insert(role)
-            return
-        }
+        }) else { return }
         links[role] = Link(
-            sourceID: match.id, serial: token, connectedAt: now(), lastInput: nil,
-            returned: departed.remove(role) != nil
+            source: source, serial: token, connectedAt: now(), returned: departed.remove(role) != nil
         )
     }
 
     private func ingest(_ role: RigEndpointRole, serial: Int, _ message: RigMIDIMessage) {
         guard running, var link = links[role], link.serial == serial else { return }
-        link.lastInput = now()
-        links[role] = link
-        if let selection = selections[role], settings.lastWorking[role.rawValue] != selection {
-            settings.lastWorking[role.rawValue] = selection
-            persist()
+        if !link.heardInput {
+            link.heardInput = true
+            links[role] = link
+            rememberWorkingInput(link.source, for: role)
+            recompute()
         }
-        recompute()
         onRoleInput?(role, message.address, message.value)
+    }
+
+    private func rememberWorkingInput(_ source: RigMIDISource, for role: RigEndpointRole) {
+        let working = RigEndpointSelection(id: source.id, name: source.name)
+        guard settings.lastWorking[role.rawValue] != working else { return }
+        // When a source is explicitly moved to another role, it can only be restored to one role.
+        settings.lastWorking = settings.lastWorking.filter { $0.value.id != source.id }
+        settings.lastWorking[role.rawValue] = working
+        persist()
     }
 
     private func state(of role: RigEndpointRole) -> RigEndpointState {
         guard selections[role] != nil else { return .unselected }
         guard let link = links[role] else { return .disconnected }
-        if link.lastInput != nil {
+        if link.heardInput {
             return .live
         }
         return now().timeIntervalSince(link.connectedAt) >= probeWindow ? .silent : .listening

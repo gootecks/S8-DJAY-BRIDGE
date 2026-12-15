@@ -36,12 +36,13 @@ final class RigControls: ObservableObject {
     var active: () -> RigControlsConfig = { RigControlsConfig() }
     private weak var preflight: RigPreflightMonitor?
     private var lockObservation: AnyCancellable?
-    private var onCapture: ((String) -> Void)?
-    /// Releases of captured presses, dropped so a Learn press never half-dispatches.
-    private var swallowed: Set<String> = []
+    private var onCapture: ((RigControlInput) -> Void)?
+    /// Presses outside the dispatcher keep their original route, even if the press itself changed pages.
+    private enum Bypass { case learn, unbound }
+    private var bypassed: [String: Bypass] = [:]
     private var accepting = true
     /// Panel for page-scoped MIDI, which has no physical side. Macro starts pin the selected side.
-    private var lastSide: PanelSide = .left
+    private(set) var lastSide: PanelSide = .left
     private var listEncoder = RigListEncoder()
     private var listPageObservations: [AnyCancellable] = []
     private let uptime: () -> TimeInterval
@@ -86,9 +87,9 @@ final class RigControls: ObservableObject {
         }
         self.preflight = preflight
         lockObservation = preflight.$locked.sink { [weak self] locked in
-            guard locked, let self else { return }
-            swallowed.removeAll()
-            cancelLearn()
+            if locked {
+                self?.cancelLearn()
+            }
         }
         preflight.onRoleInput = { [weak self] role, address, value in
             self?.handleMIDI(address, value: value, role: role)
@@ -109,8 +110,8 @@ final class RigControls: ObservableObject {
         if let context = listEncoder.context, context.control != input.control {
             listEncoder = RigListEncoder()
         }
-        if input.control.hasSuffix(".browse") || input.control.hasSuffix(".press") {
-            // Drop events from the djay-owned knob before Learn or bindings can see them.
+        if input.control.hasSuffix(".browse") || (input.control.hasSuffix(".press") && input.isPress) {
+            // Never take a new action from djay's knob. An outstanding release still belongs to its press.
             guard let side = input.side, workspace?.browseRoute.owns(side) == true else { return }
         }
         route(input)
@@ -134,29 +135,23 @@ final class RigControls: ObservableObject {
     }
 
     private func releaseInput(from source: String) {
-        swallowed = swallowed.filter { !$0.hasPrefix("\(source)|") }
+        bypassed = bypassed.filter { !$0.key.hasPrefix("\(source)|") }
         runner.cancel(source: source)
         releaseDirect(dispatcher.releaseAll(source: source))
         modifiers = dispatcher.modifiers
     }
 
     private func route(_ input: RigControlInput) {
-        let key = RigDispatcher.key(input.control, source: input.owner)
-        let held = dispatcher.isHeld(input.control, source: input.owner)
         if !input.isRelative {
-            if input.isPress {
-                // A press already captured by Learn is a duplicate until its release arrives.
-                if swallowed.contains(key) {
-                    return
-                }
-            } else if swallowed.remove(key) != nil, !held {
-                // Only the capture's own release is swallowed; a real hold's release always dispatches.
+            let key = RigDispatcher.key(input.control, source: input.owner)
+            if !input.isPress {
+                release(input, key: key)
                 return
             }
+            guard bypassed[key] == nil, !dispatcher.isHeld(input.control, source: input.owner) else { return }
         }
-        // A press of an already held control is a duplicate down, never a capture.
-        if onCapture != nil, preflight?.locked != true, input.isPress, !input.control.hasSuffix(".deck"), !held {
-            capture(input, key: key)
+        if onCapture != nil, preflight?.locked != true, input.isPress, !input.control.hasSuffix(".deck") {
+            capture(input)
             return
         }
         // Selector reports always reach the workspace: it follows the physical deck even when overridden.
@@ -171,7 +166,10 @@ final class RigControls: ObservableObject {
         let context = context(side: origin.side, device: origin.device, config: config)
         let binding = RigResolver.resolve(control: input.control, context: context, bindings: config.bindings)
         let rows = input.screenEncoder.flatMap { listEncoderRows(input, slot: $0, binding: binding, context: context) }
-        guard binding != nil || held else {
+        guard binding != nil else {
+            if RigBinding.kind(of: input.control) == .momentary {
+                bypassed[RigDispatcher.key(input.control, source: input.owner)] = .unbound
+            }
             routeUnbound(input, rows: rows)
             return
         }
@@ -180,6 +178,23 @@ final class RigControls: ObservableObject {
         modifiers = dispatcher.modifiers
         for action in actions {
             perform(action, input: input, origin: origin, macros: config.macros, listRows: rows)
+        }
+    }
+
+    /// A release never selects a panel, starts Learn or resolves the current page's assignment.
+    private func release(_ input: RigControlInput, key: String) {
+        if let route = bypassed.removeValue(forKey: key) {
+            if route == .unbound {
+                passThrough(input)
+            }
+            return
+        }
+        guard dispatcher.isHeld(input.control, source: input.owner) else { return }
+        let actions = dispatcher.release(key)
+        modifiers = dispatcher.modifiers
+        let origin = RigMacroRunner.Origin(side: input.side ?? lastSide, device: input.device, source: input.owner)
+        for action in actions {
+            perform(action, input: input, origin: origin, macros: [], listRows: nil)
         }
     }
 
@@ -223,9 +238,8 @@ final class RigControls: ObservableObject {
 
     // MARK: Learn
 
-    /// Single shot: the next native or external press is delivered as a canonical control string and
-    /// consumed. Refused while the performance configuration is locked.
-    func beginLearn(_ onCapture: @escaping (String) -> Void) {
+    /// Consume the next press or turn, keeping its equipment role for assignment resolution.
+    func beginLearn(_ onCapture: @escaping (RigControlInput) -> Void) {
         guard preflight?.locked != true else { return }
         listEncoder = RigListEncoder()
         self.onCapture = onCapture
@@ -238,13 +252,13 @@ final class RigControls: ObservableObject {
         learning = false
     }
 
-    private func capture(_ input: RigControlInput, key: String) {
+    private func capture(_ input: RigControlInput) {
         let handler = onCapture
         cancelLearn()
         if !input.isRelative {
-            swallowed.insert(key)
+            bypassed[RigDispatcher.key(input.control, source: input.owner)] = .learn
         }
-        handler?(input.control)
+        handler?(input)
     }
 
     private func emit(_ address: String, _ value: Int) {
@@ -291,7 +305,8 @@ final class RigControls: ObservableObject {
         cancelLearn()
         runner.cancelAll()
         releaseDirect(dispatcher.releaseAll())
-        swallowed = []
+        bypassed.removeAll()
+        workspace?.resetBridgeControls()
         modifiers = []
     }
 

@@ -94,25 +94,25 @@ private func readProofFile(_ url: URL) throws -> Data {
     return data
 }
 
+package struct FileRevision: Equatable, Sendable {
+    let inode: UInt64?
+    let size: Int?
+    let modified: Date?
+
+    package init?(url: URL) {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
+        inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value
+        size = attributes[.size] as? Int
+        modified = attributes[.modificationDate] as? Date
+    }
+}
+
 /// A manifest replacement is the commit point for previously exported, immutable tile files.
 /// The timer, reads and validation happen off both the WebSocket and render queues.
 package final class LiveWaveformProofCache: @unchecked Sendable {
-    private struct Stamp: Equatable {
-        let inode: UInt64?
-        let size: Int?
-        let modified: Date?
-
-        init?(url: URL) {
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
-            inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value
-            size = attributes[.size] as? Int
-            modified = attributes[.modificationDate] as? Date
-        }
-    }
-
     private let timer: DispatchSourceTimer
     private let lock = NSLock()
-    private var observed: Stamp?
+    private var observed: FileRevision?
     private var proofs = LiveWaveformProofs()
     private var revision: UInt64 = 0
 
@@ -126,7 +126,7 @@ package final class LiveWaveformProofCache: @unchecked Sendable {
     deinit { timer.cancel() }
 
     private func refresh(url: URL) {
-        let stamp = Stamp(url: url)
+        let stamp = FileRevision(url: url)
         guard observed != stamp else { return }
         observed = stamp
         publish(LiveWaveformProofs())
@@ -135,7 +135,7 @@ package final class LiveWaveformProofCache: @unchecked Sendable {
             FileHandle.standardError.write(Data("Waveform proof unavailable; displaying timing only.\n".utf8))
             return
         }
-        if stamp == Stamp(url: url) {
+        if stamp == FileRevision(url: url) {
             publish(loaded)
         }
     }

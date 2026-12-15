@@ -72,6 +72,7 @@ struct WorkspaceBar: View {
                 .help("Zoom in on deck \(deckLetter)")
                 .accessibilityLabel("Zoom in on deck \(deckLetter)")
         }
+        .disabled(workspace.verifiedWaveformRevision(on: side) == nil)
     }
 
     private var pageMenu: some View {

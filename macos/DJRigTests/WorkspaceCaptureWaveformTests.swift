@@ -1,3 +1,4 @@
+import Combine
 @testable import DJRig
 import Foundation
 @testable import S8Views
@@ -6,9 +7,11 @@ import XCTest
 /// Uses a temporary proof manifest, synthetic deck-state frames, and the real panel record pipe.
 @MainActor
 final class WorkspaceCaptureWaveformTests: XCTestCase {
+    private let originalID = "fixture-verified-recording"
+
     func testVerifiedDeckCZoomAndDeckDBrowserStayIndependentAfterReplacement() async throws {
         let cache = try makeProofCache()
-        let reading = verifiedReading
+        let reading = verifiedReading()
         let tile = try loadVerifiedTile(cache, reading: reading)
         let workspace = try makeWorkspace(cache: cache)
         await workspace.right.settle()
@@ -16,22 +19,23 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         var replay = WaveformCaptureReplay()
         try replay.deliver(rigSource(1, at: 5000), at: 5000)
         try replay.deliver(rigDeck(2, at: 5005, deck: 4), at: 5005)
-        try replay.deliver(recording(3, at: 5010, generation: 1, identity: "resolved", trackID: originalID), at: 5010)
+        try replay.deliver(recording(3, at: 5010), at: 5010)
         let original = replay.read(at: 5010, in: workspace)
         XCTAssertEqual(original.deckReadings[3]?.trackID, originalID)
-        let zoomed = try captureBrowsingAndZoom(workspace, original: original, reading: reading, tile: tile)
+        let controls = attach(workspace)
+        let zoomed = try captureBrowsingAndZoom(workspace, controls: controls, decks: original.decks, tile: tile)
         let timingOnly = try captureWithoutProof(workspace, decks: original.decks)
         XCTAssertNotEqual(zoomed[.left]?.bytes, timingOnly[.left]?.bytes, "Verified peaks must reach the record pipe")
         XCTAssertEqual(zoomed[.right]?.bytes, timingOnly[.right]?.bytes)
 
-        try assertReplacements(in: workspace, replay: &replay, reference: timingOnly)
+        try assertReplacements(in: workspace, controls: controls, replay: &replay, reference: timingOnly)
         XCTAssertEqual(cache.latest(for: reading).tiles.count, 1, "The old proof was retained, not deleted")
     }
 
     private func captureBrowsingAndZoom(
-        _ workspace: RigWorkspace, original: RigReadout, reading: LiveWaveformReading, tile: WaveformTile
+        _ workspace: RigWorkspace, controls: RigControls, decks: [Int: DeckSnapshot], tile: WaveformTile
     ) throws -> [PanelSide: CapturedRecord] {
-        let decks = original.decks
+        let reading = verifiedReading()
         let initial = try captureWorkspace(workspace, decks: decks)
         let deck = workspace.input(.left, decks: decks)
         XCTAssertEqual(deck.page, .deck)
@@ -39,19 +43,34 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         try assertWaveform(deck, reading: reading, tile: tile, zoom: 8)
         XCTAssertEqual(try selectedTrack(workspace.input(.right, decks: decks)), "browse-0")
 
-        workspace.handle("S8_RIG browse right 1")
+        controls.handle("S8_RIG browse right 1")
         let browsing = try captureWorkspace(workspace, decks: decks)
         XCTAssertEqual(try selectedTrack(workspace.input(.right, decks: decks)), "browse-1")
         XCTAssertEqual(browsing[.left]?.bytes, initial[.left]?.bytes)
         XCTAssertNotEqual(browsing[.right]?.bytes, initial[.right]?.bytes)
         try export(browsing, named: "verified")
 
-        RigControls.run(RigBinding.pageParameter, delta: 4, on: .left, workspace: workspace)
+        controls.handle("S8_CONTROL screen_encoder left 2 100")
+        controls.handle("S8_CONTROL screen_encoder left 2 400")
         let zoomed = try captureWorkspace(workspace, decks: decks)
         try assertWaveform(workspace.input(.left, decks: decks), reading: reading, tile: tile, zoom: 4)
         XCTAssertNotEqual(zoomed[.left]?.bytes, browsing[.left]?.bytes)
         XCTAssertEqual(zoomed[.right]?.bytes, browsing[.right]?.bytes)
         try export(zoomed, named: "zoomed")
+
+        controls.handle("S8_CONTROL screen_encoder left 2 -500")
+        let reversed = try captureWorkspace(workspace, decks: decks)
+        XCTAssertEqual(reversed[.left]?.bytes, browsing[.left]?.bytes)
+        XCTAssertEqual(reversed[.right]?.bytes, browsing[.right]?.bytes)
+
+        controls.handle("S8_CONTROL screen_encoder left 2 250")
+        controls.handle("S8_CONTROL screen_encoder left 2 250")
+        controls.handle("S8_RIG deck left 1")
+        controls.handle("S8_CONTROL screen_encoder left 2 -500")
+        controls.handle("S8_RIG deck left 3")
+        let switchedBack = try captureWorkspace(workspace, decks: decks)
+        XCTAssertEqual(switchedBack[.left]?.bytes, zoomed[.left]?.bytes)
+        XCTAssertEqual(switchedBack[.right]?.bytes, zoomed[.right]?.bytes)
         return zoomed
     }
 
@@ -62,7 +81,8 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
     }
 
     private func assertReplacements(
-        in workspace: RigWorkspace, replay: inout WaveformCaptureReplay, reference: [PanelSide: CapturedRecord]
+        in workspace: RigWorkspace, controls: RigControls, replay: inout WaveformCaptureReplay,
+        reference: [PanelSide: CapturedRecord]
     ) throws {
         // Reuse the visible title and timing; even a resolved ID cannot inherit proof across loads.
         let replacements = [
@@ -73,15 +93,16 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         for (index, replacement) in replacements.enumerated() {
             let now = 5020 + Double(index) * 10
             let generation = UInt64(index + 2)
-            try replay.deliver(recording(
-                generation + 2, at: now, generation: generation, identity: replacement.identity,
-                trackID: replacement.trackID
-            ), at: now)
+            var fields: [String: Any] = ["load_generation": generation, "identity": replacement.identity]
+            fields["track_id"] = replacement.trackID.map { $0 as Any } ?? NSNull()
+            try replay.deliver(recording(generation + 2, at: now, with: fields), at: now)
             let current = replay.read(at: now, in: workspace)
             XCTAssertEqual(current.deckReadings[3]?.loadGeneration, generation)
             let resolvedID = replacement.identity == "resolved" ? replacement.trackID : nil
             XCTAssertEqual(current.deckReadings[3]?.trackID, resolvedID)
             XCTAssertEqual(current.decks[3]?.elapsed, 8)
+            XCTAssertNil(workspace.verifiedWaveformRevision(on: .left))
+            controls.handle("S8_CONTROL screen_encoder left 2 250")
             let replacementPair = try captureWorkspace(workspace, decks: current.decks)
             XCTAssertEqual(replacementPair[.left]?.bytes, reference[.left]?.bytes, replacement.name)
             XCTAssertEqual(replacementPair[.right]?.bytes, reference[.right]?.bytes, replacement.name)
@@ -95,10 +116,138 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         XCTAssertEqual(stale.decks[3]?.notice, "Deck telemetry stale")
         XCTAssertNil(stale.decks[3]?.elapsed)
         XCTAssertNil(workspace.input(.left, decks: stale.decks).waveform)
+        controls.handle("S8_CONTROL screen_encoder left 2 250")
         let stalePair = try captureWorkspace(workspace, decks: stale.decks)
         XCTAssertNotEqual(stalePair[.left]?.bytes, reference[.left]?.bytes)
         XCTAssertEqual(stalePair[.right]?.bytes, reference[.right]?.bytes)
         try export(stalePair, named: "stale")
+    }
+
+    func testVerifiedDeckDUsesCurrentTimingAfterSeekLoopPauseAndReconnect() throws {
+        let cache = try makeProofCache()
+        let tile = try loadVerifiedTile(cache, reading: verifiedReading(deck: 4))
+        let workspace = try makeWorkspace(cache: cache)
+        workspace.close(.right)
+        let controls = attach(workspace)
+        var replay = WaveformCaptureReplay()
+        try replay.deliver(rigSource(1, at: 5000), at: 5000)
+        try replay.deliver(recording(2, at: 5010, deck: 3), at: 5010)
+        try replay.deliver(recording(3, at: 5020, deck: 4), at: 5020)
+        let start = replay.read(at: 5020, in: workspace)
+        let baseline = try captureWorkspace(workspace, decks: start.decks)
+        controls.handle("S8_CONTROL screen_encoder right 4 250")
+        controls.handle("S8_CONTROL screen_encoder right 4 250")
+        var prior = try captureWorkspace(workspace, decks: start.decks)
+        XCTAssertEqual(prior[.left]?.bytes, baseline[.left]?.bytes)
+        XCTAssertNotEqual(prior[.right]?.bytes, baseline[.right]?.bytes)
+
+        for (index, sample) in WaveformTransportSample.sequence.enumerated() {
+            let now = 5030 + Double(index) * 10
+            try replay.deliver(recording(UInt64(index + 4), at: now, deck: 4, with: sample.fields), at: now)
+            let current = replay.read(at: now, in: workspace)
+            let input = workspace.input(.right, decks: current.decks)
+            try assertWaveform(
+                input, reading: verifiedReading(deck: 4, elapsed: sample.elapsed, playing: sample.playing),
+                tile: tile, zoom: 4
+            )
+            let pair = try captureWorkspace(workspace, decks: current.decks)
+            XCTAssertEqual(pair[.left]?.bytes, baseline[.left]?.bytes, sample.transition)
+            XCTAssertNotEqual(pair[.right]?.bytes, prior[.right]?.bytes, sample.transition)
+            prior = pair
+        }
+        try assertReconnectRevokesDeckD(in: workspace, controls: controls, replay: &replay, prior: prior)
+    }
+
+    private func assertReconnectRevokesDeckD(
+        in workspace: RigWorkspace, controls: RigControls, replay: inout WaveformCaptureReplay,
+        prior: [PanelSide: CapturedRecord]
+    ) throws {
+        replay.reset(RigFeedState())
+        let ended = replay.read(at: 5080, in: workspace)
+        XCTAssertNil(workspace.input(.right, decks: ended.decks).waveform)
+        controls.handle("S8_CONTROL screen_encoder right 4 250")
+        let offline = try captureWorkspace(workspace, decks: ended.decks)
+        XCTAssertNotEqual(offline[.right]?.bytes, prior[.right]?.bytes)
+
+        replay.reset(RigFeedState(phase: .open, requestedAt: 5090, openedAt: 5100))
+        try replay.deliver(rigSource(1, at: 5100, session: otherRigSession), at: 5100)
+        let fields: [String: Any] = [
+            "time": 16, "state": "paused", "playing": false, "session_id": otherRigSession
+        ]
+        try replay.deliver(recording(2, at: 5110, deck: 4, with: fields), at: 5110)
+        let reconnected = replay.read(at: 5110, in: workspace)
+        XCTAssertEqual(reconnected.decks[4]?.elapsed, 16)
+        XCTAssertNil(workspace.verifiedWaveformRevision(on: .right))
+        var expected = workspace.input(.right, decks: reconnected.decks)
+        expected.waveform = RigWaveformPresentation(
+            deck: expected.deck, sessionID: nil, generation: nil, trackID: nil, cache: nil, zoom: 8
+        )
+        controls.handle("S8_CONTROL screen_encoder right 4 -500")
+        let current = try captureWorkspace(workspace, decks: reconnected.decks)
+        let timingOnly = try capture((workspace.input(.left, decks: reconnected.decks), expected))
+        XCTAssertEqual(current[.right]?.bytes, timingOnly[.right]?.bytes)
+        XCTAssertNotEqual(current[.right]?.bytes, prior[.right]?.bytes)
+    }
+
+    func testProofArrivalRefreshesAnUnchangedReadoutWithoutReplayingTurns() throws {
+        let staged = try makeProofManifest()
+        let active = staged.deletingLastPathComponent().appendingPathComponent("active.json")
+        let cache = LiveWaveformProofCache(url: active)
+        let workspace = try makeWorkspace(cache: cache)
+        workspace.close(.right)
+        let controls = attach(workspace)
+        var replay = WaveformCaptureReplay()
+        try replay.deliver(rigSource(1, at: 5000), at: 5000)
+        try replay.deliver(recording(2, at: 5010), at: 5010)
+        let sample = replay.read(at: 5010, in: workspace)
+        let unverified = try captureWorkspace(workspace, decks: sample.decks)
+        controls.handle("S8_CONTROL screen_encoder left 2 250")
+        XCTAssertNil(workspace.verifiedWaveformRevision(on: .left))
+
+        try FileManager.default.moveItem(at: staged, to: active)
+        let reading = verifiedReading()
+        let tile = try loadVerifiedTile(cache, reading: reading)
+        var invalidated = false
+        let updates = workspace.objectWillChange.sink { invalidated = true }
+        defer { updates.cancel() }
+        XCTAssertEqual(replay.read(at: 5010, in: workspace), sample)
+        XCTAssertTrue(invalidated, "The preview must redraw without newer deck telemetry")
+        XCTAssertNotNil(workspace.verifiedWaveformRevision(on: .left))
+        let verified = try captureWorkspace(workspace, decks: sample.decks)
+        XCTAssertNotEqual(verified[.left]?.bytes, unverified[.left]?.bytes)
+        XCTAssertEqual(verified[.right]?.bytes, unverified[.right]?.bytes)
+        try assertWaveform(workspace.input(.left, decks: sample.decks), reading: reading, tile: tile, zoom: 8)
+        try assertZoomLimits(in: workspace, decks: sample.decks, reading: reading, tile: tile)
+    }
+
+    private func assertZoomLimits(
+        in workspace: RigWorkspace, decks: [Int: DeckSnapshot], reading: LiveWaveformReading, tile: WaveformTile
+    ) throws {
+        workspace.turnWaveform(Int.max, on: .left)
+        let closest = workspace.input(.left, decks: decks)
+        try assertWaveform(closest, reading: reading, tile: tile, zoom: 0.25)
+        workspace.zoomWaveform(-1, on: .left)
+        try assertWaveform(workspace.input(.left, decks: decks), reading: reading, tile: tile,
+                           zoom: 0.25 * exp2(0.25))
+
+        workspace.turnWaveform(Int.min, on: .left)
+        try assertWaveform(workspace.input(.left, decks: decks), reading: reading, tile: tile, zoom: 120)
+    }
+}
+
+// MARK: - Workspace and analysis fixtures
+
+extension WorkspaceCaptureWaveformTests {
+    private func attach(_ workspace: RigWorkspace) -> RigControls {
+        let controls = RigControls()
+        controls.active = {
+            RigControlsConfig(bindings: [
+                RigBinding(control: "left.encoder.2", scope: .page, match: "deck", native: RigBinding.pageParameter),
+                RigBinding(control: "right.encoder.4", scope: .page, match: "deck", native: RigBinding.pageParameter)
+            ])
+        }
+        controls.attach(workspace: workspace)
+        return controls
     }
 
     private func makeWorkspace(cache: LiveWaveformProofCache) throws -> RigWorkspace {
@@ -144,7 +293,7 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
     ) throws -> [PanelSide: CapturedRecord] {
         var left = workspace.input(.left, decks: decks)
         left.waveform = RigWaveformPresentation(
-            deck: left.deck, sessionID: nil, generation: nil, trackID: nil, cache: nil, zoom: 4
+            deck: left.deck, sessionID: nil, generation: nil, trackID: nil, cache: nil, zoom: 8
         )
         return try capture((left, workspace.input(.right, decks: decks)))
     }
@@ -162,37 +311,43 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         }
     }
 
-    private let originalID = "fixture-verified-recording"
-
-    private var verifiedReading: LiveWaveformReading {
+    private func verifiedReading(deck: Int = 3, elapsed: Double = 8, playing: Bool = true) -> LiveWaveformReading {
         LiveWaveformReading(
-            snapshot: WaveformSnapshot(liveDeck: 3, state: .playing, time: 8, duration: 16),
-            resolvedKey: WaveformProofKey(deck: 3, sessionID: rigSession, generation: 1, trackID: originalID)
+            snapshot: WaveformSnapshot(liveDeck: deck, state: playing ? .playing : .paused,
+                                       time: elapsed, duration: 16),
+            resolvedKey: WaveformProofKey(deck: deck, sessionID: rigSession, generation: 1, trackID: originalID)
         )
     }
 
     private func recording(
-        _ sequence: UInt64, at now: Double, generation: UInt64, identity: String, trackID: String?
+        _ sequence: UInt64, at now: Double, deck: Int = 3, with overrides: [String: Any] = [:]
     ) -> [String: Any] {
-        var fields: [String: Any] = [
-            "duration": 16, "load_generation": generation, "title": "Synthetic recording", "identity": identity
+        let fields: [String: Any] = [
+            "duration": 16, "title": "Synthetic recording", "identity": "resolved", "track_id": originalID
         ]
-        fields["track_id"] = trackID
-        return rigDeck(sequence, at: now, elapsed: 8, with: fields)
+        return rigDeck(sequence, at: now, deck: deck, elapsed: 8, with: fields.merging(overrides) { _, preferred in
+            preferred
+        })
     }
 
     private func makeProofCache() throws -> LiveWaveformProofCache {
+        try LiveWaveformProofCache(url: makeProofManifest())
+    }
+
+    private func makeProofManifest() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         addTeardownBlock { try FileManager.default.removeItem(at: directory) }
         let digest = String(repeating: "ab", count: 32)
         let tileName = "tile.json"
-        let binding: [String: Any] = [
-            "session_id": rigSession, "deck": 3, "load_generation": 1,
-            "track_id": originalID, "recording_id": originalID, "digest": digest,
-            "deck_duration_seconds": 16, "origin_seconds": 0, "tiles": [tileName]
-        ]
+        let bindings: [[String: Any]] = [3, 4].map { deck in
+            [
+                "session_id": rigSession, "deck": deck, "load_generation": 1,
+                "track_id": originalID, "recording_id": originalID, "digest": digest,
+                "deck_duration_seconds": 16, "origin_seconds": 0, "tiles": [tileName]
+            ]
+        }
         let overview = (0 ..< 480).map { index in index < 240 ? [-26000, 26000] : [-9000, 9000] }
         let detail: [Any] = (0 ..< 480).map { index -> Any in
             guard index < 64 else { return NSNull() }
@@ -205,8 +360,8 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         ]
         try JSONSerialization.data(withJSONObject: tile).write(to: directory.appendingPathComponent(tileName))
         let manifest = directory.appendingPathComponent("proof.json")
-        try JSONSerialization.data(withJSONObject: ["version": 1, "bindings": [binding]]).write(to: manifest)
-        return LiveWaveformProofCache(url: manifest)
+        try JSONSerialization.data(withJSONObject: ["version": 1, "bindings": bindings]).write(to: manifest)
+        return manifest
     }
 
     private func loadVerifiedTile(
@@ -224,22 +379,5 @@ final class WorkspaceCaptureWaveformTests: XCTestCase {
         defer { timer.cancel() }
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 3), .completed)
         return try XCTUnwrap(cache.latest(for: reading).tiles.first)
-    }
-}
-
-private struct WaveformCaptureReplay {
-    private var feed = RigFeedState(phase: .open)
-    private let decoder = HubFrame.makeDecoder()
-
-    mutating func deliver(_ payload: [String: Any], at now: Double) throws {
-        let data = try JSONSerialization.data(withJSONObject: payload)
-        try feed.receive(decoder.decode(HubFrame.self, from: data), at: now)
-    }
-
-    @MainActor
-    func read(at now: Double, in workspace: RigWorkspace) -> RigReadout {
-        let readout = feed.snapshot(at: now)
-        workspace.observe(readout)
-        return readout
     }
 }

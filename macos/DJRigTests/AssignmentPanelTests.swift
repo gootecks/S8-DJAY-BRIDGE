@@ -155,6 +155,35 @@ final class AssignmentPanelTests: XCTestCase {
         XCTAssertEqual(editor.workspace.page(.right), .requests, "Learn consumes the press")
     }
 
+    func testLearnKeepsMatchingLaunchpadAndDAWNotesSeparateAfterPromotion() throws {
+        let editor = try makeEditor()
+        let address = "midi.1.note.64"
+        func tap(_ role: RigEndpointRole) {
+            editor.controls.handleMIDI(address, value: 127, role: role)
+            editor.controls.handleMIDI(address, value: 0, role: role)
+        }
+        for (role, action) in [(RigEndpointRole.daw, "coach"), (.launchpad, "requests")] {
+            editor.learn()
+            tap(role)
+            XCTAssertNil(editor.draft?.id)
+            XCTAssertEqual(editor.draft?.scope, .device)
+            XCTAssertEqual(editor.draft?.match, role.rawValue)
+            editor.draft?.native = action
+            editor.saveDraft()
+        }
+        editor.stage()
+        try editor.shows.promote()
+        editor.learn()
+        tap(.launchpad)
+        XCTAssertEqual(editor.draft?.native, "requests")
+        XCTAssertEqual(editor.workspace.page(.left), .deck)
+        editor.cancelDraft()
+        tap(.daw)
+        XCTAssertEqual(editor.workspace.page(.left), .coach)
+        tap(.launchpad)
+        XCTAssertEqual(editor.workspace.page(.left), .requests)
+    }
+
     private struct ButtonCase {
         let slot: Int
         let action: String

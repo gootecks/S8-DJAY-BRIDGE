@@ -45,6 +45,10 @@ extension RigWorkspace {
         min(max(delta, -maxDetentsPerEvent), maxDetentsPerEvent)
     }
 
+    func browser(_ side: PanelSide) -> RigBrowser {
+        side == .left ? left : right
+    }
+
     func input(
         _ side: PanelSide, decks: [Int: DeckSnapshot], page override: RigPage? = nil,
         layout overrideLayout: RigPageLayout? = nil
@@ -83,12 +87,17 @@ extension RigWorkspace {
         page(side) == .deck && deck(side) >= 3 && layoutDocument.resolved(for: side).deckMode == .waveform
     }
 
-    func zoomWaveform(_ delta: Int, on side: PanelSide) {
-        guard canZoomWaveform(on: side), delta != 0 else { return }
-        let deck = deck(side)
-        let previous = waveforms.zoomByDeck[deck]
-        waveforms.adjustZoom(delta, deck: deck)
-        if waveforms.zoomByDeck[deck] != previous {
+    func verifiedWaveformRevision(on side: PanelSide) -> UInt64? {
+        guard canZoomWaveform(on: side) else { return nil }
+        return waveforms.input(for: deck(side))?.verifiedDetailRevision
+    }
+
+    func zoomWaveform(_ direction: Int, on side: PanelSide) {
+        turnWaveform(direction.signum() * RigWaveforms.countsPerButtonStep, on: side)
+    }
+
+    func turnWaveform(_ counts: Int, on side: PanelSide) {
+        if canZoomWaveform(on: side), waveforms.adjustZoom(counts, deck: deck(side)) {
             objectWillChange.send()
         }
     }

@@ -54,6 +54,7 @@ final class CuePointTests: XCTestCase {
             cues.map(\.colorHex),
             ["#CC0000", "#CC8800", "#0000CC", "#CCCC00", "#00CC00", "#CC00CC", "#00CCCC", "#8800CC"]
         )
+        XCTAssertNil(cues.first { $0.number == 7 }?.storedColorHex)
     }
 
     func testStoredColourBeatsTheNumberDefault() {
@@ -62,5 +63,6 @@ final class CuePointTests: XCTestCase {
         ])
         let cues = DjayLibrarySnapshot.makeCuePoints(user)
         XCTAssertEqual(cues.map(\.colorHex), ["#CC0088", nil])
+        XCTAssertEqual(cues.map(\.storedColorHex), ["#CC0088", nil])
     }
 }

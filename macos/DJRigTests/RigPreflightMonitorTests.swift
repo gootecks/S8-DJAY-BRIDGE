@@ -3,69 +3,70 @@ import Foundation
 import XCTest
 
 @MainActor
-private final class FakeMIDI: RigMIDIBackend {
-    var onSetupChange: (@MainActor () -> Void)?
-    var available: [RigMIDISource] = []
-    var live: [Int32: @MainActor (RigMIDIMessage) -> Void] = [:]
-    var everConnected: [(id: Int32, handler: @MainActor (RigMIDIMessage) -> Void)] = []
-    var sent: [[UInt8]] = []
-    var started = false
-    var failStart = false
+class RigPreflightTestCase: XCTestCase {
+    @MainActor
+    final class FakeMIDI: RigMIDIBackend {
+        var onSetupChange: (@MainActor () -> Void)?
+        var available: [RigMIDISource] = []
+        var live: [Int32: @MainActor (RigMIDIMessage) -> Void] = [:]
+        var everConnected: [(id: Int32, handler: @MainActor (RigMIDIMessage) -> Void)] = []
+        var sent: [[UInt8]] = []
+        var started = false
+        var failStart = false
 
-    func start() throws {
-        if failStart {
-            throw RigHardwareError("no midi")
+        func start() throws {
+            if failStart {
+                throw RigHardwareError("no midi")
+            }
+            started = true
         }
-        started = true
+
+        func stop() {
+            live = [:]
+            started = false
+        }
+
+        func sources() -> [RigMIDISource] {
+            available
+        }
+
+        func connect(_ source: Int32, handler: @escaping @MainActor (RigMIDIMessage) -> Void) -> Bool {
+            live[source] = handler
+            everConnected.append((source, handler))
+            return true
+        }
+
+        func disconnect(_ source: Int32) {
+            live[source] = nil
+        }
+
+        func send(_ bytes: [UInt8]) -> Bool {
+            guard started else { return false }
+            sent.append(bytes)
+            return true
+        }
+
+        func setSources(_ sources: [RigMIDISource]) {
+            available = sources
+            onSetupChange?()
+        }
+
+        func press(_ source: Int32, _ number: Int = 64, _ value: Int = 100) {
+            live[source]?(RigMIDIMessage(kind: .note, channel: 1, number: number, value: value))
+        }
     }
 
-    func stop() {
-        live = [:]
-        started = false
+    final class Clock {
+        var date = Date(timeIntervalSince1970: 1000)
+
+        func advance(_ seconds: TimeInterval) {
+            date = date.addingTimeInterval(seconds)
+        }
     }
 
-    func sources() -> [RigMIDISource] {
-        available
-    }
-
-    func connect(_ source: Int32, handler: @escaping @MainActor (RigMIDIMessage) -> Void) -> Bool {
-        live[source] = handler
-        everConnected.append((source, handler))
-        return true
-    }
-
-    func disconnect(_ source: Int32) {
-        live[source] = nil
-    }
-
-    func send(_ bytes: [UInt8]) -> Bool {
-        sent.append(bytes)
-        return true
-    }
-
-    func setSources(_ sources: [RigMIDISource]) {
-        available = sources
-        onSetupChange?()
-    }
-
-    func press(_ source: Int32, _ number: Int = 64, _ value: Int = 100) {
-        live[source]?(RigMIDIMessage(kind: .note, channel: 1, number: number, value: value))
-    }
-}
-
-private final class Clock {
-    var date = Date(timeIntervalSince1970: 1000)
-
-    func advance(_ seconds: TimeInterval) {
-        date = date.addingTimeInterval(seconds)
-    }
-}
-
-@MainActor
-final class RigPreflightMonitorTests: XCTestCase {
-    private let pad = RigMIDISource(id: 10, name: "Launchpad X MIDI Out", isOnline: true)
-    private let daw = RigMIDISource(id: 20, name: "IAC Bus 1", isOnline: true)
-    private var directory: URL!
+    let pad = RigMIDISource(id: 10, name: "Launchpad X MIDI Out", isOnline: true)
+    let daw = RigMIDISource(id: 20, name: "IAC Bus 1", isOnline: true)
+    private(set) var directory: URL!
 
     override func setUp() {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -75,15 +76,18 @@ final class RigPreflightMonitorTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func make(_ midi: FakeMIDI, _ clock: Clock) -> RigPreflightMonitor {
+    func make(_ midi: FakeMIDI, _ clock: Clock) -> RigPreflightMonitor {
         let store = RigPreflightStore(url: directory.appendingPathComponent("preflight.json"))
         return RigPreflightMonitor(backend: midi, store: store, now: { clock.date })
     }
 
-    private func status(_ monitor: RigPreflightMonitor, _ id: String) -> RigPreflightStatus? {
+    func status(_ monitor: RigPreflightMonitor, _ id: String) -> RigPreflightStatus? {
         monitor.items.first { $0.id == id }?.status
     }
+}
 
+@MainActor
+final class RigPreflightMonitorTests: RigPreflightTestCase {
     func testPresentButSilentLaunchpadWarnsUntilARealEventArrives() {
         let midi = FakeMIDI()
         let clock = Clock()
@@ -293,6 +297,36 @@ final class RigPreflightMonitorTests: XCTestCase {
         XCTAssertNil(reloaded.selections[.launchpad])
         XCTAssertTrue(reloaded.restoreLastWorking())
         XCTAssertEqual(reloaded.selections[.launchpad]?.name, pad.name)
+    }
+
+    func testRecoveredSourceIsReservedForItsRoleAndOnlyRealInputUpdatesLastWorking() {
+        let midi = FakeMIDI()
+        let monitor = make(midi, Clock())
+        let store = RigPreflightStore(url: directory.appendingPathComponent("preflight.json"))
+        let returned = RigMIDISource(id: 30, name: pad.name, isOnline: true)
+        midi.available = [pad]
+        monitor.start()
+        defer { monitor.stop() }
+        XCTAssertTrue(monitor.select(.launchpad, source: pad))
+        midi.press(pad.id)
+
+        midi.setSources([returned, daw])
+        XCTAssertEqual(monitor.selectedID(for: .launchpad), returned.id)
+        XCTAssertFalse(monitor.candidates(for: .daw).contains(returned))
+        XCTAssertFalse(monitor.select(.daw, source: returned))
+        XCTAssertEqual(store.load().lastWorking["launchpad"]?.id, pad.id)
+        midi.press(returned.id)
+        XCTAssertEqual(store.load().lastWorking["launchpad"]?.id, returned.id)
+
+        XCTAssertTrue(monitor.select(.launchpad, source: daw))
+        XCTAssertTrue(monitor.restoreLastWorking())
+        XCTAssertEqual(monitor.selections[.launchpad]?.id, returned.id)
+
+        XCTAssertTrue(monitor.select(.launchpad, source: nil))
+        XCTAssertTrue(monitor.select(.daw, source: returned))
+        midi.press(returned.id)
+        XCTAssertNil(store.load().lastWorking["launchpad"])
+        XCTAssertEqual(store.load().lastWorking["daw"]?.id, returned.id)
     }
 
     func testStartFailureIsReportedWithoutPretendingToBeReady() {

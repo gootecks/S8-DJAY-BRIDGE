@@ -1,4 +1,5 @@
 import Darwin
+import DjayLibrary
 import Foundation
 
 private enum RigServiceEndpoint {
@@ -38,7 +39,8 @@ struct RigServiceProcess: RigServiceRuntime {
             process.executableURL = executable
             process.arguments = [
                 "osc", "--host", RigServiceEndpoint.host, "--port", String(RigServiceEndpoint.osc),
-                "--ws", String(RigServiceEndpoint.telemetry)
+                "--ws", String(RigServiceEndpoint.telemetry),
+                "--db", DjayLibrarySnapshot.defaultDatabaseURL.path
             ]
             // Do not inherit djaykit settings, paths, or credentials from the launching shell.
             process.environment = ["DJAYKIT_DB": directory.appendingPathComponent("djaykit.db").path]

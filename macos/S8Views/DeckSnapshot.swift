@@ -1,7 +1,7 @@
 import Foundation
 
 public struct DeckSnapshot: Equatable, Codable {
-    public struct Cue: Equatable, Codable {
+    public struct Cue: Equatable, Codable, Sendable {
         public let time: Double
         public let name: String?
         public let color: String?
@@ -65,7 +65,7 @@ public struct DeckSnapshot: Equatable, Codable {
     public let playbackInferred: Bool
     public let notice: String?
     public let analysis: Analysis?
-    public let cues: [Cue]
+    public package(set) var cues: [Cue]
     public let analysisSource: AnalysisSource?
 
     private enum CodingKeys: String, CodingKey {

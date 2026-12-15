@@ -11,6 +11,10 @@ extension DjayLibrarySnapshot {
         return number
     }
 
+    static func mediaItemDuration(_ item: DjayValue) -> Double? {
+        nonZero(item["duration"]) ?? nonZero(item["titleID"]?["duration"])
+    }
+
     private static func joined(_ uuids: [String], _ names: [String: String]) -> String? {
         let text = uuids.compactMap { names[$0] }.joined(separator: ", ")
         return text.isEmpty ? nil : text
@@ -50,7 +54,7 @@ extension DjayLibrarySnapshot {
             bpm: bpm.map { ($0 * 100).rounded(.toNearestOrEven) / 100 },
             keyIndex: keyIndex,
             key: keyIndex.map { camelot[$0] },
-            duration: nonZero(item["duration"]) ?? nonZero(titleID?["duration"]),
+            duration: mediaItemDuration(item),
             path: local.map { filePath($0) } ?? sourceURI,
             sourceURI: sourceURI,
             originSource: item["originSourceID"]?.stringValue,

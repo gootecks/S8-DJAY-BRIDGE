@@ -259,7 +259,7 @@ package struct WaveformTile: Decodable {
     }
 }
 
-func matchingWaveformDuration(_ decoded: Double, _ deck: Double) -> Bool {
+package func matchingWaveformDuration(_ decoded: Double, _ deck: Double) -> Bool {
     abs(decoded - deck) <= min(0.05, deck * 0.01)
 }
 

@@ -132,13 +132,13 @@ final class RigCoreMIDI: RigMIDIBackend {
             else { return nil }
             return RigMIDISource(
                 id: Int32(truncatingIfNeeded: id), name: name,
-                isOnline: integer(endpoint, kMIDIPropertyOffline) != 1
+                isOnline: integer(endpoint, kMIDIPropertyOffline) != 1, connectionID: endpoint
             )
         }
     }
 
     func connect(_ source: Int32, handler: @escaping @MainActor (RigMIDIMessage) -> Void) -> Bool {
-        guard client != 0, connections[source] == nil else { return connections[source] != nil }
+        guard client != 0, connections[source] == nil else { return false }
         var object = MIDIObjectRef()
         var type = MIDIObjectType.other
         let found = MIDIObjectFindByUniqueID(source, &object, &type)
@@ -156,8 +156,8 @@ final class RigCoreMIDI: RigMIDIBackend {
 
     func disconnect(_ source: Int32) {
         guard let connection = connections.removeValue(forKey: source) else { return }
-        MIDIPortDisconnectSource(inputPort, connection.endpoint)
         router.remove(token: connection.token)
+        MIDIPortDisconnectSource(inputPort, connection.endpoint)
     }
 
     func send(_ bytes: [UInt8]) -> Bool {

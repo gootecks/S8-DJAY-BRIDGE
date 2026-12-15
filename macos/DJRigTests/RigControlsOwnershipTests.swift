@@ -33,6 +33,94 @@ final class RigControlsOwnershipTests: XCTestCase {
         RigBinding(control: control, scope: .device, match: "*", native: native, midi: midi)
     }
 
+    func testDefaultBrowseReleaseSurvivesAnAssignmentOnTheRevealedPage() {
+        for side in [PanelSide.left, .right] {
+            let rig = makeRig()
+            let workspace = rig.workspace
+            let controls = rig.controls
+            let name = side.workspaceName
+            workspace.browseRoute = side == .left ? .left : .right
+            workspace.overlay(.browser, on: side)
+            workspace.overlay(.requests, on: side.workspaceOpposite)
+            controls.active = {
+                RigControlsConfig(bindings: [
+                    RigBinding(control: "\(name).press", scope: .page, match: "deck", midi: self.shared)
+                ])
+            }
+            controls.handle("S8_RIG press \(name) down")
+            XCTAssertEqual(workspace.page(side), .deck)
+            controls.handle("S8_RIG press \(name) down")
+            controls.handle("S8_RIG press \(name) up")
+            XCTAssertFalse(workspace.isPressed(side))
+            XCTAssertTrue(sent.isEmpty, "The newly revealed assignment must wait for a new press")
+            workspace.overlay(.browser, on: side)
+            controls.handle("S8_RIG press \(name) down")
+            XCTAssertNil(workspace.overlayPage(side), "The next press must still dismiss the overlay")
+            controls.handle("S8_RIG press \(name) up")
+            XCTAssertEqual(workspace.page(side.workspaceOpposite), .requests)
+        }
+    }
+
+    func testDisplayHoldBelongsToItsOriginalPageThroughPinsSelectorsAndExpansion() {
+        let rig = makeRig()
+        let controls = rig.controls
+        let workspace = rig.workspace
+        let other = "midi.2.note.65"
+        controls.active = {
+            RigControlsConfig(bindings: [
+                RigBinding(control: "left.button.6", scope: .page, match: "deck", midi: self.shared),
+                RigBinding(control: "right.button.6", scope: .page, match: "deck", native: "macro:cue"),
+                RigBinding(control: "left.button.6", scope: .page, match: "browser", native: "coach"),
+                RigBinding(control: "right.button.6", scope: .page, match: "requests", native: "browser")
+            ], macros: [RigMacro(id: "cue", steps: [.hold(other)])])
+        }
+        controls.handle(leftDown)
+        controls.handle(rightDown)
+        workspace.select(2, on: .right)
+        workspace.setPagePinned(true, on: .right)
+        workspace.overlay(.requests, on: .right)
+        workspace.expand(from: .left)
+        controls.handle("S8_RIG deck left 3")
+        controls.handle("S8_RIG deck right 4")
+        controls.handle(leftDown)
+        controls.handle(leftUp)
+        controls.handle(leftUp)
+        XCTAssertEqual(sent, ["\(shared)=127", "\(other)=127", "\(shared)=0"])
+        XCTAssertTrue(workspace.expanded)
+        workspace.restore()
+        controls.handle("S8_CONTROL display_button right 6 up")
+        controls.handle("S8_CONTROL display_button right 6 up")
+        XCTAssertEqual(sent, ["\(shared)=127", "\(other)=127", "\(shared)=0", "\(other)=0"])
+        XCTAssertEqual(workspace.page(.right), .requests)
+        XCTAssertEqual(workspace.deck(.left), 3)
+        XCTAssertEqual(workspace.deck(.right), 2)
+        workspace.close(.right)
+        workspace.unpinDeck(on: .right)
+        XCTAssertEqual(workspace.deck(.right), 4)
+        XCTAssertEqual(workspace.pinnedPage(.right), .deck)
+    }
+
+    func testDefaultDisplayDownCannotRetriggerOrStealMIDIFocusOnRelease() {
+        let rig = makeRig()
+        let controls = rig.controls
+        controls.active = {
+            RigControlsConfig(bindings: [
+                RigBinding(control: "left.button.6", scope: .page, match: "browser", midi: self.shared),
+                RigBinding(control: "midi.1.note.5", scope: .page, match: "coach", midi: self.shared)
+            ])
+        }
+        controls.handle(leftDown)
+        XCTAssertEqual(rig.workspace.page(.left), .browser)
+        controls.handle(leftDown)
+        XCTAssertTrue(sent.isEmpty)
+        controls.handle("S8_CONTROL display_button right 2 down")
+        controls.handle(leftUp)
+        controls.handleMIDI("midi.1.note.5", value: 100, role: .launchpad)
+        XCTAssertEqual(sent, ["\(shared)=127"], "The right panel remains the active page for MIDI")
+        controls.handleMIDI("midi.1.note.5", value: 0, role: .launchpad)
+        XCTAssertEqual(sent, ["\(shared)=127", "\(shared)=0"])
+    }
+
     func testDelayedCallWaitsForLivePageOnOriginPanelNotLastPanel() {
         let rig = makeRig()
         let controls = rig.controls
@@ -147,12 +235,12 @@ final class RigControlsOwnershipTests: XCTestCase {
         }
         controls.handle(rightDown)
         var captures: [String] = []
-        controls.beginLearn { captures.append($0) }
+        controls.beginLearn { captures.append($0.control) }
         XCTAssertTrue(controls.learning)
         preflight.lock()
         XCTAssertFalse(controls.learning)
         XCTAssertEqual(sent, ["\(held)=127"], "lock must not release performance holds")
-        controls.beginLearn { captures.append($0) }
+        controls.beginLearn { captures.append($0.control) }
         controls.handle(leftDown)
         controls.handle(leftUp)
         controls.handle("S8_CONTROL display_button right 6 up")
@@ -160,7 +248,7 @@ final class RigControlsOwnershipTests: XCTestCase {
         let performance = ["\(held)=127", "\(shared)=127", "\(shared)=0", "\(held)=0"]
         XCTAssertEqual(sent, performance)
         preflight.unlock()
-        controls.beginLearn { captures.append($0) }
+        controls.beginLearn { captures.append($0.control) }
         controls.handle(leftDown)
         XCTAssertEqual(captures, ["left.button.6"])
         XCTAssertEqual(sent, performance)
