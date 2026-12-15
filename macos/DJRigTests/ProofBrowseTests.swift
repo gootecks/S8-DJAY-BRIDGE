@@ -32,6 +32,74 @@ final class ProofBrowseTests: XCTestCase {
         }
     }
 
+    func testOnlyDesignatedAnnouncementCrateCanStageItsExactRowOnSecondaryDeck() async throws {
+        for (side, deck) in [(PanelSide.left, 3), (.right, 4)] {
+            let workspace = try await readyWorkspace(side, deck: deck)
+            let browser = workspace.browser(side)
+            browser.select(.playlist("announcements"))
+            var requests: [RigProtectedLoad.Request] = []
+            workspace.browseLoader = { request, _, current in
+                guard current() else { return .changed }
+                requests.append(request)
+                return nil
+            }
+            await pressBrowse(workspace, on: side)
+            XCTAssertTrue(requests.isEmpty)
+            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("source is browse only") == true)
+
+            browser.toggleAnnouncementCrate()
+            browser.select(.playlist("same-name"))
+            await pressBrowse(workspace, on: side)
+            XCTAssertTrue(requests.isEmpty)
+
+            browser.select(.playlist("announcements"))
+            workspace.physical(deck - 2, on: side)
+            workspace.show(.browser, on: side)
+            await pressBrowse(workspace, on: side)
+            XCTAssertTrue(requests.isEmpty)
+            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("source is browse only") == true)
+
+            workspace.physical(deck, on: side)
+            workspace.show(.browser, on: side)
+            workspace.handle("S8_RIG browse \(side.workspaceName) 1")
+            let otherPanel = workspace.input(side.workspaceOpposite, decks: [:])
+            await pressBrowse(workspace, on: side)
+            let request = try XCTUnwrap(requests.first)
+            XCTAssertEqual(requests.count, 1)
+            XCTAssertEqual(request.selection.deck, deck)
+            XCTAssertEqual(request.selection.occurrence, "p:edit-37")
+            XCTAssertEqual(request.recordingID, "edit-37")
+            XCTAssertEqual(request.url.lastPathComponent, "edit-37.wav")
+            XCTAssertEqual(workspace.page(side), .deck)
+            XCTAssertEqual(workspace.input(side.workspaceOpposite, decks: [:]), otherPanel)
+        }
+    }
+
+    func testRevokingAndRestoringAnnouncementCrateDoesNotRearmAnInFlightPress() async throws {
+        let workspace = try await readyWorkspace(.right, deck: 4)
+        let browser = workspace.browser(.right)
+        browser.select(.playlist("announcements"))
+        browser.toggleAnnouncementCrate()
+        workspace.browseLoader = { _, _, current in
+            XCTAssertTrue(current())
+            browser.toggleAnnouncementCrate()
+            browser.toggleAnnouncementCrate()
+            workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+            return current() ? nil : .changed
+        }
+        await pressBrowse(workspace, on: .right)
+        XCTAssertEqual(workspace.page(.right), .browser)
+        let message = workspace.input(.right, decks: [:]).list?.message
+        XCTAssertEqual(message, "Deck D: load refused — list or target changed")
+    }
+
+    private func pressBrowse(_ workspace: RigWorkspace, on side: PanelSide) async {
+        workspace.submitLoadContext(workspace.input(side, decks: [:]), on: side)
+        workspace.handle("S8_RIG press \(side.workspaceName) down")
+        workspace.handle("S8_RIG press \(side.workspaceName) up")
+        await workspace.browseLoad?.value
+    }
+
     func testRefusalAndUnconfirmedOutcomeKeepTheSelectedRowAndNeverRetry() async throws {
         let side = PanelSide.right
         let refusals: [RigProtectedLoad.Refusal] = [
@@ -177,7 +245,10 @@ final class ProofBrowseTests: XCTestCase {
             try Data(name.utf8).write(to: url)
             return BrowserTrack(id: name, title: "Same song", localRecording: url)
         }
-        let catalog = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: [], history: [], historyMissing: 0)
+        let crates = ["announcements", "same-name"].map { id in
+            BrowserPlaylist(id: id, name: "Voice", entries: RigCatalog.entries(tracks, prefix: "p:"), missing: 0)
+        }
+        let catalog = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: crates, history: [], historyMissing: 0)
         let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: { catalog })
         let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self),
                                      left: side == .left ? browser : nil, right: side == .right ? browser : nil)

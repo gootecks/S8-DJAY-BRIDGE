@@ -39,6 +39,8 @@ final class RigBrowser: ObservableObject {
     @Published private(set) var loadState = LoadState.idle
     @Published private(set) var catalog = RigCatalog.empty
     private(set) var source = BrowserSource.library
+    /// Opt-in per panel, for this run only; bind the crate by catalog identity, never its name.
+    @Published private(set) var announcementCrate: BrowserSource?
     private var options: [BrowserSource: BrowserParams] = [:]
     private var searchSession: SearchSession?
     private(set) var hasLoadedCatalog = false
@@ -168,6 +170,14 @@ final class RigBrowser: ObservableObject {
     }
 
     // MARK: Sources and parameters
+
+    func toggleAnnouncementCrate() {
+        if source == announcementCrate {
+            announcementCrate = nil
+        } else if canChooseAnnouncementCrate {
+            announcementCrate = source
+        }
+    }
 
     func select(_ next: BrowserSource) {
         guard next != source, sources.contains(next) || next == .library else { return }
