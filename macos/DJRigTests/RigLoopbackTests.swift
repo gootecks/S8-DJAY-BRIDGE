@@ -3,6 +3,53 @@ import Network
 import XCTest
 
 final class RigLoopbackTests: XCTestCase {
+    func testMixTagOnlyConfirmsMatchingAcknowledgementOnce() throws {
+        let listenerReady = expectation(description: "tag loopback listener ready")
+        let connected = expectation(description: "tag loopback handshake complete")
+        let server = try RigLoopback { _ in connected.fulfill() }
+        server.start { listenerReady.fulfill() }
+        defer { server.stop() }
+        wait(for: [listenerReady], timeout: 3)
+        let feed = try RigFeed(port: XCTUnwrap(server.port))
+        feed.requestMixTag { _ in XCTFail("An offline MIC 2 press must not be retried") }
+        feed.start()
+        defer { feed.stop() }
+        wait(for: [connected], timeout: 3)
+
+        try server.send([rigSource(1, at: RigMonotonicClock.now())], to: 0)
+        awaitRigReadout(feed, "tag peer establishes v2 session") { $0.source?.sessionId == rigSession }
+        let confirmed = expectation(description: "only the matching stored tag is confirmed")
+        confirmed.assertForOverFulfill = true
+        try server.receiveTag(from: 0) { requestID in
+            let now = RigMonotonicClock.now()
+            func ack(_ sequence: Int, _ tagID: Int, _ id: String, session: String = rigSession) -> [String: Any] {
+                [
+                    "schema": "deck-state/2", "type": "tag_ack", "session_id": session, "sequence": sequence,
+                    "published_monotonic_ms": now, "published_at": 10.0, "at": 9.0,
+                    "request_id": id, "tag_id": tagID
+                ]
+            }
+            do {
+                try server.send([
+                    ack(2, 11, "not-the-request"),
+                    ack(3, 12, requestID, session: otherRigSession),
+                    ack(4, 0, requestID),
+                    ack(5, 42, requestID),
+                    ack(6, 99, requestID),
+                    rigDeck(7, at: now, elapsed: 99)
+                ], to: 0)
+            } catch {
+                XCTFail("Could not reply to mix tag request: \(error)")
+            }
+        }
+        feed.requestMixTag { id in
+            XCTAssertEqual(id, 42)
+            confirmed.fulfill()
+        }
+        wait(for: [confirmed], timeout: 3)
+        awaitRigReadout(feed, "frames after duplicate ACK still flow") { $0.decks[3]?.elapsed == 99 }
+    }
+
     func testLoopbackDiscardsDelayedDataAndExpiresSilentSocket() throws {
         let listenerReady = expectation(description: "loopback listener ready")
         let connected = expectation(description: "loopback handshake complete")
@@ -267,6 +314,21 @@ private final class RigLoopback: @unchecked Sendable {
                     XCTAssertNil($0)
                 })
             }
+        }
+    }
+
+    func receiveTag(from index: Int, onRequest: @escaping @Sendable (String) -> Void) throws {
+        let peer = try queue.sync { try XCTUnwrap(peers.indices.contains(index) ? peers[index] : nil) }
+        peer.receiveMessage { data, _, _, error in
+            guard error == nil, let data,
+                  let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: String],
+                  message.count == 3, message["schema"] == "deck-state/2", message["type"] == "tag",
+                  let requestID = message["request_id"], UUID(uuidString: requestID) != nil
+            else {
+                XCTFail("Expected one v2 mix tag request")
+                return
+            }
+            DispatchQueue.global().async { onRequest(requestID) }
         }
     }
 

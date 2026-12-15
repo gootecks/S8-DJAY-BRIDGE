@@ -15,7 +15,7 @@ enum RigMonotonicClock {
     }
 }
 
-/// One read-only subscription. All transport and cache mutations stay on the serial queue.
+/// The loopback subscription also carries manually requested mix tags. Its serial queue owns all mutations.
 final class RigFeed: @unchecked Sendable {
     private static let initialRetryDelay = 0.25
 
@@ -27,6 +27,7 @@ final class RigFeed: @unchecked Sendable {
     private var socketRequestedAt = 0.0
     private var rejectedRedirect = false
     private var state = RigFeedState()
+    private var mixTags = RigMixTags()
     private var retryDelay = RigFeed.initialRetryDelay
 
     init(port: UInt16 = 10002) {
@@ -71,6 +72,17 @@ final class RigFeed: @unchecked Sendable {
         queue.sync { state.snapshot(at: RigMonotonicClock.now()) }
     }
 
+    func requestMixTag(didStore: @escaping @Sendable (UInt64) -> Void = RigMixTags.logConfirmation) {
+        queue.async { [weak self] in
+            guard let self, let socket, let sessionID = state.tagSessionID else { return }
+            let request = mixTags.request(sessionID: sessionID, at: RigMonotonicClock.now(), didStore: didStore)
+            socket.send(.string(request.message)) { [weak self] error in
+                guard error != nil, let self else { return }
+                queue.async { [weak self] in self?.mixTags.discard(request.id) }
+            }
+        }
+    }
+
     private func connect(_ session: URLSession) {
         var request = URLRequest(url: endpoint)
         request.setValue("1", forHTTPHeaderField: "X-DJ-Rig-Coach")
@@ -100,7 +112,9 @@ final class RigFeed: @unchecked Sendable {
                     if case let .string(text) = message {
                         let data = Data(text.utf8)
                         if let frame = try? decoder.decode(HubFrame.self, from: data) {
-                            state.receive(frame, at: RigMonotonicClock.now())
+                            let now = RigMonotonicClock.now()
+                            state.receive(frame, at: now)
+                            mixTags.confirm(frame, sessionID: state.tagSessionID, at: now)
                             // A successful upgrade can still be an incompatible or silent service.
                             if retryDelay > Self.initialRetryDelay, state.hasBaseline {
                                 retryDelay = Self.initialRetryDelay
@@ -146,6 +160,7 @@ final class RigFeed: @unchecked Sendable {
     private func clearConnection(phase: RigFeedState.Phase) {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
+        mixTags = RigMixTags()
         state = RigFeedState(phase: phase)
     }
 }
@@ -189,6 +204,10 @@ struct RigFeedState {
         self.openedAt = openedAt
     }
 
+    var tagSessionID: String? {
+        phase == .open && establishedSession ? sourceTiming?.sessionId : nil
+    }
+
     var didUpgrade: Bool {
         phase == .open || phase == .incompatible
     }
@@ -200,7 +219,7 @@ struct RigFeedState {
     mutating func receive(_ frame: HubFrame, at now: Double) {
         guard phase == .open else { return }
         switch frame.payload {
-        case .ignored: break
+        case .tagAck, .ignored: break
         case .incompatible: self = Self(phase: .incompatible)
         case let .source(state, timing): receiveSource(state, timing: timing, at: now)
         case let .deck(deck, timing): receiveDeck(deck, timing: timing, at: now)

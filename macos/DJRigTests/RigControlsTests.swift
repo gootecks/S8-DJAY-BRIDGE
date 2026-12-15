@@ -108,6 +108,23 @@ final class RigControlsTests: XCTestCase {
         XCTAssertEqual(captured.last, "midi.3.cc.7")
     }
 
+    func testMic2UsesProtectedActionWithoutTakingLearnOrSendingMIDI() {
+        let (controls, workspace) = makeControls([
+            bind("mixer.mic2", midi: "midi.1.note.64")
+        ])
+        var tagRequests = 0
+        var captured: [String] = []
+        controls.requestMixTag = { tagRequests += 1 }
+        controls.beginLearn { captured.append($0.control) }
+        controls.handle("S8_RIG mix_tag")
+        XCTAssertEqual(tagRequests, 1)
+        XCTAssertTrue(sent.isEmpty)
+        XCTAssertTrue(controls.learning)
+        XCTAssertEqual(workspace.page(.left), RigWorkspace.defaultPage)
+        controls.handle(buttonDown)
+        XCTAssertEqual(captured, ["left.button.6"])
+    }
+
     func testDjayOwnedBrowseCannotReachLearnOrBindings() {
         let (controls, workspace) = makeControls([
             bind("left.browse", midi: "midi.1.cc.20"), bind("left.press", midi: "midi.1.note.64"),

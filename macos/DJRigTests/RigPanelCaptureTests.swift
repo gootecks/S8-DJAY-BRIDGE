@@ -204,7 +204,7 @@ private func replay(_ frames: [HubFrame], through cutoff: UInt64?, selection: Ri
         let timing: HubFrame.Timing
         switch frame.payload {
         case let .source(_, value), let .deck(_, value): timing = value
-        case .ignored: continue
+        case .tagAck, .ignored: continue
         case .incompatible: throw CaptureFailure("Expected only deck-state/2 messages")
         }
         guard timing.sessionId == baseline.sessionId, timing.sequence > sequence else {

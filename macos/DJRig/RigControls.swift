@@ -25,6 +25,9 @@ final class RigControls: ObservableObject {
     /// Confirmed play state for a deck; nil when stale, inferred or unknown. Conditions never guess.
     var confirmedPlaying: ((Int) -> Bool?)?
 
+    /// Protected mixer action. Neither MIDI, user bindings, nor Learn can invoke or consume it.
+    var requestMixTag: (() -> Void)?
+
     /// Where MIDI goes. Nil sends through the attached monitor's isolated virtual port.
     var output: ((String, Int) -> Void)?
 
@@ -107,6 +110,10 @@ final class RigControls: ObservableObject {
     /// One bridge line. Unbound events reach the workspace exactly once; bound events never do.
     func handle(_ line: String) {
         guard accepting, let input = RigControlInput(line: line) else { return }
+        if input.control == RigControlInput.mixTag {
+            requestMixTag?()
+            return
+        }
         if let context = listEncoder.context, context.control != input.control {
             listEncoder = RigListEncoder()
         }
@@ -312,8 +319,10 @@ final class RigControls: ObservableObject {
         workspace?.resetBridgeControls()
         modifiers = []
     }
+}
 
-    private func releaseDirect(_ actions: [RigAction]) {
+private extension RigControls {
+    func releaseDirect(_ actions: [RigAction]) {
         for case let .midi(address, value) in actions {
             runner.sendDirect(address, value: value)
         }
