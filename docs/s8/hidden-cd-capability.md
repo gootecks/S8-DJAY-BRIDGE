@@ -56,7 +56,7 @@ action. Times from menu invocation or drag start to publication include UI work.
 | Spoken end  | —                     | Not measured live    | —        |
 
 - Load took 2.043 s on C and 1.722 s on D. Eject took 70 ms on C and 75 ms on D. The partner
-  kept its title. Eject did not increment the generation.
+  stayed unchanged. Eject did not increment the generation.
 - The script invoked both cue commands on the study files only. In 2.82 s after set, C sent 56
   motion frames and D sent 57. In 2.77–2.78 s after clear, C sent 56 and D sent 55. Neither
   command yielded a cue event or a library match at +3.2 s. That does not prove persistence.
@@ -67,8 +67,8 @@ action. Times from menu invocation or drag start to publication include UI work.
 | ------------------------ | ------------- | ------------------------- | -------- |
 | Late attach: loaded      | A/B only      | Both paused, generation 2 | No match |
 | Late attach: eject       | A/B only      | C out, then both out      | —        |
-| Late attach: cue set     | A/B only      | Titles, no cue field      | No match |
-| Late attach: delete      | —             | No cue field              | —        |
+| Late attach: cue set     | A/B only      | Not exposed by v2         | No match |
+| Late attach: delete      | —             | Not exposed by v2         | —        |
 | Hidden load/eject        | No target     | No action attempted       | —        |
 | Hidden cue set/delete    | No menu       | No action attempted       | —        |
 | Restart: loaded          | A/B only      | Unknown, generation 0     | No match |
@@ -79,11 +79,44 @@ action. Times from menu invocation or drag start to publication include UI work.
 
 - At +0.923 s after switching layouts the late client saw both titles, lengths and zero
   positions. Generation 2 followed a sender refresh. After the first visible eject, D was still
-  paused. After the second, both were unloaded with ages under 0.6 ms.
+  paused. The eject events were aged 13.339 ms on C and 6.630 ms on D. The later hidden
+  snapshot showed both unloaded, aged 0.539 ms and 0.579 ms respectively.
 - A new receiver session inferred stationary decks at +139 ms. At +2.82 s it still lacked
   titles, lengths and IDs. Stopping OSC left stale data aged 1.011 s. Starting OSC returned all
   four titles and fresh paused C/D at +83 ms. Both ejects followed that refresh. Changes during
   downtime cannot be reconstructed.
+
+### Sources for the live rows
+
+The compressed JSON Lines files preserve every line, with session and recording IDs replaced.
+Read with `gzip -dc`. E4 and E5 cite line numbers in the
+[fourth events](captures/hidden-cd/fourth-events.log.gz) and
+[fifth events](captures/hidden-cd/fifth-events.log.gz) logs. W4 and W5 cite `sequence` in the
+[fourth wire](captures/hidden-cd/fourth-wire.log.gz) and
+[fifth wire](captures/hidden-cd/fifth-wire.log.gz) logs. Each wire log is a continuous client,
+not the new clients in the events logs.
+
+Use `ax` for the visible deck fields, `feed` for late snapshots and `records: []` for a library
+miss. Subtract the action's `at` from `published_monotonic_ms` for wire delays, or from the next
+checkpoint's `at` for sample windows. Both clocks use milliseconds.
+
+- Load: E4 9–11 and 12–14 cover each drag, readout and cache check. W4 7205 and 7521 give the
+  load times and generation. E4 15–16 show both paused.
+- Warm identity table and late load: E5 5–10 show the sender refresh and paused state. E5 11–13
+  give the layout switch, +0.923 s sample, all four ages, lengths, IDs and cache result.
+- Set cue: E5 15–17 and 25–27. Count only C in W5 10792–11012 and D in W5 11508–11732.
+  E5 18–20 and 28–30 cover the hidden readouts and cache. No separate late delete sample.
+- Clear cues: E5 22–24 and 32–34. Count only C in W5 11238–11458 and D in W5 11958–12174.
+  For both commands the first two event lines bound the motion count. The third gives the
+  cache result at about +3.2 s.
+- Restart: E5 35–40 show the layout, restart and library check. Measure from W5 1 in the new
+  session to W5 16–17 for +139 ms and to E5 39 for +2.82 s. E5 41–45 cover OSC Stop/Start.
+  W5 410–414 give the stale ages. From E5 43 to W5 425–428 is +83 ms.
+- Eject: E5 46–50 and 53–56 cover both actions, AX and cache. W5 708 and 952 give the delays
+  and event ages. E5 52 and 58 show the hidden states. The later ages are in E5 58, snapshot
+  sequences 1117–1118, not the eject frames.
+- E5 12 shows no hidden AX target. The missing C/D menu was observed by the live script, raw
+  log not committed. No hidden edit or change during downtime is claimed.
 
 ### Playing, cold start and signal loss: not measured live
 
@@ -100,12 +133,13 @@ cache was sampled. Cold receiver startup is a proxy for missing data, **not** a 
 | Cold/stale: spoken end      | —   | Not measured live                 | —     |
 | Music end proxy             | —   | D back at zero, still loaded      | —     |
 
-- The [earlier transport run](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/159#issuecomment-7662627842)
-  showed six hidden seconds (C 3.414→9.392 s, D 3.350→9.328 s) and 15 loop wraps in 608 positions.
-  In the cold loop sample C advanced 27.408→27.611 s in 194 ms while D stayed at zero.
+- The [issue comment](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/159#issuecomment-7662627842)
+  reports six hidden seconds (C 3.414→9.392 s, D 3.350→9.328 s) and 15 loop wraps in 608
+  positions. Those figures are cited, not replayed here.
+- In `cold`, C advanced 27.408→27.611 s in 194 ms while D stayed at zero.
 - With D withheld, D was fresh at +509 ms and stale at +1.204 s. C kept moving. Clear only the
   stale deck's title and details. Show it as unavailable, not stopped or empty.
-- In a historical music capture of unknown layout, D reached 244.771/244.872 s, then zero while
+- In `end`, a music capture of unknown layout, D reached 244.77135 s, then zero while
   still playing. The receiver inferred a stop 211 ms later. B advanced. A return to zero does
   not prove an end, pause or eject.
 
