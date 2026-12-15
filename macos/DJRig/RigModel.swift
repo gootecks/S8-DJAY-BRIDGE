@@ -25,7 +25,6 @@ final class RigModel: ObservableObject {
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
     @Published private(set) var exampleError: String?
-
     private static let layoutKey = "DJRig.layout"
     private static let migratedKey = "DJRig.pinsMigrated"
     private static let automaticTitleRefreshKey = "DJRig.automaticTitleRefresh"
