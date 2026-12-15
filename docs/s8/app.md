@@ -50,11 +50,8 @@ The build number is the commit count; `S8BridgeCommit` names the commit.
 
 ## Build
 
-```sh
-mise run s8:app
-```
-
-It sends nothing. Output: `dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app` and
+`mise run s8:app` sends nothing. Output:
+`dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app` and
 `dist/Kontrol S8 Bridge <commit>.zip`. `<commit>` ends in `-dirty` when tracked files have
 uncommitted changes. The build stops when that output exists, or when the generated
 Default mapping differs from its newest frozen revision in [mappings](mappings/README.md).
