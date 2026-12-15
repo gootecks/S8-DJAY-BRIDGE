@@ -65,7 +65,7 @@ extension RigControls {
         guard delta != 0 else { return }
         let page = workspace.page(side)
         if page == .deck {
-            workspace.zoomWaveform(delta, on: side)
+            workspace.turnWaveform(delta, on: side)
         } else if page.showsList {
             let browser = workspace.browser(side)
             // Linked browsing belongs to the Browse knob, not an under-screen encoder assignment.

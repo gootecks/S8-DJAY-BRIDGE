@@ -1,6 +1,12 @@
 import S8Views
 
 struct RigReadout: Equatable {
+    struct ResolvedLoad: Equatable, Sendable {
+        let session: String
+        let generation: UInt64
+        let track: String
+    }
+
     let health: String
     let decks: [Int: DeckSnapshot]
     let source: RigSourceReading?
@@ -72,6 +78,12 @@ struct RigReadout: Equatable {
               let age = reading.observationAgeMilliseconds, age >= 0, age < RigFeedState.maxObservationAge
         else { return nil }
         return reading
+    }
+
+    func resolvedLoad(for deck: Int) -> ResolvedLoad? {
+        guard let session = source?.sessionId, let reading = freshLoadedReading(for: deck),
+              let track = reading.trackID else { return nil }
+        return ResolvedLoad(session: session, generation: reading.loadGeneration, track: track)
     }
 
     private static func deckName(_ deck: Int) -> String {

@@ -114,27 +114,32 @@ final class PerformanceLockTests: XCTestCase {
         XCTAssertEqual(model.workspace.page(.left), .requests, "release must not resolve a new page action")
     }
 
-    func testScreenEncoderPageParameterChangesOnlyTheDisplayedDeckAndBoundPage() throws {
+    func testPromotedScreenEncoderBindingRunsOnlyOnItsBoundPage() throws {
         let model = try model()
         let workspace = model.workspace
         var layout = workspace.pageLayout
         layout.deckMode = .waveform
         let turn = "S8_CONTROL screen_encoder left 2 4"
-        let binding = RigBinding(control: "left.encoder.2", scope: .page, match: "deck", native: "pageParameter")
+        let binding = RigBinding(
+            control: "left.encoder.2", scope: .page, match: "deck", native: "pageParameter", midi: "midi.1.cc.20"
+        )
+        var values: [Int] = []
+        model.controls.output = { _, value in values.append(value) }
         try model.shows.stage(
             bindings: [binding], macros: [], layout: RigLayoutDocument(name: "Waveform", layout: layout)
         )
         workspace.pageLayout = layout
         model.controls.handle("S8_RIG deck left 3")
         model.controls.handle(turn)
-        XCTAssertTrue(workspace.waveforms.zoomByDeck.isEmpty, "a staged binding cannot change the performing deck")
+        XCTAssertTrue(values.isEmpty, "a staged binding cannot run")
         try model.shows.promote()
         model.preflight.lock()
         model.controls.handle(turn)
-        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 4], "no other deck's zoom should move")
+        XCTAssertEqual(values, [68], "the promoted assignment keeps its raw encoder input")
+        XCTAssertNil(workspace.verifiedWaveformRevision(on: .left), "no service proof is present")
         workspace.show(.requests, on: .left)
         model.controls.handle(turn)
-        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 4], "the assignment is scoped to the Deck page")
+        XCTAssertEqual(values, [68], "the assignment is scoped to the Deck page")
     }
 
     private func showWithConditionalMacro() -> ShowDocument {

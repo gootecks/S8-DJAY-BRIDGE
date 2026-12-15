@@ -237,7 +237,7 @@ final class DeckTrackerTests: XCTestCase {
         let monitor = DeckMonitor(source: loadedSource(), catalog: catalog, decks: [1], lookInterval: 5)
         monitor.poll(now: start)
         XCTAssertTrue(monitor.snapshot(deck: 1, now: start).cues.isEmpty)
-        let cue = DjayCuePoint(time: 90, endTime: nil, name: nil, colorHex: nil, number: nil)
+        let cue = DjayCuePoint(time: 90, endTime: nil, name: nil, number: nil, storedColorHex: nil)
         catalog.current = CatalogEntry(trackID: DeckFixtures.trackID, duration: 204.904, cues: [cue])
         monitor.poll(now: start.addingTimeInterval(5))
         XCTAssertEqual(monitor.snapshot(deck: 1, now: start.addingTimeInterval(5)).cues.map(\.time), [90])

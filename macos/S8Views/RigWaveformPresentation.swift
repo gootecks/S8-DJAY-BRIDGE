@@ -2,6 +2,7 @@
 package struct RigWaveformPresentation: Equatable {
     private let reading: LiveWaveformReading
     private let playbackInferred: Bool
+    private let cues: [DeckSnapshot.Cue]
     private let zoom: Double
     private let cache: LiveWaveformProofCache?
     private let proofRevision: UInt64?
@@ -16,24 +17,33 @@ package struct RigWaveformPresentation: Equatable {
         let key = WaveformProofKey(deck: deck.deck, sessionID: sessionID, generation: generation, trackID: trackID)
         let reading = LiveWaveformReading(snapshot: snapshot, resolvedKey: key)
         self.reading = reading
+        cues = deck.cues
         playbackInferred = deck.playbackInferred && (snapshot.state == .playing || snapshot.state == .paused)
         let range = WaveformSnapshot.zoomRange
         self.zoom = zoom.isFinite ? min(range.upperBound, max(range.lowerBound, zoom)) : 8
         let resolvedCache = reading.proofKey == nil ? nil : cache
         self.cache = resolvedCache
         let proof = resolvedCache?.latest(for: reading)
-        proofRevision = proof?.revision
+        let verified = proof?.tiles ?? []
         // Capture the revision and its immutable COW array together; never read a newer proof in render().
-        tiles = proof?.tiles ?? []
+        tiles = verified
+        proofRevision = verified.isEmpty ? nil : proof?.revision
     }
 
     package static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.reading == rhs.reading && lhs.playbackInferred == rhs.playbackInferred && lhs.zoom == rhs.zoom
-            && lhs.cache === rhs.cache && lhs.proofRevision == rhs.proofRevision
+            && lhs.cache === rhs.cache && lhs.proofRevision == rhs.proofRevision && lhs.cues == rhs.cues
+    }
+
+    /// Nil when the current load has no usable verified analysis, even if its track ID resolved.
+    package var verifiedDetailRevision: UInt64? {
+        proofRevision
     }
 
     package func render() -> Bitmap {
-        WaveformPanel.render(reading, verified: tiles, zoomSeconds: zoom, playbackInferred: playbackInferred)
+        WaveformPanel.render(
+            reading, verified: tiles, zoomSeconds: zoom, playbackInferred: playbackInferred, cues: cues
+        )
     }
 
     private static func timing(for deck: DeckSnapshot, generation: UInt64?) -> WaveformSnapshot {

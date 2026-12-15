@@ -94,7 +94,7 @@ final class RigControlsTests: XCTestCase {
     func testLearnCapturesOneControlAndConsumesIt() {
         let (controls, workspace) = makeControls()
         var captured: [String] = []
-        controls.beginLearn { captured.append($0) }
+        controls.beginLearn { captured.append($0.control) }
         XCTAssertTrue(controls.learning)
         controls.handle(buttonDown)
         controls.handle(buttonUp)
@@ -103,7 +103,7 @@ final class RigControlsTests: XCTestCase {
         XCTAssertEqual(workspace.page(.left), RigWorkspace.defaultPage)
         controls.handle(buttonDown)
         XCTAssertEqual(workspace.page(.left), .browser)
-        controls.beginLearn { captured.append($0) }
+        controls.beginLearn { captured.append($0.control) }
         controls.handleMIDI("midi.3.cc.7", value: 90, role: .daw)
         XCTAssertEqual(captured.last, "midi.3.cc.7")
     }
@@ -122,7 +122,7 @@ final class RigControlsTests: XCTestCase {
         turnAndPressLeft()
         XCTAssertTrue(sent.isEmpty)
         var captured: [String] = []
-        controls.beginLearn { captured.append($0) }
+        controls.beginLearn { captured.append($0.control) }
         turnAndPressLeft()
         controls.handle("S8_RIG deck left 3")
         XCTAssertEqual(workspace.deck(.left), 3)
@@ -234,7 +234,7 @@ extension RigControlsTests {
         let (controls, _) = makeControls([bind("midi.1.note.64", midi: "midi.1.note.70")])
         controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
         var captured: [String] = []
-        controls.beginLearn { captured.append($0) }
+        controls.beginLearn { captured.append($0.control) }
         controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
         XCTAssertTrue(captured.isEmpty)
         XCTAssertTrue(controls.learning)
@@ -245,7 +245,7 @@ extension RigControlsTests {
     func testCapturedPressIgnoresDuplicateDownUntilItsRelease() {
         let (controls, _) = makeControls([bind("midi.1.note.64", midi: "midi.1.note.70")])
         var captured: [String] = []
-        controls.beginLearn { captured.append($0) }
+        controls.beginLearn { captured.append($0.control) }
         controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
         controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
         XCTAssertEqual(captured, ["midi.1.note.64"])

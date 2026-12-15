@@ -107,6 +107,8 @@ struct RigMIDISource: Equatable, Identifiable {
     let id: Int32
     let name: String
     let isOnline: Bool
+    /// Process-local endpoint reference; a re-plug can reuse the persistent `id` with a new reference.
+    var connectionID: UInt32?
 
     /// Endpoints DJ Rig must never open: the S8, Native Instruments software, the bridge's own
     /// ports and DJ Rig's output. Opening another client's source is read-only in CoreMIDI, but these

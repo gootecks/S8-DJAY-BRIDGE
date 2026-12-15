@@ -112,7 +112,7 @@ final class RigWorkspaceRulesTests: XCTestCase {
         XCTAssertEqual(workspace.page(.right), .coach)
     }
 
-    func testWaveformZoomStaysOnItsDeckAndBrowseStillOwnsTheList() throws {
+    func testUnverifiedWaveformIgnoresZoomAndBrowseStillOwnsTheList() throws {
         let workspace = workspaceWithRules()
         var layout = RigPageLayout.standard
         layout.deckMode = .waveform
@@ -124,8 +124,7 @@ final class RigWorkspaceRulesTests: XCTestCase {
         let deckC = try XCTUnwrap(workspace.input(.left, decks: fresh.decks).waveform)
         let deckD = try XCTUnwrap(workspace.input(.right, decks: fresh.decks).waveform)
         workspace.zoomWaveform(1, on: .left)
-        let zoomedC = try XCTUnwrap(workspace.input(.left, decks: fresh.decks).waveform)
-        XCTAssertNotEqual(zoomedC, deckC)
+        XCTAssertEqual(workspace.input(.left, decks: fresh.decks).waveform, deckC)
         XCTAssertEqual(workspace.input(.right, decks: fresh.decks).waveform, deckD)
 
         workspace.browseRoute = .left
@@ -134,12 +133,12 @@ final class RigWorkspaceRulesTests: XCTestCase {
         XCTAssertNil(workspace.input(.left, decks: fresh.decks).waveform)
         workspace.zoomWaveform(-1, on: .left)
         workspace.close(.left)
-        XCTAssertEqual(workspace.input(.left, decks: fresh.decks).waveform, zoomedC)
+        XCTAssertEqual(workspace.input(.left, decks: fresh.decks).waveform, deckC)
         XCTAssertNil(workspace.input(.left, decks: [3: DeckSnapshot(deck: 3, title: "Replacement")]).waveform)
         workspace.physical(1, on: .left)
         XCTAssertFalse(workspace.canZoomWaveform(on: .left))
         workspace.physical(3, on: .left)
-        XCTAssertEqual(workspace.input(.left, decks: fresh.decks).waveform, zoomedC)
+        XCTAssertEqual(workspace.input(.left, decks: fresh.decks).waveform, deckC)
         let stale = readout([3: reading(false, age: RigFeedState.maxObservationAge), 4: reading(false)])
         workspace.observe(stale)
         XCTAssertNil(workspace.input(.left, decks: stale.decks).waveform)

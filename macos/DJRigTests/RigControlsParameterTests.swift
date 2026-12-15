@@ -30,7 +30,7 @@ final class RigControlsParameterTests: XCTestCase {
         RigBinding(control: control, scope: .device, match: "*", native: "pageParameter", midi: midi)
     }
 
-    func testLearnEditorAndJSONBindSignedWaveformZoomPerPanel() throws {
+    func testLearnEditorAndJSONRoundTripScreenEncodersAsPageParameters() throws {
         let workspace = try makeWorkspace()
         workspace.pageLayout.deckMode = .waveform
         workspace.physical(3, on: .left)
@@ -39,9 +39,12 @@ final class RigControlsParameterTests: XCTestCase {
         workspace.show(.deck, on: .right)
         let controls = attach(workspace, bindings: [])
         var bindings: [RigBinding] = []
+        controls.output = { _, _ in XCTFail("Learn must consume the encoder turn") }
         for (side, slot) in [("left", 2), ("right", 4)] {
+            let control = "\(side).encoder.\(slot)"
+            controls.active = { RigControlsConfig(bindings: [self.parameter(control, midi: "midi.1.cc.20")]) }
             var draft = AssignmentDraft()
-            controls.beginLearn { draft.control = $0 }
+            controls.beginLearn { draft.control = $0.control }
             controls.handle("S8_CONTROL screen_encoder \(side) \(slot) -1")
             XCTAssertEqual(draft.control, "\(side).encoder.\(slot)")
             draft.scope = .page
@@ -50,17 +53,11 @@ final class RigControlsParameterTests: XCTestCase {
             draft.native = try XCTUnwrap(choices.first { $0 == "pageParameter" })
             bindings = try AssignmentEdit.commit(draft, into: bindings, locked: false)
         }
-        XCTAssertTrue(workspace.waveforms.zoomByDeck.isEmpty, "Learn consumes the turn")
         let json = try JSONEncoder().encode(bindings)
         let imported = try JSONDecoder().decode([RigBinding].self, from: json)
         try validateActions(bindings: imported, macros: [])
-        controls.active = { RigControlsConfig(bindings: imported) }
-        controls.handle("S8_CONTROL screen_encoder left 2 4")
-        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 4])
-        controls.handle("S8_CONTROL screen_encoder right 4 -4")
-        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 4, 4: 16])
-        controls.handle("S8_CONTROL screen_encoder left 2 -4")
-        XCTAssertEqual(workspace.waveforms.zoomByDeck, [3: 8, 4: 16])
+        XCTAssertEqual(imported.map(\.control), ["left.encoder.2", "right.encoder.4"])
+        XCTAssertEqual(imported.map(\.native), ["pageParameter", "pageParameter"])
     }
 
     func testEditorHidesPageParameterForButtonsButKeepsInvalidDraftVisible() {
@@ -221,14 +218,13 @@ final class RigControlsParameterTests: XCTestCase {
         workspace.show(.coach, on: .right)
         controls.handle("S8_CONTROL screen_encoder left 2 4")
         controls.handle("S8_CONTROL screen_encoder right 2 -4")
-        XCTAssertTrue(workspace.waveforms.zoomByDeck.isEmpty)
         XCTAssertEqual(workspace.page(.left), .deck)
         XCTAssertEqual(workspace.page(.right), .coach)
         workspace.show(.deck, on: .right)
         controls.handle("S8_CONTROL screen_encoder right 2 0")
         workspace.pageLayout.deckMode = .standard
         controls.handle("S8_CONTROL screen_encoder right 2 4")
-        XCTAssertTrue(workspace.waveforms.zoomByDeck.isEmpty)
+        XCTAssertEqual(workspace.page(.right), .deck)
         workspace.show(.requests, on: .right)
         controls.handle("S8_CONTROL screen_encoder right 2 4")
         let empty = workspace.browser(.right).list(for: .requests)

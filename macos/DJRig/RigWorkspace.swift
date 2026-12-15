@@ -70,6 +70,7 @@ final class RigWorkspace: ObservableObject {
 
     private let defaults: UserDefaults
     private(set) var observedReadout: RigReadout?
+    private var waveformRevisions: (left: UInt64?, right: UInt64?) = (nil, nil)
     private var active = true
     private var savedOverlays: [PanelSide: RigPage?]?
     private var forwarding: [AnyCancellable] = []
@@ -101,10 +102,6 @@ final class RigWorkspace: ObservableObject {
 
     var expanded: Bool {
         savedOverlays != nil
-    }
-
-    func browser(_ side: PanelSide) -> RigBrowser {
-        side == .left ? left : right
     }
 
     func deck(_ side: PanelSide) -> Int {
@@ -319,8 +316,14 @@ extension RigWorkspace {
         let right = page(.right)
         waveforms.observe(readout)
         observedReadout = readout
-        if page(.left) != left || page(.right) != right {
+        let pagesChanged = page(.left) != left || page(.right) != right
+        let revisions = (left: verifiedWaveformRevision(on: .left), right: verifiedWaveformRevision(on: .right))
+        // Manifest proof can change independently of the feed sample.
+        if pagesChanged || revisions != waveformRevisions {
+            waveformRevisions = revisions
             objectWillChange.send()
+        }
+        if pagesChanged {
             syncBrowsers()
         }
     }

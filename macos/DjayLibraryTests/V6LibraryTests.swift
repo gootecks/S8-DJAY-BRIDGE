@@ -32,7 +32,8 @@ final class V6LibraryTests: XCTestCase {
         XCTAssertEqual(track.bpm, 123.5)
         XCTAssertEqual(track.key, "11A")
         let cues = snapshot.cuePoints(trackID: trackID)
-        XCTAssertEqual(cues, [DjayCuePoint(time: 24, endTime: nil, name: nil, colorHex: "#00CCCC", number: 7)])
+        XCTAssertEqual(cues, [DjayCuePoint(time: 24, endTime: nil, name: nil, number: 7, storedColorHex: nil)])
+        XCTAssertEqual(cues.first?.colorHex, "#00CCCC")
 
         let playlist = try XCTUnwrap(snapshot.playlist(id: "fixture-playlist"))
         XCTAssertEqual(snapshot.rootPlaylist?.childIDs, [playlist.id])

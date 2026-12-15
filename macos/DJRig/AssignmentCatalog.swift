@@ -49,10 +49,10 @@ enum AssignmentCatalog {
 
     @MainActor
     static func resolve(
-        _ control: String, in show: ShowDocument, page: RigPage, modifiers: Set<String>
+        _ control: String, in show: ShowDocument, page: RigPage, modifiers: Set<String>, device: String = "s8"
     ) -> RigBinding? {
         let context = RigContext(
-            modifiers: modifiers, page: page.rawValue, workspace: show.workspace, profile: show.profile, device: "s8"
+            modifiers: modifiers, page: page.rawValue, workspace: show.workspace, profile: show.profile, device: device
         )
         return RigResolver.resolve(control: control, context: context, bindings: show.bindings)
     }

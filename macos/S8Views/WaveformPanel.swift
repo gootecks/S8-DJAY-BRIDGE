@@ -16,15 +16,16 @@ package enum WaveformPanel {
     }
 
     static func render(
-        _ live: LiveWaveformReading, verified tiles: [WaveformTile], zoomSeconds: Double, playbackInferred: Bool
+        _ live: LiveWaveformReading, verified tiles: [WaveformTile], zoomSeconds: Double,
+        playbackInferred: Bool, cues: [DeckSnapshot.Cue] = []
     ) -> Bitmap {
         render(live.snapshot, verified: live.proofKey == nil ? [] : tiles,
-               zoomSeconds: zoomSeconds, playbackInferred: playbackInferred)
+               zoomSeconds: zoomSeconds, playbackInferred: playbackInferred, cues: cues)
     }
 
     private static func render(
         _ snapshot: WaveformSnapshot, verified tiles: [WaveformTile], zoomSeconds: Double,
-        playbackInferred: Bool = false
+        playbackInferred: Bool = false, cues: [DeckSnapshot.Cue] = []
     ) -> Bitmap {
         let canvas = Canvas()
         canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), Palette.background)
@@ -35,11 +36,10 @@ package enum WaveformPanel {
         let viewport = snapshot.viewport(seconds: zoomSeconds)
         let overviewTile = tiles.first
 
-        let overviewLabel = overviewTile == nil ? "TRACK PROGRESS" : "TRACK OVERVIEW"
-        drawCaption(canvas, overviewLabel, y: 206)
+        let total = snapshot.total
         if let tile = overviewTile {
             drawOverview(canvas, tile)
-            if let viewport, drawDetail(canvas, tiles, viewport: viewport) {
+            if let viewport, drawDetail(canvas, tiles, viewport: viewport, cues: cues, total: total) {
                 let seconds = viewport.upperBound - viewport.lowerBound
                 let label = seconds.formatted(.number.precision(.fractionLength(0 ... 2)))
                 drawCaption(canvas, "DETAIL  ·  \(label) s", y: 81)
@@ -50,12 +50,16 @@ package enum WaveformPanel {
             centerLabel(canvas, snapshot.fallback, y: detail.midY + 6)
         }
 
-        if let total = snapshot.total, let ratio = snapshot.progress {
-            drawProgress(canvas, ratio: ratio, progressOnly: overviewTile == nil)
+        var overviewLabel = overviewTile == nil ? "TRACK PROGRESS" : "TRACK OVERVIEW"
+        if let total, let ratio = snapshot.progress {
+            if drawProgress(canvas, ratio: ratio, progressOnly: overviewTile == nil, total: total, cues: cues) {
+                overviewLabel += "  ·  SAVED CUES"
+            }
             drawMinuteTicks(canvas, total: total)
         } else {
             centerLabel(canvas, "Progress unknown", y: overview.midY + 5)
         }
+        drawCaption(canvas, overviewLabel, y: 206)
         return canvas.bitmap
     }
 
@@ -126,7 +130,9 @@ package enum WaveformPanel {
         }
     }
 
-    private static func drawDetail(_ canvas: Canvas, _ tiles: [WaveformTile], viewport: Range<Double>) -> Bool {
+    private static func drawDetail(
+        _ canvas: Canvas, _ tiles: [WaveformTile], viewport: Range<Double>, cues: [DeckSnapshot.Cue], total: Double?
+    ) -> Bool {
         let spans = tiles.compactMap { Span($0, near: viewport) }.sorted(by: Span.finer)
         var remaining = spans[...]
         while let first = remaining.first {
@@ -141,6 +147,11 @@ package enum WaveformPanel {
                 covered = max(covered, span.bounds.upperBound)
                 if covered >= end {
                     drawDetail(canvas, grid, inTrack: start ..< end, viewport: viewport)
+                    if let total {
+                        RigCueMarkers.draw(canvas, cues, total: min(total, end), in: detail, viewport: viewport)
+                    }
+                    let cursor = CGRect(x: detail.midX - 1, y: detail.minY, width: 2, height: detail.height)
+                    canvas.fill(cursor, Palette.text)
                     return true
                 }
             }
@@ -169,7 +180,6 @@ package enum WaveformPanel {
                 break
             }
         }
-        canvas.fill(CGRect(x: detail.midX - 1, y: detail.minY, width: 2, height: detail.height), Palette.text)
         canvas.context.restoreGState()
     }
 
@@ -205,14 +215,18 @@ package enum WaveformPanel {
         canvas.fill(CGRect(x: lane.minX + first, y: top, width: last - first, height: max(1, bottom - top)), tint)
     }
 
-    private static func drawProgress(_ canvas: Canvas, ratio: Double, progressOnly: Bool) {
+    private static func drawProgress(
+        _ canvas: Canvas, ratio: Double, progressOnly: Bool, total: Double, cues: [DeckSnapshot.Cue]
+    ) -> Bool {
         let position = overview.minX + ratio * overview.width
         if progressOnly {
             let fill = CGRect(x: overview.minX, y: overview.midY - 3, width: position - overview.minX, height: 6)
             canvas.fill(fill, tint)
         }
+        let hasCues = RigCueMarkers.draw(canvas, cues, total: total, in: overview)
         let playhead = min(overview.maxX - 2, max(overview.minX, position - 1))
         canvas.fill(CGRect(x: playhead, y: overview.minY, width: 2, height: overview.height), Palette.text)
+        return hasCues
     }
 
     private static func drawMinuteTicks(_ canvas: Canvas, total: Double) {
