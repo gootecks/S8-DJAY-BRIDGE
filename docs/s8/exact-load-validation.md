@@ -27,10 +27,9 @@ one attended route, not physical Browse or loading from djay library rows.
 ## Sources and destinations
 
 A–D correspond to djay Decks 1–4. A named menu item identifies a
-destination, not the recording. **All cells remain browse-only in DJ
-Rig.** Only local My Collection and My Files rows or a direct local file
-can qualify for the offline preflight. All require complete evidence and
-visible B in Two Decks. That result is not a dispatch approval.
+destination, not the recording. The table is the original offline
+preflight matrix, not the DJ Rig dispatch policy. See
+[Protected local loading](#protected-local-loading) for current behavior.
 
 | Library surface                 | Identity needed before load                                                     | A visible | B visible                                    | C visible | D visible | Any hidden deck |
 | ------------------------------- | ------------------------------------------------------------------------------- | --------- | -------------------------------------------- | --------- | --------- | --------------- |
@@ -197,8 +196,9 @@ Choose the panel under **Browse knobs** before starting DJ Rig. A side not
 assigned to DJ Rig keeps its normal djay controls. Loading from a panel is only
 available in its independent **BROWSE → Library** list, without a search.
 
-1. Leave the target empty in djay's **Two Decks** view. Show **Info** for
-   **Deck 1** (A) or **Deck 2** (B), and focus the track table.
+1. Leave the target empty. Use **Two Decks** for A/B or **Four Decks** for C/D.
+   On the panel, select the target deck. In djay, show **Info** for that
+   numbered deck (1–4) and focus the track table.
 2. Open djay **Settings → Decks** and leave it open. Under **Song Loading**,
    set **Pause** and turn on **Protect active deck**. Allow DJ Rig Accessibility
    and Screen Recording access. Keep djay frontmost and leave the mouse alone.
@@ -210,7 +210,11 @@ A refusal keeps the highlight and explains what blocked the load. If the
 result says **load unconfirmed**, check the deck in djay before pressing again.
 An unconfirmed load may already have landed. DJ Rig does not start playback,
 replace a loaded track, fall back to another deck, or retry the load.
-Linked lists, searches, History, playlists, online sources and C/D remain browse-only.
+Linked lists, searches, History, playlists and online sources remain browse-only.
+
+Visible C/D must have fresh, known-empty evidence. Hidden C/D refuse even if DJ Rig
+still has warm telemetry for them. See [the hidden C/D replay](hidden-cd-capability.md).
+The C/D controls are covered by tests and replay, not yet by an attended load.
 
 ## Offline proof check
 
@@ -321,11 +325,11 @@ or a broken stdout pipe.
 1. A confirmation must bind an immutable displayed revision, exact source
    recording and occurrence, and an explicit target. Re-resolve them
    immediately before any action. Verify the app/window, uninterrupted
-   context, positively empty visible B, Pause, and Protect. Do not use an
+   context, a positively empty visible target, Pause, and Protect. Do not use an
    absent transport value as evidence of an empty or stopped deck.
 2. Only a verified, deck-addressed UI route may send one load. Arm a
    bounded observation first. Independently check actual loaded identity,
-   paused state and unchanged A/C/D. Do not reuse the selected row as the
+   paused state and unchanged peers. Do not reuse the selected row as the
    acknowledgment. Surface a refusal, a failure or an uncertain outcome
    on the display. Never retry or auto-play.
 3. Preserve the existing interception before conventional translation.

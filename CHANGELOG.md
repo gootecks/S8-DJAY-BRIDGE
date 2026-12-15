@@ -23,9 +23,9 @@ their detailed notes stay in `docs/release-*.md`.
   old phrase information ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
   Not yet on the S8.
 - A panel's [Browse knob](docs/s8/user-guide.md#browsing) can load the
-  highlighted local recording onto an empty A or B. DJ Rig checks which file
-  landed and that the deck stayed paused. A refusal keeps the highlight.
-  Not yet on the S8.
+  highlighted local recording onto an empty, visible deck. Use Four Decks for C
+  and D. DJ Rig checks which file landed and that the deck stayed paused. A
+  refusal names the deck and keeps the highlight. Not yet on the S8.
 - In DJ Rig, MIC 2 asks djaykit to tag the current mix without sending MIDI to
   djay or changing CAPTURE. DJ Rig logs the receiver's confirmation; the MIC 2
   light is not driven. Not yet on the S8.
