@@ -45,7 +45,7 @@ public final class PanelSession {
     private var stopped = false
     private var timers: [DispatchSourceTimer] = []
 
-    // Only the sidebar queue reads or writes this timestamp.
+    /// Only the sidebar queue reads or writes this timestamp.
     private var lastSidebarRead: UInt64?
 
     private var panels = LivePanels()
