@@ -1,0 +1,97 @@
+@testable import DJRig
+import Foundation
+import XCTest
+
+final class HiddenDeckReplayTests: XCTestCase {
+    private func replay(_ name: String) throws -> [RigReadout] {
+        let url = try XCTUnwrap(Bundle.module.url(
+            forResource: name, withExtension: "json", subdirectory: "Fixtures/hidden-cd"
+        ))
+        let frames = try HubFrame.makeDecoder().decode([HubFrame].self, from: Data(contentsOf: url))
+        var feed = RigFeedState(phase: .open)
+        return try frames.map { frame in
+            let clock: Double
+            switch frame.payload {
+            case let .deck(_, timing), let .source(_, timing): clock = timing.published
+            case .ignored, .incompatible: throw CocoaError(.fileReadCorruptFile)
+            }
+            feed.receive(frame, at: clock)
+            return feed.snapshot(at: clock)
+        }
+    }
+
+    func testVisibleLoadsAndHiddenLateAttachDoNotProveRecordingIdentity() throws {
+        for name in ["loads", "visible", "hidden"] {
+            let state = try XCTUnwrap(replay(name).last)
+            for (deck, title) in [(3, "Voice North"), (4, "Voice South")] {
+                XCTAssertEqual(state.decks[deck]?.title, title)
+                XCTAssertEqual(state.freshReading(deck)?.observedPlaying, false)
+                XCTAssertTrue(try XCTUnwrap(state.freshReading(deck)).hasLoadedTrack)
+                XCTAssertNil(state.resolvedLoad(for: deck))
+            }
+        }
+    }
+
+    func testReceiverRestartLosesTitlesUntilSenderRefresh() throws {
+        let warm = try XCTUnwrap(replay("hidden").last)
+        let restarted = try XCTUnwrap(replay("restart").last)
+        let refreshed = try XCTUnwrap(replay("refresh").last)
+        XCTAssertNotEqual(warm.source?.sessionId, restarted.source?.sessionId)
+        XCTAssertEqual(restarted.source?.sessionId, refreshed.source?.sessionId)
+        for deck in 1 ... 4 {
+            XCTAssertNotNil(warm.decks[deck]?.title)
+            XCTAssertEqual(restarted.freshReading(deck)?.loadUnknown, true)
+            XCTAssertNil(restarted.resolvedLoad(for: deck))
+            XCTAssertNil(restarted.decks[deck]?.title)
+            XCTAssertNil(restarted.freshReading(deck)?.observedPlaying)
+            XCTAssertEqual(refreshed.decks[deck]?.title, warm.decks[deck]?.title)
+            XCTAssertEqual(refreshed.freshReading(deck)?.loadUnknown, false)
+        }
+    }
+
+    func testEjectClearsOnlyTheNamedDeck() throws {
+        let states = try replay("eject")
+        let first = try XCTUnwrap(states.dropLast().last)
+        XCTAssertNil(first.decks[3]?.title)
+        XCTAssertEqual(first.freshReading(3)?.hasLoadedTrack, false)
+        XCTAssertEqual(first.freshReading(3)?.loadUnknown, false)
+        XCTAssertEqual(first.decks[4]?.title, "Voice South")
+        XCTAssertNil(states.last?.decks[4]?.title)
+        XCTAssertEqual(states.last?.freshReading(4)?.hasLoadedTrack, false)
+    }
+
+    func testLosingDDoesNotExpireMovingC() throws {
+        let states = try replay("moving")
+        let both = try XCTUnwrap(states.dropLast().last)
+        let later = try XCTUnwrap(states.last)
+        XCTAssertEqual(both.freshReading(4)?.observedPlaying, true)
+        XCTAssertNotNil(both.decks[4]?.title)
+        XCTAssertNil(later.freshReading(4))
+        XCTAssertNil(later.decks[4]?.title)
+        XCTAssertEqual(later.decks[4]?.notice, "Deck telemetry stale")
+        XCTAssertEqual(later.freshReading(3)?.hasLoadedTrack, true)
+        XCTAssertGreaterThan(try XCTUnwrap(later.decks[3]?.elapsed), try XCTUnwrap(both.decks[3]?.elapsed))
+    }
+
+    func testColdMotionDoesNotIdentifyTheTrackOrProvePause() throws {
+        let state = try XCTUnwrap(replay("cold").last)
+        XCTAssertEqual(state.freshReading(3)?.startupTransport, .moving)
+        for deck in 3 ... 4 {
+            XCTAssertEqual(state.freshReading(deck)?.loadUnknown, true)
+            XCTAssertNil(state.freshReading(deck)?.observedPlaying)
+            XCTAssertNil(state.decks[deck]?.title)
+        }
+    }
+
+    func testReturnToZeroIsNotEjectionOrObservedPause() throws {
+        let states = try replay("end")
+        let last = try XCTUnwrap(states.last)
+        let nearEnd = try XCTUnwrap(states.first { ($0.decks[4]?.elapsed ?? 0) > 244.7 })
+        XCTAssertGreaterThan(try XCTUnwrap(last.decks[2]?.elapsed), try XCTUnwrap(nearEnd.decks[2]?.elapsed))
+        XCTAssertTrue(states.contains { $0.decks[4]?.elapsed == 0 && $0.decks[4]?.playing == true })
+        XCTAssertEqual(last.decks[4]?.playing, false)
+        XCTAssertEqual(last.freshReading(4)?.hasLoadedTrack, true)
+        XCTAssertNil(last.freshReading(4)?.observedPlaying)
+        XCTAssertEqual(last.decks[2]?.playing, true)
+    }
+}
