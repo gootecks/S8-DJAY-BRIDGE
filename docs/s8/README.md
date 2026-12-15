@@ -24,16 +24,16 @@ max-level: 2
 
 ## Status
 
-| Area               | State                                                                                                                                                                      | Details                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| S4 MK3             | Unchanged from upstream `v0.2.1-beta.1`; device-profile seam added (#5).                                                                                                   | [s4-coupling-audit.md](s4-coupling-audit.md)                          |
-| S8 detection       | `--device s8 --raw` reads interface 5 and never writes (#12).                                                                                                              | [hardware-notes.md](hardware-notes.md)                                |
-| S8 input           | All 191 controls captured and decoded (#10, #12).                                                                                                                          | [S8 input](#s8-input)                                                 |
-| S8 Djay mapping    | Generated, translated and checked in Djay (#14, #15).                                                                                                                      | [S8 Djay mapping](#s8-djay-mapping)                                   |
-| S8 LEDs            | Deck LEDs from Djay with `--s8-leds` checked on the S8 on 2026-11-11 (#22, #23); open rows in #125. Framing and byte map checked (#21); VU, `0xF3` and `0xF4` open (#123). | [mapping.md](mapping.md#led-feedback), [led-output.md](led-output.md) |
-| S8 screens         | Library views and deck pages checked on the S8; see the open checks below.                                                                                                 | [S8 screens](#s8-screens)                                             |
-| Motor, jog tension | Not applicable: the S8 has touchstrips, not platters.                                                                                                                      |                                                                       |
-| Clippy gate        | Upstream `main` fails `-D warnings` on Rust 1.99.1 (pinned); tests pass (#28).                                                                                             |                                                                       |
+| Area               | State                                                                                                                                             | Details                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| S4 MK3             | Unchanged from upstream `v0.2.1-beta.1`; device-profile seam added (#5).                                                                          | [s4-coupling-audit.md](s4-coupling-audit.md)                          |
+| S8 detection       | `--device s8 --raw` reads interface 5 and never writes (#12).                                                                                     | [hardware-notes.md](hardware-notes.md)                                |
+| S8 input           | All 191 controls captured and decoded (#10, #12).                                                                                                 | [S8 input](#s8-input)                                                 |
+| S8 Djay mapping    | Generated, translated and checked in Djay (#14, #15).                                                                                             | [S8 Djay mapping](#s8-djay-mapping)                                   |
+| S8 LEDs            | Deck LEDs checked on the S8 (#22, #23); remaining parity rows are in #220. Framing and byte map checked (#21); VU, `0xF3` and `0xF4` open (#123). | [mapping.md](mapping.md#led-feedback), [led-output.md](led-output.md) |
+| S8 screens         | Library views and deck pages checked on the S8; see the open checks below.                                                                        | [S8 screens](#s8-screens)                                             |
+| Motor, jog tension | Not applicable: the S8 has touchstrips, not platters.                                                                                             |                                                                       |
+| Clippy gate        | Upstream `main` fails `-D warnings` on Rust 1.99.1 (pinned); tests pass (#28).                                                                    |                                                                       |
 
 ### S8 input
 
@@ -92,24 +92,18 @@ One run on the S8 checked it
 deck pages with djay's deck data
 ([deck-data-validation.md](deck-data-validation.md)).
 
-- Fast encoder turns skip the intermediate rows (#90), and cue colours still
-  need comparison on the S8 (#101). Both checks are under panels (#177).
-- The One Deck return check (#93) and the old clock and latency baseline carry
-  forward to the shared-session cutover (#150, #183). Playback progress stalling
-  during sidebar switches is still under investigation (#156).
-- Short attended runs and scripted djay checks (#108) are under the app epic
-  (#174). `mise run s8:screen-batch plan deck:101:11 panel:90:13` prints a plan
+- The S8 acceptance batch (#220) tracks fast encoder turns, playback progress
+  during sidebar changes and the remaining mapping and LED checks. Legacy
+  and section cue colours also need separate work (#101).
+- The One Deck return check (#93) and the original clock and latency baseline
+  carry forward to the clean-Mac comparison (#219).
+- Short attended runs and scripted djay checks remain in #108.
+  `mise run s8:screen-batch plan deck:101:11 panel:90:13` prints a plan
   and uses no hardware. `mise run s8:djay-compare` with no arguments is a
   software-only comparison. Neither is a hardware result.
-- Build 123 on a second Mac passed a normal Stop, both PLAY LEDs and both
-  panels, and a Force Quit. It was not a clean, toolchain-free run, and is not
-  blanket parity. The clean second-Mac run and the combined MIDI, deck LED and
-  both-screen check for the V2 bundle are still open (#175).
-- Four-deck performance evidence belongs in
-  [#158](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/158). Keep Browse
-  loading disabled until
-  [#160](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160) proves it loads
-  the exact displayed recording on the named deck.
+- Keep Browse loading disabled until protected loading verifies the exact
+  displayed recording on [A/B](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/215).
+  [C/D loading](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/216) is separate.
 
 ### DJ Rig V2
 
@@ -117,8 +111,9 @@ deck pages with djay's deck data
 preview alongside the working V1, not a performance build or a published
 download. `mise run rig:app` builds it. The regular window shows live decks
 or an opt-in, laptop-only offline example. Starting the S8 requires
-confirmation; the second-Mac and combined hardware checks are still open
-([#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
+confirmation. A second development Mac passed the scoped bundle check (#175),
+not a clean, toolchain-free run. See #219 for clean-Mac start and rollback
+and #220 for the remaining attended checks.
 
 Keep preparing with V1 independently of V2. The first performance milestone
 is playing an ordinary set without touching the laptop once set up, not
@@ -129,7 +124,7 @@ performance experience. djaykit owns music intelligence, recording identity,
 analysis, discovery and the sole local OSC receiver. V2 uses one `deck-state/2`
 subscription, tracks source age per deck and shows no stale track data. It
 doesn't fall back to Accessibility or depend on the feed for manual MIDI and
-LED feedback ([#183](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/183)).
+LED feedback. Recovery of loaded deck titles after receiver restart is in #218.
 
 **Session details** lists source age, generation and transport evidence for all
 four decks. Gaps are sampling gaps, not display latency. After OSC is restored,
@@ -143,9 +138,9 @@ is already running.
 DJ Rig has independent panel pages, pins, local and linked browsing and a layout
 composer ([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Panel buttons
 work independently of the [Browse knobs](user-guide.md#browse-knobs). Keep both in
-djay or route one to its panel. Both splits and the left Browse return passed
-[attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202).
-The right return and left temporary list still need a physical check.
+djay or route one to its panel. The left and right Browse returns and left
+temporary list passed scoped [attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)
+with paused tracks and no load.
 
 The [morning checklist](rig-overnight-validation.md) separates offline previews from
 the packaged and attended checks for the new layouts, browser, shows and lock. See
@@ -153,10 +148,9 @@ the packaged and attended checks for the new layouts, browser, shows and lock. S
 
 The dashboard stays an analytics surface; V2 does not recreate it in Swift.
 
-- [App and rollback (#174)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174)
-- [Controls and rig profiles (#176)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/176)
-- [Workspaces and panels (#177)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177)
-- [Audience output (#178)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/178)
+- [S8 acceptance batch (#220)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)
+- [Laptop-free set rehearsal (#221)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/221)
+- [Separate venue output rehearsal (#187)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/187)
 
 Track the work on the [DJ Rig board](https://github.com/users/gootecks/projects/6)
 and the [Kontrol S8 Bridge board](https://github.com/users/gootecks/projects/4).
