@@ -36,8 +36,24 @@ class ExactLoadProofTests(unittest.TestCase):
             "sourceAvailable": True,
             "readableFile": True,
             "deckAState": "a-before",
+            "deckCState": "c-before",
+            "deckDState": "d-before",
         }
-        self.evidence = {"confirmed": copy.deepcopy(checked), "current": checked}
+        self.evidence = {
+            "confirmed": copy.deepcopy(checked),
+            "current": checked,
+            "handoff": {
+                "selection": copy.deepcopy(checked["selection"]),
+                "focus": copy.deepcopy(checked["focus"]),
+                "focusUninterrupted": True,
+                "payload": copy.deepcopy(checked["selection"]["recording"]),
+                "payloadIndependent": True,
+                "targetDeck": 2,
+                "targetVisible": True,
+                "receiverVerified": True,
+                "observer": {"id": "observer-1", "armedBeforeDispatch": True, "deadlineMilliseconds": 100},
+            },
+        }
 
     def assess(self, code, *reasons):
         result = subprocess.run(
@@ -49,18 +65,21 @@ class ExactLoadProofTests(unittest.TestCase):
 
     def test_source_destination_matrix_with_otherwise_complete_file_evidence(self):
         sources = (
-            "myCollection", "playlists", "myFiles", "localMusic", "appleMusic",
-            "soundCloud", "queue", "match", "liveSearch",
+            "myCollection", "playlists", "myFiles", "localFile", "localMusic",
+            "appleMusic", "soundCloud", "queue", "match", "liveSearch",
         )
         for source in sources:
             for deck in range(1, 5):
                 for layout, visible in (("twoDecks", deck <= 2), ("fourDecks", True)):
                     with self.subTest(source=source, deck=deck, layout=layout, visible=visible):
-                        for check in self.evidence.values():
+                        for snapshot in ("confirmed", "current"):
+                            check = self.evidence[snapshot]
                             check["selection"]["source"] = source
                             check.update(deck=deck, layout=layout, visible=visible)
+                        self.evidence["handoff"]["selection"]["source"] = source
+                        self.evidence["handoff"].update(targetDeck=deck, targetVisible=visible)
                         blockers = []
-                        if source not in ("myCollection", "myFiles"):
+                        if source not in ("myCollection", "myFiles", "localFile"):
                             blockers.append("local_source_unverified")
                         if layout != "twoDecks":
                             blockers.append("two_deck_layout_required")
@@ -72,8 +91,8 @@ class ExactLoadProofTests(unittest.TestCase):
                             self.assess(0, "eligible_for_attended_proof_only")
 
     def test_equal_title_artist_and_row_do_not_bind_different_edits(self):
-        for check in self.evidence.values():
-            check["selection"].update(title="Duplicate", artist="Same artist")
+        for snapshot in ("confirmed", "current"):
+            self.evidence[snapshot]["selection"].update(title="Duplicate", artist="Same artist")
         recording = self.evidence["current"]["selection"]["recording"]
         # Different bytes at the same URL are a different revision.
         recording["content"] = "c" * 64
@@ -96,7 +115,8 @@ class ExactLoadProofTests(unittest.TestCase):
         self.assess(2, "selection_changed")
 
     def test_freshness_witnesses_are_required_even_when_snapshots_match(self):
-        for check in self.evidence.values():
+        for snapshot in ("confirmed", "current"):
+            check = self.evidence[snapshot]
             check["selection"]["revision"] = None
             check["selection"]["source"] = None
             check["focus"]["epoch"] = ""
@@ -152,9 +172,14 @@ class ExactLoadProofTests(unittest.TestCase):
     def observation():
         return {
             "status": "observed",
+            "observerID": "observer-1",
+            "dispatchCount": 1,
             "recording": {"locator": "a" * 64, "content": "b" * 64},
+            "recordingIndependent": True,
             "deck": 2,
             "deckAState": "a-before",
+            "deckCState": "c-before",
+            "deckDState": "d-before",
             "paused": True,
             "elapsedMilliseconds": 99,
             "deadlineMilliseconds": 100,
@@ -187,6 +212,129 @@ class ExactLoadProofTests(unittest.TestCase):
                 # Exact, timely-looking fields cannot override a failed observer.
                 self.evidence["outcome"] = self.observation() | {"status": status}
                 self.assess(3, verdict)
+
+    def test_attempt_with_revoked_confirmation_is_not_a_preflight_refusal(self):
+        self.evidence["current"]["focus"]["epoch"] = "changed"
+        self.evidence["outcome"] = self.observation()
+        self.assess(3, "uncertain_do_not_retry")
+
+    def test_local_drag_and_process_file_do_not_identify_the_recording_on_b(self):
+        for phase in ("confirmed", "current", "handoff"):
+            self.evidence[phase]["selection"]["source"] = "localFile"
+        self.assess(0, "eligible_for_attended_proof_only")
+        self.evidence["outcome"] = self.observation() | {"recordingIndependent": False}
+        self.assess(3, "uncertain_do_not_retry")
+
+    def test_matching_snapshots_cannot_substitute_for_drag_handoff(self):
+        del self.evidence["handoff"]
+        self.assess(2, "handoff_missing")
+        self.evidence["outcome"] = self.observation()
+        self.assess(3, "uncertain_do_not_retry")
+
+    def test_handoff_selection_and_focus_must_still_be_current(self):
+        handoff = self.evidence["handoff"]
+        for changed, reason in (
+            ({"selection": handoff["selection"] | {"source": "myCollection"}}, "handoff_selection_unverified"),
+            ({"selection": handoff["selection"] | {"occurrence": "row-3"}}, "handoff_selection_unverified"),
+            ({"selection": handoff["selection"] | {"revision": "results-2"}}, "handoff_selection_unverified"),
+            ({"focus": handoff["focus"] | {"epoch": "focus-2"}}, "handoff_focus_unverified"),
+            ({"focusUninterrupted": False}, "handoff_focus_unverified"),
+        ):
+            with self.subTest(changed=changed):
+                self.evidence["handoff"] = handoff | changed
+                self.assess(2, reason)
+
+    def test_drag_payload_must_independently_match_both_recording_digests(self):
+        handoff = self.evidence["handoff"]
+        for changed in (
+            {"payload": None},
+            {"payload": handoff["payload"] | {"content": "c" * 64}},
+            {"payload": handoff["payload"] | {"locator": "d" * 64}},
+            {"payloadIndependent": False},
+        ):
+            with self.subTest(changed=changed):
+                self.evidence["handoff"] = handoff | changed
+                self.assess(2, "handoff_payload_unverified")
+
+    def test_handoff_requires_the_actual_visible_b_receiver(self):
+        handoff = self.evidence["handoff"]
+        for changed in (
+            {"targetDeck": None},
+            {"targetDeck": 1},
+            {"targetDeck": 3},
+            {"targetVisible": False},
+            {"receiverVerified": None},
+        ):
+            with self.subTest(changed=changed):
+                self.evidence["handoff"] = handoff | changed
+                self.assess(2, "handoff_receiver_unverified")
+        self.evidence["handoff"] = handoff | {"targetDeck": 1}
+        self.evidence["outcome"] = self.observation()
+        self.assess(3, "uncertain_do_not_retry")
+
+    def test_handoff_needs_an_observer_armed_with_a_bound(self):
+        handoff = self.evidence["handoff"]
+        observer = handoff["observer"]
+        for unusable in (
+            None,
+            observer | {"id": ""},
+            observer | {"armedBeforeDispatch": False},
+            observer | {"deadlineMilliseconds": 0},
+        ):
+            with self.subTest(observer=unusable):
+                handoff["observer"] = unusable
+                self.assess(2, "handoff_observer_unverified")
+
+    def test_c_and_d_must_have_unchanged_baselines_in_both_snapshots(self):
+        for deck in ("C", "D"):
+            state = f"deck{deck}State"
+            changed = f"deck_{deck.lower()}_changed"
+            unverified = f"deck_{deck.lower()}_baseline_unverified"
+            confirmed, current = self.evidence["confirmed"], self.evidence["current"]
+            baseline = current[state]
+            for name, snapshot in (("confirmed", confirmed), ("current", current)):
+                with self.subTest(deck=deck, snapshot=name):
+                    del snapshot[state]
+                    self.assess(2, changed, unverified)
+                    snapshot[state] = "changed"
+                    self.assess(2, changed)
+                    snapshot[state] = baseline
+            with self.subTest(deck=deck, snapshot="both"):
+                confirmed[state] = current[state] = ""
+                self.assess(2, unverified)
+                confirmed[state] = current[state] = baseline
+
+    def test_observer_must_witness_one_dispatch_and_independently_identify_what_loaded(self):
+        for changed in (
+            {"dispatchCount": None},
+            {"dispatchCount": 0},
+            {"dispatchCount": 2},
+            {"observerID": None},
+            {"observerID": "other-observer"},
+            {"recordingIndependent": None},
+            {"recordingIndependent": False},
+        ):
+            with self.subTest(changed=changed):
+                self.evidence["outcome"] = self.observation() | changed
+                self.assess(3, "uncertain_do_not_retry")
+
+    def test_hidden_peers_must_still_match_after_dispatch(self):
+        for deck in ("C", "D"):
+            for state in (None, "changed"):
+                with self.subTest(deck=deck, state=state):
+                    self.evidence["outcome"] = self.observation() | {f"deck{deck}State": state}
+                    self.assess(3, "uncertain_do_not_retry")
+
+    def test_late_observation_cannot_extend_or_revive_the_armed_deadline(self):
+        for status in ("observed", "timedOut"):
+            for elapsed, deadline in ((101, 100), (101, 200)):
+                with self.subTest(status=status, elapsed=elapsed, deadline=deadline):
+                    self.evidence["outcome"] = self.observation() | {
+                        "status": status,
+                        "elapsedMilliseconds": elapsed,
+                        "deadlineMilliseconds": deadline,
+                    }
+                    self.assess(3, "uncertain_do_not_retry")
 
 
 if __name__ == "__main__":

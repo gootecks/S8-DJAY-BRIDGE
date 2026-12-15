@@ -16,10 +16,10 @@ private struct Recording: Decodable, Equatable {
 
 private struct Selection: Decodable, Equatable {
     enum Source: String, Decodable {
-        case myCollection, playlists, myFiles, localMusic, appleMusic, soundCloud, queue, match, liveSearch
+        case myCollection, playlists, myFiles, localFile, localMusic, appleMusic, soundCloud, queue, match, liveSearch
 
         var supportsLocalFileProof: Bool {
-            self == .myCollection || self == .myFiles
+            self == .myCollection || self == .myFiles || self == .localFile
         }
     }
 
@@ -60,14 +60,63 @@ private struct Check: Decodable {
     let sourceAvailable: Bool?
     let readableFile: Bool?
     let deckAState: String?
+    let deckCState: String?
+    let deckDState: String?
+}
+
+/// Capture at the last safe point before release, separately from the baseline
+/// snapshots. The offline classifier checks consistency, not provenance.
+private struct Handoff: Decodable {
+    struct Observer: Decodable {
+        let id: String?
+        let armedBeforeDispatch: Bool?
+        let deadlineMilliseconds: UInt64?
+
+        var ready: Bool {
+            id?.isEmpty == false && armedBeforeDispatch == true && (deadlineMilliseconds ?? 0) > 0
+        }
+    }
+
+    let selection: Selection?
+    let focus: Focus?
+    let focusUninterrupted: Bool?
+    let payload: Recording?
+    // True only when an independent read resolved the actual drag data to one file.
+    let payloadIndependent: Bool?
+    let targetDeck: Int?
+    let targetVisible: Bool?
+    // Verify the actual safe drop receiver through release; a point hit is not evidence.
+    let receiverVerified: Bool?
+    let observer: Observer?
+
+    func blockers(for current: Check) -> [String] {
+        var reasons: [String] = []
+        if selection != current.selection {
+            reasons.append("handoff_selection_unverified")
+        }
+        if focusUninterrupted != true || focus != current.focus {
+            reasons.append("handoff_focus_unverified")
+        }
+        if payloadIndependent != true || payload != current.selection?.recording {
+            reasons.append("handoff_payload_unverified")
+        }
+        if receiverVerified != true || targetVisible != true || targetDeck != current.deck {
+            reasons.append("handoff_receiver_unverified")
+        }
+        if observer?.ready != true {
+            reasons.append("handoff_observer_unverified")
+        }
+        return reasons
+    }
 }
 
 private struct Request: Decodable {
     let confirmed: Check?
     let current: Check
+    let handoff: Handoff?
     let outcome: Outcome?
 
-    func blockers() -> [String] {
+    func baselineBlockers() -> [String] {
         var reasons = changedWitnesses()
 
         func require(_ reason: String, _ satisfied: (Check) -> Bool) {
@@ -87,6 +136,8 @@ private struct Request: Decodable {
         require("pause_and_protect_required") { $0.pause == true && $0.protect == true }
         require("file_unavailable_or_unverified") { $0.readableFile == true }
         require("deck_a_baseline_unverified") { $0.deckAState?.isEmpty == false }
+        require("deck_c_baseline_unverified") { $0.deckCState?.isEmpty == false }
+        require("deck_d_baseline_unverified") { $0.deckDState?.isEmpty == false }
         return reasons
     }
 
@@ -107,6 +158,12 @@ private struct Request: Decodable {
         if current.deckAState != confirmed.deckAState {
             reasons.append("deck_a_changed")
         }
+        if current.deckCState != confirmed.deckCState {
+            reasons.append("deck_c_changed")
+        }
+        if current.deckDState != confirmed.deckDState {
+            reasons.append("deck_d_changed")
+        }
         return reasons
     }
 }
@@ -115,23 +172,37 @@ private struct Outcome: Decodable {
     enum Status: String, Decodable { case observed, failed, timedOut, serviceLost }
 
     let status: Status
+    let observerID: String?
+    let dispatchCount: Int?
     let deck: Int?
     let recording: Recording?
+    // True only for the file actually loaded on this deck after dispatch, not the drag data.
+    let recordingIndependent: Bool?
     let deckAState: String?
+    let deckCState: String?
+    let deckDState: String?
     let paused: Bool?
+    // Duration from dispatch to the paused-deck observation, measured by the armed observer.
     let elapsedMilliseconds: UInt64?
     let deadlineMilliseconds: UInt64?
 
-    func verdict(for prepared: Check) -> String {
+    func verdict(for prepared: Check, observer: Handoff.Observer) -> String {
+        guard dispatchCount == 1, observerID == observer.id else {
+            return "uncertain_do_not_retry"
+        }
         switch status {
         case .failed: return "failed_do_not_retry"
         case .timedOut, .serviceLost: return "uncertain_do_not_retry"
         case .observed:
-            guard let elapsedMilliseconds, let deadlineMilliseconds, elapsedMilliseconds < deadlineMilliseconds else {
+            guard let elapsedMilliseconds, let deadlineMilliseconds,
+                  deadlineMilliseconds == observer.deadlineMilliseconds,
+                  elapsedMilliseconds < deadlineMilliseconds
+            else {
                 return "uncertain_do_not_retry"
             }
-            let verified = deck == prepared.deck && recording == prepared.selection?.recording &&
-                deckAState == prepared.deckAState && paused == true
+            let verified = deck == prepared.deck && paused == true && recordingIndependent == true &&
+                recording == prepared.selection?.recording && deckAState == prepared.deckAState &&
+                deckCState == prepared.deckCState && deckDState == prepared.deckDState
             return verified ? "verified" : "uncertain_do_not_retry"
         }
     }
@@ -149,19 +220,26 @@ private enum Proof {
             print("refused: invalid_evidence")
             exit(2)
         }
-        let blockers = request.blockers()
-        guard blockers.isEmpty else {
-            print("refused: " + blockers.joined(separator: ", "))
+        let blockers = request.baselineBlockers()
+        if let outcome = request.outcome {
+            // Never describe an attempted load as a refusal before dispatch.
+            guard blockers.isEmpty, let handoff = request.handoff,
+                  handoff.blockers(for: request.current).isEmpty, let observer = handoff.observer
+            else {
+                print("uncertain_do_not_retry")
+                exit(3)
+            }
+            let result = outcome.verdict(for: request.current, observer: observer)
+            print(result)
+            exit(result == "verified" ? 0 : 3)
+        }
+        let reasons = blockers.isEmpty
+            ? request.handoff?.blockers(for: request.current) ?? ["handoff_missing"]
+            : blockers
+        guard reasons.isEmpty else {
+            print("refused: " + reasons.joined(separator: ", "))
             exit(2)
         }
-        guard let outcome = request.outcome else {
-            print("eligible_for_attended_proof_only")
-            return
-        }
-        let result = outcome.verdict(for: request.current)
-        print(result)
-        if result != "verified" {
-            exit(3)
-        }
+        print("eligible_for_attended_proof_only")
     }
 }
