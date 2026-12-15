@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 160, 162, 176, 177, 178, 179, 186]
+issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 176, 177, 178, 179, 186]
 ---
 
 # Kontrol S8 user guide
@@ -462,18 +462,17 @@ press a spare pad or move a control to confirm the returned input is sending; a
 connected name alone is not proof. If two sources can't be distinguished, unlock
 and choose the intended input in **Devices**.
 
-In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers
-or review your staged edits. Check the effective assignments and conflicts, map any
-missing equipment roles, then choose **Promote…** and confirm. The live counts include
-controls and macros inherited from layers, counting an override once. To go back, choose
-**Preview** beside a saved revision, review it, then choose **Restore…** and confirm.
-**Export…** saves the live show, even while locked.
+In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers or review
+your staged edits. Check effective assignments and conflicts, map missing equipment roles,
+then choose **Promote…** and confirm. Live counts include inherited controls and macros,
+counting overrides once. To go back, choose **Preview** beside a saved revision, review it,
+then **Restore…** and confirm. **Export…** saves the live show, even while locked.
 
 Once the rig works, choose **Lock performance**. Controls keep working, while Stop,
 setup changes and recovery retries are paused. To make changes or stop, choose
 **Unlock…**, then **Unlock…** on **Devices**, and confirm. Check the lock again
-after reopening DJ Rig; it starts unlocked. See the
-[controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
+after reopening DJ Rig; it starts unlocked. Press **MIC 2** to [tag the current mix](mapping.md#mixer-notes)
+for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
 
 ## Audience output
 

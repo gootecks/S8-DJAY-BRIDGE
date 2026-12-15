@@ -1,7 +1,7 @@
 ---
 summary: "The default Djay layout generated from the S8 catalog: addresses, pad modes, local and unassigned controls."
 type: reference
-issues: [14]
+issues: [14, 149]
 ---
 
 # S8 default Djay mapping
@@ -204,9 +204,10 @@ Mixer CCs do not use pickup.
 | QUANTIZE      | 7   | `application.quantizeToggle`                   |
 | TEMPO button  | 26  | `turntableSelected.resetSpeed`                 |
 
-MIC 2 and SNAP send their notes so that Djay's MIDI configuration can learn
-them; the generated mapping has no entry for either. Djay names
-`application.quantizeToggle` "Toggle Quantize".
+MIC 2 sends note 5 in the legacy bridge; in DJ Rig it tags the mix without MIDI
+or changing CAPTURE. A disconnected receiver does nothing. Console (`MixTag`)
+confirms storage; the light is not driven: [offset 63](led-output-mixer.md#mixer-report-0x82)
+did not light it in M15b. SNAP has no default djay action in either app.
 
 ## Crossfader assign (channel 5, notes)
 
@@ -495,7 +496,8 @@ nothing to Djay; DECK and the pad-mode buttons also send the note described.
 
 | Control                                                                      | Reason                                       |
 | ---------------------------------------------------------------------------- | -------------------------------------------- |
-| SNAP, MIC 2 (`mixer_snap`, `mixer_mic_2`)                                    | send mixer notes 6 and 5 with no Djay action |
+| SNAP (`mixer_snap`)                                                          | sends mixer note 6 with no Djay action       |
+| MIC 2 (`mixer_mic_2`)                                                        | local mix tag in DJ Rig; legacy mixer note 5 |
 | `deck_assign_X`                                                              | Djay decks are fixed to their mixer channels |
 | `screen_left_2`, `screen_left_3`, `screen_right_1..4`, `screen_encoder_1..4` | reserved for the app's screen pages          |
 | `screen_left_1`, `screen_left_4`                                             | Native Instruments functions                 |

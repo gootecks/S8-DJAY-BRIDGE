@@ -25,6 +25,34 @@ const ROUTES: [(RigBrowse, [bool; 2]); 4] = [
 ];
 
 #[test]
+fn mic2_is_local_in_rig_even_when_djay_owns_browse() {
+    let mic2 = "mixer_mic_2";
+    for layout in LAYOUTS {
+        let mut rig = native(layout, RigBrowse::None);
+        assert!(report(&mut rig, true, &[button(mic2, true)]).is_empty());
+        assert!(run(&mut rig, &[button(mic2, true), button(mic2, false)]).is_empty());
+        assert!(lines(&mut rig).is_empty());
+        for _ in 0..2 {
+            assert!(
+                run(
+                    &mut rig,
+                    &[button(mic2, true), button(mic2, true), button(mic2, false)]
+                )
+                .is_empty()
+            );
+            assert_eq!(lines(&mut rig), ["S8_RIG mix_tag"]);
+        }
+
+        let mut legacy = Translator::with_layout(layout);
+        let midi = tap(&mut legacy, mic2);
+        assert_eq!(midi.len(), 2);
+        assert_eq!(midi[0][1], 5);
+        assert_eq!(midi[1][1], 5);
+        assert!(lines(&mut legacy).is_empty());
+    }
+}
+
+#[test]
 fn off_by_default_browse_still_sends_midi_and_no_events() {
     for layout in LAYOUTS {
         let mut translator = Translator::with_layout(layout);

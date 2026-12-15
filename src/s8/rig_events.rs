@@ -44,6 +44,8 @@ pub enum RigEvent {
         side: RigSide,
         down: bool,
     },
+    /// One non-resting MIC 2 down edge. This event has no MIDI counterpart in Rig mode.
+    MixTag,
 }
 
 impl RigEvent {
@@ -52,6 +54,7 @@ impl RigEvent {
         match self {
             Self::Deck { side, deck } => format!("S8_RIG deck {side} {deck}"),
             Self::Browse { side, delta } => format!("S8_RIG browse {side} {delta}"),
+            Self::MixTag => "S8_RIG mix_tag".into(),
             Self::Press { side, down } => {
                 format!("S8_RIG press {side} {}", if down { "down" } else { "up" })
             }

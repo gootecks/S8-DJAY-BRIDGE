@@ -7,6 +7,8 @@ import S8Views
 /// `right.press`, `left.deck` (value is the deck). MIDI: `midi.CHANNEL.note.N` or `midi.CHANNEL.cc.N`.
 /// A value of 0 is a release; anything else is a press (or a delta for encoders and browse).
 struct RigControlInput: Equatable {
+    static let mixTag = "mixer.mic2"
+
     enum Source: Equatable {
         case native
         case midi
@@ -58,6 +60,10 @@ struct RigControlInput: Equatable {
 
     /// A bridge line, or nil for lines that are not control events.
     init?(line: String) {
+        if line == "S8_RIG mix_tag" {
+            self.init(control: Self.mixTag, value: 1, source: .native, line: line)
+            return
+        }
         guard let event = RigWorkspaceEvent(line) else { return nil }
         switch event {
         case let .button(side, slot, down):

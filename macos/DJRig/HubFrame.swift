@@ -121,13 +121,15 @@ struct HubFrame: Decodable {
     enum Payload {
         case source(SourceState, Timing)
         case deck(Deck, Timing)
+        case tagAck(requestID: String, tagID: UInt64, Timing)
         case incompatible
         case ignored
     }
 
     private enum Keys: String, CodingKey {
         case schema, type, sessionId, sequence, publishedMonotonicMs, publishedAt, observationAgeMs, state
-        case identity, trackId, coach
+        case identity, trackId, requestId, tagId, coach
+        case taggedAt = "at"
     }
 
     let payload: Payload
@@ -166,6 +168,14 @@ struct HubFrame: Decodable {
                 deck.coach = try? fields.decode(DeckCoach.self, forKey: .coach)
             }
             payload = try .deck(deck, Self.decodeTiming(fields))
+        case "tag_ack":
+            let requestID = try fields.decode(String.self, forKey: .requestId)
+            let tagID = try fields.decode(UInt64.self, forKey: .tagId)
+            let taggedAt = try fields.decode(Double.self, forKey: .taggedAt)
+            guard !requestID.isEmpty, requestID.utf8.count <= 128, tagID > 0, taggedAt.isFinite else {
+                throw DecodingError.dataCorruptedError(forKey: .type, in: fields, debugDescription: "Invalid tag ACK")
+            }
+            payload = try .tagAck(requestID: requestID, tagID: tagID, Self.decodeTiming(fields, hasObservation: false))
         default:
             payload = .ignored
         }
@@ -177,12 +187,14 @@ struct HubFrame: Decodable {
         return decoder
     }
 
-    private static func decodeTiming(_ fields: KeyedDecodingContainer<Keys>) throws -> Timing {
+    private static func decodeTiming(
+        _ fields: KeyedDecodingContainer<Keys>, hasObservation: Bool = true
+    ) throws -> Timing {
         let sessionId = try fields.decode(String.self, forKey: .sessionId)
         let sequence = try fields.decode(UInt64.self, forKey: .sequence)
         let published = try fields.decode(Double.self, forKey: .publishedMonotonicMs)
         let wallTime = try fields.decode(Double.self, forKey: .publishedAt)
-        let age = try fields.decode(Double?.self, forKey: .observationAgeMs)
+        let age = try hasObservation ? fields.decode(Double?.self, forKey: .observationAgeMs) : nil
         let hex = sessionId.utf8
         guard hex.count == 32, hex.allSatisfy({ (48 ... 57).contains($0) || (97 ... 102).contains($0) }),
               sequence > 0, published.isFinite, published >= 0, wallTime.isFinite,

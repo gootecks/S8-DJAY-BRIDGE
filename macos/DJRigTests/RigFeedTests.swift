@@ -14,7 +14,7 @@ final class RigFeedTests: XCTestCase {
             case let .source(_, timing), let .deck(_, timing):
                 state.receive(frame, at: timing.published)
                 assertFixture(timing.sequence, session: timing.sessionId, state.snapshot(at: timing.published))
-            case .ignored: break // The read-only Rig never issues tags.
+            case .tagAck, .ignored: break // Neither is a deck or source observation.
             case .incompatible: XCTFail("Pinned producer fixtures must be v2")
             }
         }

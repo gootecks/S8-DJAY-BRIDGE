@@ -26,6 +26,9 @@ their detailed notes stay in `docs/release-*.md`.
   highlighted local recording onto an empty A or B. DJ Rig checks which file
   landed and that the deck stayed paused. A refusal keeps the highlight.
   Not yet on the S8.
+- In DJ Rig, MIC 2 asks djaykit to tag the current mix without sending MIDI to
+  djay or changing CAPTURE. DJ Rig logs the receiver's confirmation; the MIC 2
+  light is not driven. Not yet on the S8.
 
 ### Fixed
 

@@ -25,7 +25,6 @@ final class RigModel: ObservableObject {
     @Published private(set) var phase: Phase = .recovering
     @Published private(set) var layout: RigLayout
     @Published private(set) var exampleError: String?
-
     private static let layoutKey = "DJRig.layout"
     private static let migratedKey = "DJRig.pinsMigrated"
     private static let automaticTitleRefreshKey = "DJRig.automaticTitleRefresh"
@@ -50,14 +49,20 @@ final class RigModel: ObservableObject {
         self.defaults = defaults
         self.hardware = hardware ?? RigHardware()
         self.service = service ?? RigService()
-        self.session = session ?? RigSession()
+        let controls = controls ?? RigControls()
+        if let session {
+            self.session = session
+        } else {
+            let feed = RigFeed()
+            self.session = RigSession(feed: feed, savedCues: RigSavedCues())
+            controls.requestMixTag = { [weak feed] in feed?.requestMixTag() }
+        }
         workspace = RigWorkspace(defaults: defaults)
         panels = RigPanels()
         workspace.browseLoader = ProofBrowse.load
         workspace.browseReadout = self.session.liveBrowseReadout
         let preflight = preflight ?? RigPreflightMonitor()
         let shows = shows ?? RigShows()
-        let controls = controls ?? RigControls()
         self.preflight = preflight
         self.shows = shows
         self.controls = controls
