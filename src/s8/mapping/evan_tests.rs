@@ -122,8 +122,17 @@ fn default_mapping_is_byte_identical_to_the_frozen_r9() -> Result<()> {
 }
 
 #[test]
-fn evan_candidate_differs_from_the_frozen_r4_only_by_deck_a_downbeat() -> Result<()> {
+fn evan_candidate_matches_the_export_and_only_adds_deck_a_downbeat() -> Result<()> {
     let mut candidate = generate(Layout::Evan)?;
+    let mut actual = Vec::new();
+    candidate.to_writer_xml(&mut actual)?;
+    assert_eq!(
+        actual.as_slice(),
+        include_bytes!(
+            "../../../docs/s8/mappings/Kontrol S8 Bridge Evan r5 2026-12-15.djayMidiMapping"
+        )
+    );
+
     let controls = candidate
         .as_dictionary_mut()
         .and_then(|root| root.get_mut("controls"))
@@ -140,7 +149,7 @@ fn evan_candidate_differs_from_the_frozen_r4_only_by_deck_a_downbeat() -> Result
         .context("deck A downbeat binding")?;
     controls.remove(deck_a_downbeat);
 
-    let mut actual = Vec::new();
+    actual.clear();
     candidate.to_writer_xml(&mut actual)?;
     assert_eq!(
         actual.as_slice(),
