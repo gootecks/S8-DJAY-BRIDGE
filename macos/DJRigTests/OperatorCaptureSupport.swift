@@ -42,7 +42,7 @@ final class OperatorOutput {
     func finish() throws {
         guard let directory, !saved.isEmpty else { return }
         let lines = ["Test-host SwiftUI renders from DJRigTests. No hardware, no live MIDI, no djay.",
-                     "These are not live proof; follow docs/dj-rig-evidence.md for that."] + saved.map { "\($0).png" }
+                     "These are not live proof; see the app check in docs/s8/app.md."] + saved.map { "\($0).png" }
         let note = lines.joined(separator: "\n") + "\n"
         try note.write(to: directory.appendingPathComponent("OperatorCapture-\(saved.count).txt"),
                        atomically: true, encoding: .utf8)

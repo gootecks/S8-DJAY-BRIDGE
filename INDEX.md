@@ -8,8 +8,6 @@ are listed by file name.
 For the code, see [Architecture](AGENTS.md#architecture) and
 [S8 code and commands](AGENTS.md#s8-code-and-commands) in `AGENTS.md`.
 
-For DJ Rig PRs, see [DJ Rig packaged evidence](docs/dj-rig-evidence.md).
-
 ## Start here
 
 - [`README.md`](README.md): what the app does, installing and using it.
@@ -218,7 +216,6 @@ footer: "\n"
 - [`docs/controls-state-sync.md`](docs/controls-state-sync.md)
 - [`docs/design.md`](docs/design.md)
 - [`docs/dj-laptop-set-validation.md`](docs/dj-laptop-set-validation.md)
-- [`docs/dj-rig-evidence.md`](docs/dj-rig-evidence.md)
 - [`docs/djay-action-reference.md`](docs/djay-action-reference.md)
 - [`docs/encoder-capture.md`](docs/encoder-capture.md)
 - [`docs/encoder-layout-validation.md`](docs/encoder-layout-validation.md)

@@ -262,9 +262,8 @@ An estimated label is not direct confirmation from djay. Check the physical pane
 separately with the [attended plan](user-guide.md#attended-dj-rig-check).
 
 Inspect both images in `docs/s8/captures/rig-live-<commit>/`. Embed the DJ Rig window
-on the linked issue with the commit, version, build and both track titles. Link that
-comment in the PR. Do not open or mark the PR ready without that evidence. A replay,
-a panel preview or a picture from another commit does not count.
+in the PR with the commit, version, build and both track titles. A replay, a panel
+preview or a picture from another commit does not show the commit under review.
 
 ### Start, stop and recover DJ Rig
 

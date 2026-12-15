@@ -16,7 +16,7 @@ these checks. Record each attended result separately, with the build and commit.
       path, version, build and `DJRigCommit`. Do not replace the known-good copy.
 - [ ] Load two different tracks in live djay. Run `mise run rig:smoke "Left" "Right"`
       with the actual titles. Check both titles in the packaged window and keep the
-      screenshot. Follow [packaged evidence](../dj-rig-evidence.md) before a PR.
+      screenshot for the PR.
 - [ ] Use a spare show. In Layout Studio, preview both sides, move and resize a region,
       change a footer and cancel. The performing panels should not change. Apply a
       saved variant, reopen it and return to the previous layout.
