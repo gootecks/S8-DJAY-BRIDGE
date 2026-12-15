@@ -71,9 +71,10 @@ extension RigWorkspace {
         }
         var list = page.showsList ? browser(side).list(for: page) : nil
         if override == nil, let rows = list, let refusal = protectedLoads[side]?.refusal {
+            let status = refusal == .unconfirmed ? refusal.rawValue : "load refused — \(refusal.rawValue)"
             list = RigList(
                 source: rows.source, rows: rows.rows, selection: rows.selection,
-                message: "Deck \(deckLetter(number)): load refused — \(refusal.rawValue)"
+                message: "Deck \(deckLetter(number)): \(status)"
             )
         }
         var input = RigPageInput(page: page, deck: current, partner: partner, list: list, layout: layout)

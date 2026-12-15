@@ -53,6 +53,8 @@ final class RigModel: ObservableObject {
         self.session = session ?? RigSession()
         workspace = RigWorkspace(defaults: defaults)
         panels = RigPanels()
+        workspace.browseLoader = ProofBrowse.load
+        workspace.browseReadout = self.session.liveBrowseReadout
         let preflight = preflight ?? RigPreflightMonitor()
         let shows = shows ?? RigShows()
         let controls = controls ?? RigControls()

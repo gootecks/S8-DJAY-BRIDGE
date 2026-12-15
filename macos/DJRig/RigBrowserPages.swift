@@ -168,6 +168,16 @@ extension RigBrowser {
 
     // MARK: Queue actions
 
+    /// Exact catalog identity behind the current displayed occurrence, with no text matching.
+    func displayedLocalTrack(occurrence: String) -> BrowserTrack? {
+        guard source == .library, !isSearching, query.isEmpty, loadState == .ready else { return nil }
+        let rows = results(for: source)
+        guard let index = position(in: rows).selection, rows.indices.contains(index),
+              rows[index].id == occurrence, rows[index].track.localRecording != nil
+        else { return nil }
+        return rows[index].track
+    }
+
     /// The selected row on `page`, if any. Only library tracks carry their djay track id: the
     /// entry id is never used, since it holds list prefixes and duplicate suffixes.
     private func selectedRow(on page: RigPage) -> SelectedRow? {

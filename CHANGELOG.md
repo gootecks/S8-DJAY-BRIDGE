@@ -22,6 +22,10 @@ their detailed notes stay in `docs/release-*.md`.
   and a 16-bar strip. Missing or stale deck data shows **No deck-state** instead of
   old phrase information ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
   Not yet on the S8.
+- A panel's [Browse knob](docs/s8/user-guide.md#browsing) can load the
+  highlighted local recording onto an empty A or B. DJ Rig checks which file
+  landed and that the deck stayed paused. A refusal keeps the highlight.
+  Not yet on the S8.
 
 ### Fixed
 

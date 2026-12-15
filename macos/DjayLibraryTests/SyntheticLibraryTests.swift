@@ -52,6 +52,30 @@ final class SyntheticLibraryTests: XCTestCase {
         XCTAssertEqual(snapshot.playlistTracks(list).compactMap(\.title), ["Gamma", "Alpha", "Beta"])
     }
 
+    func testFileIdentityRejectsConflictingLocationsAcrossCollections() {
+        let original = "file:///Music/First%20Edit.m4a"
+        let second = "file:///Music/Second%20Edit.m4a"
+        let online = "https://example.com/track"
+        func location(_ id: String, _ uris: [String]) -> CollectionRow {
+            row(id, djayObject(["sourceURIs": djayStrings(uris)]))
+        }
+        let snapshot = DjayLibrarySnapshot(collections: [
+            "mediaItems": ["exact", "conflict", "online", "remote"].map { item($0, "Same title", "Artist") },
+            "localMediaItemLocations": [
+                location("exact", [original]), location("conflict", [original]),
+                location("remote", ["file://other-host/Music/First%20Edit.m4a"])
+            ],
+            "globalMediaItemLocations": [
+                location("exact", [original, online]), location("conflict", [second]), location("online", [online])
+            ]
+        ])
+        XCTAssertEqual(snapshot.track(id: "exact")?.unambiguousLocalRecording?.path, "/Music/First Edit.m4a")
+        XCTAssertEqual(snapshot.track(id: "conflict")?.sourceURI, original)
+        XCTAssertNil(snapshot.track(id: "conflict")?.unambiguousLocalRecording)
+        XCTAssertNil(snapshot.track(id: "online")?.unambiguousLocalRecording)
+        XCTAssertNil(snapshot.track(id: "remote")?.unambiguousLocalRecording)
+    }
+
     func testQueueResolvesTracksInOrder() {
         let snapshot = DjayLibrarySnapshot(collections: [
             "mediaItems": [item("a", "Alpha", "X"), item("b", "Beta", "X")],

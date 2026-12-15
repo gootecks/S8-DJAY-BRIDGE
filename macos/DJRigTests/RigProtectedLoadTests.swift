@@ -27,6 +27,20 @@ final class RigProtectedLoadTests: XCTestCase {
         XCTAssertEqual(load.selectionRefusal(for: selected), .noSelection)
     }
 
+    func testSameOccurrenceCannotInheritADifferentLocalRecording() throws {
+        var load = RigProtectedLoad()
+        let selected = try selection(row: "same-row")
+        let first = BrowserTrack(id: "recording-1", title: "Song",
+                                 localRecording: URL(fileURLWithPath: "/tmp/one.wav"))
+        let moved = BrowserTrack(id: "recording-1", title: "Song",
+                                 localRecording: URL(fileURLWithPath: "/tmp/two.wav"))
+        let reused = BrowserTrack(id: "recording-2", title: "Song", localRecording: first.localRecording)
+        load.submit(selected, track: first)
+        XCTAssertEqual(load.selectionRefusal(for: selected, track: moved), .changed)
+        XCTAssertEqual(load.selectionRefusal(for: selected, track: reused), .changed)
+        XCTAssertEqual(load.selectionRefusal(for: selected), .changed)
+    }
+
     private func selection(
         row: String, deck: Int = 2, source: BrowserSource = .library
     ) throws -> RigProtectedLoad.Selection {

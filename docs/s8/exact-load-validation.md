@@ -17,7 +17,7 @@ one attended route, not physical Browse or loading from djay library rows.
 - [Local row evidence without a load](#local-row-evidence-without-a-load)
 - [One local file drop on visible B](#one-local-file-drop-on-visible-b)
 - [Timed Browse on the Mac](#timed-browse-on-the-mac)
-  - [Rehearsal conditions](#rehearsal-conditions)
+- [Protected local loading](#protected-local-loading)
 - [Offline proof check](#offline-proof-check)
 - [Existing native Browse routing](#existing-native-browse-routing)
 - [Before enabling hardware dispatch](#before-enabling-hardware-dispatch)
@@ -143,10 +143,11 @@ The classifier rejects process-only evidence.
 
 ## Timed Browse on the Mac
 
-The [debug rehearsal](../../macos/DJRig/AttendedProof.swift) uses DJ Rig's
-Browse page and native event handler in a separate Mac window. A file name
-and target below the page distinguish the two same-title edits. The
-ordinary page still says “Browse only”. No S8 or MIDI connection is involved.
+The [historical debug rehearsal](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/213)
+used DJ Rig's Browse page and native event handler in a separate Mac window.
+A file name and target below the page distinguished the two same-title edits.
+At that revision the ordinary page still said “Browse only”. No S8 or MIDI
+connection was involved.
 
 ![The second duplicate selected for Deck B](exact-load/browse-b.png)
 
@@ -187,27 +188,29 @@ row, sidebar, window position, foreground app and preferences were restored.
 This single success does not establish a latency bound or cover all artwork,
 display scales, equal-duration edits, other destinations or online sources.
 
-### Rehearsal conditions
+The debug command is retired. These pictures and timings are from #213, not
+a new measurement on the S8.
 
-Use a disposable library. The debug command controls the pointer and can
-load a track. It requires Accessibility and Screen Recording. Start the local
-deck feed on port 10002 with A/C/D resolved and paused and B unloaded. Keep
-the djay window on one screen in Two Decks. Set Info to Deck 2, focus the
-track table, then open Settings → Decks with Pause and Protect active.
+## Protected local loading
 
-Build with `swift build --package-path macos --product DJRig`. Run the
-debug `DJRig --attended-browse-proof MEDIA HOVER OUTPUT` with these inputs:
+Choose the panel under **Browse knobs** before starting DJ Rig. A side not
+assigned to DJ Rig keeps its normal djay controls. Loading from a panel is only
+available in its independent **BROWSE → Library** list, without a search.
 
-- `MEDIA`: a folder of 1–16 local audio files, at most 64 MiB in total.
-- `HOVER`: the exact native-size Deck 2 waveform strip from an independently
-  checked hover in this layout. A scaled picture is not a reference.
-- `OUTPUT`: a new private directory for snapshots and the completed receipt.
+1. Leave the target empty in djay's **Two Decks** view. Show **Info** for
+   **Deck 1** (A) or **Deck 2** (B), and focus the track table.
+2. Open djay **Settings → Decks** and leave it open. Under **Song Loading**,
+   set **Pause** and turn on **Protect active deck**. Allow DJ Rig Accessibility
+   and Screen Recording access. Keep djay frontmost and leave the mouse alone.
+3. Highlight the local recording on the panel and press its large Browse knob once.
+   DJ Rig checks and closes Settings, then checks the named deck. It returns
+   that panel to **DECK** only after it verifies the exact file there, paused.
 
-After Ready, send `S8_RIG browse right 2` on standard input for two detents.
-Check the displayed file and Deck B before sending `S8_RIG press right down`
-once and closing the stream. Do not send a release or a second press.
-On uncertainty, inspect djay and verify the file separately. Never replay
-the input. A saved preflight or armed snapshot does not prove a load.
+A refusal keeps the highlight and explains what blocked the load. If the
+result says **load unconfirmed**, check the deck in djay before pressing again.
+An unconfirmed load may already have landed. DJ Rig does not start playback,
+replace a loaded track, fall back to another deck, or retry the load.
+Linked lists, searches, History, playlists, online sources and C/D remain browse-only.
 
 ## Offline proof check
 
@@ -295,11 +298,9 @@ with shifted library Back on A/B. Intercepting the physical press, rather
 than filtering a load action or a later stdout event, prevents **both**
 unshifted actions.
 
-Without a custom binding, pressing Browse on an independent list keeps
-the list open and shows why loading is blocked.
-A submitted picture is not proof that the S8 showed it. Choose Deck or
-close the overlay to leave. Linked browsing retains its navigation
-action. Neither path dispatches a load.
+A submitted picture is not proof that the S8 showed it. Refused protected
+loads keep the independent list open and show the reason. Linked browsing
+retains its navigation action and cannot dispatch a load.
 
 ```sh
 cargo test --bin s4mk3-hid-midi-bridge s8::translator::rig_tests::

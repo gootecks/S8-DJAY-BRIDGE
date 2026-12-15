@@ -60,8 +60,10 @@ final class RigWorkspace: ObservableObject {
 
     private let defaults: UserDefaults
     private(set) var observedReadout: RigReadout?
-    private(set) var observedReadoutAt: TimeInterval?
     var protectedLoads: [PanelSide: RigProtectedLoad] = [:]
+    var browseLoader: RigProtectedLoad.Loader?
+    var browseReadout: RigProtectedLoad.Readout?
+    var browseLoad: Task<Void, Never>?
     private let nextUp: RigNextUp
     private var nextUpLoaded: Set<String> = []
     private var waveformRevisions: (left: UInt64?, right: UInt64?) = (nil, nil)
@@ -254,7 +256,7 @@ final class RigWorkspace: ObservableObject {
         let page = page(side)
         let followsDjay = page == .browser && browser(side).source == .linked
         if page.showsList, !linked, !followsDjay {
-            refuseProtectedLoad(on: side)
+            requestProtectedLoad(on: side)
         } else if expanded || overlayPage(side) != nil {
             close(side)
         } else if pinnedPage(side) == nil, basePage(side) == .browser {
@@ -279,7 +281,6 @@ extension RigWorkspace {
         let right = page(.right)
         waveforms.observe(readout)
         observedReadout = readout
-        observedReadoutAt = ProcessInfo.processInfo.systemUptime
         let pagesChanged = page(.left) != left || page(.right) != right
         let revisions = (left: verifiedWaveformRevision(on: .left), right: verifiedWaveformRevision(on: .right))
         // Manifest proof can change independently of the feed sample.
