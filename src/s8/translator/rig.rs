@@ -1,4 +1,4 @@
-//! Native rig mode: report decks and route selected Browse controls to the app.
+//! Native rig mode: report decks and route Browse and MIC 2 controls to the app.
 
 use super::lookup;
 use crate::s8::{
@@ -11,6 +11,7 @@ pub(super) struct Rig {
     browse: Option<RigBrowse>,
     /// Sides whose Browse press went down after the resting report.
     pressed: [bool; 2],
+    mic2_held: bool,
     events: Vec<RigEvent>,
 }
 
@@ -47,9 +48,15 @@ impl Rig {
         .then_some(side)
     }
 
-    /// True when the Browse press is the app's: no MIDI, with or without Shift.
-    /// A resting press (and its release) or a repeated transition is swallowed.
+    /// True for app-owned buttons: no MIDI, with or without Shift.
     pub(super) fn button(&mut self, name: &str, pressed: bool, resting: bool) -> bool {
+        if self.browse.is_some() && name == "mixer_mic_2" {
+            let was_held = std::mem::replace(&mut self.mic2_held, pressed);
+            if pressed && !was_held && !resting {
+                self.events.push(RigEvent::MixTag);
+            }
+            return true;
+        }
         let Some(side) = self.browse_side(name, "browse_encoder_press") else {
             return false;
         };
