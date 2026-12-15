@@ -229,6 +229,11 @@ arg "<right>" help="Exact visible right track title"
 '''
 run = 'bash docs/s8/rig-smoke.sh "$usage_left" "$usage_right"'
 
+[tasks."rig:release-upload"]
+description = "Build DJ Rig at a release tag and upload its zip"
+usage = 'arg "<tag>" help="Existing DJ Rig release tag (dj-rig-vX.Y.Z)"'
+run = 'bash docs/s8/rig-release-upload.sh "$usage_tag"'
+
 [tasks."hooks:install"]
 description = "Install hk Git hooks and the mdsmith merge driver"
 run = [
@@ -319,7 +324,7 @@ if [ -z "$GITHUB_TOKEN" ]; then
   exit 1
 fi
 export GITHUB_TOKEN
-GH_TOKEN="$GITHUB_TOKEN" gh release view "$2" --repo gootecks/S4MK3-HID-MIDI-BRIDGE > /dev/null
+GH_TOKEN="$GITHUB_TOKEN" gh release view "$2" --repo gootecks/S8-DJAY-BRIDGE > /dev/null
 exec communique "$@"
 ' -- generate "$@" --github-release
 """
