@@ -15,6 +15,9 @@ their detailed notes stay in `docs/release-*.md`.
 - The [djay Pro 6.0.2 MIDI action audit](docs/s8/djay-action-keys-6.0.2.md) shows
   which TrackSense actions appear in MIDI Learn and leaves the gig mapping unchanged
   ([#144](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/144)). Not yet on the S8.
+- The [Evan r5 CAPTURE candidate](docs/s8/mapping-evan.md#capture-candidate)
+  adds Set Downbeat on deck A as well as B. Evan r4 remains the gig mapping
+  ([#147](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147)). Not yet on the S8.
 
 ### Fixed
 
