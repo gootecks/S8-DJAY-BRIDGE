@@ -259,7 +259,8 @@ extension RigModel {
             startupTitleRecovery.consume()
         }
         guard automaticTitleEvidence != nil || startupTitleRecovery.isWatching(at: now) else { return }
-        let eligible = automaticTitleRefreshEnabled && service.isUsingBundled && refreshAllowed
+        let eligible = (automaticTitleRefreshEnabled || startupTitleRecovery.receiverLoss > 0)
+            && service.isUsingBundled && refreshAllowed
             && hardware.failure == nil && startupTitleRecovery.isInStartup(at: now)
         let evidence = eligible ? panels.readout.stoppedStartupEvidence : nil
 
@@ -282,13 +283,18 @@ extension RigModel {
                 titleRefresh = nil
             }
             do {
+                guard let receiver = await service.verifiedReceiver() else {
+                    refreshFailure = "DJ Rig could not verify that its receiver owns both ports. OSC was not changed."
+                    return
+                }
                 try await DjayOSCSettings.refresh {
                     guard !Task.isCancelled, phase == .ready else { return false }
                     let probe = RigLiveProbe()
                     guard probe.competingOwners().isEmpty, probe.blockingApplications().isEmpty,
                           !probe.isControllerEditorRunning() else { return false }
                     poll()
-                    return refreshAllowed && (!automatically || automaticTitleEvidence != nil)
+                    return service.stillUsesReceiver(receiver) && refreshAllowed
+                        && (!automatically || automaticTitleEvidence != nil)
                 }
             } catch let failure as DjayOSCSettings.Failure {
                 refreshFailure = failure.rawValue
@@ -319,12 +325,18 @@ extension RigModel {
 
     func poll() {
         mirrorSelection()
+        let now = ProcessInfo.processInfo.systemUptime
         let running = phase == .ready && hardware.isRunning
+        if startupTitleRecovery.receiverExited(
+            service.receiverLoss, at: now, inhibit: !canChangeLayout || panels.readout.playbackDetected
+        ) {
+            automaticTitleEvidence = nil
+            session.replaceReceiver()
+        }
         let readout = session.sample(
             running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable,
             coachPair: workspace.coachPair
         )
-        let now = ProcessInfo.processInfo.systemUptime
         readoutUptime = now
         workspace.observe(readout)
         sessionDetails.observe(readout, at: now)

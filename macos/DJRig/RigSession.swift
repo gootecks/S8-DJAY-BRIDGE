@@ -72,6 +72,14 @@ final class RigSession {
         state = SessionState()
     }
 
+    func replaceReceiver() {
+        guard started else { return }
+        feed.stop()
+        savedCues?.reset()
+        coachEvidence = RigCoachEvidence()
+        feed.start()
+    }
+
     func sample(
         running: Bool, selection: RigSelection, feedbackAvailable: Bool = true,
         coachPair: (left: Int, right: Int) = (1, 2)

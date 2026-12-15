@@ -224,6 +224,26 @@ extension RigFeedTests {
         XCTAssertNil(recovery.observe(moved, at: 30))
     }
 
+    func testOwnedExitOpensOneFreshWindowAfterStartupButNotDuringPlayback() throws {
+        let initial = try XCTUnwrap(coldDecks().snapshot(at: 5010).stoppedStartupEvidence)
+        let fresh = RigTitleRecovery.Evidence(session: "replacement", decks: initial.decks)
+        var recovery = RigTitleRecovery()
+        recovery.begin(at: 0)
+
+        XCTAssertNil(recovery.observe(initial, at: 45))
+        XCTAssertTrue(recovery.receiverExited(1, at: 46, inhibit: false))
+        XCTAssertNil(recovery.observe(fresh, at: 46))
+        XCTAssertNil(recovery.observe(fresh, at: 46.5))
+        XCTAssertEqual(recovery.observe(fresh, at: 47), fresh)
+        XCTAssertFalse(recovery.receiverExited(1, at: 48, inhibit: false))
+        XCTAssertNil(recovery.observe(fresh, at: 48))
+
+        XCTAssertTrue(recovery.receiverExited(2, at: 49, inhibit: true))
+        XCTAssertNil(recovery.observe(fresh, at: 49))
+        XCTAssertNil(recovery.observe(fresh, at: 49.5))
+        XCTAssertNil(recovery.observe(fresh, at: 50))
+    }
+
     func testMetadataAdviceExpiresWithTelemetryAndOnReplacement() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)
