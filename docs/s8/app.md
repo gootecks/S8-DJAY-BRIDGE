@@ -167,7 +167,7 @@ That does not cover the source changes below, a clean transfer or the combined S
 ### Build, transfer and open DJ Rig
 
 On the build Mac, set `DJAYKIT_SOURCE` to a local copy of
-[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/76f4d74715a259f0a7d7b6c3eca9a133cf8be218).
+[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/b5cce83d84f27b885e9ac20f28566fb2863f6cea).
 It needs access to that private project and uv. Do not publish the private source
 or archive. Run `mise run rig:app`. It writes
 `dist/DJ Rig 0.1.0 <commit>/DJ Rig.app` and the adjacent `dist/DJ Rig 0.1.0 <commit>.zip`.

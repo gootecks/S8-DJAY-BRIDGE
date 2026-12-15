@@ -206,11 +206,19 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   **(EST.)** means play or pause was inferred from movement. An unavailable deck
   feed does not disable MIDI controls or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
-  **Settings → Advanced** and send to `127.0.0.1:10000`. If titles are missing after
-  opening DJ Rig, check all four decks in djay, including hidden ones. Outside a set,
-  with all decks and the S8 stopped, unlock and choose **Refresh titles…**. Confirm
-  to restart djay's OSC sender. This interrupts data for every deck. Watch for
-  [fresh titles](app.md#connect-live-deck-data). Never reload a playing deck.
+  **Settings → Advanced** and send to `127.0.0.1:10000`.
+- In **djaykit service**, **Automatically refresh missing titles at startup** is a
+  saved preference, off by default. Turn it on only for stopped setup. On launch, DJ
+  Rig can restart the enabled local OSC sender once, within the first 30 seconds.
+  It needs fresh, stable evidence that A–D are stopped, its own bundled receiver,
+  live mode, an unlocked rig and the S8 stopped. The restart interrupts all four
+  decks' data briefly. It never restarts another receiver.
+- If titles stay missing, follow **Recover track titles**. Outside a set, check all
+  four decks in djay, including hidden ones. With the decks and S8 stopped, unlock,
+  choose **Refresh titles…** and confirm **All stopped — refresh** if offered.
+  If the feed is silent or DJ Rig can't reach djay's settings, use the
+  [manual OSC steps](app.md#connect-live-deck-data). Check each deck for a fresh
+  displayed title; a restart alone doesn't prove recovery. Never reload a playing deck.
 - **Session details** shows age, generation and transport evidence for all four decks.
   A gap measures sampling, not display latency.
 - **Panels off** means Mac only. For an approved run, open djay, quit V1 and other
@@ -255,7 +263,8 @@ S8; keep V1 for sets.
 Use the menu under each preview to pick its page. Start with **DECK** for title,
 time and progress or **COACH** to compare tracks. To browse without covering Coach,
 put **BROWSE** on just the other panel. **UP NEXT**, **REQUESTS** and **PARKING** are
-your local lists. **NEXT UP** is separate and has no recommendations in this preview.
+your local lists. **NEXT UP** is a separate, browse-only view of djaykit's offline
+candidates, not your queue and not a live catalog.
 
 For an approved **Start S8** run, the default display buttons are the same on both
 panels. Count 1–4 down the left edge and 5–8 down the right.
@@ -280,7 +289,9 @@ keep the same page across deck changes and prevent automatic Browse overlays.
 
 Use the expand icon under a preview to show its list page on both panels (or
 **BROWSE** if it wasn't on a list). **Restore** brings back both panels' prior
-views. The **×** closes a temporary view; in an expansion it restores both.
+views, including their list sources, highlights and scroll positions. This does not
+undo requests you saved or pause playback. The **×** closes a temporary view; in
+an expansion it restores both.
 
 To switch pages with playback, open **Layout Studio… → Page**, choose **Left** or
 **Right**, and enable **Automatic Deck / Coach** for that side. Choose a page for
@@ -303,8 +314,9 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
    **Browser options** to move the highlight. With the S8 running, the first encoder
    beneath that screen also scrolls a list by default. It turns smoothly, without
    clicks. A full turn moves about 20 rows. The large Browse knob is unchanged.
-   Each local source remembers its own place, and equal titles remain separate rows.
-   If the selected row is missing after a reload, move the highlight to select a new one.
+   Each panel remembers the highlighted row and scroll position for each local source.
+   Equal titles stay separate. If the selected row disappears from the source after a
+   reload, no replacement row is selected for you; move the highlight to choose one.
 
 To follow djay instead, choose **Linked · djay**, then **djay sidebar** or
 **djay main list** under **Follow**. Allow DJ Rig to control djay Pro in Privacy &
@@ -312,14 +324,16 @@ Security. On macOS 27.3 use **System & App Protection Override → Choose Apps**
 choose **djay Pro**. Click a row in the open track list. For djay's Queue or
 Match, open it in djay and follow the sidebar.
 
-When you change the selection in djay, DJ Rig listens for the change and refreshes
-the linked panel. It also checks periodically in case djay misses a notification.
-Linked movement changes djay's selection, not the track on a deck.
-Use local sources for DJ Rig search and filters.
-There is no native live search or streaming catalog.
+When you change the selection in djay, DJ Rig refreshes the linked panel. It also
+checks periodically in case djay misses a notification. While it says
+**stale cache, checking djay**, copying the linked selection is unavailable.
 
-**No DJ Rig list loads a track** ([#160]). A highlight is not proof of which
-recording would load or which deck would receive it.
+Linked movement can change djay's selected row, not the track on a deck. Match keeps
+a read-only highlight and restores it only if the results still agree. Use local
+sources for DJ Rig search and filters. There is no native live search or streaming catalog.
+
+**No DJ Rig list loads a track** ([#160]). A highlight is not proof of the exact
+recording or the receiving deck. Load in djay itself only after checking both.
 
 [#160]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160
 
@@ -332,6 +346,20 @@ tracks to revisit. Both panels share the lists, but djay does not receive them.
 Open the list's page and move to a row. In **Browser options**, use **Up** or **Down**
 to reorder it, **Remove** to delete it, or **Clear** to empty that list.
 
+For **NEXT UP**, start with a djaykit export. Run this command in djaykit:
+
+```sh
+uv run python -m djaykit.candidates --input /path/to/djay.json \
+  --output "$HOME/Library/Application Support/DJRig/next-up.json"
+```
+
+DJ Rig does not run the command for you. In live mode, **NEXT UP** needs exactly
+one fresh deck confirmed playing, with a recording ID that matches the file.
+**Loaded** comes from current fresh deck data; **Played before** comes from the
+export. Availability can be unknown. Without a usable file or match, you get a
+status instead of rows. You can scroll candidates but cannot copy them to the
+local lists, send them to djay, or load them from this page.
+
 ### Browse knobs
 
 With the S8 stopped and unlocked, open **Assignments… → Browse knobs**. Keep both
@@ -339,16 +367,32 @@ knobs in djay (the default) or route just the left or right knob to DJ Rig for t
 **Start S8**. Turning and pressing stay together, including with Shift.
 
 Turn the DJ Rig knob to move the highlight, or to open a temporary **BROWSE** page
-if the panel is not pinned to a page. Press to close a temporary view, undo an
-expansion or leave unpinned **BROWSE** for **DECK**. Changing pages does not change
-the routing. A press on a knob still routed to djay **can load a track**.
+if the panel is not pinned to a page. On an independent list, an unassigned press
+stays on the list and shows **Deck B: load refused — …** (or the named deck).
+The reason can be a changed list or target, no selection, a browse-only source,
+stale evidence, or a playing, occupied or unverified target. Even an apparently empty
+B can say **exact file and empty target unverified**. A frame sent toward the S8 is
+not proof of what its screen showed. Use **DECK** (display button 3 by default) or
+the temporary view's close control to leave the list.
+
+On a linked panel or linked djay list, the default press only navigates: close a
+temporary view, undo an expansion or leave unpinned **BROWSE** for **DECK**.
+An explicit assignment can change the DJ Rig action. Changing pages does not change
+the knob routing. A press on a knob still routed to djay **can load a track**.
 
 ### Coach and waveforms
 
-**COACH** compares A and B even when the deck panels follow C and D. When both tracks
-have BPM or Camelot key tags, it shows the BPM gap or key relationship. Those tags
-aren't available from the live feed in this preview. Coach does not tell you what is
-audible, whether phrases line up or what to play next.
+**COACH** shows **MIX PAIR A + B** in the main area, even when the panels follow C
+and D. **FOCUS** and **REFERENCE** belong to that pair. The **S8 PARTNER** footer
+shows the other deck on that physical side (A/C or B/D), not the mix reference.
+Changing a deck pin or selector does not change the mix pair.
+
+A compatible djaykit feed must agree to send Coach data. With no live Coach data,
+the pair uses **Track tags only** when available. Live tempo and key comparisons
+need current evidence of audible playback on both mix decks. **BASS OVERLAP** needs
+sustained, confirmed bass from both; no warning does not mean there is no overlap.
+**Phrase data unavailable** means Coach cannot report the phrase; a section or bar
+on one deck does not establish phrase alignment between decks. Use your ears.
 
 **DECK** shows saved cue points when djaykit can identify the track in your library.
 The bundled service recognises accented titles and artists. Small differences in track
@@ -364,8 +408,19 @@ Use the magnifiers or assign **Current page parameter** to a knob below the scre
 Half a turn clockwise halves the time shown. Each deck keeps its zoom when you visit
 another page. A new track starts at eight seconds.
 
-Without [verified analysis](app.md#dj-rig-panels-177) the magnifiers are disabled.
+Peaks must match the current resolved load on that deck. Without
+[verified analysis](app.md#dj-rig-panels-177) the magnifiers are disabled.
 You still get the available time, progress and saved cues. Stale data clears the view.
+
+For a source-only check of paired C/D peaks, run the focused replay from the repo root:
+
+```sh
+swift test --package-path macos --filter WorkspaceCaptureWaveformTests
+```
+
+It uses synthetic load and peak records and checks the decoded panel output bytes.
+It does not run **Show example**, use live djay, or send anything to the S8. It cannot
+verify a packaged build, alignment with live audio or the physical screens.
 
 ### Layouts: edit, preview and share
 
@@ -389,14 +444,19 @@ Set up before locking. In **Setup… → Devices**, check that each optional inp
 you plan to use responds when you press a pad or turn a knob. In **Assignments…**,
 set up the controls you need and stage the changes.
 
-For a Launchpad, select its input and use **Learn** on a spare pad. The new assignment
-belongs to that device, even if another input sends the same note. Check for conflicts
-before promotion. A held button releases its original action once, even if you change
-decks, pin a page or open a temporary list.
+For a Launchpad, select its input under **Launchpad (optional)**. In **Assignments…**,
+choose **Learn**, then press a spare note pad or move a control sending a nonzero MIDI
+CC value. A CC is a control value, not a note hold; zero does not trigger Learn.
+The new assignment belongs to the selected device role, even when another input sends
+the same note or CC. Finish the draft, choose **Stage**, then check conflicts before
+promotion. A held note releases its original action once, even if you switch decks,
+pin a page or open a temporary list.
 
-Unplugging the Launchpad releases its holds and cancels its pending actions. Other
-controls keep working. After reconnecting, tap a spare pad to check input. If DJ Rig
-cannot tell two sources apart, unlock and select the intended source in **Devices**.
+Unplugging one optional input releases only that input's holds and cancels its pending
+actions. Its assignments are kept and other inputs stay live. Back in **Devices**,
+press a spare pad or move a control to confirm the returned input is sending; a
+connected name alone is not proof. If two sources can't be distinguished, unlock
+and choose the intended input in **Devices**.
 
 In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers
 or review your staged edits. Check the effective assignments and conflicts, map any
@@ -417,19 +477,25 @@ Private audience control (#178), built from source and not yet on the S8. No dis
 receiver or midnight result is recorded. Keep V1 for sets and never depend on video. See
 the unrun [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-output-178).
 
-Choose **Audience…**; **Done** closes the sheet. The audience sees only a separate black
-window with no title or chrome, never the laptop screen.
+Choose **Audience…**. **Done** closes only the controls, not the output. DJ Rig
+opens a separate, borderless scene window; it does not send the laptop screen.
 
 - **Display.** Make the TV a separate extended display in macOS Displays, not a mirror,
   and choose it by name. Mirrored, unclear or primary targets are refused. With none
   chosen, **Preview window** shows a Mac window marked as a preview, not actual output.
 - **Arm display.** Arms the chosen display in any mode, on your click only. Performance
-  Lock blocks arming and schedule changes, never Blackout, Resume or Stop.
+  Lock blocks arming and schedule changes, never **Blackout**, **Resume scene** or
+  **Close / Stop**.
 - **Blackout.** Cuts the picture to black without stopping the countdown. Choose
   **Resume scene** to show the current scene again. Check the picture in the preview
   or on the display, not just the message on the laptop.
 - **Countdown.** Follows venue wall time to local midnight on 1 January 2027, minus the
   measured display delay in ms. It gives one celebration, then black; a bad zone is black.
   **Rehearse 35 min** time-shifts it once from armed, without changing the Mac clock.
-- **Now Playing.** Off until you share titles and artists; then only a fresh, confirmed,
-  playing track shows. Disarming or losing the display revokes sharing and closes output.
+- **Now Playing.** Off until you enable **Show title and artist to the audience**;
+  then only a fresh, confirmed playing track shows.
+- **Close / Stop.** Disarms and closes output, revokes title sharing and ends any
+  rehearsal. Losing the display or putting the Mac to sleep also disarms. Waking
+  or reconnecting does not re-arm. Check the destination, arm it again on purpose
+  and opt in again if you want to share titles. **Resume scene** is for Blackout,
+  not for reopening a disarmed output.

@@ -104,6 +104,14 @@ deck pages with djay's deck data
 - Keep Browse loading disabled until protected loading verifies the exact
   displayed recording on [A/B](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/215).
   [C/D loading](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/216) is separate.
+- Build 123 on a second Mac passed a normal Stop, both PLAY LEDs and both
+  panels, and a Force Quit. It was not a clean, toolchain-free run, and is not
+  blanket parity. The clean second-Mac run and the combined MIDI, deck LED and
+  both-screen check for the V2 bundle are still open (#175).
+- Four-deck performance evidence belongs in
+  [#158](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/158).
+  A Browse refusal does not prove the exact displayed recording or the named
+  target deck.
 
 ### DJ Rig V2
 
@@ -127,13 +135,12 @@ doesn't fall back to Accessibility or depend on the feed for manual MIDI and
 LED feedback. Recovery of loaded deck titles after receiver restart is in #218.
 
 **Session details** lists source age, generation and transport evidence for all
-four decks. Gaps are sampling gaps, not display latency. After OSC is restored,
-[Recover track titles](app.md#connect-live-deck-data) shows fresh details for each
-deck without reloading a track
+four decks. Gaps are sampling gaps, not display latency. DJ Rig
+[starts its bundled service](app.md#connect-live-deck-data) unless one is already
+running. **Automatically refresh missing titles at startup** is off by default.
+It needs fresh stopped evidence for A–D, the bundled receiver and the S8 stopped.
+After recovery, verify fresh titles per deck without reloading tracks
 ([#205](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/205)).
-
-DJ Rig [starts its bundled service](app.md#connect-live-deck-data) unless a service
-is already running.
 
 DJ Rig has independent panel pages, pins, local and linked browsing and a layout
 composer ([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Panel buttons
@@ -141,6 +148,15 @@ work independently of the [Browse knobs](user-guide.md#browse-knobs). Keep both 
 djay or route one to its panel. The left and right Browse returns and left
 temporary list passed scoped [attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)
 with paused tracks and no load.
+
+The [V2 operator guidance](user-guide.md#trying-dj-rig-010) describes the current
+source preview: Browse remembers each source's cursor and refuses native loads;
+Learn accepts notes and MIDI CC input, and losing one optional input does not stop
+the others. The C/D peak replay checks fixture panel bytes, not live alignment.
+Coach keeps the A/B mix pair separate from the S8 partner and needs a compatible
+feed for live evidence. **NEXT UP** browses the offline `next-up.json` sidecar only.
+**Close / Stop**, display loss and Mac sleep disarm audience output. None of this
+adds packaged or attended evidence.
 
 The [morning checklist](rig-overnight-validation.md) separates offline previews from
 the packaged and attended checks for the new layouts, browser, shows and lock. See
