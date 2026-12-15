@@ -167,7 +167,7 @@ That does not cover the source changes below, a clean transfer or the combined S
 ### Build, transfer and open DJ Rig
 
 On the build Mac, set `DJAYKIT_SOURCE` to a local copy of
-[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/6395b4298cfc578a5d15ed345f0e5b70ffbd147c).
+[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/76f4d74715a259f0a7d7b6c3eca9a133cf8be218).
 It needs access to that private project and uv. Do not publish the private source
 or archive. Run `mise run rig:app`. It writes
 `dist/DJ Rig 0.1.0 <commit>/DJ Rig.app` and the adjacent `dist/DJ Rig 0.1.0 <commit>.zip`.
@@ -322,8 +322,10 @@ These changes are in source only and not yet on the S8. See
   evidence is missing; it does not invent peaks.
 - **Saved cues.** The feed carries a library ID, not cue colours. DJ Rig looks up
   that ID in a read-only copy of the local library. It checks for saved changes
-  every two seconds. A missing or conflicting ID or a duration mismatch hides the
-  flags. A colourless cue gets an outline, not a guess from its number.
+  every two seconds. A missing or conflicting ID hides the flags. With a matching ID,
+  durations can differ by up to 100 ms or 1% of the deck length, whichever is less.
+  Waveform checks stay stricter. A colourless cue gets an outline, not a guess from
+  its number.
 - **Verified analysis.** Put the private [proof manifest](../../macos/S8Views/README.md)
   in `~/Library/Application Support/DJRig/waveforms.json`. Match the recording, time
   origin and current load before exporting tiles. Replace the manifest after a new

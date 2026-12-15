@@ -350,8 +350,11 @@ have BPM or Camelot key tags, it shows the BPM gap or key relationship. Those ta
 aren't available from the live feed in this preview. Coach does not tell you what is
 audible, whether phrases line up or what to play next.
 
-**DECK** can show cue points saved in djay's library when the track and duration
-match. A filled flag uses the saved colour. An outline means the colour is unknown,
+**DECK** shows saved cue points when djaykit can identify the track in your library.
+The bundled service recognises accented titles and artists. Small differences in track
+length are fine, but a different cut can hide the cues.
+
+A filled flag uses the saved colour. An outline means the colour is unknown,
 even if djay shows a colour for that cue number or song section. Changes can take
 a few seconds to appear after djay saves them. These flags do not control pad lights.
 

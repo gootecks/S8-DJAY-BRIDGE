@@ -13,8 +13,9 @@ their detailed notes stay in `docs/release-*.md`.
 ### Added
 
 - DJ Rig shows [saved cue flags](docs/s8/user-guide.md#coach-and-waveforms) on Deck
-  and waveform views. An outline means no known colour. Zoom needs verified analysis
-  and follows the turn of an assigned screen knob
+  and waveform views. The bundled service matches accented titles and artists.
+  Small differences in track length no longer hide cues. An outline means no known
+  colour. Zoom needs verified analysis and follows the turn of an assigned screen knob
   ([#101](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/101),
   [#162](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/162)). Not yet on the S8.
 - DJ Rig keeps held buttons with their original actions across page and deck changes.

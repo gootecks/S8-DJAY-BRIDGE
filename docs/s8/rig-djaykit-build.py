@@ -6,10 +6,10 @@ from pathlib import Path
 from shutil import copyfile
 import sys
 
-COMMIT = "6395b4298cfc578a5d15ed345f0e5b70ffbd147c"
+COMMIT = "76f4d74715a259f0a7d7b6c3eca9a133cf8be218"
 # SHA-256 of sorted (POSIX path, NUL, binary SHA-256 of contents) records from
 # the trusted export of prime-optimal/djaykit at COMMIT. Local venv/caches aren't input.
-SNAPSHOT = "988a40bdeefee99ae573719aff2985206e257da0fffc760c6053d8163eb7e492"
+SNAPSHOT = "84202a3e32ecc7bc99a9fcba078568f640318fa0bd43e62564e278ef9b330ebe"
 
 
 def stage(source, destination):
