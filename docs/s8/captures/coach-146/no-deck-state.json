@@ -1,0 +1,6 @@
+{
+  "page": "coach",
+  "deck": {"schema": 1, "deck": 1, "notice": "Deck telemetry stale"},
+  "partner": {"schema": 1, "deck": 2, "notice": "Offline"},
+  "physicalPartner": {"schema": 1, "deck": 3, "notice": "Offline"}
+}

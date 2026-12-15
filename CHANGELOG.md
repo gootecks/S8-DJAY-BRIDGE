@@ -18,6 +18,10 @@ their detailed notes stay in `docs/release-*.md`.
 - The [Evan r5 CAPTURE candidate](docs/s8/mapping-evan.md#capture-candidate)
   adds Set Downbeat on deck A as well as B. Evan r4 remains the gig mapping
   ([#147](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147)). Not yet on the S8.
+- [Coach](docs/s8/user-guide.md#coach-and-waveforms) shows the known section length
+  and a 16-bar strip. Missing or stale deck data shows **No deck-state** instead of
+  old phrase information ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
+  Not yet on the S8.
 
 ### Fixed
 

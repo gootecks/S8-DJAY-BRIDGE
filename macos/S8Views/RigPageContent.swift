@@ -181,17 +181,38 @@ extension RigPageContent {
         guard let coach else { return ["Phrase data unavailable"] }
         let section = coach.section?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var description = section
-        if !section.isEmpty, let bar = coach.barIn, bar > 0 {
-            description += " · Bar \(bar) in section"
+        if let bar = sectionBar(coach) {
+            let (length, overflow) = bar.addingReportingOverflow((coach.barsToNext ?? 0) - 1)
+            let total = !overflow && length >= bar ? "/\(length)" : ""
+            description += " · Bar \(bar)\(total)"
         } else if let bar = coach.bar, bar > 0 {
             description += section.isEmpty ? "Deck bar \(bar)" : " · Deck bar \(bar)"
         }
         var lines = [description.isEmpty ? "Phrase data unavailable" : description]
         if let next = coach.next?.trimmingCharacters(in: .whitespacesAndNewlines), !next.isEmpty {
-            let countdown = coach.barsToNext.flatMap { $0 >= 0 ? " · in \($0) bars" : nil } ?? ""
+            let countdown = coach.barsToNext.map { " · in \($0) \($0 == 1 ? "bar" : "bars")" } ?? ""
             lines.append("Next: \(next)" + countdown)
         }
         return lines
+    }
+
+    private static func sectionBar(_ coach: DeckCoach) -> Int? {
+        guard coach.section != nil, let bar = coach.barIn, bar > 0 else { return nil }
+        return bar
+    }
+
+    /// djaykit supplies a section-relative bar, not inter-deck phase or alignment.
+    static func phraseBlock(_ coach: DeckCoach) -> Int? {
+        sectionBar(coach).map { ($0 - 1) % 16 }
+    }
+
+    private static func drawPhraseBar(_ canvas: Canvas, current: Int, left: CGFloat, top: CGFloat, width: CGFloat) {
+        let step = width / 16
+        for block in 0 ..< 16 {
+            let progress = block < current ? Palette.key : Palette.surface
+            let color = block == current ? Palette.amber : progress
+            canvas.fill(CGRect(x: left + CGFloat(block) * step, y: top, width: step - 2, height: 5), color)
+        }
     }
 
     /// Direction is from the mix focus deck to the configured reference.
@@ -222,7 +243,8 @@ extension RigPageContent {
         canvas.text("\(label) \(letter(deck.deck))", at: CGPoint(x: rect.minX, y: rect.minY + 12), caption)
         let details = TextStyle(size: 12, color: Palette.dim, maxWidth: rect.width)
         guard isLoaded(deck) else {
-            canvas.text(deck.notice ?? "Track data unavailable", at: CGPoint(x: rect.minX, y: rect.minY + 30), details)
+            let message = deck.notice == "No track loaded" ? "No track loaded" : "No deck-state"
+            canvas.text(message, at: CGPoint(x: rect.minX, y: rect.minY + 30), details)
             return
         }
         let titleStyle = TextStyle(size: 15, bold: true, color: Palette.text, maxWidth: rect.width)
@@ -238,6 +260,10 @@ extension RigPageContent {
             for line in phraseLines(coach) where cursor <= rect.maxY {
                 canvas.text(line, at: CGPoint(x: rect.minX, y: cursor), details)
                 cursor += 16
+            }
+            if let block = phraseBlock(coach), cursor - 7 <= rect.maxY {
+                drawPhraseBar(canvas, current: block, left: rect.minX, top: cursor - 11, width: rect.width)
+                cursor += 9
             }
             if cursor + 14 <= rect.maxY {
                 drawStems(canvas, coach, at: CGPoint(x: rect.minX, y: cursor), width: rect.width)

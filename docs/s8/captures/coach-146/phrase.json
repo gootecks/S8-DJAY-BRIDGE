@@ -1,0 +1,51 @@
+{
+  "page": "coach",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Glass Horizon",
+    "artist": "Synthetic Artist A",
+    "playing": true,
+    "elapsed": 42.25,
+    "bpm": "124",
+    "key": "8A",
+    "coach": {
+      "schema": "coach/1",
+      "bar": 22,
+      "beat": 3,
+      "section": "Verse",
+      "next": "Chorus",
+      "barIn": 6,
+      "barsToNext": 2,
+      "bpm": 124,
+      "key": "8A",
+      "lineFader": 0.9,
+      "drums": 0.8,
+      "bass": 1,
+      "harmonic": 1,
+      "vocals": 0,
+      "audible": true
+    }
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Paper Comet",
+    "artist": "Synthetic Artist B",
+    "playing": false,
+    "elapsed": 0,
+    "bpm": "126",
+    "key": "9B",
+    "coach": {
+      "schema": "coach/1",
+      "bar": 1,
+      "beat": 1,
+      "section": "Intro",
+      "next": "Verse",
+      "bpm": 126,
+      "key": "9B",
+      "lineFader": 0
+    }
+  },
+  "physicalPartner": {"schema": 1, "deck": 3, "notice": "No track loaded"}
+}
