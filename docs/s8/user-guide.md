@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 160, 162, 176, 177, 178, 179, 186]
+issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 176, 177, 178, 179, 186]
 ---
 
 # Kontrol S8 user guide
@@ -189,6 +189,7 @@ Open Run Log in the menu shows what happened in the current run.
 
 - The touchstrip registers broad scrubbing only.
 - In the Default layout, CAPTURE has no visible result in djay. SNAP and MIC 2 are not assigned.
+
 - The booth output was not checked.
 - The app was checked on the development Mac only, not yet on a second Mac. See
   [app.md](app.md#verification) for what was checked.
@@ -474,6 +475,8 @@ setup changes and recovery retries are paused. To make changes or stop, choose
 **Unlock…**, then **Unlock…** on **Devices**, and confirm. Check the lock again
 after reopening DJ Rig; it starts unlocked. See the
 [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
+
+Press **MIC 2** to [tag the current mix](mapping.md#mixer-notes) for review.
 
 ## Audience output
 
