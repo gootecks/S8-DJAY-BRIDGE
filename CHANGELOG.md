@@ -10,6 +10,12 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The [djay Pro 6.0.2 MIDI action audit](docs/s8/djay-action-keys-6.0.2.md) shows
+  which TrackSense actions appear in MIDI Learn and leaves the gig mapping unchanged
+  ([#144](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/144)). Not yet on the S8.
+
 ### Fixed
 
 - DJ Rig clears old titles when its bundled receiver exits and can recover loaded
