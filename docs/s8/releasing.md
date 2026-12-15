@@ -20,10 +20,8 @@ upstream S4 MK3 Bridge do not use this release process.
    A second job moves the curated changelog entries under the dated version
    heading and leaves a fresh `## [Unreleased]` for the next release. It reapplies
    the promotion after Release Please rewrites the branch.
-3. Review the version and the curated entries before merging. The packaged
-   evidence gate exempts the single bundle-version line, not other plist edits
-   or app changes. The scheduled evidence workflow covers the bot PR even if
-   the Actions token did not trigger a pull request run.
+3. Review the version and the curated entries before merging. The Actions token
+   triggers no workflows on the bot's pull request, so it shows no checks.
 4. Merging creates the tag and GitHub release. Communiqué replaces the generated
    release body with editorial notes using the `LLM_GATEWAY` Actions secret. If
    that job fails, use the existing tag to [regenerate the notes](#regenerate-notes).

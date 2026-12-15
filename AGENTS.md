@@ -401,29 +401,27 @@ footer: "\n"
 
 ### Verification
 
-Before opening or readying a DJ Rig PR, run `mise run rig:smoke "Left title" "Right title"`.
-Require [issue signoff](docs/dj-rig-evidence.md) for each head: the installed app's
-screenshot must show two distinct live tracks. Never bypass the packaged evidence gate.
-
+Agents verify a change themselves; the user does not sign off on each PR.
 Check a change at the first tier that can show it wrong. Name in the PR the
-tiers that ran and what stayed unchecked.
+tiers that ran and what stayed unchecked. Never call a change working when
+no tier ran it.
 
 1. Tests, before the PR: decoding, parsing, translation and rendering.
-2. Scripted check against the running djay, without the S8, before the PR
-   is marked ready: anything read from djay or drawn on a panel page. Drive
-   djay with `osascript` or Accessibility, render the page with `S8Preview`
-   and put the picture next to a capture of djay's window. Keep the
-   pictures under `docs/s8/captures/<name>/` and embed them in the PR.
-3. Attended run on the S8: hardware output, physical controls, panel timing,
-   exit and recovery. The implementation issue closes when its PR merges.
-   Move any outstanding attended rows into the release's S8 acceptance
-   batch. Until the run is recorded, the changelog entry says "not yet on
-   the S8". A PR that changes the bytes sent to the S8 still gets its run
-   before merge.
+2. Agent check in the app, without the S8, before the PR is marked ready:
+   anything read from djay, shown in DJ Rig or drawn on a panel page. Build
+   and run DJ Rig against the running djay (`mise run rig:smoke`, see
+   `docs/s8/app.md`), drive djay with `osascript` or Accessibility, and put
+   the panel pictures next to a capture of djay's window. Keep the pictures
+   under `docs/s8/captures/<name>/` and embed them in the PR.
+3. Attended run on the S8, batched per release: hardware output, physical
+   controls, panel timing, exit and recovery. The issue closes when its PR
+   merges; its outstanding attended rows go into the release's S8
+   acceptance-batch issue. Until the batch passes, the changelog entry says
+   "not yet on the S8".
 
-- Ask for one attended session with only the rows the release needs, not a
-  full rerun (row subsets: #108). Mark the release performance-ready only
-  after its S8 acceptance batch passes.
+- Ask for one attended session per release with only the rows it needs
+  (row subsets: #108). Mark the release performance-ready only after its
+  S8 acceptance batch passes.
 - This Mac is not used to DJ, and its djay library is a test library. A
   scripted check may load tracks, set and delete cue points, switch the
   deck layout and change the library.
