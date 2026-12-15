@@ -29,6 +29,18 @@ Left track: Distinct first track
 Right track: Distinct second track
 {gate.ATTESTATION}
 ![DJ Rig packaged window]({RAW})'''
+VERSION_PATCH = (
+    '@@ -18,4 +18,4 @@\n'
+    '     <string>APPL</string>\n'
+    '     <key>CFBundleShortVersionString</key>\n'
+    '-    <string>0.1.0</string>\n'
+    '+    <string>0.5.0</string>\n'
+    '     <key>CFBundleVersion</key>'
+)
+VERSION_FILE = {
+    'filename': 'macos/DJRig/Info.plist', 'status': 'modified',
+    'additions': 1, 'deletions': 1, 'changes': 2, 'patch': VERSION_PATCH,
+}
 
 
 def chunk(kind, data):
@@ -205,6 +217,87 @@ class RequiredStatusTests(unittest.TestCase):
         self.git.files = [{'filename': 'README.md'}]
         self.git.pr['changed_files'] = 2
         self.assertIn('complete changed-file list', self.run_gate('failure'))
+
+    def test_version_only_change_allows_unrelated_paths(self):
+        self.git.pr.update(body='', changed_files=4)
+        self.git.files = [
+            {'filename': 'CHANGELOG.md'},
+            VERSION_FILE,
+            {'filename': 'macos/DJRig/release.md'},
+            {'filename': 'docs/s8/release.md', 'previous_filename': 'README.md'},
+        ]
+        self.assertIn('only the DJ Rig bundle version changed', self.run_gate('success'))
+        self.assertFalse(self.images)
+
+    def test_version_bump_cannot_exempt_other_app_or_packaging_changes(self):
+        self.git.pr.update(body='', changed_files=2)
+        for file in (
+            {'filename': 'macos/DJRig/DeckView.swift'},
+            {'filename': 'src/s8/bridge.rs'},
+            {'filename': '.github/workflows/dj-rig-release.yml'},
+            {'filename': 'mise.toml'},
+            {'filename': 'notes.md', 'previous_filename': 'docs/s8/app-build.sh'},
+            {'filename': 'docs/s8/app-build.sh', 'previous_filename': 'notes.md'},
+        ):
+            with self.subTest(file=file):
+                self.git.files = [VERSION_FILE, file]
+                self.assertIn('issue comment', self.run_gate('failure'))
+                self.git.files.reverse()
+                self.assertIn('issue comment', self.run_gate('failure'))
+
+    def test_incomplete_unrelated_file_metadata_cannot_hide_an_in_scope_rename(self):
+        self.git.pr.update(body='', changed_files=2)
+        for file in ({}, {'filename': 'README.md', 'status': 'renamed'}):
+            with self.subTest(file=file):
+                self.git.files = [VERSION_FILE, file]
+                self.assertIn('incomplete changed-file metadata', self.run_gate('failure'))
+
+    def test_only_exact_modified_plist_is_eligible(self):
+        self.git.pr['body'] = ''
+        for changes in (
+            {'status': 'added'},
+            {'status': 'removed'},
+            {'status': 'renamed', 'previous_filename': 'elsewhere.plist'},
+            {'previous_filename': 'elsewhere.plist'},
+            {'filename': 'macos/DJRig/Info.plist.backup'},
+            {'filename': 'readme.md', 'previous_filename': 'macos/DJRig/Info.plist'},
+        ):
+            with self.subTest(changes=changes):
+                self.git.files = [dict(VERSION_FILE, **changes)]
+                self.assertIn('issue comment', self.run_gate('failure'))
+
+    def test_incomplete_or_inconsistent_version_metadata_requires_evidence(self):
+        self.git.pr['body'] = ''
+        for field in ('status', 'patch', 'changes', 'additions', 'deletions'):
+            with self.subTest(field=field):
+                file = dict(VERSION_FILE)
+                del file[field]
+                self.git.files = [file]
+                self.assertIn('issue comment', self.run_gate('failure'))
+        for changes in ({'changes': 3}, {'additions': 2}, {'deletions': True}):
+            with self.subTest(changes=changes):
+                self.git.files = [dict(VERSION_FILE, **changes)]
+                self.assertIn('issue comment', self.run_gate('failure'))
+
+    def test_version_patch_must_replace_only_the_numeric_value_after_its_key(self):
+        self.git.pr['body'] = ''
+        for patch_text in (
+            VERSION_PATCH.replace('CFBundleShortVersionString', 'CFBundleVersion'),
+            VERSION_PATCH.replace('     <key>CFBundleShortVersionString</key>',
+                                  '-    <key>CFBundleShortVersionString</key>'),
+            VERSION_PATCH.replace('-    <string>0.1.0</string>',
+                                  '     <!-- not immediately after the key -->\n'
+                                  '-    <string>0.1.0</string>').replace(',4', ',5'),
+            VERSION_PATCH.replace('0.5.0', '0.5.0-beta.1'),
+            VERSION_PATCH.replace('0.5.0', '0.1.0'),
+            VERSION_PATCH.replace('+    ', '+  '),
+            VERSION_PATCH.rsplit('\n', 1)[0],
+            VERSION_PATCH.replace('+18,4', '+18,5'),
+            VERSION_PATCH + '\n@@ -40 +40 @@\n-    <string>1</string>\n+    <string>2</string>',
+        ):
+            with self.subTest(patch_text=patch_text):
+                self.git.files = [dict(VERSION_FILE, patch=patch_text)]
+                self.assertIn('issue comment', self.run_gate('failure'))
 
 
 class AttestationTests(unittest.TestCase):
