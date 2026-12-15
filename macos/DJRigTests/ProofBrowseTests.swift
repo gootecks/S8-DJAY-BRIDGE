@@ -6,8 +6,8 @@ import XCTest
 @MainActor
 final class ProofBrowseTests: XCTestCase {
     func testEachSideLoadsTheDisplayedEditOnceAndLeavesOtherPageUntouched() async throws {
-        for side in [PanelSide.left, .right] {
-            let workspace = try await readyWorkspace(side)
+        for (side, deck) in [(PanelSide.left, 1), (.right, 2), (.left, 3), (.right, 4)] {
+            let workspace = try await readyWorkspace(side, deck: deck)
             var requests: [RigProtectedLoad.Request] = []
             workspace.browseLoader = { request, _, current in
                 guard current() else { return .changed }
@@ -24,7 +24,7 @@ final class ProofBrowseTests: XCTestCase {
             workspace.handle("S8_RIG press \(side.workspaceName) down")
             workspace.handle("S8_RIG press \(side.workspaceName) up")
             await workspace.browseLoad?.value
-            XCTAssertEqual(requests.map(\.selection.deck), [side.workspaceDecks[0]])
+            XCTAssertEqual(requests.map(\.selection.deck), [deck])
             XCTAssertEqual(requests.map(\.recordingID), ["edit-37"])
             XCTAssertEqual(requests.map(\.url.lastPathComponent), ["edit-37.wav"])
             XCTAssertEqual(workspace.page(side), .deck)
@@ -39,7 +39,7 @@ final class ProofBrowseTests: XCTestCase {
             .timedOut, .targetUnverified, .unconfirmed
         ]
         for refusal in refusals {
-            let workspace = try await readyWorkspace(side)
+            let workspace = try await readyWorkspace(side, deck: 4)
             var attempts = 0
             workspace.browseLoader = { _, _, _ in
                 attempts += 1
@@ -60,24 +60,75 @@ final class ProofBrowseTests: XCTestCase {
             let after = try XCTUnwrap(workspace.input(side, decks: [:]).list)
             XCTAssertEqual(after.selection, original.selection)
             XCTAssertEqual(after.rows, original.rows)
+            XCTAssertTrue(after.message?.hasPrefix("Deck D:") == true)
             XCTAssertTrue(after.message?.contains(refusal.rawValue) == true)
             XCTAssertEqual(workspace.input(.left, decks: [:]), other)
         }
     }
 
     func testTurningAwayAndBackWhileArmedRevokesTheAttempt() async throws {
-        let workspace = try await readyWorkspace(.right)
+        let workspace = try await readyWorkspace(.left, deck: 3)
         workspace.browseLoader = { _, _, current in
-            workspace.handle("S8_RIG browse right 1")
-            workspace.handle("S8_RIG browse right -1")
-            workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
+            workspace.handle("S8_RIG browse left 1")
+            workspace.handle("S8_RIG browse left -1")
+            workspace.submitLoadContext(workspace.input(.left, decks: [:]), on: .left)
             return current() ? nil : .changed
         }
-        workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
-        workspace.handle("S8_RIG press right down")
+        workspace.submitLoadContext(workspace.input(.left, decks: [:]), on: .left)
+        workspace.handle("S8_RIG press left down")
         await workspace.browseLoad?.value
-        XCTAssertEqual(workspace.page(.right), .browser)
-        XCTAssertEqual(workspace.protectedLoads[.right]?.refusal, .changed)
+        XCTAssertEqual(workspace.page(.left), .browser)
+        let message = workspace.input(.left, decks: [:]).list?.message
+        XCTAssertEqual(message, "Deck C: load refused — list or target changed")
+    }
+
+    func testRetargetedPanelStillNamesTheDeckWithAnUnconfirmedAttempt() async throws {
+        let workspace = try await readyWorkspace(.left, deck: 3)
+        workspace.browseLoader = { _, _, current in
+            workspace.handle("S8_RIG deck left 1")
+            workspace.show(.browser, on: .left)
+            XCTAssertFalse(current())
+            return .unconfirmed
+        }
+        workspace.submitLoadContext(workspace.input(.left, decks: [:]), on: .left)
+        workspace.handle("S8_RIG press left down")
+        await workspace.browseLoad?.value
+        XCTAssertEqual(workspace.deck(.left), 1)
+        XCTAssertEqual(workspace.page(.left), .browser)
+        XCTAssertTrue(workspace.input(.left, decks: [:]).list?.message?.hasPrefix("Deck C: load unconfirmed") == true)
+    }
+
+    func testSecondaryTargetNeedsFourDecksAndExactlyOneVisibleWaveform() {
+        for deck in [3, 4] {
+            XCTAssertTrue(ProofDjay.canTarget(deck, markedLayouts: ["Four Decks"], visibleWaveCount: 1))
+            XCTAssertFalse(ProofDjay.canTarget(deck, markedLayouts: ["Two Decks"], visibleWaveCount: 1))
+            XCTAssertFalse(ProofDjay.canTarget(deck, markedLayouts: ["Four Decks"], visibleWaveCount: 0))
+            XCTAssertFalse(ProofDjay.canTarget(deck, markedLayouts: ["Four Decks"], visibleWaveCount: 2))
+            XCTAssertFalse(ProofDjay.canTarget(deck, markedLayouts: ["Two Decks", "Four Decks"], visibleWaveCount: 1))
+        }
+        XCTAssertTrue(ProofDjay.canTarget(2, markedLayouts: ["Two Decks"], visibleWaveCount: 1))
+        XCTAssertFalse(ProofDjay.canTarget(2, markedLayouts: ["Four Decks"], visibleWaveCount: 1))
+    }
+
+    func testRefusalPrecedenceDoesNotHideAnUncertainRelease() {
+        typealias Refusal = RigProtectedLoad.Refusal
+        func decision(
+            _ reported: Refusal?, issued: Bool = false, current: Bool = true,
+            identity: Bool = true, expired: Bool = false
+        ) -> Refusal {
+            ProofBrowse.refusalAfterFailure(
+                reported, issued: issued, contextCurrent: current, identityCurrent: identity, expired: expired
+            )
+        }
+        let afterRelease = decision(.focusChanged, issued: true, current: false, identity: false, expired: true)
+        XCTAssertEqual(afterRelease, .unconfirmed)
+        XCTAssertEqual(decision(.unconfirmed, current: false, identity: false, expired: true), .unconfirmed)
+        XCTAssertEqual(decision(.focusChanged, current: false, identity: false, expired: true), .changed)
+        XCTAssertEqual(decision(.focusChanged, identity: false, expired: true), .identityUnverified)
+        XCTAssertEqual(decision(.focusChanged, expired: true), .timedOut)
+        XCTAssertEqual(decision(.focusChanged), .focusChanged)
+        XCTAssertEqual(decision(.occupied), .occupied)
+        XCTAssertEqual(decision(nil), .targetUnverified)
     }
 
     func testMeasuredHoverOnlyNamesItsOwnDeckAndRequiresBothBlueEdges() throws {
@@ -89,7 +140,9 @@ final class ProofBrowseTests: XCTestCase {
         let interior = CGRect(x: 0, y: 8, width: hover.width, height: hover.height - 16)
         let noEdges = try XCTUnwrap(hover.cropping(to: interior))
         XCTAssertTrue(try ProofDropPixels.namesReceiver(hover, deck: 2))
-        XCTAssertFalse(try ProofDropPixels.namesReceiver(hover, deck: 1))
+        for otherDeck in [1, 3, 4] {
+            XCTAssertFalse(try ProofDropPixels.namesReceiver(hover, deck: otherDeck))
+        }
         XCTAssertFalse(try ProofDropPixels.namesReceiver(noEdges, deck: 2))
     }
 
@@ -102,12 +155,20 @@ final class ProofBrowseTests: XCTestCase {
         try Data([1, 2, 3]).write(to: first)
         try FileManager.default.copyItem(at: first, to: second)
         let bound = try ProofFile.read(first)
-        XCTAssertNotEqual(try ProofFile.read(second), bound)
+        let different = try ProofFile.read(second)
+        for deck in [3, 4] {
+            let receipt = ArtworkReceipt(file: bound, deck: deck, sequence: 1, before: 2, after: 3)
+            XCTAssertTrue(receipt.confirms(bound, on: deck))
+            XCTAssertFalse(receipt.confirms(different, on: deck))
+            XCTAssertFalse(receipt.confirms(bound, on: deck == 3 ? 4 : 3))
+            let stale = ArtworkReceipt(file: bound, deck: deck, sequence: 1, before: 2, after: 2)
+            XCTAssertFalse(stale.confirms(bound, on: deck))
+        }
         try Data([3, 2, 1]).write(to: first)
         XCTAssertNotEqual(try ProofFile.read(first), bound)
     }
 
-    private func readyWorkspace(_ side: PanelSide) async throws -> RigWorkspace {
+    private func readyWorkspace(_ side: PanelSide, deck: Int) async throws -> RigWorkspace {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         addTeardownBlock { try FileManager.default.removeItem(at: directory) }
@@ -121,7 +182,7 @@ final class ProofBrowseTests: XCTestCase {
         let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self),
                                      left: side == .left ? browser : nil, right: side == .right ? browser : nil)
         workspace.browseRoute = side == .left ? .left : .right
-        workspace.handle("S8_RIG deck \(side.workspaceName) \(side.workspaceDecks[0])")
+        workspace.handle("S8_RIG deck \(side.workspaceName) \(deck)")
         workspace.show(.browser, on: side)
         workspace.show(.coach, on: side.workspaceOpposite)
         await browser.settle()
@@ -129,7 +190,7 @@ final class ProofBrowseTests: XCTestCase {
         let empty = RigDeckReading(loadGeneration: 1, observationAgeMilliseconds: 0, hasLoadedTrack: false,
                                    observedPlaying: nil)
         workspace.browseReadout = {
-            RigReadout(health: "Live", decks: [:], source: source, deckReadings: [side.workspaceDecks[0]: empty])
+            RigReadout(health: "Live", decks: [:], source: source, deckReadings: [deck: empty])
         }
         return workspace
     }

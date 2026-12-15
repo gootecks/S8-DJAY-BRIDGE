@@ -18,12 +18,13 @@ struct ProofPeers {
 
     init(deck: Int, readout: @escaping RigProtectedLoad.Readout) throws {
         guard let snapshot = readout(), let session = snapshot.source?.sessionId,
-              let peers = Self.witnesses(snapshot, excluding: deck), let target = snapshot.freshReading(deck),
-              !target.loadUnknown else { throw RigProtectedLoad.Refusal.deckStale }
+              let target = snapshot.freshReading(deck), !target.loadUnknown
+        else { throw RigProtectedLoad.Refusal.deckStale }
         if target.observedPlaying == true || snapshot.decks[deck]?.playing == true {
             throw RigProtectedLoad.Refusal.playing
         }
         guard !target.hasLoadedTrack else { throw RigProtectedLoad.Refusal.occupied }
+        guard let peers = Self.witnesses(snapshot, excluding: deck) else { throw RigProtectedLoad.Refusal.deckStale }
         self.deck = deck
         self.readout = readout
         self.session = session

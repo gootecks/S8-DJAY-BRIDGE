@@ -56,7 +56,9 @@ final class ProofArtwork {
         guard active(until: deadline), anchor.matches(self.anchor()), active(until: deadline),
               panel.receiver.evidence.entry(at: board.changeCount) == entry
         else { throw ProofFailure("Artwork evidence changed before it could be verified") }
-        return ArtworkReceipt(file: file, sequence: entry.sequence, before: generation, after: entry.generation)
+        return ArtworkReceipt(
+            file: file, deck: djay.deck, sequence: entry.sequence, before: generation, after: entry.generation
+        )
     }
 
     private func waitForReceiver(

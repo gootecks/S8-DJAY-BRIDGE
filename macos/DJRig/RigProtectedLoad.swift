@@ -46,6 +46,11 @@ struct RigProtectedLoad {
         case unconfirmed = "load unconfirmed — check djay before pressing again"
     }
 
+    struct RefusedLoad: Equatable {
+        let deck: Int
+        let reason: Refusal
+    }
+
     typealias Readout = @MainActor () -> RigReadout?
     typealias Context = @MainActor () -> Bool
     typealias Loader = @MainActor (Request, @escaping Readout, @escaping Context) async -> Refusal?
@@ -59,11 +64,11 @@ struct RigProtectedLoad {
 
     private(set) var revision: UInt64 = 0
     private var submitted: Submission?
-    var refusal: Refusal?
+    var refusedLoad: RefusedLoad?
 
     mutating func invalidate() {
         revision &+= 1
-        refusal = nil
+        refusedLoad = nil
     }
 
     mutating func forgetSubmission() {
@@ -119,22 +124,22 @@ extension RigWorkspace {
         let refusal = load.selectionRefusal(for: selection, track: track) ?? sourceRefusal(browser, page: page) ??
             targetRefusal(deck, on: side)
         if let refusal {
-            setLoadRefusal(refusal, on: side)
+            setLoadRefusal(refusal, deck: deck, on: side)
             return
         }
         guard browseLoad == nil else {
-            setLoadRefusal(.busy, on: side)
+            setLoadRefusal(.busy, deck: deck, on: side)
             return
         }
         guard let selection, let track, let url = track.localRecording, let stamp = load.submittedFile,
               ProofFileStamp(url) == stamp, let browseLoader, let browseReadout
         else {
-            setLoadRefusal(.identityUnverified, on: side)
+            setLoadRefusal(.identityUnverified, deck: deck, on: side)
             return
         }
         let request = RigProtectedLoad.Request(selection: selection, revision: load.revision,
                                                recordingID: track.id, url: url, fileStamp: stamp)
-        setLoadRefusal(nil, on: side)
+        setLoadRefusal(nil, deck: deck, on: side)
         browseLoad = Task { [weak self] in
             guard let self else { return }
             let refusal = await browseLoader(request, browseReadout) {
@@ -142,19 +147,20 @@ extension RigWorkspace {
             }
             browseLoad = nil
             if let refusal {
-                setLoadRefusal(refusal, on: side)
+                setLoadRefusal(refusal, deck: request.selection.deck, on: side)
             } else if loadContextMatches(request, on: side) {
                 show(.deck, on: side)
             } else {
-                setLoadRefusal(.unconfirmed, on: side)
+                setLoadRefusal(.unconfirmed, deck: request.selection.deck, on: side)
             }
         }
     }
 
-    private func setLoadRefusal(_ refusal: RigProtectedLoad.Refusal?, on side: PanelSide) {
-        guard protectedLoads[side]?.refusal != refusal else { return }
+    private func setLoadRefusal(_ refusal: RigProtectedLoad.Refusal?, deck: Int, on side: PanelSide) {
+        let refusedLoad = refusal.map { RigProtectedLoad.RefusedLoad(deck: deck, reason: $0) }
+        guard protectedLoads[side]?.refusedLoad != refusedLoad else { return }
         objectWillChange.send()
-        protectedLoads[side, default: RigProtectedLoad()].refusal = refusal
+        protectedLoads[side, default: RigProtectedLoad()].refusedLoad = refusedLoad
     }
 
     private func loadContextMatches(_ request: RigProtectedLoad.Request, on side: PanelSide) -> Bool {
@@ -174,7 +180,7 @@ extension RigWorkspace {
     }
 
     private func targetRefusal(_ deck: Int, on side: PanelSide) -> RigProtectedLoad.Refusal? {
-        guard deck == side.workspaceDecks[0], pinnedDeck(side) != nil || isFollowing(side) else {
+        guard side.workspaceDecks.contains(deck), pinnedDeck(side) != nil || isFollowing(side) else {
             return .targetUnverified
         }
         guard let readout = browseReadout?(), let reading = readout.freshReading(deck), !reading.loadUnknown else {

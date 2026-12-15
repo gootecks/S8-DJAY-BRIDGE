@@ -11,6 +11,25 @@ enum ProofBrowse {
         return await attempt.load()
     }
 
+    nonisolated static func refusalAfterFailure(
+        _ reported: RigProtectedLoad.Refusal?, issued: Bool, contextCurrent: Bool,
+        identityCurrent: Bool, expired: Bool
+    ) -> RigProtectedLoad.Refusal {
+        if issued || reported == .unconfirmed {
+            return .unconfirmed
+        }
+        if !contextCurrent {
+            return .changed
+        }
+        if !identityCurrent {
+            return .identityUnverified
+        }
+        if expired {
+            return .timedOut
+        }
+        return reported ?? .targetUnverified
+    }
+
     @MainActor
     private final class Attempt {
         private let request: RigProtectedLoad.Request
@@ -42,23 +61,13 @@ enum ProofBrowse {
                 guard let issued else { return .targetUnverified }
                 try await verify(file, djay: djay, peers: peers, before: issued + 5_000_000_000)
                 return nil
-            } catch let refusal as RigProtectedLoad.Refusal {
-                return issued == nil ? refusal : .unconfirmed
             } catch {
-                if issued != nil || (error as? ProofFailure)?.refusal == .unconfirmed {
-                    return .unconfirmed
-                }
-                if !context() {
-                    return .changed
-                }
-                if ProofFileStamp(request.url) != request.fileStamp {
-                    return .identityUnverified
-                }
-                if now >= limit {
-                    return .timedOut
-                }
-                guard let failure = error as? ProofFailure else { return .targetUnverified }
-                return failure.refusal
+                let reported = (error as? RigProtectedLoad.Refusal) ?? (error as? ProofFailure)?.refusal
+                let current = issued == nil && reported != .unconfirmed && context()
+                return ProofBrowse.refusalAfterFailure(
+                    reported, issued: issued != nil, contextCurrent: current,
+                    identityCurrent: current && ProofFileStamp(request.url) == request.fileStamp, expired: now >= limit
+                )
             }
         }
 
@@ -86,7 +95,15 @@ enum ProofBrowse {
                 self.issued = self.now
                 return true
             }
-            try await drop.perform()
+            do {
+                try await drop.perform()
+            } catch let failure as ProofFailure where issued == nil && failure.refusal == .targetUnverified {
+                guard djay.focused() else { throw RigProtectedLoad.Refusal.focusChanged }
+                if let refusal = peers.refusal() {
+                    throw refusal
+                }
+                throw failure
+            }
         }
 
         private func dropIsCurrent(_ djay: ProofDjay, before deadline: UInt64) -> Bool {
@@ -103,8 +120,8 @@ enum ProofBrowse {
                 try await Task.sleep(nanoseconds: 30_000_000)
             }
             let receipt = try await ProofArtwork(djay: djay).read(before: deadline)
-            guard receipt.file == file, receipt.sequence > 0, receipt.before >= 0, receipt.after > receipt.before,
-                  now < deadline, context(), djay.pausedTarget(), peers.loadedAndPaused()
+            guard receipt.confirms(file, on: request.selection.deck),
+                  now < deadline, context(), djay.pausedTarget()
             else {
                 throw RigProtectedLoad.Refusal.unconfirmed
             }
