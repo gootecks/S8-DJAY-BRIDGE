@@ -10,6 +10,12 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- DJ Rig clears old titles when its bundled receiver exits and can recover loaded
+  titles once it verifies all four decks are stopped. It leaves playback and
+  other receivers alone. Not yet on the S8.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added
