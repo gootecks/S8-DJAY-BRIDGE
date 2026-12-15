@@ -134,6 +134,11 @@ final class RigSession {
         }
         return live
     }
+
+    /// Read straight from the feed during AppKit drag tracking, when the normal panel poll may be suspended.
+    func liveBrowseReadout() -> RigReadout? {
+        started ? feed.snapshot() : nil
+    }
 }
 
 private extension SessionState.Source {

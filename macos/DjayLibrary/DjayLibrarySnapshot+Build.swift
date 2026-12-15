@@ -57,9 +57,22 @@ extension DjayLibrarySnapshot {
             duration: mediaItemDuration(item),
             path: local.map { filePath($0) } ?? sourceURI,
             sourceURI: sourceURI,
+            unambiguousLocalRecording: unambiguousLocalRecording(uris),
             originSource: item["originSourceID"]?.stringValue,
             addedDate: item["addedDate"]?.dateValue
         )
+    }
+
+    private static func unambiguousLocalRecording(_ uris: [String]) -> URL? {
+        var recording: URL?
+        for uri in uris where uri.lowercased().hasPrefix("file:") {
+            guard let url = URL(string: uri), url.isFileURL, (url.host ?? "").isEmpty,
+                  url.query == nil, url.fragment == nil, url.path.hasPrefix("/") else { return nil }
+            let canonical = url.standardizedFileURL
+            guard recording == nil || recording == canonical else { return nil }
+            recording = canonical
+        }
+        return recording
     }
 
     private static func filePath(_ uri: String) -> String {

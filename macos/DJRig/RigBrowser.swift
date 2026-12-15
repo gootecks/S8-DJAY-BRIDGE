@@ -3,7 +3,7 @@ import DjayLibrary
 import Foundation
 import S8Views
 
-/// Browse-only view of djay's library for one panel side. It never loads a track.
+/// One panel's view of djay's library. Loading is owned by the protected workspace route.
 @MainActor
 final class RigBrowser: ObservableObject {
     enum LoadState: Equatable {

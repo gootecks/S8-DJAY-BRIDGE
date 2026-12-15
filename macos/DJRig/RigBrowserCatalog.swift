@@ -12,12 +12,14 @@ struct BrowserTrack: Equatable, Sendable {
     let key: String?
     let duration: TimeInterval?
     let added: Date?
+    let localRecording: URL?
     /// Folded title, artist, album and genre, computed once so a keystroke never re-folds the library.
     let haystack: String
 
     init(
         id: String, title: String?, artist: String? = nil, album: String? = nil, genre: String? = nil,
-        bpm: Double? = nil, key: String? = nil, duration: TimeInterval? = nil, added: Date? = nil
+        bpm: Double? = nil, key: String? = nil, duration: TimeInterval? = nil, added: Date? = nil,
+        localRecording: URL? = nil
     ) {
         func clean(_ text: String?) -> String {
             text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -31,13 +33,15 @@ struct BrowserTrack: Equatable, Sendable {
         self.key = clean(key).isEmpty ? nil : clean(key)
         self.duration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.added = added
+        self.localRecording = localRecording
         haystack = Self.fold([clean(title), clean(artist), clean(album), clean(genre)].joined(separator: "\n"))
     }
 
     init(_ track: DjayTrack) {
         self.init(
             id: track.id, title: track.title, artist: track.artist, album: track.album, genre: track.genre,
-            bpm: track.bpm, key: track.key, duration: track.duration, added: track.addedDate
+            bpm: track.bpm, key: track.key, duration: track.duration, added: track.addedDate,
+            localRecording: track.unambiguousLocalRecording
         )
     }
 

@@ -123,7 +123,7 @@ extension RigWorkspaceTests {
         let reason: String
     }
 
-    func testProtectedBrowseRefusesPlayingUnknownAndUnprovenEmptyTargetsInPlace() async {
+    func testProtectedBrowseRefusesPlayingOccupiedAndUnknownTargetsInPlace() async {
         let workspace = await protectedBrowser()
         let source = RigSourceReading(sessionId: "test", state: .receiving, observationAgeMilliseconds: 0)
         let cases = [
@@ -132,15 +132,16 @@ extension RigWorkspaceTests {
             ProtectedTargetCase(loaded: false, playing: nil, unknown: true, reason: "no fresh deck evidence"),
             ProtectedTargetCase(
                 loaded: false, playing: nil, age: RigFeedState.maxObservationAge, reason: "no fresh deck evidence"
-            ),
-            ProtectedTargetCase(loaded: false, playing: nil, reason: "exact file and empty target unverified")
+            )
         ]
         for target in cases {
             let reading = RigDeckReading(
                 loadGeneration: 1, observationAgeMilliseconds: target.age, hasLoadedTrack: target.loaded,
                 observedPlaying: target.playing, loadUnknown: target.unknown
             )
-            workspace.observe(RigReadout(health: "Live", decks: [:], source: source, deckReadings: [2: reading]))
+            workspace.browseReadout = {
+                RigReadout(health: "Live", decks: [:], source: source, deckReadings: [2: reading])
+            }
             workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
             workspace.handle("S8_RIG press right down")
             XCTAssertEqual(workspace.page(.right), .browser)

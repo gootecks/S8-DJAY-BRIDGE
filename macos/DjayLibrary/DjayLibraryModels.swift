@@ -12,6 +12,8 @@ public struct DjayTrack: Equatable, Hashable {
     public let duration: TimeInterval?
     public let path: String?
     public let sourceURI: String?
+    /// One direct local recording, or nil when the library lists no local file or conflicting locations.
+    public let unambiguousLocalRecording: URL?
     public let originSource: String?
     public let addedDate: Date?
 }

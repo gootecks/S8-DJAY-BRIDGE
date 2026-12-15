@@ -2,7 +2,7 @@ import Foundation
 import S8Views
 
 /// Binds a native Browse press to the list snapshot last submitted for this panel.
-/// A submission is not acknowledgment from the S8, and a catalog row is not file proof (#160).
+/// A submission is not acknowledgment from the S8, and a row title is not file proof.
 struct RigProtectedLoad {
     struct Selection: Equatable {
         let page: RigPage
@@ -20,24 +20,44 @@ struct RigProtectedLoad {
         }
     }
 
-    enum Refusal: String {
+    struct Request: Equatable {
+        let selection: Selection
+        let revision: UInt64
+        let recordingID: String
+        let url: URL
+        let fileStamp: ProofFileStamp
+    }
+
+    enum Refusal: String, Error {
         case changed = "list or target changed"
         case noSelection = "no displayed selection"
         case sourceUnverified = "source is browse only"
         case sourceStale = "library is not current"
+        case identityUnverified = "local file identity unverified"
         case targetUnverified = "target visibility unverified"
         case deckStale = "no fresh deck evidence"
         case playing = "target is playing"
         case occupied = "target is occupied"
-        case exactLoadUnverified = "exact file and empty target unverified"
+        case focusChanged = "djay focus unverified or changed"
+        case permissionMissing = "check Accessibility and Screen Recording"
+        case protectionUnverified = "check djay Pause and Protect"
+        case busy = "another load is in progress"
+        case timedOut = "timed out before release"
+        case unconfirmed = "load unconfirmed — check djay before pressing again"
     }
+
+    typealias Readout = @MainActor () -> RigReadout?
+    typealias Context = @MainActor () -> Bool
+    typealias Loader = @MainActor (Request, @escaping Readout, @escaping Context) async -> Refusal?
 
     private struct Submission {
         let revision: UInt64
         let selection: Selection?
+        let track: BrowserTrack?
+        let fileStamp: ProofFileStamp?
     }
 
-    private var revision: UInt64 = 0
+    private(set) var revision: UInt64 = 0
     private var submitted: Submission?
     var refusal: Refusal?
 
@@ -51,13 +71,23 @@ struct RigProtectedLoad {
         submitted = nil
     }
 
-    mutating func submit(_ selection: Selection?) {
-        submitted = Submission(revision: revision, selection: selection)
+    mutating func submit(_ selection: Selection?, track: BrowserTrack? = nil) {
+        guard submitted?.revision != revision || submitted?.selection != selection || submitted?.track != track else {
+            return
+        }
+        submitted = Submission(revision: revision, selection: selection, track: track,
+                               fileStamp: track?.localRecording.flatMap(ProofFileStamp.init))
     }
 
-    func selectionRefusal(for current: Selection?) -> Refusal? {
+    var submittedFile: ProofFileStamp? {
+        submitted?.fileStamp
+    }
+
+    func selectionRefusal(for current: Selection?, track: BrowserTrack? = nil) -> Refusal? {
         guard let submitted else { return .noSelection }
-        guard submitted.revision == revision, submitted.selection == current else { return .changed }
+        guard submitted.revision == revision, submitted.selection == current, submitted.track == track else {
+            return .changed
+        }
         return current == nil ? .noSelection : nil
     }
 }
@@ -66,51 +96,93 @@ extension RigWorkspace {
     /// Records the inputs handed to the panel output path; desktop previews never call this.
     func submitLoadContext(_ input: RigPageInput, on side: PanelSide) {
         guard browseRoute.owns(side), input.page.showsList else {
-            protectedLoads[side]?.forgetSubmission()
+            if protectedLoads[side] != nil {
+                protectedLoads[side]?.forgetSubmission()
+            }
             return
         }
-        protectedLoads[side, default: RigProtectedLoad()].submit(
-            RigProtectedLoad.Selection(page: input.page, source: browser(side).source, list: input.list,
-                                       deck: input.deck.deck)
-        )
+        let browser = browser(side)
+        let selection = RigProtectedLoad.Selection(page: input.page, source: browser.source, list: input.list,
+                                                   deck: input.deck.deck)
+        let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence) }
+        protectedLoads[side, default: RigProtectedLoad()].submit(selection, track: track)
     }
 
-    /// An unbound native press on an independent list is a confirmation attempt, never a load or a cancel.
-    func refuseProtectedLoad(on side: PanelSide) {
+    func requestProtectedLoad(on side: PanelSide) {
         let browser = browser(side)
         let page = page(side)
         let deck = deck(side)
-        let list = browser.list(for: page)
-        let current = RigProtectedLoad.Selection(page: page, source: browser.source, list: list, deck: deck)
-        var load = protectedLoads[side, default: RigProtectedLoad()]
-        load.refusal = load.selectionRefusal(for: current) ?? sourceRefusal(browser, page: page) ??
+        let selection = RigProtectedLoad.Selection(page: page, source: browser.source, list: browser.list(for: page),
+                                                   deck: deck)
+        let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence) }
+        let load = protectedLoads[side, default: RigProtectedLoad()]
+        let refusal = load.selectionRefusal(for: selection, track: track) ?? sourceRefusal(browser, page: page) ??
             targetRefusal(deck, on: side)
-        protectedLoads[side] = load
+        if let refusal {
+            setLoadRefusal(refusal, on: side)
+            return
+        }
+        guard browseLoad == nil else {
+            setLoadRefusal(.busy, on: side)
+            return
+        }
+        guard let selection, let track, let url = track.localRecording, let stamp = load.submittedFile,
+              ProofFileStamp(url) == stamp, let browseLoader, let browseReadout
+        else {
+            setLoadRefusal(.identityUnverified, on: side)
+            return
+        }
+        let request = RigProtectedLoad.Request(selection: selection, revision: load.revision,
+                                               recordingID: track.id, url: url, fileStamp: stamp)
+        setLoadRefusal(nil, on: side)
+        browseLoad = Task { [weak self] in
+            guard let self else { return }
+            let refusal = await browseLoader(request, browseReadout) {
+                self.loadContextMatches(request, on: side)
+            }
+            browseLoad = nil
+            if let refusal {
+                setLoadRefusal(refusal, on: side)
+            } else if loadContextMatches(request, on: side) {
+                show(.deck, on: side)
+            } else {
+                setLoadRefusal(.unconfirmed, on: side)
+            }
+        }
+    }
+
+    private func setLoadRefusal(_ refusal: RigProtectedLoad.Refusal?, on side: PanelSide) {
+        guard protectedLoads[side]?.refusal != refusal else { return }
+        objectWillChange.send()
+        protectedLoads[side, default: RigProtectedLoad()].refusal = refusal
+    }
+
+    private func loadContextMatches(_ request: RigProtectedLoad.Request, on side: PanelSide) -> Bool {
+        let browser = browser(side)
+        guard browseRoute.owns(side), !linked, !expanded, page(side) == .browser, deck(side) == request.selection.deck,
+              let load = protectedLoads[side], load.revision == request.revision,
+              let track = browser.displayedLocalTrack(occurrence: request.selection.occurrence)
+        else { return false }
+        return track.id == request.recordingID && track.localRecording == request.url &&
+            load.selectionRefusal(for: request.selection, track: track) == nil
     }
 
     private func sourceRefusal(_ browser: RigBrowser, page: RigPage) -> RigProtectedLoad.Refusal? {
-        guard page == .browser, browser.source == .library,
+        guard page == .browser, browser.source == .library, !expanded,
               !browser.isSearching, browser.query.isEmpty else { return .sourceUnverified }
         return browser.loadState == .ready ? nil : .sourceStale
     }
 
-    private func targetRefusal(_ deck: Int, on side: PanelSide) -> RigProtectedLoad.Refusal {
-        // Only visible Deck B in Two Decks has even partial attended evidence. A panel's deck
-        // number does not tell us whether that deck is visible in djay.
-        guard deck == 2, pinnedDeck(side) != nil || isFollowing(side) else { return .targetUnverified }
-        let now = ProcessInfo.processInfo.systemUptime
-        guard let readout = observedReadout, let sampledAt = observedReadoutAt,
-              let reading = readout.freshReading(deck), !reading.loadUnknown,
-              let age = reading.observationAgeMilliseconds, now >= sampledAt,
-              age + (now - sampledAt) * 1000 < RigFeedState.maxObservationAge else { return .deckStale }
+    private func targetRefusal(_ deck: Int, on side: PanelSide) -> RigProtectedLoad.Refusal? {
+        guard deck == side.workspaceDecks[0], pinnedDeck(side) != nil || isFollowing(side) else {
+            return .targetUnverified
+        }
+        guard let readout = browseReadout?(), let reading = readout.freshReading(deck), !reading.loadUnknown else {
+            return .deckStale
+        }
         if reading.observedPlaying == true || readout.decks[deck]?.playing == true {
             return .playing
         }
-        if reading.hasLoadedTrack {
-            return .occupied
-        }
-        // "No track loaded" on the feed is not positive evidence of an empty, visible deck.
-        // No runtime witness binds the exact local file, focus, Pause/Protect or post-load observation.
-        return .exactLoadUnverified
+        return reading.hasLoadedTrack ? .occupied : nil
     }
 }
