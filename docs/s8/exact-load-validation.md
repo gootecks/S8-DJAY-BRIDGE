@@ -6,25 +6,38 @@ issues: [160]
 
 # Exact recording load: validation
 
-**Keep independent browsing read-only.** On djay Pro 6.0.2 for Mac, one
-pre-existing My Collection row and two same-title My Files rows resolved
-to their exact local files. No load command ran. This does not prove that
-a particular recording will load on a particular deck or that a Browse
-press can safely request it.
+**Keep independent browsing read-only.** In a debug build on Mac, one scripted
+right Browse press loaded a local file on empty, visible Deck B. On djay Pro
+6.0.2 the deck returned the exact file through its Info artwork. This proves
+one attended route, not physical Browse or loading from djay library rows.
+
+<?toc?>
+
+- [Sources and destinations](#sources-and-destinations)
+- [Local row evidence without a load](#local-row-evidence-without-a-load)
+- [One local file drop on visible B](#one-local-file-drop-on-visible-b)
+- [Timed Browse on the Mac](#timed-browse-on-the-mac)
+  - [Rehearsal conditions](#rehearsal-conditions)
+- [Offline proof check](#offline-proof-check)
+- [Existing native Browse routing](#existing-native-browse-routing)
+- [Before enabling hardware dispatch](#before-enabling-hardware-dispatch)
+
+<?/toc?>
 
 ## Sources and destinations
 
 A–D correspond to djay Decks 1–4. A named menu item identifies a
 destination, not the recording. **All cells remain browse-only in DJ
-Rig.** Only local My Collection and My Files rows with complete evidence
-can qualify for the offline preflight, and only for visible B in Two
-Decks. That result is not a dispatch approval.
+Rig.** Only local My Collection and My Files rows or a direct local file
+can qualify for the offline preflight. All require complete evidence and
+visible B in Two Decks. That result is not a dispatch approval.
 
 | Library surface                 | Identity needed before load                                                     | A visible | B visible                                    | C visible | D visible | Any hidden deck |
 | ------------------------------- | ------------------------------------------------------------------------------- | --------- | -------------------------------------------- | --------- | --------- | --------------- |
 | My Collection                   | Collection item and revision bound to its exact file or provider item           | Unproven  | Local row-to-file proved once; load unproven | Unproven  | Unproven  | Block           |
 | Crates or playlists             | Exact collection item plus playlist occurrence and revision                     | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
 | My Files, including short clips | Canonical file URL and content revision; shared titles are not unique           | Unproven  | Two same-title edits resolved; load unproven | Unproven  | Unproven  | Block           |
+| Direct local file (test only)   | One file URL from the drag and the digest of its bytes                          | Unproven  | One timed Browse and artwork match           | Unproven  | Unproven  | Block           |
 | Local Music                     | Persistent Music item ID and exact readable on-disk asset                       | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
 | Apple Music                     | Exact provider item and namespace; catalog and personal library IDs differ      | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
 | SoundCloud                      | Exact provider track ID and access to that recording                            | Unproven  | Unproven                                     | Unproven  | Unproven  | Block           |
@@ -37,7 +50,7 @@ In the first probe, a selected My Collection row offered **Load on Deck
 items exposed a recording ID. The [sidebar selection experiments][sidebar]
 show why a highlighted sidebar row cannot stand in for main-table context.
 
-## Local evidence
+## Local row evidence without a load
 
 - **Row to file:** The main table had exactly one selected, visible row. A
   hit test led back to that row. Its context menu had exactly one enabled
@@ -86,6 +99,116 @@ short-clip load, named deck load or exact loaded-file acknowledgment was
 observed. The local results do not extend to other rows, playlists or
 library providers.
 
+## One local file drop on visible B
+
+Opening the My Files row menu moved focus away from the table. The
+[menu check][menu-check] stopped before pressing Load. A separate Mac
+trial bypassed the menu and the selected library row altogether.
+
+1. **Source:** A temporary panel that did not take focus offered only
+   `AX160_edit_a.m4a`, the silent 23-second edit, not the 37-second edit.
+   The drag pasteboard held one file URL. Its path, device, inode and
+   SHA-256 matched the fixture through the final check before release:
+
+   `180ae065f8e0624be84de593f92f3122cdbca553080244767564feae87cd62c1`
+
+2. **Receiver:** Empty B had a blank title, zero duration and disabled
+   Play and Eject. Pause and Protect were on. Hovering over the visible
+   Deck 2 waveform drew a blue border and **Deck 2** label. The first
+   drag returned to the source. Its completion callback timed out, but
+   the button was up, the label gone, B empty and neither edit open.
+3. **Release:** The second drag matched the entire labeled waveform
+   from the cancelled hover. A fresh hit test found the same Deck 2
+   waveform. The window and table kept focus. No focus, selection or
+   menu change was reported. One release returned the copy operation.
+4. **Result:** At 1.625 seconds, within the five-second limit, B showed
+   `AX160_DUP`, duration `00:23`, remaining `-00:23`, with Play available
+   and Eject enabled. The app held the intended file and not the other
+   edit. Two early handles for the same inode had settled to one.
+   A, C and D kept their titles, times and paused states. The three
+   original open MP3 file identities matched before and after.
+5. **Restoration:** B stayed paused. Two Decks, Pause, Protect off, the
+   Advanced settings pane, pointer and prior foreground app were restored.
+   No retry, playback command, S8 traffic, mapping change or MIDI dispatch.
+
+![Deck 2 label and blue border before release](exact-load/receiver.png)
+
+![Paused test edit on B with 23 seconds remaining](exact-load/loaded.png)
+
+**Why this is not an exact acknowledgment:** The open file belongs to
+the process. None of the 165 Deck 2 controls checked exposed a file,
+path, URL, document or identifier attribute. The title and duration
+distinguish these two edits but cannot identify arbitrary files.
+The classifier rejects process-only evidence.
+
+## Timed Browse on the Mac
+
+The [debug rehearsal](../../macos/DJRig/AttendedProof.swift) uses DJ Rig's
+Browse page and native event handler in a separate Mac window. A file name
+and target below the page distinguish the two same-title edits. The
+ordinary page still says “Browse only”. No S8 or MIDI connection is involved.
+
+![The second duplicate selected for Deck B](exact-load/browse-b.png)
+
+The first run sent the 23-second edit once. It timed out waiting for pause.
+The on-screen Play button reported disabled even with a loaded, paused deck.
+The diagnostic reported uncertainty and did not retry. A separate drag of
+the Deck 2 artwork identified edit A before eject. All decks returned to
+baseline.
+
+The pause check now requires the deck menu to offer Play and Eject,
+plus an observed pause on the next load generation in the live feed.
+
+A fresh trial selected the 37-second edit, `AX160_edit_b.m4a`. The library
+selection in djay stayed on Duro. No load occurred with Protect off or with
+a turn alone. With Pause and Protect on, one right press produced one copy.
+
+| Observation                 | Time     |
+| --------------------------- | -------- |
+| Press to release            | 1,861 ms |
+| Release to observed pause   | 1,001 ms |
+| Release to verified artwork | 2,168 ms |
+| Press to verified artwork   | 4,029 ms |
+
+The five-second deadline starts at release. The independent feed showed
+B paused at zero but could not identify the file.
+
+Info was set to Deck 2, not Selected or Active Deck.
+A fresh drag from its artwork delivered one
+file URL to a window that rejected the drop without taking focus. The URL,
+device, inode and SHA-256 matched the displayed file and the drop payload.
+The classifier returned `verified`. Neither title nor duration was proof.
+
+![Info on Deck 2 after the load](exact-load/receipt-b.png)
+
+The loaded track was ejected only after verification. B ended empty. A/C/D
+kept their load identities, positions and paused states. Finder, the selected
+row, sidebar, window position, foreground app and preferences were restored.
+This single success does not establish a latency bound or cover all artwork,
+display scales, equal-duration edits, other destinations or online sources.
+
+### Rehearsal conditions
+
+Use a disposable library. The debug command controls the pointer and can
+load a track. It requires Accessibility and Screen Recording. Start the local
+deck feed on port 10002 with A/C/D resolved and paused and B unloaded. Keep
+the djay window on one screen in Two Decks. Set Info to Deck 2, focus the
+track table, then open Settings → Decks with Pause and Protect active.
+
+Build with `swift build --package-path macos --product DJRig`. Run the
+debug `DJRig --attended-browse-proof MEDIA HOVER OUTPUT` with these inputs:
+
+- `MEDIA`: a folder of 1–16 local audio files, at most 64 MiB in total.
+- `HOVER`: the exact native-size Deck 2 waveform strip from an independently
+  checked hover in this layout. A scaled picture is not a reference.
+- `OUTPUT`: a new private directory for snapshots and the completed receipt.
+
+After Ready, send `S8_RIG browse right 2` on standard input for two detents.
+Check the displayed file and Deck B before sending `S8_RIG press right down`
+once and closing the stream. Do not send a release or a second press.
+On uncertainty, inspect djay and verify the file separately. Never replay
+the input. A saved preflight or armed snapshot does not prove a load.
+
 ## Offline proof check
 
 The [evidence classifier][proof] reads one JSON request from standard input.
@@ -93,20 +216,30 @@ The [evidence classifier][proof] reads one JSON request from standard input.
 `confirmed` is the snapshot taken at confirmation.
 Each snapshot requires:
 
-- A `selection.source` of `myCollection` or `myFiles`
+- A `selection.source` of `myCollection`, `myFiles` or `localFile`
 - Positive `sourceAvailable` and `readableFile` witnesses
 - Canonical URL and file-content digests for the local recording
 - Scope, result revision, and selected occurrence
 - App process, window, and focus epoch
-- Layout and numbered deck
+- Two Decks, empty visible B, Pause and Protect
+- Unchanged `deckAState`, `deckCState` and `deckDState` fingerprints
+
+`handoff` must match the selection and uninterrupted focus at release.
+Read `payload` from the actual drag, not the intended source. Check the
+visible B receiver beyond a point hit. Arm an observer with a unique ID
+and a positive deadline before dispatch.
 
 A readable cached file alone does not prove the source is still available.
 The check refuses missing or changed evidence. It does not treat playing,
 occupied or unknown decks as empty. It cannot verify a witness or send a load.
 
 An optional `outcome` records what happened after an attempt: the actual
-deck, independent recording evidence, pause and an unchanged A.
-Its elapsed time must precede the deadline, even for an exact match.
+deck, pause and unchanged A/C/D. Its `artwork` receipt must name that
+deck, match both digests and show a fresh drag sequence and pasteboard
+generation, one item, rejected drop and uninterrupted focus.
+The same observer must report one dispatch and an elapsed time
+strictly below its original deadline. Missing confirmation after an
+attempt is uncertainty, not a refusal before dispatch.
 A timeout (`timedOut`), observation-service loss (`serviceLost`), reported
 failure (`failed`) or unclear result cannot authorize a retry. The tool
 never falls back to another deck.
@@ -134,10 +267,10 @@ Deck cases include a change of target, a deck that becomes hidden, and
 playing, occupied or unknown targets. The tests also cover files that
 cannot be read and sources that drop out.
 
-Outcome cases cover the wrong track or deck, a change on A, and a deck
-that did not pause. They also cover reaching the deadline, a timeout
-and losing the observer. None of these tests observes a real load,
-network failure or hardware event.
+Outcome cases cover a wrong track or deck, changes on A/C/D, a deck
+that did not pause and a file known only to the process. They also
+cover repeated dispatch, a changed deadline, a timeout and losing the
+observer. These tests use no live app, network or hardware.
 
 ## Existing native Browse routing
 
@@ -186,7 +319,7 @@ or a broken stdout pipe.
    absent transport value as evidence of an empty or stopped deck.
 2. Only a verified, deck-addressed UI route may send one load. Arm a
    bounded observation first. Independently check actual loaded identity,
-   paused state and an unchanged A; do not reuse the selected row as the
+   paused state and unchanged A/C/D. Do not reuse the selected row as the
    acknowledgment. Surface a refusal, a failure or an uncertain outcome
    on the display. Never retry or auto-play.
 3. Preserve the existing interception before conventional translation.
@@ -194,6 +327,7 @@ or a broken stdout pipe.
    through the legacy path on refusal, timeout or host loss. Leave
    conventional MIDI unchanged.
 
+[menu-check]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/160#issuecomment-7727008953
 [sidebar]: djay-sidebar-access.md#row-selection
 [proof]: ../../examples/s8-exact-load-proof.swift
 [tests]: ../../tests/s8_exact_load_proof.py

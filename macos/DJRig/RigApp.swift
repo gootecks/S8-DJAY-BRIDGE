@@ -7,6 +7,12 @@ enum RigApp {
     @MainActor
     static func main() {
         let app = NSApplication.shared
+        #if DEBUG
+            if CommandLine.arguments.dropFirst().first == "--attended-browse-proof" {
+                AttendedProof.start(app)
+                return
+            }
+        #endif
         let delegate = RigAppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.regular)
