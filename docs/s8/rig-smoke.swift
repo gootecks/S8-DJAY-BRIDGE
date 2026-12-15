@@ -38,12 +38,26 @@ func capture(_ app: NSRunningApplication, title: String, file: URL) throws -> CG
     return image
 }
 
-func readText(_ image: CGImage, region: CGRect) throws -> [String] {
+func readText(_ image: CGImage, region: CGRect? = nil) -> [String] {
+    // Crop before recognition: Vision's fast path can misread small headers with regionOfInterest.
+    // Regions are fractions of the screenshot measured from the top left.
+    let input: CGImage
+    if let region {
+        let pixels = VNImageRectForNormalizedRect(region, image.width, image.height)
+        guard let crop = image.cropping(to: pixels) else { fail("Cannot crop screenshot for OCR.") }
+        input = crop
+    } else {
+        input = image
+    }
     let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
+    // Avoid the accurate model's e5rt initialization failure on macOS 27.
+    request.recognitionLevel = .fast
     request.usesLanguageCorrection = false
-    request.regionOfInterest = region
-    try VNImageRequestHandler(cgImage: image).perform([request])
+    do {
+        try VNImageRequestHandler(cgImage: input).perform([request])
+    } catch {
+        fail("Vision OCR failed: \(error). No screenshots saved.")
+    }
     return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
 }
 
@@ -65,18 +79,26 @@ guard let menu: AXUIElement = attribute(axApp, kAXMenuBarAttribute),
       items.contains(where: { attribute($0, kAXTitleAttribute) == title }) else {
     fail("Expected \(title) in the app menu. Check Accessibility permission.")
 }
-let window = try capture(rig, title: title, file: output.appendingPathComponent("dj-rig.png"))
-let source = try capture(djay, title: "djay Pro", file: output.appendingPathComponent("djay.png"))
-let labels = try readText(window, region: CGRect(x: 0, y: 0, width: 1, height: 1))
-guard labels.contains("Live"), labels.contains(where: { $0.contains("Using bundled djaykit") }),
-      !labels.contains(where: { $0.contains("Choose service") || $0.contains("not configured") || $0.contains("Back to live") }) else {
+let window: CGImage
+let source: CGImage
+do {
+    window = try capture(rig, title: title, file: output.appendingPathComponent("dj-rig.png"))
+    source = try capture(djay, title: "djay Pro", file: output.appendingPathComponent("djay.png"))
+} catch {
+    fail("Screen capture failed: \(error). Check Screen Recording permission.")
+}
+let labels = readText(window)
+let needsSetup = labels.contains {
+    $0.contains("Choose service") || $0.contains("not configured") || $0.contains("Back to live")
+}
+guard labels.contains("Live"), labels.contains(where: { $0.contains("Using bundled djaykit") }), !needsSetup else {
     fail("Expected live deck data from bundled djaykit without setup prompts. Read: \(labels)")
 }
 for (side, track) in args[3...4].enumerated() {
-    let x = Double(side) / 2
-    let deck = try readText(window, region: CGRect(x: x, y: 0.08, width: 0.5, height: 0.56))
+    let left = Double(side) / 2
+    let deck = readText(window, region: CGRect(x: left, y: 0.36, width: 0.5, height: 0.56))
     // With enlarged waveforms, djay moves the track headers below the overview.
-    let original = try readText(source, region: CGRect(x: x, y: 0.66, width: 0.5, height: 0.34))
+    let original = readText(source, region: CGRect(x: left, y: 0, width: 0.5, height: 0.34))
     guard deck.contains(track), original.contains(track) else {
         fail("Expected \(track) on side \(side + 1) in both apps. DJ Rig: \(deck); djay: \(original)")
     }
