@@ -1,7 +1,7 @@
 ---
 summary: "Design system of the DJ Rig panel pages: 480x272 grid, tokens, shared components, the rig-layout/1 sharing format and its validation."
 type: reference
-issues: [162, 177, 184, 185, 186]
+issues: [101, 162, 177, 184, 185, 186]
 ---
 
 # DJ Rig panel design
@@ -114,11 +114,19 @@ recording is ambiguous or proof is missing, the view uses known elapsed time and
 draws track progress when both position and positive duration are known. Unknown position
 or duration is shown as unknown. No peaks, beat markers or cues are invented.
 
+The standard and waveform views mark saved cues independently of peaks. Each flag needs
+a fresh load with a single resolved library ID and a matching track duration. A solid
+flag uses the stored RGB colour. A hollow flag means no usable colour was saved. It
+does not assume a numbered palette or a section colour. The feed itself has no cues.
+
 Verified tiles provide a track overview and, where the window is covered, scrolling detail
 around a fixed centre playhead. If the window is not covered, the view reports that instead
-of filling in detail. Zoom changes only the detail span, is kept per deck, and is available
-on the C/D Deck page in waveform mode. The span defaults to 8 seconds and is bounded from
-0.25 to 120 seconds. List navigation does not change the zoom.
+of filling in detail.
+
+Zoom changes only the detail span on a verified C/D waveform.
+Each deck keeps its own setting across page changes, not across loads. The span defaults
+to 8 seconds and ranges from 0.25 to 120 seconds. A half turn of an assigned encoder
+halves or doubles the span. List navigation does not change the zoom.
 
 ## Layout document
 

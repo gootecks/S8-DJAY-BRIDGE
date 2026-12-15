@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 141, 146, 147, 160, 162, 176, 177, 178]
+issues: [19, 16, 101, 141, 146, 147, 160, 162, 176, 177, 178, 179, 186]
 ---
 
 # Kontrol S8 user guide
@@ -350,11 +350,19 @@ have BPM or Camelot key tags, it shows the BPM gap or key relationship. Those ta
 aren't available from the live feed in this preview. Coach does not tell you what is
 audible, whether phrases line up or what to play next.
 
+**DECK** can show cue points saved in djay's library when the track and duration
+match. A filled flag uses the saved colour. An outline means the colour is unknown,
+even if djay shows a colour for that cue number or song section. Changes can take
+a few seconds to appear after djay saves them. These flags do not control pad lights.
+
 For a waveform, open **Layout Studio… → Page** and set **Deck view** to
-**Waveform when available**. Choose **Apply**, then show **DECK** for C or D and
-use the magnifier buttons below that preview to zoom. Without verified waveform data
-for that recording, DJ Rig shows only the time or progress it knows. If the feed is
-stale, it does not keep drawing the last track's waveform.
+**Waveform when available**. Choose **Apply**, then show **DECK** for C or D.
+Use the magnifiers or assign **Current page parameter** to a knob below the screen.
+Half a turn clockwise halves the time shown. Each deck keeps its zoom when you visit
+another page. A new track starts at eight seconds.
+
+Without [verified analysis](app.md#dj-rig-panels-177) the magnifiers are disabled.
+You still get the available time, progress and saved cues. Stale data clears the view.
 
 ### Layouts: edit, preview and share
 
@@ -377,6 +385,15 @@ stale, it does not keep drawing the last track's waveform.
 Set up before locking. In **Setup… → Devices**, check that each optional input
 you plan to use responds when you press a pad or turn a knob. In **Assignments…**,
 set up the controls you need and stage the changes.
+
+For a Launchpad, select its input and use **Learn** on a spare pad. The new assignment
+belongs to that device, even if another input sends the same note. Check for conflicts
+before promotion. A held button releases its original action once, even if you change
+decks, pin a page or open a temporary list.
+
+Unplugging the Launchpad releases its holds and cancels its pending actions. Other
+controls keep working. After reconnecting, tap a spare pad to check input. If DJ Rig
+cannot tell two sources apart, unlock and select the intended source in **Devices**.
 
 In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers
 or review your staged edits. Check the effective assignments and conflicts, map any

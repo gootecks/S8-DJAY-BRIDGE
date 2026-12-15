@@ -1,7 +1,7 @@
 ---
 summary: "Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits."
 type: procedure
-issues: [16, 17, 18, 19, 176, 177, 179, 180, 182, 184, 185, 186]
+issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186]
 ---
 
 # Kontrol S8 Bridge app
@@ -203,6 +203,10 @@ DJ Rig uses one subscription to one local djaykit producer: `deck-state/2` at
 If a compatible service already runs, DJ Rig uses it and leaves it running on quit.
 A different app using the ports can block startup. Quit that app only if you own it.
 
+The bundled service matches tracks against a read-only copy of djay's library at startup.
+If you run your own service, point its `--db` option at the same `MediaLibrary.db`.
+Without a match, timing still works but saved cues and waveform detail stay hidden.
+
 In djay Pro, open **Settings → Advanced → Enable OSC**. Send to `127.0.0.1` on
 port `10000`. Load a different track on each side. **Connected** describes the
 service, not the decks. If **No telemetry** persists, stop and start OSC in djay
@@ -316,6 +320,14 @@ These changes are in source only and not yet on the S8. See
   Buttons 1 and 4 stay with NI. Coach describes the A/B pair using available BPM and key
   evidence; it does not rank tracks. Deck shows time or progress when verified waveform
   evidence is missing; it does not invent peaks.
+- **Saved cues.** The feed carries a library ID, not cue colours. DJ Rig looks up
+  that ID in a read-only copy of the local library. It checks for saved changes
+  every two seconds. A missing or conflicting ID or a duration mismatch hides the
+  flags. A colourless cue gets an outline, not a guess from its number.
+- **Verified analysis.** Put the private [proof manifest](../../macos/S8Views/README.md)
+  in `~/Library/Application Support/DJRig/waveforms.json`. Match the recording, time
+  origin and current load before exporting tiles. Replace the manifest after a new
+  load or feed restart. A saved cue or matching title does not verify a waveform.
 - **Browse knobs.** **Setup… → Assignments → Browse knobs** leaves both knobs on djay
   MIDI by default. Giving DJ Rig one knob routes that knob's turn and press to the app
   instead, even with Shift held; the other stays on MIDI. Press the DJ Rig knob to
@@ -384,25 +396,28 @@ S8, djay MIDI or Launchpad result is recorded for them. See the
   preflight reports that it **is present but sent nothing**. Absent, offline or reserved
   inputs are disconnected. Skipped roles do not count. **Deck data stopped updating**
   means the connected feed has gone stale. **Restore last working inputs** reselects
-  sources that sent input before. **Restart MIDI** reconnects the optional MIDI client,
+  sources that sent input before. DJ Rig does not guess between ambiguous matches.
+  Each reconnected source must send fresh input. **Restart MIDI** reconnects the MIDI client,
   not the S8 bridge. Input settings are in
   `~/Library/Application Support/DJ Rig/preflight.json`.
 - **Assignments (#182).** Learn captures one press or turn from the S8, Launchpad or DAW;
-  a captured press's release is consumed too. Choose MIDI, a native action or both
+  a captured press's release is consumed too. New MIDI assignments default to the
+  source device, not every input with that address. Choose MIDI, a native action or both
   explicitly. Resolution checks modifier, page, workspace, profile and device in that
   order; exact matches beat `*`, then first declaration wins. Device scope sees the
   event's origin: native S8, Launchpad or DAW. Unassigned S8 events keep their normal
   behavior; unassigned external MIDI is ignored. Buttons 1 and 4 cannot be reassigned.
   The deck selector needs `protectedOverride` and still reports its deck.
 - **Holds and macros (#182).** A press keeps its original binding and source through
-  reassignment. A shared MIDI note goes off only after its last owner releases. A macro
-  keeps the trigger's side and device, checking current context and fresh transport
-  evidence at each condition. Releasing the trigger ends its holds, not pending steps.
+  page changes, overlays and reassignment. A shared MIDI note goes off only after
+  its last owner releases. A macro keeps the trigger's side and device, checking
+  current context and fresh transport evidence at each condition. Releasing the
+  trigger ends its holds, not pending steps.
   Source removal or bridge stop cancels only its runs. Timeout, failure, cancel or quit
   also releases the macro's output. Macros support delay, wait, branching and calls.
 - **Current page parameter (#182).** Choose or learn an under-screen encoder (1–4) on
   the intended side, then select **Current page parameter** in **Assignments**
-  (`pageParameter` in the file). It zooms a C/D waveform view or moves local list
+  (`pageParameter` in the file). It zooms a verified C/D waveform or moves local list
   selection. It does nothing without a supported parameter, including in linked
   djay lists. Browse knob ownership is unchanged.
 - **Compose a show (#180).** In **Shows**, save a reusable layer from the live or staged
