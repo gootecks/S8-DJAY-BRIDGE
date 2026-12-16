@@ -421,37 +421,63 @@ func slug(_ value: String) -> String {
 
 // MARK: Test-library steps
 
-func pressDeckTwo(_ app: AXUIElement, path: [String]) throws {
-    guard layoutItem(app, "Two Decks").map(checked) == true,
-          menuItem(app, menu: "Deck 2", "Play") != nil,
-          let item = menuEntry(app, menu: "Deck 2", path: path),
-          ax(item, "AXEnabled") as? Bool == true, press(item) else {
-        throw Failure("Expected paused deck 2 in Two Decks with \(path.joined(separator: " > ")) available.")
+func pausedDeckTwo(_ app: AXUIElement) -> Bool {
+    layoutItem(app, "Two Decks").map(checked) == true && menuItem(app, menu: "Deck 2", "Play") != nil
+}
+
+// In djay 6's cue grid, occupied buttons share their row with a label. Empty
+// pads span the full row. Ignore zero-size copies, and require the entire grid
+// to agree with the saved count before pressing any pad.
+func emptyPad(_ app: AXUIElement, saved: Int) throws -> (Int, AXUIElement) {
+    let windows = (ax(app, "AXWindows") as? [AXUIElement] ?? []).filter { text($0, "AXTitle") == "djay Pro" }
+    guard windows.count == 1, let window = windows.first else { throw Failure("No unique djay Pro window.") }
+    var pads: [Int: (AXUIElement, CGFloat)] = [:]
+    for button in kids(window).flatMap(kids) where text(button, "AXRole") == "AXButton" {
+        let label = text(button, "AXDescription")
+        guard label.hasPrefix("Cue "), let number = Int(label.dropFirst(4).prefix(1)), (1 ... 8).contains(number),
+              label == "Cue \(number), Deck 2", let raw = ax(button, "AXSize"),
+              CFGetTypeID(raw) == AXValueGetTypeID() else { continue }
+        var size = CGSize.zero
+        guard AXValueGetValue(unsafeBitCast(raw, to: AXValue.self), .cgSize, &size),
+              size.width > 0, size.height > 0 else { continue }
+        guard pads[number] == nil else { throw Failure("Ambiguous cue grid.") }
+        pads[number] = (button, size.height)
     }
-    say("Pressed Deck 2 > \(path.joined(separator: " > ")).")
+    guard pads.count == 8, saved < 8, let tallest = pads.values.map(\.1).max() else {
+        throw Failure("Show the eight cue pads on deck 2 and choose a track with an empty slot.")
+    }
+    let empty = pads.filter { $0.value.1 >= tallest * 0.95 }
+    guard empty.count + saved == 8, pads.values.allSatisfy({ $0.1 >= tallest * 0.95 || $0.1 <= tallest * 0.55 }),
+          let first = empty.keys.min(), let pad = empty[first] else {
+        throw Failure("Visible cue grid disagrees with saved cues. No cue pressed.")
+    }
+    return (first, pad.0)
 }
 
-func expectTrack(_ read: DeckRead, title: String, artist: String, cueCount: Int) -> Bool {
-    read.title == title && read.artist == artist && read.json["playing"] as? Bool == false &&
-        (read.json["duration"] as? Double ?? 0) > 0 && (read.json["cues"] as? [Any])?.count == cueCount
+func expectTrack(_ read: DeckRead, title: String, artist: String, addingTo prior: DeckRead?) -> Bool {
+    guard read.title == title, read.artist == artist, read.json["playing"] as? Bool == false,
+          (read.json["duration"] as? Double ?? 0) > 0, read.json["cues"] is [[String: Any]] else { return false }
+    guard let prior else { return true }
+    let saved = read.cues as NSArray
+    return saved.count == prior.cues.count + 1 && prior.cues.allSatisfy { saved.contains($0 as NSDictionary) }
 }
 
-// Poll the saved library state, never replay the menu command on a timeout.
-func waitForTrack(title: String, artist: String, cueCount: Int) throws {
+// Poll the saved library state, never replay the command on a timeout.
+func waitForTrack(title: String, artist: String, addingTo prior: DeckRead? = nil) throws {
     let deadline = Date().addingTimeInterval(20)
     let poll = stage.appendingPathComponent("poll")
     repeat {
         let read = try readDeck(preview, 2, into: poll)
         try FileManager.default.removeItem(at: poll)
-        if expectTrack(read, title: title, artist: artist, cueCount: cueCount) { return }
+        if expectTrack(read, title: title, artist: artist, addingTo: prior) { return }
     } while Date() < deadline
-    throw Failure("Expected paused deck 2: \(title) / \(artist), \(cueCount) cue(s). Inspect djay before retrying.")
+    throw Failure("Expected paused deck 2: \(title) / \(artist). Inspect the track and cues before retrying.")
 }
 
 func runSteps() throws {
     guard Set(values.keys) == ["title", "artist"], values["title"]?.count == 1, values["artist"]?.count == 1,
           let title = option("title"), !title.isEmpty, let artist = option("artist"), !artist.isEmpty else {
-        throw Failure("steps requires --title TITLE --artist ARTIST for a disposable, cue-free next track.")
+        throw Failure("steps requires --title TITLE --artist ARTIST for a test track with an empty pad.")
     }
     requireAccessibility()
     let app = djay()
@@ -464,23 +490,24 @@ func runSteps() throws {
           before.json["playing"] as? Bool == false else {
         throw Failure("Start with a different paused track on deck 2.")
     }
-    try pressDeckTwo(app.element, path: ["Load Next Track"])
-    try waitForTrack(title: title, artist: artist, cueCount: 0)
+    guard pausedDeckTwo(app.element), let next = menuItem(app.element, menu: "Deck 2", "Load Next Track"),
+          press(next) else { throw Failure("Cannot load next track on paused deck 2.") }
+    try waitForTrack(title: title, artist: artist)
     let loaded = try capturePass(label: "loaded", decks: [2], app: app)
-    guard let second = loaded.first, expectTrack(second, title: title, artist: artist, cueCount: 0),
-          let jump = menuEntry(app.element, menu: "Deck 2", path: ["Cue Points", "Jump to Cue Point 1"]),
-          ax(jump, "AXEnabled") as? Bool == false else {
-        throw Failure("Cannot confirm the expected recording and empty cue slot 1. No cue command sent.")
+    guard let second = loaded.first, expectTrack(second, title: title, artist: artist, addingTo: nil) else {
+        throw Failure("Cannot confirm the expected recording. No cue command sent.")
     }
-    try pressDeckTwo(app.element, path: ["Cue Points", "Set Cue Point 1"])
-    try waitForTrack(title: title, artist: artist, cueCount: 1)
+    let (number, pad) = try emptyPad(app.element, saved: second.cues.count)
+    guard pausedDeckTwo(app.element), press(pad) else { throw Failure("Cannot press cue \(number) on deck 2.") }
+    say("Pressed empty pad \(number) on deck 2, previously \(second.cues.count) cues.")
+    try waitForTrack(title: title, artist: artist, addingTo: second)
     try captureLayouts(["Two Decks", "One Deck", "Two Decks"], decks: [1, 2], app: app, restore: "Two Decks") { layout, reads in
         guard layout == "Two Decks" else { return }
-        guard let read = reads.last, expectTrack(read, title: title, artist: artist, cueCount: 1) else {
+        guard let read = reads.last, expectTrack(read, title: title, artist: artist, addingTo: second) else {
             throw Failure("Expected track or cue missing in Two Decks. Inspect deck 2.")
         }
     }
-    say("Deck 2 and saved cue 1 left in place. Inspect the window and panel pairs.")
+    say("Deck 2 and saved cue \(number) left in place. Inspect the window and panel pairs.")
 }
 
 // MARK: fixture

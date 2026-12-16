@@ -214,9 +214,9 @@ arg "[args]" var=#true help="Optional arguments for docs/s8/djay-compare.sh"
 run = 'bash docs/s8/djay-compare.sh ${usage_args:-}'
 
 [tasks."s8:djay-steps"]
-description = "Test library only: load the next track on deck 2, save cue 1 and capture layout changes without the S8"
+description = "Test library only: load the next track on deck 2, save a cue and capture layout changes without the S8"
 usage = '''
-arg "<title>" help="Exact next track title (use a disposable track with no cues)"
+arg "<title>" help="Exact next track title (show cue bank A and use a track with a free pad)"
 arg "<artist>" help="Exact next track artist"
 '''
 run = 'bash docs/s8/djay-compare.sh steps --title "$usage_title" --artist "$usage_artist"'

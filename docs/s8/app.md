@@ -263,7 +263,7 @@ Estimates are not proof. Check the [S8 separately](user-guide.md#attended-dj-rig
 
 Test library only: pause both decks in Two Decks and set Song Loading to Pause.
 `mise run s8:djay-steps "Next title" "Artist"` loads the next track on deck 2,
-saves cue 1 and switches to One Deck and back. Use a disposable track without cues.
+saves a cue and switches to One Deck and back. Show bank A with an empty cue pad.
 Inspect `docs/s8/captures/djay-compare-steps-*/pair-*.png`. For the legacy cue 7
 comparison and short attended plans, run `bash docs/s8/djay-compare.sh --help`.
 S8Preview pictures do not prove packaged DJ Rig or hardware behaviour.

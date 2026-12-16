@@ -19,7 +19,8 @@ Commands (default: capture)
               --restore-layout NAME  layout restored at the end (default: the checked one now)
   steps     MUTATES the test library. Start in Two Decks, paused, Song Loading set to Pause.
               --title TITLE --artist ARTIST
-            Load Next Track on deck 2, require the named track with no cues, save cue 1,
+            Show the eight cue pads on deck 2 (bank A). Load Next Track on that deck,
+            require the named track with space for a cue, press the first empty pad,
             capture One Deck and return to Two Decks. The track and new cue stay in place.
   fixture   Offline. Uncoloured vs colour-resolved cue N on a fixture deck, rendered by the
             current binary and, with --old-preview, by an older one. No djay, no AX.
