@@ -32,14 +32,15 @@ and `detail` to the right in Workspace modules (`g2-switch-stage.png`) and promo
 
 The left DECK selection turned amber on purple. Deck A status and time left replaced
 S8 Partner C. The right mirror matched baseline. After the switch, only B had the new
-colors and status. A matched baseline. Each unchanged side had zero differing pixels in
-its 916 × 518 mirror crop before resizing and compression. No waveform proof was present.
+colors and status. Each unchanged mirror visually matched its baseline. No waveform proof
+was present.
 
 ## Issue 222: Four Decks and restore
 
 I disabled both modules (`g2-disabled-stage.png`) and promoted at 09:45:16. While the
 restore dialog was open, djay exited at 09:46:15.326. RunningBoard logged termination
-`(2, 9, 9)` in `g2-exit.log.gz` (local time, UTC−08:00). Cause unknown. I did not quit
+`(2, 9, 9)` in `g2-exit.log.gz` (local time, UTC−08:00). The [sender log][sender]
+records SIGKILL from `19.7.0[18223]`. Its trigger is unknown. I did not quit
 djay or replace its library or settings. The 09:46:28 restore of revision 000018 wrote
 `Show`, but the feed went stale. That attempt does not count for the panel comparison.
 
@@ -55,13 +56,15 @@ One Restore → Confirm on revision 000018 supplied all three observations.
 | OLDR  | 09:48:41 | tier 2 PASS | Same pair as OLDL                           |
 | ROUTE | 09:48:41 | tier 2 PASS | Same pair and `g2-state.log.gz`             |
 
-Both mirror crops matched the fresh baseline pixel for pixel. Both Partner footers
+Both mirrors visually matched the fresh baseline. Both Partner footers
 returned to the original style. The panel and Browse routes matched, with no custom
 bindings and `DJRig.browseRoute` still `none`. This checks configuration, not input.
 
-Only empty `modules` and `placements` arrays differed from the original show after the
-UI restore. After quitting DJ Rig, I put back the original bytes, revision history and
+**The UI restore was not byte-identical.** It added empty `modules` and `placements`
+arrays. They defined no modules or placements, and the mirrors and routes matched.
+After quitting DJ Rig, I manually put back the original bytes, revision history and
 preferences. A recursive diff of Shows and a diff of the exported defaults were clean.
 The state log includes the deck readings, route, revisions and before/after hashes.
 
 [example]: https://github.com/gootecks/S8-DJAY-BRIDGE/pull/267
+[sender]: README-g3.md#sender-of-the-two-exit-signals

@@ -2,6 +2,24 @@
 # Off air only. Run under the djay lock as shown in README-library.md.
 set -euo pipefail
 
+read -r level muted < <(
+    osascript << 'APPLESCRIPT'
+set previousSettings to get volume settings
+set oldLevel to output volume of previousSettings
+if oldLevel is missing value then set oldLevel to "fixed"
+return (oldLevel as text) & " " & ((output muted of previousSettings) as text)
+APPLESCRIPT
+)
+restore_output() {
+    osascript - "$level" "$muted" << 'APPLESCRIPT'
+on run {oldLevel, wasMuted}
+    if oldLevel is not "fixed" then set volume output volume (oldLevel as integer)
+    set volume output muted (wasMuted is "true")
+end run
+APPLESCRIPT
+}
+trap restore_output EXIT
+
 osascript << 'APPLESCRIPT'
 set volume output muted true
 tell application "djay" to activate

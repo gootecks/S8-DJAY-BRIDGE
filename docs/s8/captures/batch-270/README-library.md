@@ -22,9 +22,10 @@ Leave the test library in place for the batch. The database inspection used read
 
 ## Local tracks and Favorites
 
-The album root is `~/Music/Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS/`. Append the file
+The album root is the Skrillex SOMA folder under `~/Music/`. Append the file
 name below to that path. The new [Favorites playlist](library-favorites.png) is also
-bookmark 1. For 217-FAV, return to it on each side with different anchors. For 217-FR and
+bookmark 1. For 217-FAV these four rows test only first-page highlights. Add more than one
+page of favorites and set distinct scroll positions to test both anchors. For 217-FR and
 217-FD, use the same routed press on row 2 to check refusal and unchanged decks.
 
 1. **Diwali** — Skrillex, Naisha, BEAM. `13-skrillex_x_naisha_x_beam-diwali-7dfb96.mp3`
@@ -57,11 +58,11 @@ Use that playlist for both rows. Do not use All Music to count the copies.
 | 3   | 270 Edit | 00:24 | `Identity/Short.m4a`      |
 | 4   | 270 Copy | 00:32 | `Identity/Two.m4a`        |
 
-For EDIT select row 3 and distinguish it from row 1 by duration. For COPY select row 2 or 4.
+For EDIT select row 3 and distinguish it from row 1 by duration. **Skip COPY.**
 Those positions reflect file order at import, not two independent collection IDs. Both files
 share SHA-256 `c6b6bc2c592dcb3e54f5e7d09707afcd819fdb4d7e65ad09f74ad3ab45130842`.
 djay kept both paths in one location record and both rows in the playlist. A test that needs
-two distinct database IDs must stay open. Check refusal and no send, not a successful load.
+two distinct database IDs must stay open, because a load on row 2 or 4 could be legitimate.
 
 ## 217-MISS
 
@@ -118,6 +119,7 @@ empty and the table has focus. The capture shows the individual UI steps, not a 
 flock /Volumes/Cold/s8-tmp/djay.lock bash docs/s8/captures/batch-270/library/reset-tranki.sh
 ```
 
-The library is ready. The original left and right Browse load path still needs independent
+The script restores the prior output volume and mute setting on exit. Start muted if the
+rest of the batch must stay muted. The original Browse load path still needs independent
 confirmation and approval. Do not substitute two DJ Rig routes. Only then try the pair within
 about three seconds for TR0, reset and space the presses apart for TR1.

@@ -6,8 +6,8 @@ issues: [270, 252, 217]
 
 # Group 4: Protected Browse loads
 
-**All 51 cards: physical: open.** Tier 2 ran no routed gesture. There are 41 prepared
-cards, including EDIT and COPY, and 10 conditional cards without a live trigger. Times
+**All 51 cards: physical: open.** Tier 2 ran no routed gesture. There are 40 prepared
+cards including EDIT, 10 conditional cards without a trigger and one missing fixture. Times
 are UTC on 2026-12-16. The Mac used djay Pro 6.0.2 PID 91905 and `~/Applications/DJ Rig.app`
 build 161 (`d91a97c`). No Start S8, route change, hardware output or MIDI load.
 
@@ -113,6 +113,10 @@ on Diwali. Expect a browse-only refusal, not a native load.
 
 ### D on the right
 
+These rows follow card order, not time. I rebuilt DT and DN with D empty at 10:18,
+after D2/D0 and D3/DH/DX with D occupied at 10:15. STALE reuses that fresh DN picture
+as setup only. No second press or stale event is implied.
+
 | Row | Baseline | UTC      | Tier 2 | Card line                           | Evidence |
 | --- | -------- | -------- | ------ | ----------------------------------- | -------- |
 | DT  | 4 TUH-   | 10:18:13 | Ready  | Turn right one step — djay on Soma? | [DT][]   |
@@ -138,16 +142,15 @@ Both right mirrors retain Soma. Rebuild the actual selection proof before each g
 | PLAY  | 4 TUSL   | 10:13:20 | Ready  | Press playing C — no note?     | [PLAY][]  |
 | MOVE  | 2 T-HL   | 10:14:41 | Ready  | Press B after move — no note?  | [MOVE][]  |
 | FOCUS | 2 T-HL   | 10:14:44 | Ready  | Press B in search — no note?   | [FOCUS][] |
-| COPY  | 4 TUH-   | 10:16:39 | Ready  | Press copy — refusal, no note? | [COPY][]  |
+| COPY  | 4 TUH-   | 10:16:39 | Skip   | One identity, no ambiguity     | [COPY][]  |
 | EDIT  | 4 TUH-   | 10:16:42 | Ready  | Press edit — D paused on 24 s? | [EDIT][]  |
 
 Use [270 Identity](README-library.md#252-edit-and-252-copy) in djay. In Rig, search the
 local Library for `270` in source order. For EDIT select row 3, not the 48 s row 1.
-The short mouse load resolved to `07143393324b21ecf593e633344f5e25` on D. For COPY use
-row 2 with D empty. Playlist rows 2 and 4 are identical 32 s files, but Rig shows just
-one 270 Copy, because both paths share **one database identity**. Check refusal without
-sending; this cannot test a collision between two independent recording IDs. Do not load
-to find out.
+The short mouse load resolved to `07143393324b21ecf593e633344f5e25` on D. **Skip COPY.**
+Playlist rows 2 and 4 are identical 32 s files. Rig shows just one 270 Copy because both
+paths share one database identity, so a load could be legitimate. Leave the refusal test open
+until two distinct recording IDs look identical in the selection proof.
 
 ## Conditional events only
 

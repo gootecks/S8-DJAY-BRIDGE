@@ -33,8 +33,9 @@ starts on É o Bonde. Rig shows 12 album tracks, not djay’s pairs of file form
 | BC  | 10:36:17 | NOT RUN | Same turn — Coach still focused on A?        | B 1–2 |
 | BH  | 10:36:21 | PASS    | Return right — La Noche 2 selected?          | B 4   |
 | BS  | 10:36:21 | PASS    | Same return — Cheeni first?                  | B 4   |
-| FAV | 10:31:13 | PASS    | Return left — Diwali first, Duro selected?   | A 5   |
-| FAV | 10:36:23 | PASS    | Return right — Diwali first, La Noche 2 lit? | B 5   |
+| FAV | 10:31:13 | PASS    | First page left — Duro selected?             | A 5   |
+| FAV | 10:36:23 | PASS    | First page right — La Noche 2 selected?      | B 5   |
+| FAV | Both     | NOT RUN | Scrolled anchors — more than one page needed | A/B 5 |
 | FR  | 10:31:09 | NOT RUN | Press routed Browse on Duro — load refused?  | A 3   |
 | FD  | 10:31:09 | NOT RUN | Same press — all four decks still paused?    | A 3   |
 
@@ -43,7 +44,8 @@ Each opposite Coach crop had zero changed pixels.
 
 Both mirrors together matched before and
 after each source round trip, including Favorites. I compared 2264 × 630 pixels before
-compression. All four favorites fit, so only the first scroll position was observable.
+compression. All four favorites fit on one page, so the scroll test stays open. Add enough
+favorites to scroll, set a different first visible row on each side and repeat the returns.
 FR and FD use one attended press, not a repeat. Compare titles and times as well as pause.
 
 MR and MD belong to [group 4](README-g4.md#a-on-the-left). Both are tier 2 NOT RUN
@@ -97,9 +99,9 @@ Reload library in Rig exposed My Files → Portable. Use that folder, not the pl
 The [Portable strip](g6-OFF-mirror.png) shows the connected baseline, detached folder and
 recovery. After detach, reload and check for **unavailable** in the source menu.
 
-One
-[early selection](g6-OFF-early.png) at 10:39:30 still showed the cached row. I did not
-establish why.
+**OFF passed only after manual reload.** An [early selection](g6-OFF-early.png) at
+10:39:30 still showed the cached row. The cause is unknown. This does not establish
+automatic disconnect detection.
 
 With the path absent and the menu updated, opening Portable said “No
 readable files. Check the drive and permissions, then reload.” Reattaching and reloading

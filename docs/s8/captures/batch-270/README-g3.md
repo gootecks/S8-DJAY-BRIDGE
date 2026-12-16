@@ -1,10 +1,14 @@
 ---
 summary: Four-deck mirror comparisons and Tranki reset pictures before attended Browse loads.
 type: capture
-issues: [270, 222, 254]
+issues: [270, 222, 254, 279]
 ---
 
 # Group 3: Four Decks and paired-load setup
+
+**Morning prerequisite: NI services were not restored overnight.** Before the S8 batch,
+start them, for example by rebooting or opening Native Access or Controller Editor.
+Verify normal operation and quit Controller Editor before Start S8.
 
 UTC on 2026-12-16. `~/Applications/DJ Rig.app` build 161 (`d91a97c`) used its bundled
 receiver with djay Pro 6.0.2, PID 85712. System output was muted. I used the Mac selectors
@@ -41,7 +45,8 @@ field parity**. All four mirrors lacked BPM and key while djay showed both. The 
 was connected. In `g3-feed.log.gz` the source was receiving, all four track IDs resolved
 and none of the four complete deck frames contained BPM or key.
 
-Build 161 expects dashes on this path for **every** deck. This is not a C/D analysis
+Build 161 expects dashes on this path for **every** deck. [Issue 279][gap] tracks this
+known gap in the otherwise passing comparisons. This is not a C/D analysis
 fallback or a failed title lookup. In `d91a97c`, under `macos/`:
 
 - `DJRig/HubFrame.swift:9–22,48–72` decodes the live deck and builds its snapshot without
@@ -91,14 +96,18 @@ preferences and Shows matched the backup. I reopened djay muted as PID 91905 aft
 second exit and repeated the empty Tranki reset. I did not replace djay library or
 settings files.
 
-### Both djay exits came from the agent harness
+### Sender of the two exit signals
 
 `g3-exits.log.gz` records local time (UTC−08:00). At 09:46:15.313 UTC during group 2 and
 09:58:02.126 during group 3, launchd reported the same sender for djay PIDs 55601 and
-85712: `SIGKILL | sent by 19.7.0[18223]`. The process listing identifies PID 18223 as
-`omp`, the agent harness, not djay or DJ Rig. This points to omp job cleanup. The log
-identifies the sender, not the specific cleanup trigger.
+85712: `SIGKILL | sent by 19.7.0[18223]`. The recorded command was `19.7.0`, parent 17849.
+A later process listing (`g3-sender.log.gz`) showed the same PID and parent,
+with an `omp` command path. **Inference:** the orchestrator suspects agent job cleanup.
+The logs do not establish the trigger.
 
 DJ Rig PID 86618 finished quitting normally at 09:57:59.161, almost three seconds before
-the second kill. The same harness PID also killed NIHardwareService at 09:58:02.087.
-That event is not evidence of an S8 handoff or NIHardwareAgent recovery.
+the second kill. The same sender killed NIHardwareService PID 76951 at 09:58:02.087 UTC.
+NIHardwareAgent was not running at session start. The orchestrator later found no
+`NIHardware*` process or corresponding launchd job. This was not a verified NI recovery.
+
+[gap]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/279

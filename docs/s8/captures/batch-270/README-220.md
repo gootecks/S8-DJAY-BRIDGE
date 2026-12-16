@@ -41,8 +41,9 @@ Only A was playing (observed, 1.419 s). B Duro, C Thistle and D La Noche 2 were
 paused at zero.
 
 The right mirror said **NEXT UP · FROM DECK A** and selected
-**Febreze (feat. 2 Chainz)** above the Original Mix. The offline browse label refers
-to the export, not loss of deck data. A paused at 2.08 s and returned to zero.
+**Febreze (feat. 2 Chainz)** above the Original Mix. It also said “Offline djaykit ·
+Browse only” while the feed was receiving. Sequence 7397 showed A paused at 2.054 s.
+A then returned to zero.
 
 **W1 and W2.** With B ejected, C held Thistle and D loaded Duro. The open MP3 paths
 in djay matched the two files below. Both SHA-256 values matched `w-pcm.log.gz`.
@@ -124,7 +125,7 @@ flock "$TMPDIR/build.lock" xcrun swiftc -parse-as-library -module-cache-path "$s
 
 ## W1 and W2: what the files establish
 
-Proposed files under `~/Music/Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS/`:
+Proposed files in the Skrillex SOMA album folder under `~/Music/`:
 
 - C: `02-skrillex_x_randomer_x_blawan_x_mc_dricka-thistle-8b4da6.mp3`, Thistle,
   ID `f42294576ef12b8c8fa512eec293332e`. Decoded 10,365,021 frames, 235.034490 s.
