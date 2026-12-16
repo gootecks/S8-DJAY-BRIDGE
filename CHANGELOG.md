@@ -16,6 +16,8 @@ their detailed notes stay in `docs/release-*.md`.
   folder and combines Favorites playlists. Both are browse only. Unavailable sources
   and unsupported live catalogs explain why
   ([#217](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/217)). Not yet on the S8.
+- `mise run s8:djay-steps` loads a test track on deck 2, saves a cue and pairs
+  djay window captures with S8Preview pictures across layout changes. Not yet on the S8
 
 ### Changed
 

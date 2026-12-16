@@ -1,0 +1,3 @@
+[current] current deck 2: Noche Without You / Skrillex, Feid; notice: none; playing: false; cues: 5.575999736785889s #CC0000, 34.290000915527344s #CC8800, 51.42817306518555s #00CCCC, 61.71800231933594s #0000CC, 102.86100006103516s #CCCC00, 144.00299072265625s #00CC00, 171.43099975585938s #CC00CC
+[current] old     deck 2: Noche Without You / Skrillex, Feid; notice: none; playing: false; cues: 5.575999736785889s #CC0000, 34.290000915527344s #CC8800, 51.42817306518555s no colour, 61.71800231933594s #0000CC, 102.86100006103516s #CCCC00, 144.00299072265625s #00CC00, 171.43099975585938s #CC00CC
+[current] deck 2: 7 time-aligned cues compared, 1 colours differ (current 7 cues, old 7)
