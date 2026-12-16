@@ -1,5 +1,4 @@
 import Combine
-import DjaySidebar
 import Foundation
 import S8Views
 
@@ -39,6 +38,7 @@ final class RigModel: ObservableObject {
     private var serviceRetry: Task<Void, Never>?
     private var readoutUptime: TimeInterval?
     private var startupTitleRecovery = RigTitleRecovery()
+    private var forwardingRecovery = RigForwardingRecovery()
     private var automaticTitleEvidence: RigTitleRecovery.Evidence?
 
     init(
@@ -282,31 +282,19 @@ extension RigModel {
         }
     }
 
-    private func refreshTitles(automatically: Bool) {
+    private func refreshTitles(automatically: Bool, forwarding: Bool = false) {
         refreshFailure = nil
         titleRefresh = Task { [self] in
             defer {
+                forwardingRecovery.finish()
                 automaticTitleEvidence = nil
                 titleRefresh = nil
             }
-            do {
-                guard let receiver = await service.verifiedReceiver() else {
-                    refreshFailure = "DJ Rig could not verify that its receiver owns both ports. OSC was not changed."
-                    return
+            refreshFailure = await refreshSender(forwarding: forwarding) {
+                if forwarding {
+                    return forwardingEligible && forwardingRecovery.permitted
                 }
-                try await DjayOSCSettings.refresh {
-                    guard !Task.isCancelled, phase == .ready else { return false }
-                    let probe = RigLiveProbe()
-                    guard probe.competingOwners().isEmpty, probe.blockingApplications().isEmpty,
-                          !probe.isControllerEditorRunning() else { return false }
-                    poll()
-                    return service.stillUsesReceiver(receiver) && refreshAllowed
-                        && (!automatically || automaticTitleEvidence != nil)
-                }
-            } catch let failure as DjayOSCSettings.Failure {
-                refreshFailure = failure.rawValue
-            } catch {
-                refreshFailure = error.localizedDescription
+                return refreshAllowed && (!automatically || automaticTitleEvidence != nil)
             }
         }
     }
@@ -338,6 +326,9 @@ extension RigModel {
             service.receiverLoss, at: now, inhibit: !canChangeLayout || panels.readout.playbackDetected
         ) {
             automaticTitleEvidence = nil
+            if forwardingEligible {
+                forwardingRecovery.lostReceiver(after: panels.readout, at: now)
+            }
             session.replaceReceiver()
         }
         let readout = session.sample(
@@ -353,6 +344,11 @@ extension RigModel {
         }
         preflight.observeService(readout)
         observeStartupTitles(at: now)
+        if !forwardingEligible {
+            forwardingRecovery = RigForwardingRecovery()
+        } else if forwardingRecovery.observe(readout, bundled: service.isUsingBundled, at: now), titleRefresh == nil {
+            refreshTitles(automatically: true, forwarding: true)
+        }
         publishAudience(now: now)
         render()
     }

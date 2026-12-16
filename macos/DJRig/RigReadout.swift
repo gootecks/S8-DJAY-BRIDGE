@@ -70,13 +70,19 @@ struct RigReadout: Equatable {
 
     var recoveryInstructions: String {
         guard isServiceConnected else { return "Waiting for the djaykit connection." }
+        let unknown = (1 ... 4).filter {
+            guard let reading = freshReading($0) else { return true }
+            return reading.loadUnknown || (reading.hasLoadedTrack && decks[$0]?.title == nil)
+        }
+        let missing = unknown.isEmpty ? "" : "Unverified: " + unknown.map(Self.deckName).joined(separator: ", ") + ". "
         if playbackDetected {
-            return "Playback detected. Wait until the set is over. Restarting OSC interrupts data for all decks."
+            return missing + "Playback detected. Wait until the set ends. Restarting OSC interrupts all deck data."
         }
         if hasLiveDeckData, !needsTitleRecovery {
-            return "Compare the fresh titles below with djay. Decks still waiting for data are unverified."
+            return missing + "Compare the fresh titles below with djay. If data stays missing, check all four decks "
+                + "after the set, stop the S8 and use Refresh titles."
         }
-        return "Check all four decks in djay first. Outside a set, with playback stopped, open djay → Settings "
+        return missing + "Check all four decks first. Outside a set, with playback stopped, open djay → Settings "
             + "→ Advanced. Turn Enable OSC off, then back on (127.0.0.1:10000). Wait for fresh titles below. "
             + "Don't reload a playing deck."
     }

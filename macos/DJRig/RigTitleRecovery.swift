@@ -1,6 +1,9 @@
+import Darwin
+import DjaySidebar
 import Foundation
+import S8Agent
 
-/// A cold start or an owned receiver exit opens one short window. Neither permits a refresh in a set.
+/// A bounded, single-use window. Every deck must remain stationary throughout the attempt.
 struct RigTitleRecovery {
     struct Deck: Equatable {
         let generation: UInt64
@@ -72,5 +75,127 @@ struct RigTitleRecovery {
         guard now - stableSince >= Self.stableInterval else { return nil }
         consume()
         return candidate
+    }
+}
+
+/// An owned receiver replacement or a newly loaded deck can need a fresh OSC snapshot while
+/// forwarding. Don't let the sender's own load burst rearm the attempt: require a clean baseline.
+struct RigForwardingRecovery {
+    private var window = RigTitleRecovery()
+    private var cleanSession: String?
+    private var generations: [Int: UInt64] = [:]
+    private var previousSession: String?
+    private var replacement = false
+    private var attempt: RigTitleRecovery.Evidence?
+
+    var permitted: Bool {
+        attempt != nil
+    }
+
+    mutating func lostReceiver(after readout: RigReadout, at now: TimeInterval) {
+        self = Self()
+        guard !readout.playbackDetected else { return }
+        previousSession = readout.source?.sessionId
+        replacement = true
+        window.begin(at: now)
+    }
+
+    mutating func observe(_ readout: RigReadout, bundled: Bool, at now: TimeInterval) -> Bool {
+        if readout.playbackDetected {
+            window.consume()
+            attempt = nil
+        }
+        guard bundled, let session = readout.source?.sessionId, session != previousSession else {
+            attempt = nil
+            _ = window.observe(nil, at: now)
+            return false
+        }
+        if let attempt {
+            if readout.stoppedStartupEvidence != attempt || !window.continueAttempt(at: now) {
+                self.attempt = nil
+            }
+            return false
+        }
+        if !readout.needsTitleRecovery, (1 ... 4).allSatisfy({ readout.freshReading($0)?.loadUnknown == false }) {
+            cleanSession = session
+            for (deck, reading) in readout.deckReadings {
+                generations[deck] = reading.loadGeneration
+            }
+            window.consume()
+            replacement = false
+            return false
+        }
+        if session == cleanSession, (1 ... 4).contains(where: { deck in
+            guard let prior = generations[deck], let reading = readout.freshReading(deck) else { return false }
+            return reading.hasLoadedTrack && reading.loadGeneration > prior && readout.decks[deck]?.title == nil
+        }) {
+            cleanSession = nil
+            guard !readout.playbackDetected else { return false }
+            window = RigTitleRecovery()
+            window.begin(at: now)
+        }
+        guard replacement || readout.needsTitleRecovery else {
+            window.consume()
+            return false
+        }
+        attempt = window.observe(readout.stoppedStartupEvidence, at: now)
+        return permitted
+    }
+
+    mutating func finish() {
+        attempt = nil
+    }
+}
+
+extension RigModel {
+    var forwardingEligible: Bool {
+        phase == .ready && hardware.isRunning && !isLocked && !showingExample && !retryingService
+            && hardware.failure == nil
+    }
+
+    func refreshSender(forwarding: Bool, allowed: () -> Bool) async -> String? {
+        guard let receiver = await service.verifiedReceiver() else {
+            return "DJ Rig could not verify that its receiver owns both ports. OSC was not changed."
+        }
+        do {
+            try await DjayOSCSettings.refresh {
+                guard !Task.isCancelled, phase == .ready else { return false }
+                let probe = RigLiveProbe()
+                guard RigBridgeOwnership.allowsRefresh(owners: probe.competingOwners(), forwarding: forwarding),
+                      probe.blockingApplications().isEmpty,
+                      !probe.isControllerEditorRunning() else { return false }
+                poll()
+                return service.stillUsesReceiver(receiver) && allowed()
+            }
+            return nil
+        } catch let failure as DjayOSCSettings.Failure {
+            return failure.rawValue
+        } catch {
+            return error.localizedDescription
+        }
+    }
+}
+
+enum RigBridgeOwnership {
+    static let name = "s4mk3-hid-midi-bridge"
+
+    @MainActor
+    static func allowsRefresh(owners: [String], forwarding: Bool) -> Bool {
+        guard forwarding else { return owners.isEmpty }
+        guard owners == [name], let executable = Bundle.main.url(forAuxiliaryExecutable: name) else { return false }
+        let entries = ProcessTable.entries().filter { ($0.path as NSString).lastPathComponent == name }
+        guard entries.count == 1, let bridge = entries.first else { return false }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout.size(ofValue: info))
+        guard proc_pidinfo(bridge.pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return false }
+        return isOwned(
+            path: bridge.path, parent: pid_t(info.pbi_ppid), executable: executable,
+            bundle: Bundle.main.bundleURL, pid: getpid()
+        )
+    }
+
+    static func isOwned(path: String, parent: pid_t, executable: URL, bundle: URL, pid: pid_t) -> Bool {
+        parent == pid && path == executable.resolvingSymlinksInPath().path
+            && path.hasPrefix(bundle.resolvingSymlinksInPath().path + "/")
     }
 }
