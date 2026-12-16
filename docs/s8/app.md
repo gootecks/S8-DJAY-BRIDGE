@@ -218,9 +218,9 @@ on unload or receiver loss. It never copies another deck's title.
 
 Unlocked DJ Rig checks titles for 30 seconds after losing its receiver, even
 with the S8 running. If another app is in front, a ready refresh waits without
-a timeout for djay or DJ Rig to come to the front. A new receiver or load
-cancels it. On return, DJ Rig has 30 seconds to verify A–D are stopped or empty
-again. It refreshes at most once and never during playback.
+a timeout for djay or DJ Rig to come to the front. Playback, a new receiver
+or a new load cancels the wait. On return, DJ Rig has 30 seconds to verify
+A–D are stopped or empty again. It refreshes at most once.
 
 While forwarding, DJ Rig can also refresh once for a new untitled load after all
 decks were known. Startup needs the S8 off and **Automatically refresh missing
