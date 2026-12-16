@@ -175,8 +175,8 @@ extension ProofBrowseTests {
     func testRefusalAndUnconfirmedOutcomeKeepTheSelectedRowAndNeverRetry() async throws {
         let side = PanelSide.right
         let refusals: [RigProtectedLoad.Refusal] = [
-            .focusChanged, .screenRecordingMissing, .controlNotAllowed, .protectionUnverified, .identityUnverified,
-            .timedOut, .targetUnverified, .unconfirmed
+            .focusChanged, .screenRecordingMissing, .controlNotAllowed, .eventsNotAllowed, .protectionUnverified,
+            .identityUnverified, .timedOut, .targetUnverified, .unconfirmed
         ]
         for refusal in refusals {
             let workspace = try await readyWorkspace(side, deck: 4)
