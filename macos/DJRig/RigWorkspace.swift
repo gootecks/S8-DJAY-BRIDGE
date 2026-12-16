@@ -27,6 +27,8 @@ final class RigWorkspace: ObservableObject {
     let left: RigBrowser
     let right: RigBrowser
     let waveforms: RigWaveforms
+    weak var preflight: RigPreflightMonitor?
+    @Published var practice: PracticePresentation?
 
     @Published private(set) var surfaces: [PanelSide: Surface] = [
         .left: Surface(physical: 1), .right: Surface(physical: 2)
@@ -149,6 +151,10 @@ final class RigWorkspace: ObservableObject {
 
     /// Explicit page choice: dismisses an overlay, and ends an expansion by restoring both contexts first.
     func show(_ page: RigPage, on side: PanelSide) {
+        dismissPractice(on: side)
+        if linked {
+            dismissPractice(on: side.workspaceOpposite)
+        }
         restore()
         place(page, on: side)
         if linked {
@@ -193,6 +199,7 @@ final class RigWorkspace: ObservableObject {
 
     /// Dismisses the overlay on `side`; during an expansion restores both panels.
     func close(_ side: PanelSide) {
+        dismissPractice(on: side)
         if protectedLoads[side]?.refusedLoad != nil {
             objectWillChange.send()
             protectedLoads[side]?.invalidate()

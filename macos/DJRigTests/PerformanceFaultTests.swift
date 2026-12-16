@@ -217,13 +217,13 @@ final class PerformanceFaultTests: XCTestCase {
         XCTAssertTrue(model.isLocked)
     }
 
-    private func makeRig(installed: Bool = true) throws -> FaultRig {
+    func makeRig(installed: Bool = true) throws -> FaultRig {
         let rig = try FaultRig(installed: installed)
         addTeardownBlock { await rig.teardown() }
         return rig
     }
 
-    private func ready(_ rig: FaultRig, after action: () -> Void) async {
+    func ready(_ rig: FaultRig, after action: () -> Void) async {
         let ready = expectation(description: "rig returns to ready")
         let observation = rig.model.$phase.dropFirst().filter { $0 == .ready }.first().sink { _ in ready.fulfill() }
         action()
@@ -235,7 +235,7 @@ final class PerformanceFaultTests: XCTestCase {
         monitor.items.first { $0.id == id }?.status
     }
 
-    private func provider(state: HubFrame.SourceState, age: Double?) -> RigReadout {
+    func provider(state: HubFrame.SourceState, age: Double?) -> RigReadout {
         RigReadout(
             health: state == .receiving && age != nil ? "Live" : "No telemetry", decks: [:],
             source: RigSourceReading(sessionId: "fault-provider", state: state, observationAgeMilliseconds: age)
@@ -244,7 +244,7 @@ final class PerformanceFaultTests: XCTestCase {
 }
 
 @MainActor
-private final class FaultRig {
+final class FaultRig {
     let hardware: HardwareFixture
     let midi = FaultMIDI()
     let feed = FaultFeed()
@@ -278,7 +278,7 @@ private final class FaultRig {
 }
 
 @MainActor
-private final class FaultMIDI: RigMIDIBackend {
+final class FaultMIDI: RigMIDIBackend {
     let backend = InertMIDIBackend()
     var onSetupChange: (@MainActor () -> Void)?
     private var available = [InertMIDIBackend.launchpad, InertMIDIBackend.daw]
@@ -314,7 +314,7 @@ private final class FaultMIDI: RigMIDIBackend {
 }
 
 @MainActor
-private final class FaultFeed: RigFeeding {
+final class FaultFeed: RigFeeding {
     var readout = RigReadout(health: "Offline", decks: [:])
     func start() {}
     func stop() {}
@@ -323,7 +323,7 @@ private final class FaultFeed: RigFeeding {
     }
 }
 
-private final class FaultClock {
+final class FaultClock {
     var date = Date(timeIntervalSinceReferenceDate: 1000)
 }
 

@@ -18,6 +18,7 @@ final class RigModel: ObservableObject {
     let controls: RigControls
     let audience = AudienceManager()
     @Published private(set) var panels: RigPanels
+    @Published private(set) var replay: PracticeReplay?
     @Published private(set) var retryingService = false
     @Published private(set) var titleRefresh: Task<Void, Never>?
     @Published private(set) var refreshFailure: String?
@@ -64,6 +65,7 @@ final class RigModel: ObservableObject {
         let preflight = preflight ?? RigPreflightMonitor()
         let shows = shows ?? RigShows()
         self.preflight = preflight
+        workspace.preflight = preflight
         self.shows = shows
         self.controls = controls
         layout = RigLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .standard
@@ -101,30 +103,27 @@ final class RigModel: ObservableObject {
         }
     }
 
-    func select(_ deck: Int, on side: RigSelection.Side) {
-        guard !showingExample, side.decks.contains(deck) else { return }
-        workspace.select(deck, on: side.panel)
-        render()
-    }
-
     func chooseLayout(_ layout: RigLayout) {
         guard canChangeLayout, layout != self.layout else { return }
         self.layout = layout
         defaults.set(layout.rawValue, forKey: Self.layoutKey)
     }
 
-    func setBrowseRoute(_ route: RigBrowseRoute) {
-        guard canChangeLayout else { return }
-        workspace.browseRoute = route
+    func beginReplay(_ document: PracticeDocument) -> Bool {
+        guard canStart, !isLocked, !retryingService, workspace.browseLoad == nil,
+              let cursor = PracticeReplay(document), controls.pauseForReplay() else { return false }
+        replay = cursor
+        return true
     }
 
-    func setLayoutDocument(_ document: RigLayoutDocument) {
-        guard !isLocked else { return }
-        apply(layout: document)
+    func endReplay() {
+        guard replay != nil, phase != .quitting else { return }
+        replay = nil
+        controls.resume()
     }
 
     func showExample(from url: URL? = Bundle.main.url(forResource: "Example", withExtension: "json")) {
-        guard !isLocked else { return }
+        guard replay == nil, !isLocked else { return }
         do {
             guard let url else { throw CocoaError(.fileNoSuchFile) }
             panels.example = try DeckSnapshot.load(url)
@@ -333,6 +332,8 @@ extension RigModel {
         )
         readoutUptime = now
         workspace.observe(readout)
+        workspace.updatePractice(at: now)
+        replay?.tick()
         sessionDetails.observe(readout, at: now)
         if readout != panels.readout {
             panels.readout = readout
@@ -367,6 +368,7 @@ extension RigModel {
 
     func render() {
         mirrorSelection()
+        guard replay == nil else { return }
         guard session.allowsPanels else {
             output.reset()
             workspace.clearLoadSubmissions()
@@ -387,12 +389,5 @@ extension RigModel {
             return
         }
         audience.update(track: AudienceFeed.track(readout: panels.readout, sampledAt: readoutUptime, now: now))
-    }
-}
-
-private extension RigModel {
-    /// A promoted show's layout replaces the workspace layout once; later edits are not overwritten.
-    func apply(layout: RigLayoutDocument?) {
-        workspace.applyPresentation(shows.resolved, layout: layout)
     }
 }

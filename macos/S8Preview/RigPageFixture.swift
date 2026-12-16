@@ -31,6 +31,25 @@ struct RigPageFixture: Decodable {
         }
         var page = RigPageInput(page: fixture.page, deck: fixture.deck, partner: fixture.partner, list: list)
         page.physicalPartner = fixture.physicalPartner
+        try write(page, output: output)
+    }
+
+    static func writePractice(input: String, prefix: String) throws {
+        let document = try PracticeDocument.load(URL(fileURLWithPath: input))
+        let deck = document.frames.first?.deck ?? DeckSnapshot(deck: 1, notice: "No live deck data")
+        for (index, card) in document.cards.enumerated() {
+            var page = RigPageInput(page: .deck, deck: deck)
+            page.practice = card
+            try write(page, output: "\(prefix)-\(index + 1)-\(card.kind.rawValue).png")
+        }
+        if let frame = document.frames.first {
+            for speed in [1, 4] {
+                try write(frame.preview(left: true, speed: speed), output: "\(prefix)-replay-\(speed)x.png")
+            }
+        }
+    }
+
+    private static func write(_ page: RigPageInput, output: String) throws {
         guard let literal = S8Frame.make(screen: .left, bitmap: RigPageRenderer.render(page)),
               let bitmap = S8Frame.decodeLiteral(literal), bitmap.writePNG(to: URL(fileURLWithPath: output))
         else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: output]) }

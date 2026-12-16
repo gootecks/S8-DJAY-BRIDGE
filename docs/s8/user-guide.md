@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 176, 177, 178, 179, 186, 223]
+issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223]
 ---
 
 # Kontrol S8 user guide
@@ -412,6 +412,9 @@ another page. A new track starts at eight seconds.
 Peaks must match the current resolved load on that deck. Without
 [verified analysis](app.md#dj-rig-panels-177) the magnifiers are disabled.
 You still get the available time, progress and saved cues. Stale data clears the view.
+
+While unlocked, **Open practice…** shows private drill, post-mix and set-plan cards on
+**DECK**, never on the audience feed. See [private practice](rig-replay.md#private-practice).
 
 For a source-only check of paired C/D peaks, run the focused replay from the repo root:
 

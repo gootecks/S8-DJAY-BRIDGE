@@ -25,6 +25,11 @@ their detailed notes stay in `docs/release-*.md`.
 - [DJ Rig shows](docs/s8/app.md#dj-rig-010-v2) can share deck, footer and theme
   modules across workspaces. Preview and switch them on for either panel
   ([#222](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/222)). Not yet on the S8.
+- DJ Rig opens versioned [private practice](docs/s8/rig-replay.md#private-practice)
+  files: drill, challenge, post-mix and set-plan cards on a DECK panel, never on the
+  audience feed. With S8 forwarding stopped, **Replay on Mac** previews 1× or 4× and
+  returns to live without sending anything
+  ([#168](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/168)). Not yet on the S8.
 - The [attended LED probe](docs/s8/led-probe-plan-2026-12.md) previews exact mixer,
   MIC 2 and touchstrip reports offline. No DJ Rig output changes. Not yet on the S8.
 

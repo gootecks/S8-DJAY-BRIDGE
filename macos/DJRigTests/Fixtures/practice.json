@@ -1,0 +1,99 @@
+{
+  "schema": "practice/1",
+  "cards": [
+    {
+      "kind": "drill",
+      "from": "Glass Horizon",
+      "to": "Paper Comet",
+      "section": "Chorus · bar 1",
+      "move": "Swap the bass on beat one"
+    },
+    {
+      "kind": "challenge",
+      "from": "Paper Comet",
+      "to": "Night Ferry",
+      "section": "Trim · final 8 bars",
+      "move": "Bring in drums, then cut vocals"
+    },
+    {
+      "kind": "postMix",
+      "from": "Glass Horizon",
+      "to": "Paper Comet",
+      "measurement": "A at bar 83 · B at bar 67"
+    },
+    {
+      "kind": "setPlan",
+      "next": "Night Ferry",
+      "position": 4,
+      "total": 12,
+      "deviation": "One track ahead of plan"
+    }
+  ],
+  "frames": [
+    {
+      "at": 0,
+      "transition": "Groove → Chorus",
+      "deck": {
+        "schema": 1,
+        "deck": 1,
+        "title": "Glass Horizon",
+        "playing": true,
+        "elapsed": 229.60802,
+        "key": "8A",
+        "bpm": "88.8"
+      },
+      "partner": {
+        "schema": 1,
+        "deck": 2,
+        "title": "Paper Comet",
+        "playing": true,
+        "elapsed": 176.53426,
+        "key": "9A",
+        "bpm": "88.8"
+      }
+    },
+    {
+      "at": 2.7,
+      "transition": "Bass swap · second bar",
+      "deck": {
+        "schema": 1,
+        "deck": 1,
+        "title": "Glass Horizon",
+        "playing": true,
+        "elapsed": 232.39455,
+        "key": "8A",
+        "bpm": "88.8"
+      },
+      "partner": {
+        "schema": 1,
+        "deck": 2,
+        "title": "Paper Comet",
+        "playing": true,
+        "elapsed": 179.19696,
+        "key": "9A",
+        "bpm": "88.8"
+      }
+    },
+    {
+      "at": 5.4,
+      "deck": {
+        "schema": 1,
+        "deck": 1,
+        "title": "Glass Horizon",
+        "playing": true,
+        "elapsed": 235.18658,
+        "key": "8A",
+        "bpm": "88.8"
+      },
+      "partner": {
+        "schema": 1,
+        "deck": 2,
+        "title": "Paper Comet",
+        "playing": true,
+        "elapsed": 181.8649,
+        "key": "9A",
+        "bpm": "88.8"
+      }
+    }
+  ]
+}

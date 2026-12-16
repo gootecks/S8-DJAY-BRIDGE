@@ -1,7 +1,7 @@
 ---
-summary: Replay MIC 2, Next Up and Coach cards in packaged DJ Rig without live OSC.
+summary: Use private practice cards and replay MIC 2, Next Up and Coach without live OSC.
 type: procedure
-issues: [220, 149, 164, 146]
+issues: [220, 149, 164, 146, 168]
 ---
 
 # Replay the DJ Rig acceptance cards
@@ -9,6 +9,66 @@ issues: [220, 149, 164, 146]
 Use [the card text](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220#issuecomment-7748870934)
 for the physical gestures. This procedure supplies data, not permission to drive the S8.
 Never load a track from replay data. It does not describe the real decks.
+
+## Private practice
+
+Unlock DJ Rig and choose **Open practice…** to open a practice file. On a panel showing
+**DECK**, use **Left card** or **Right card**. A drill or challenge shows the track pair,
+section and move. A set plan shows the next track, its place and any deviation.
+
+Card labels come from the file. DJ Rig does not match them against loaded tracks.
+The S8Preview practice pictures use the first frame’s left deck for every card’s
+track detail and transport, even when a card names another track.
+
+A card never loads a track and stays off the audience feed. A post-mix measurement
+clears after eight bars on the displayed deck. If bars stop or are unknown, it clears
+after eight seconds without a new bar. The transport stays in the footer.
+
+To hide a card, choose **Dismiss card** or **DECK** again (normally display button 3).
+Browse and its load warnings take priority over a card.
+
+For **Replay on Mac**, stop S8 forwarding first, release held controls and let actions
+finish. Choose **1×**, **4×** or **Seek transition**. Both pictures say **REPLAY**.
+These are snapshots, not audio. **Back to live** shows the latest real decks.
+
+Replay does not send controls, tag mixes, restart OSC or change public output.
+
+For a practice check, **do not start the publisher**.
+Open [the practice fixture](../../macos/DJRigTests/Fixtures/practice.json) in DJ Rig.
+It uses the same aliases, times and paired Coach steps as the publisher below. The
+drill, challenge, transition labels and plan are examples, not live recommendations.
+
+The local JSON file takes `schema: "practice/1"` and a `cards` array (up to 64).
+Each card has a `kind`. Supply these fields as nonblank labels up to 100 characters,
+except the two whole numbers:
+
+- `drill` or `challenge`: `from`, `to`, `section`, `move`.
+- `postMix`: `from`, `to`, `measurement`. Supply the measured result, not a score rule.
+- `setPlan`: `next`, `position`, `total`, `deviation`. Position starts at one and must
+  not exceed the total.
+
+Optional `frames` are paired `deck` and `partner` snapshots in the rig page fixture
+format. Use A and B (1 and 2) or C and D (3 and 4), left then right. These are the
+two previews, not the same-side PARTNER footer. Use deck schema 1 without analysis.
+Include at least two frames for replay.
+
+Start `at` zero and increase the offset in seconds for each frame. Name seek points
+with `transition`. The last frame stays marked **REPLAY** until you restart, seek or
+return to live. Live readings continue separately.
+
+For replay alone use `cards: []`. The file limit is 2 MiB. Unsupported versions and
+invalid files show an error instead of keeping old cards.
+
+To render all four cards and both replay speeds from the same snapshots without a
+device, run from the checkout:
+
+```sh
+swift run --package-path macos S8Preview --practice \
+  macos/DJRigTests/Fixtures/practice.json /tmp/practice
+```
+
+The PNG names end in `-1-drill`, `-2-challenge`, `-3-postMix`, `-4-setPlan`,
+`-replay-1x` and `-replay-4x`. The procedure below is a separate live-input test.
 
 ## Switch sources
 

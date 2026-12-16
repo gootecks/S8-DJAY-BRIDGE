@@ -114,6 +114,10 @@ final class RigMacroRunner {
         self.schedule = schedule
     }
 
+    var hasPendingActions: Bool {
+        !runs.isEmpty || !outputs.isEmpty || !claims.isEmpty
+    }
+
     var running: [String] {
         Set(runs.keys.map(\.macroID)).sorted()
     }

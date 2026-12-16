@@ -86,7 +86,10 @@ extension RigWorkspace {
         if isCoach {
             input.physicalPartner = physicalPartner
         }
-        if page == .deck, layout.deckMode == .waveform, number >= 3 {
+        let canShowCard = override == nil && page == .deck && protectedLoads[side]?.refusedLoad == nil
+        if canShowCard, let practice, practice.side == side, practice.deck == number {
+            input.practice = practice.card
+        } else if page == .deck, layout.deckMode == .waveform, number >= 3 {
             input.waveform = waveform(for: current)
         }
         return input

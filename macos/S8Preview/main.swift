@@ -38,6 +38,7 @@ usage: S8Preview <snapshot.json | fixtures-dir> [--zoom 2] [--frames DIR] [--png
                  [--deck N | --deck-snapshot deck.json]
        S8Preview --stream left=N[,right=M] [--seconds S] [--log-deck-polls]
        S8Preview --rig-page-fixture PAGE.json OUTPUT.png
+       S8Preview --practice PRACTICE.json OUTPUT_PREFIX
        S8Preview --waveform --time FILE [--tile FILE ...] --output PREFIX [--zoom-seconds S]
        S8Preview --live-waveform (--window | --output-dir DIR) [--port PORT] [--seconds S] [--zoom-seconds S]
                                [--left-deck 1-4] [--right-deck 1-4] [--proof FILE]
@@ -144,14 +145,18 @@ final class PreviewView: NSView {
     }
 }
 
-if CommandLine.arguments.dropFirst().first == "--rig-page-fixture" {
+if let mode = CommandLine.arguments.dropFirst().first, mode == "--rig-page-fixture" || mode == "--practice" {
     let arguments = CommandLine.arguments
     guard arguments.count == 4 else {
         FileHandle.standardError.write(Data((usage + "\n").utf8))
         exit(2)
     }
     do {
-        try RigPageFixture.write(input: arguments[2], output: arguments[3])
+        if mode == "--practice" {
+            try RigPageFixture.writePractice(input: arguments[2], prefix: arguments[3])
+        } else {
+            try RigPageFixture.write(input: arguments[2], output: arguments[3])
+        }
         exit(0)
     } catch {
         FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))

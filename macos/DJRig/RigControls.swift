@@ -99,6 +99,16 @@ final class RigControls: ObservableObject {
         }
         preflight.onDeparture = { [weak self] role in self?.depart(role) }
     }
+}
+
+extension RigControls {
+    /// Never synthesize releases or strand a held note behind the input gate.
+    func pauseInputIfIdle() -> Bool {
+        guard accepting, bypassed.isEmpty, dispatcher.heldControls.isEmpty else { return false }
+        accepting = false
+        listEncoder = RigListEncoder()
+        return true
+    }
 
     /// Re-enables input after `cancel()`, for a restart that does not re-attach.
     func resume() {
@@ -250,7 +260,7 @@ final class RigControls: ObservableObject {
 
     /// Consume the next press or turn, keeping its equipment role for assignment resolution.
     func beginLearn(_ onCapture: @escaping (RigControlInput) -> Void) {
-        guard preflight?.locked != true else { return }
+        guard accepting, preflight?.locked != true else { return }
         listEncoder = RigListEncoder()
         self.onCapture = onCapture
         learning = true

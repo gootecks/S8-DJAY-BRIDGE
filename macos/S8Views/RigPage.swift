@@ -53,6 +53,8 @@ public struct RigPageInput: Equatable {
     /// Coach's same-side S8 partner, separate from the explicit mix pair.
     package var physicalPartner: DeckSnapshot?
     package var waveform: RigWaveformPresentation?
+    package var practice: PracticeCard?
+    package var replaySpeed: Int?
 
     public init(
         page: RigPage, deck: DeckSnapshot, partner: DeckSnapshot? = nil, list: RigList? = nil,
