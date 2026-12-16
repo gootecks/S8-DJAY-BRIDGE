@@ -55,7 +55,9 @@ runs it without that flag.
 
 Five attended checks in Djay on 2026-11-10 covered the mapping
 ([translator-validation.md](translator-validation.md)). The touchstrip keeps
-its absolute 7-bit encoding (#13). CAPTURE and the booth output are still open.
+its absolute 7-bit encoding (#13). The booth output is still open. Evan r5 is the
+gig mapping, with r4 for rollback. Its CAPTURE buttons move the downbeat on A
+or B only, not C or D ([#147](dj-rig-0.7.0-validation.md#evan-r5)).
 The checked mapping is kept in [mappings/](mappings/README.md).
 
 Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before `mise run s8:midi`.
@@ -115,7 +117,7 @@ deck pages with djay's deck data
 
 ### DJ Rig V2
 
-[DJ Rig 0.6.0](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.6.0)
+[DJ Rig 0.7.0](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.7.0)
 is available for Apple Silicon alongside V1. It is not yet ready for sets.
 `mise run rig:app` builds it from source. The regular window shows live decks
 or an opt-in, laptop-only offline example. Starting the S8 requires
@@ -139,14 +141,13 @@ LED feedback.
 **Session details** lists source age, generation and transport evidence for all
 four decks. Gaps are sampling gaps, not display latency. DJ Rig
 [starts its bundled service](app.md#connect-live-deck-data) unless one is already
-running. Version 0.6.0 includes [#212](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/212):
-DJ Rig can replace its own receiver without restoring old deck data.
+running. DJ Rig can replace its own receiver without restoring old deck data.
 
 **Automatically refresh missing titles at startup** is off by default. It allows
 one attempt with the bundled receiver, fresh evidence that A–D are stopped,
 the rig unlocked and the S8 stopped. A connection alone does not restore titles.
 [Recovery checks (#218)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/218)
-remain open for tracks already loaded at startup or when the receiver drops.
+showed titles at startup but not after receiver loss with the S8 running.
 
 DJ Rig has independent panel pages, pins, local and linked browsing and a layout
 composer ([app.md](app.md#dj-rig-panels-177), [DESIGN.md](DESIGN.md)). Panel buttons
@@ -155,15 +156,18 @@ djay or route one to its panel. The left and right Browse returns and left
 temporary list passed scoped [attended checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/202)
 with paused tracks and no load.
 
-In 0.6.0, [Browse](user-guide.md#browse-knobs) remembers separate positions
-and explains why a native load was refused. A controller can reconnect after a
+[Browse](user-guide.md#browse-knobs) remembers separate positions
+and explains why a native load was refused. DJ Rig now reports when macOS
+blocks the drag ([#248](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/248)).
+A grant for djay alone does not allow it. A controller can reconnect after a
 failed attempt. Sending zero from an assigned MIDI knob leaves held buttons down.
 
 [Coach](user-guide.md#coach-and-waveforms) keeps the A/B mix pair separate from
 the S8 partner. **NEXT UP** shows ranked suggestions from the offline `next-up.json`
 file. Verified C/D waveforms can scroll across adjacent sections of analysis.
-**Close / Stop**, display loss and Mac sleep disarm audience output. None of the 0.6.0
-changes is verified on the S8 yet ([#220](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)).
+**Close / Stop**, display loss and Mac sleep disarm audience output.
+The [validation record](dj-rig-0.7.0-validation.md) separates attended checks on
+0.6.0 builds from the live djay check on 0.7.0.
 
 The [morning checklist](rig-overnight-validation.md) separates offline previews from
 the packaged and attended checks for the new layouts, browser, shows and lock. See
