@@ -152,6 +152,7 @@ footer: "\n"
 - [`docs/s8/captures/led-feedback-djay-20261111T110300Z/README.md`](docs/s8/captures/led-feedback-djay-20261111T110300Z/README.md): Feedback capture of djay on the virtual port only, mapping r8, 2026-11-11: cue tokens and progress steps. [#22](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/22) [#23](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/23)
 - [`docs/s8/captures/led-feedback-djay-20261111T114000Z/README.md`](docs/s8/captures/led-feedback-djay-20261111T114000Z/README.md): Djay's feedback on the virtual port with mapping r8 at 11:39Z on 2026-11-11, three minutes after LED feedback run 2, with a picture of djay's window. [#22](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/22) [#23](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/23)
 - [`docs/s8/captures/one-deck-view-20261111T000921Z/README.md`](docs/s8/captures/one-deck-view-20261111T000921Z/README.md): Read-only Accessibility dumps of djay's One Deck view, taken on 2026-11-10. [#93](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/93)
+- [`docs/s8/captures/practice-168/README.md`](docs/s8/captures/practice-168/README.md): Private cards, local audience preview and replay against four paused decks in djay. [#168](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/168)
 
 <?/catalog?>
 
