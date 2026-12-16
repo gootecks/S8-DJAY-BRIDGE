@@ -33,8 +33,7 @@ const OUTPUT_REPORTS: [Report; 3] = [
     },
 ];
 
-/// The only reports this tool may send: the two deck reports, plus the mixer
-/// report when the caller passed `--allow-mixer`. There is no feature report.
+/// JSON plans never accept feature reports, even with `--allow-mixer`.
 pub fn allowed_reports(allow_mixer: bool) -> &'static [Report] {
     if allow_mixer {
         &OUTPUT_REPORTS
@@ -383,12 +382,186 @@ pub fn dump(plan: &Plan) -> anyhow::Result<String> {
     Ok(out)
 }
 
+/// Closed, one-shot menu. No file, mask, offset or raw byte input.
+pub enum Research {
+    Observe,
+    Mixer([u8; 74]),
+    Strip([u8; 119]),
+    Feature(&'static [u8]),
+}
+
+impl Research {
+    pub const fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Observe => &[],
+            Self::Mixer(wire) => wire,
+            Self::Strip(wire) => wire,
+            Self::Feature(wire) => wire,
+        }
+    }
+}
+
+const fn mixer_feature(command: u8, mask: u8) -> [u8; 33] {
+    let mut wire = [0; 33];
+    wire[0] = 0xf4;
+    wire[1] = command;
+    wire[2] = mask;
+    wire
+}
+
+const FILTER_A: [u8; 33] = mixer_feature(0x25, 1);
+const FILTER_ALL: [u8; 33] = mixer_feature(0x25, 15);
+const FILTER_OFF: [u8; 33] = mixer_feature(0x25, 0);
+const THRU_A: [u8; 33] = mixer_feature(0x24, 1);
+const THRU_B: [u8; 33] = mixer_feature(0x24, 2);
+const THRU_C: [u8; 33] = mixer_feature(0x24, 4);
+const THRU_D: [u8; 33] = mixer_feature(0x24, 8);
+const THRU_OFF: [u8; 33] = mixer_feature(0x24, 0);
+
+pub fn research(id: &str) -> anyhow::Result<Research> {
+    let mut mixer = [0; 74];
+    mixer[0] = MIXER_REPORT_ID;
+    let p = &mut mixer[1..];
+    match id {
+        "V3" | "V4" | "I1" | "I2" => return Ok(Research::Observe),
+        "Z1" | "Z3" => {
+            p[11..=12].fill(MAX_LOGICAL);
+            p[44..=53].fill(0x14);
+            for index in [44, 48, 49, 53, 72] {
+                p[index] = MAX_LOGICAL;
+            }
+        }
+        "Z2" | "Z4" | "Z6" | "I4" | "G0" | "G2" | "G5" => {}
+        "Z5" => p[72] = MAX_LOGICAL,
+        "I3" => p[63] = MAX_LOGICAL,
+        "G1" => return Ok(Research::Feature(&[0xf3, 1, 0])),
+        "G3" => p[0..=10].fill(MAX_LOGICAL),
+        "G4" => p[33..=43].fill(MAX_LOGICAL),
+        "F1" => return Ok(Research::Feature(&FILTER_A)),
+        "F2" => return Ok(Research::Feature(&FILTER_ALL)),
+        "F0" => return Ok(Research::Feature(&FILTER_OFF)),
+        "H1" => return Ok(Research::Feature(&THRU_A)),
+        "H2" => return Ok(Research::Feature(&THRU_B)),
+        "H3" => return Ok(Research::Feature(&THRU_C)),
+        "H4" => return Ok(Research::Feature(&THRU_D)),
+        "H0" => return Ok(Research::Feature(&THRU_OFF)),
+        _ => return strip_step(id),
+    }
+    Ok(Research::Mixer(mixer))
+}
+
+fn strip_step(id: &str) -> anyhow::Result<Research> {
+    let mut wire = [0; 119];
+    wire[0] = match id.as_bytes().first() {
+        Some(b'L') => 0x80,
+        Some(b'R') => 0x81,
+        _ => bail!("unknown research step {id}"),
+    };
+    let p = &mut wire[1..];
+    if &id[1..] != "6" {
+        p[68..=75].fill(MAX_LOGICAL);
+    }
+    match &id[1..] {
+        "1" | "5" | "6" => {}
+        "2" => p[109..=117].fill(0x14),
+        "3" => p[114..=117].fill(MAX_LOGICAL),
+        "4" => {
+            p[72] = 0;
+            p[97] = MAX_LOGICAL;
+        }
+        _ => bail!("unknown research step {id}"),
+    }
+    Ok(Research::Strip(wire))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const COMMITTED: &str = include_str!("../../docs/s8/led-check-plan.json");
     const MIXER_COMMITTED: &str = include_str!("../../docs/s8/led-check-mixer-plan.json");
+
+    #[test]
+    fn fixed_features_never_include_cue_or_unreviewed_bytes() -> anyhow::Result<()> {
+        for (id, command, mask) in [
+            ("F1", 0x25, 1),
+            ("F2", 0x25, 15),
+            ("F0", 0x25, 0),
+            ("H1", 0x24, 1),
+            ("H2", 0x24, 2),
+            ("H3", 0x24, 4),
+            ("H4", 0x24, 8),
+            ("H0", 0x24, 0),
+        ] {
+            let step = research(id)?;
+            assert!(matches!(step, Research::Feature(_)));
+            assert_eq!(&step.bytes()[..3], &[0xf4, command, mask]);
+            assert_eq!(&step.bytes()[3..], &[0; 30]);
+        }
+        assert!(matches!(research("G1")?, Research::Feature([0xf3, 1, 0])));
+        for id in ["V3", "V4", "I1", "I2"] {
+            assert!(research(id)?.bytes().is_empty());
+        }
+        for id in ["", "F4", "C1", "H5", "L7", "R1x", "M2", "G1 G2", "F3 00 00"] {
+            assert!(research(id).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn mixer_seed_is_repeatable_and_single_changes_are_isolated() -> anyhow::Result<()> {
+        let plan = Plan::parse(MIXER_COMMITTED, allowed_reports(true))?;
+        let seed = &plan.step("M2").context("M2")?.writes[0].wire;
+        for id in ["Z1", "Z3"] {
+            assert_eq!(research(id)?.bytes(), seed);
+        }
+        let mut blank = [0; 74];
+        blank[0] = 0x82;
+        for id in ["Z2", "Z4", "Z6", "I4", "G0", "G2", "G5"] {
+            assert_eq!(research(id)?.bytes(), blank);
+        }
+        for (id, range) in [
+            ("Z5", 73..=73),
+            ("I3", 64..=64),
+            ("G3", 1..=11),
+            ("G4", 34..=44),
+        ] {
+            let mut expected = blank;
+            expected[range].fill(127);
+            assert_eq!(research(id)?.bytes(), expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn strip_priority_preserves_progress_and_cancels_the_warning() -> anyhow::Result<()> {
+        for (prefix, report) in [('L', 0x80), ('R', 0x81)] {
+            let mut expected = [0; 119];
+            expected[0] = report;
+            for n in 1..=6 {
+                match n {
+                    1 => expected[69..=76].fill(127),
+                    2 => expected[110..=118].fill(20),
+                    3 => {
+                        expected[110..=114].fill(0);
+                        expected[115..=118].fill(127);
+                    }
+                    4 => {
+                        expected[115..=118].fill(0);
+                        expected[73] = 0;
+                        expected[98] = 127;
+                    }
+                    5 => {
+                        expected[73] = 127;
+                        expected[98] = 0;
+                    }
+                    _ => expected[1..].fill(0),
+                }
+                assert_eq!(research(&format!("{prefix}{n}"))?.bytes(), expected);
+            }
+        }
+        Ok(())
+    }
     const DECK_REPORTS: [Report; 2] = [OUTPUT_REPORTS[0], OUTPUT_REPORTS[1]];
 
     fn one_write(report: &str, set: &str, marker: &str) -> String {
