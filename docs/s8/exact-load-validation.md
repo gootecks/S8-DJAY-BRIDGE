@@ -230,6 +230,10 @@ The C/D controls are covered by tests and replay, not yet by an attended load.
    **Partner** footer on **DECK** or **BROWSE**. If duration is known, the
    footer can show remaining time without a beat grid.
 
+When only the staged clip plays, Next Up keeps its A/B reference as long as
+the same song is still loaded and its deck data is fresh. It does not use
+the announcement for recommendations.
+
 A clip returning to zero after playback is not an empty deck. Verify the deck
 state in djay; eject the clip before staging another on the same deck.
 

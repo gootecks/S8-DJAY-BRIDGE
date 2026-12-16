@@ -34,6 +34,8 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- Next Up keeps the same fresh A/B song when only a staged announcement plays
+  on C or D ([#165](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/165)). Not yet on the S8.
 - DJ Rig clears old titles when its bundled receiver exits and can recover loaded
   titles once it verifies all four decks are stopped. It leaves playback and
   other receivers alone. Not yet on the S8.
