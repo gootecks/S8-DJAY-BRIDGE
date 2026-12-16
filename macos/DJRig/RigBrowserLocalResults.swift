@@ -9,11 +9,13 @@ extension RigBrowser {
     }
 
     var sources: [BrowserSource] {
-        var all: [BrowserSource] = [.library, .history]
+        var all: [BrowserSource] = [.library, .history, .favorites, .myFiles(nil)]
+        all += catalog.files.folders.map { .myFiles($0) }
         all += catalog.playlists.map { BrowserSource.playlist($0.id) }
         if !catalog.contains(source) {
             all.append(source)
         }
+        all += OnlineCatalog.allCases.map { .unsupported($0) }
         if linked != nil {
             all.append(.linked)
         }
@@ -21,7 +23,14 @@ extension RigBrowser {
     }
 
     func name(of source: BrowserSource) -> String {
-        catalog.name(of: source)
+        let name = catalog.name(of: source)
+        if case .unsupported = source {
+            return "\(name) · unsupported"
+        }
+        if hasLoadedCatalog, catalog.unavailableReason(source) != nil {
+            return "\(name) · unavailable"
+        }
+        return name
     }
 
     /// Rows matching the current source's search and filter, for the compact on-screen count.

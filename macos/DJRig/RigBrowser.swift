@@ -281,7 +281,7 @@ extension RigBrowser {
     /// Query, sort and filter edits preview immediately; only Apply keeps the draft.
     func preview<Value: Equatable>(_ value: Value, at keyPath: WritableKeyPath<BrowserParams, Value>) {
         var next = params
-        guard source != .linked, next[keyPath: keyPath] != value else { return }
+        guard canSearchSource, next[keyPath: keyPath] != value else { return }
         next[keyPath: keyPath] = value
         beginPreviewChange()
         setParams(next)
@@ -292,7 +292,7 @@ extension RigBrowser {
     }
 
     func previewBPM(_ text: String, for limit: BrowserBPMLimit) {
-        guard source != .linked, text != bpmText(for: limit) else { return }
+        guard canSearchSource, text != bpmText(for: limit) else { return }
         beginPreviewChange()
         searchSession?.bpmText[source, default: [:]][limit] = text
         var next = params
@@ -301,7 +301,7 @@ extension RigBrowser {
     }
 
     func clearPreviewFilters() {
-        guard source != .linked, filter.isActive else { return }
+        guard canSearchSource, filter.isActive else { return }
         beginPreviewChange()
         searchSession?.bpmText[source] = nil
         var next = params
