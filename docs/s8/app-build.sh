@@ -88,6 +88,7 @@ if [ "$product" = S8App ]; then
     cp "$bin/S8Host" "$app/Contents/MacOS/"
 else
     cp docs/s8/fixtures/panel-views/decks/10-deck.json "$app/Contents/Resources/Example.json"
+    cp macos/Vendor/Syphon/LICENSE "$app/Contents/Resources/Syphon-LICENSE.txt"
 fi
 cp "$plist" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :$commit_key $commit" \

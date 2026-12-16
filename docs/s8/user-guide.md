@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 176, 177, 178, 179, 186]
+issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 176, 177, 178, 179, 186, 223]
 ---
 
 # Kontrol S8 user guide
@@ -480,22 +480,22 @@ the unrun [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-ou
 Choose **Audience…**. **Done** closes only the controls, not the output. DJ Rig
 opens a separate, borderless scene window; it does not send the laptop screen.
 
-- **Display.** Make the TV a separate extended display in macOS Displays, not a mirror,
-  and choose it by name. Mirrored, unclear or primary targets are refused. With none
-  chosen, **Preview window** shows a Mac window marked as a preview, not actual output.
-- **Arm display.** Arms the chosen display in any mode, on your click only. Performance
-  Lock blocks arming and schedule changes, never **Blackout**, **Resume scene** or
-  **Close / Stop**.
-- **Blackout.** Cuts the picture to black without stopping the countdown. Choose
-  **Resume scene** to show the current scene again. Check the picture in the preview
-  or on the display, not just the message on the laptop.
+- **Display.** Choose an extended TV by name, not a mirror or primary display.
+  **Preview window** shows the scene on this Mac only. **Arm display** starts output.
+  Performance Lock blocks arming and schedule changes but never a cut, resume or stop.
+- **Blackout.** Cuts to black while the clock runs. **Resume scene** brings back the
+  current scene. Check the actual picture, not just the laptop message.
+- **Visual.** Before arming, choose **Built-in** or **Metal · Aurora**. To show
+  another app's video, click **Find Syphon** and pick a named feed you trust.
+  Check it in **Preview window** first. Anything in that feed can go public.
+  If two feeds have the same name, rename one in the source app. If the feed stalls
+  or Metal fails, built-in graphics take over. **Close / Stop** and display loss
+  reset the choice, so select the feed again before arming the venue display.
 - **Countdown.** Follows venue wall time to local midnight on 1 January 2027, minus the
   measured display delay in ms. It gives one celebration, then black; a bad zone is black.
   **Rehearse 35 min** time-shifts it once from armed, without changing the Mac clock.
 - **Now Playing.** Off until you enable **Show title and artist to the audience**;
   then only a fresh, confirmed playing track shows.
-- **Close / Stop.** Disarms and closes output, revokes title sharing and ends any
-  rehearsal. Losing the display or putting the Mac to sleep also disarms. Waking
-  or reconnecting does not re-arm. Check the destination, arm it again on purpose
-  and opt in again if you want to share titles. **Resume scene** is for Blackout,
-  not for reopening a disarmed output.
+- **Close / Stop**, sleep and display loss disarm output, revoke title sharing and
+  end rehearsal. After waking or reconnecting, check the destination and arm again.
+  Opt back in to share titles. **Resume scene** cannot reopen a disarmed output.
