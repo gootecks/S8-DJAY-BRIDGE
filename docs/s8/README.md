@@ -204,18 +204,17 @@ endpoint name `Traktor Kontrol S8`. This setup is in regular use for sets.
 
 ```mermaid
 flowchart LR
-  EU[RufusIbiza/Encdr] -->|fork| EF[gootecks/Encdr<br/>../Encdr, v0.8.4]
-  EF -->|git dependency, branch pin/5d7a689-deviceid-default<br/>5d7a689 + 675c70c| BF
+  EU[RufusIbiza/Encdr] -->|fork| EF[gootecks/Encdr<br/>../Encdr]
+  EU -->|git dependency, v0.9.0 at a541465| BF
   EU -->|git dependency, rev 5d7a689| BU[jtoronto/S4MK3-HID-MIDI-BRIDGE]
   BU -->|fork| BF[gootecks/S8-DJAY-BRIDGE<br/>this repo]
   EF -.->|research, descriptor fixes| BF
 ```
 
-- Upstream's bridge depends on upstream Encdr by git revision. This fork
-  pins a gootecks/Encdr branch that is `5d7a689` plus one upstream commit
-  (`675c70c`, `Default` for `DeviceId`), needed by the S8 descriptor
-  corrections (#12). Other Encdr changes needed for the S8 should become PRs
-  to RufusIbiza/Encdr before the bridge pins them.
+- Both bridges pin upstream Encdr by git revision. This fork uses v0.9.0,
+  which includes `675c70c` (`Default` for `DeviceId`) for the S8 descriptor
+  corrections (#12). See [Encdr pin](hardware-notes.md#encdr-pin) for the
+  S4 MK3 checks still needed (#61).
 - `../Encdr` holds S8 research: `encdr/descriptors/ni_kontrol_s8.json`,
   `docs/hardware/ni_kontrol_s8.md`, `docs/hardware/attempts/`,
   `s8_discovery/`, and the `examples/kontrol_s8/` probes.

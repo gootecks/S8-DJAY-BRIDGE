@@ -493,8 +493,7 @@ Get the user's go-ahead first, then do it:
   `--force-with-lease`.
 - Before removing a worktree, move its ignored capture logs out. Removing the
   worktree deletes them.
-- Keep the branch `pin/5d7a689-deviceid-default` in gootecks/Encdr.
-  `Cargo.toml` pins a commit on it by revision, and the branch keeps that
-  commit available.
+- `Cargo.toml` pins upstream Encdr v0.9.0 by revision. Keep the branch
+  `pin/5d7a689-deviceid-default` in gootecks/Encdr for history.
 - `apply_patch` in _Workspace discipline_ names upstream's edit tool. Use the
   edit tool of your own harness.

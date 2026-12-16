@@ -400,7 +400,7 @@ rotation. The piecewise fader policy is not a Traktor curve clone.
 The channel faders are ordered `3 | 1 | 2 | 4`; channel 1 is second from the left.
 It is not a deck-layer-dependent MIDI control in this diagnostic.
 
-The [pinned Encdr descriptor, line 158](https://github.com/RufusIbiza/Encdr/blob/5d7a689ca5789161b3efd1b2049d7e54504fe881/encdr/descriptors/ni_kontrol_s4_mk3.json#L158)
+The [Encdr descriptor used for this diagnostic, line 158](https://github.com/RufusIbiza/Encdr/blob/5d7a689ca5789161b3efd1b2049d7e54504fe881/encdr/descriptors/ni_kontrol_s4_mk3.json#L158)
 puts `ch1_fader` at payload bytes 2-3 in the 78-byte sliders report. Its
 `max_value: 65535` is not the correct normalization range.
 
