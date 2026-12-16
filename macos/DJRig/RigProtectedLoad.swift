@@ -40,7 +40,7 @@ struct RigProtectedLoad {
         case occupied = "target is occupied"
         case focusChanged = "djay focus unverified or changed"
         case screenRecordingMissing = "allow Screen Recording for DJ Rig"
-        case controlNotAllowed = "allow DJ Rig to control djay (At Any Time)"
+        case controlNotAllowed = "allow DJ Rig to control djay"
         case protectionUnverified = "check djay Pause and Protect"
         case busy = "another load is in progress"
         case timedOut = "timed out before release"
