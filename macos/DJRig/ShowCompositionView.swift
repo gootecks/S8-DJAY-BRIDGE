@@ -40,7 +40,6 @@ struct ShowCompositionView: View {
                 .font(.callout).foregroundStyle(.secondary)
             layerShelf
             saveForm
-            ShowModuleEditor(shows: shows, locked: isLocked, report: report)
             TextField("Show name", text: $showName)
             Button("Preview Composition") { preview() }
                 .disabled(choices.isEmpty || trimmed(showName).isEmpty)

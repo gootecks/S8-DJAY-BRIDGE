@@ -82,6 +82,8 @@ struct ShowView: View {
                 Divider()
                 ShowCompositionView(shows: shows, locked: locked) { message = $0 }
                 Divider()
+                ShowModuleEditor(shows: shows, locked: locked || shows.isLocked()) { message = $0 }
+                Divider()
                 ShowEditor(shows: shows, workspace: workspace, locked: locked) { message = $0 }
                 revisionSection
             }
