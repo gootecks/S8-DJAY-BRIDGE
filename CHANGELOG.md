@@ -30,6 +30,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Changed
 
+- The bridge now pins upstream Encdr v0.9.0
+  ([#61](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/61)). S8 behaviour is
+  unchanged by design. Attended S4 MK3 checks remain open. Not yet on the S8.
 - DJ Rig builders can use [one djaykit checkout](docs/s8/app.md#build-transfer-and-open-dj-rig)
   for the bundled OSC receiver and the separate offline Next Up and waveform exports
   ([#220](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)). Not yet on the S8.
