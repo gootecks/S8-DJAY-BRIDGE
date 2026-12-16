@@ -1,7 +1,7 @@
 ---
 summary: "S8 deck LED open questions Q1-18 and Q34-39 with the answers the 2026-11-11 probe run and two djay-driven LED checks gave."
 type: reference
-issues: [21, 22, 23]
+issues: [21, 22, 23, 167]
 ---
 
 # Kontrol S8 deck LED questions
@@ -133,6 +133,8 @@ not fully cover stays open and says what is missing.
 
   Missing: a test of the bottom row, or the hardware fact whether it exists; the
   cause of purple in T12 is not shown.
+  The [December strip fixtures](led-probe-plan-2026-12.md#3-strip-independence)
+  separate candidate cells from the progress bar. Two colours do not prove two rows.
 
 - **Q38.** Which byte, if any, controls the deck CUE, filter and arrow LEDs
   that stayed lit after the all-zero writes of T0? (offset, report or none)

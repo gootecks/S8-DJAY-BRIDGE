@@ -1,7 +1,7 @@
 ---
 summary: "S8 mixer LED output: report 0x82, VU meters, deck selectors, feature reports and Encdr corrections."
 type: reference
-issues: [24]
+issues: [24, 123, 149]
 ---
 
 # Kontrol S8 mixer LED output
@@ -205,7 +205,7 @@ The bridge sends the first mask after receiving mixer CUE feedback, and then
 sends it only when it changes. Decks that have not yet reported are treated as off.
 The bridge clears the latch on stop only if it wrote the latch during that run.
 It does not use the input latch to infer Djay's state or change what button presses
-send to Djay. The bridge integration is not yet checked on the S8.
+send to Djay. See the [attended bridge run](cue-led-check.md#bridge-run-2026-11-20).
 
 ### 0xF3
 
@@ -365,6 +365,11 @@ Answers are recorded where the plan ran. Questions 1-18 and 34-39 are in
 the [deck questions note](led-output-questions.md).
 Answered questions keep their text and carry the step id and the observation.
 
+The [December probe plan](led-probe-plan-2026-12.md) is pending approval. Q30 is
+settled CUE, not THRU as labelled in #220. THRU has its own routing check. A MIC 2
+tap during the December replay went from dim to bright green. That does not tie the
+LED to tag storage or identify a writable byte. No new Encdr corrections follow yet.
+
 - **Q19.** Does `82` plus 73 zeros (74 bytes) turn off every LED a `0x82` byte
   controls? (yes/no) Open. M1 was answered `no` to "Did any mixer LED
   change?", and FX assign LEDs lit in later steps; the answer does not say
@@ -385,7 +390,10 @@ Answered questions keep their text and carry the step id and the observation.
 - **Q25.** Do offsets 0..10, 22..32 and 33..43 light the ch3, ch2 and ch4 meters?
   (yes/no each) Answered, M12, M13, M14: no for each, none lit.
 - **Q26.** With the agent stopped, does the device still drive the VU meters itself?
-  (yes/no) Open: the "move with audio" part was not answered.
+  (yes/no) Partly answered. In [#123](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/123)
+  on 2026-11-20, with only deck writes, the user reported: “the channel "volume" LEDs
+  for deck 1 and 2, the vertical ones not the touchstrips, work now.” Channels 3 and 4
+  remain open.
 - **Q27.** Which LED, if any, does any of offsets 54..71 control, including 62 and 63
   for MIC? (name or none) Answered for the two ranges, M15a and M15b: none.
   The optional single-byte steps were not run.
