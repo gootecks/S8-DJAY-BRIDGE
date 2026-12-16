@@ -1,0 +1,29 @@
+{
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 2
+  },
+  "list": {
+    "source": "Local · Favorites · playlists · 3",
+    "message": "Browse only",
+    "rows": [
+      {
+        "id": "fav:1:x:p:b",
+        "title": "Night Lines",
+        "subtitle": "Daybreak · 120 · 8A · 3:56"
+      },
+      {
+        "id": "fav:1:x:p:a",
+        "title": "Open Water",
+        "subtitle": "Lake House · 116 · 7A · 4:21"
+      },
+      {
+        "id": "fav:1:y:p:b",
+        "title": "Night Lines",
+        "subtitle": "Daybreak · 120 · 8A · 3:56"
+      }
+    ],
+    "selection": 2
+  }
+}

@@ -340,16 +340,15 @@ These changes are in source only and not yet on the S8. See
   restore an expanded list, close an overlay, or return from unpinned Browse to Deck.
   It never loads. The bridge gets `--app-events --s8-rig-controls --s8-rig-browse`
   with `none`, `left` or `right` as the Browse option value.
-- **Browser.** Each side browses a read-only library snapshot with its own source, sort,
-  filter, selected row and scroll anchor. Selection uses row IDs, not titles. Search
-  previews changes; **Cancel** restores the prior context. **Up Next**, **Requests** and
-  **Parking** are separate local lists shared by both sides and never sent to djay.
-  **Linked · djay** follows a supported focused main list or sidebar via Accessibility.
-  It can move selection by row position, only while Browse is open. A selection change
-  in djay triggers a refresh without waiting for the next periodic check. Missing
-  permission or an unavailable source does not stop local browsing or playback.
-  The small encoders below the screens scroll lists at 20 rows per full turn.
-  This does not change the large Browse knobs or waveform zoom.
+- **Browser.** Each side keeps its own source, sort, filter, row ID and scroll position.
+  **Cancel** restores them. Both sides share **Up Next**, **Requests** and **Parking**
+  locally. **My Files** groups readable library files by folder. **Favorites · playlists**
+  combines Favorites or Favourites playlists, not service favorites. Both are browse only.
+  Use djay for live search and streaming. **Linked · djay** follows a focused main list
+  or sidebar (Queue or Match) via Accessibility. Selection refreshes on change and
+  periodically. Linked movement works only in Browse. Missing access does not stop
+  local browsing or playback. Small encoders scroll 20 rows per turn without changing
+  large knob routing or waveform zoom.
 - **Layout Studio…** edits a draft over a 480 × 272 preview using observed or explicitly
   simulated data. Choose **Base**, **Left** or **Right**; **Remove override** reuses Base.
   Drag or resize regions and pick supported widgets. The shelf saves, reuses and restores

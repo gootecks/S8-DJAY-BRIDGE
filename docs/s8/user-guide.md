@@ -301,37 +301,33 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
 
 ### Browsing
 
-1. Open **BROWSE** on one panel. Under **Browser options** (the sliders), choose
-   **Library**, **History** or a playlist as the **Source**. These are read-only copies
-   from djay. Use **Reload library** after library changes. Watch for stale or missing rows.
-2. Type in **Search** to preview matches by title, artist, album or genre. In
-   **Browser options**, choose **Sort**, set a BPM range, **Key** or **Genre**, or
-   choose **Clear filters**. Press Return or click **Apply** to keep the changes.
-   Press Esc in Search or click **Cancel** to restore the previous source, options,
-   highlight and scroll position. A request added during the search stays in **REQUESTS**.
-3. Use **Previous row** / **Next row** or **Previous page** / **Next page** in
-   **Browser options** to move the highlight. With the S8 running, the first encoder
-   beneath that screen also scrolls a list by default. It turns smoothly, without
-   clicks. A full turn moves about 20 rows. The large Browse knob follows your
-   **Browse knobs** routing choice.
-   Each panel remembers the highlighted row and scroll position for each local source.
-   Equal titles stay separate. If the selected row disappears from the source after a
-   reload, no replacement row is selected for you; move the highlight to choose one.
+1. Open **BROWSE** → **Browser options** (sliders) → **Source**. Choose **Library**,
+   **History**, a playlist or either read-only view below. Use **Reload library** after
+   changes or reconnecting a drive.
+2. **Search** previews title, artist, album or genre. In **Browser options**, use
+   **Sort**, BPM range, **Key**, **Genre** or **Clear filters**. Return or **Apply**
+   keeps changes. Esc in Search or **Cancel** restores the source, options, highlight
+   and scroll position. New requests stay in **REQUESTS**.
+3. Use **Previous** or **Next** by row or page. By default the first smooth encoder
+   under that screen moves about 20 rows per turn. The large knob follows **Browse knobs**
+   routing. Each side remembers its place per source, even with identical titles.
+   If a row disappears on reload, move the highlight to select a replacement.
+
+**My Files** groups library tracks with one readable file by folder. It counts
+unreadable files, skips conflicting paths and never scans your disks.
+**Favorites · playlists** combines regular playlists named Favorites or Favourites,
+not djay shortcuts or service favorites. Neither view can load a deck yet.
+Unavailable sources explain why. Use djay for Apple Music, SoundCloud and live search.
 
 In **Privacy & Security → System & App Protection Override → DJ Rig → Choose Apps**,
 add **djay** and select **At Any Time** to avoid an **Ask First** alert. Before macOS 27.3,
 use **Accessibility**. Protected loads need only control of djay.
 
-Choose **Linked · djay**, then **djay sidebar** or **djay main list** under **Follow**.
+Choose **Linked · djay** → **Follow** → **djay sidebar** or **djay main list**.
 Click a track in djay. For Queue or Match, open it in djay and follow the sidebar.
-
-When you change the selection in djay, DJ Rig refreshes the linked panel. It also
-checks periodically in case djay misses a notification. While it says
-**stale cache, checking djay**, copying the linked selection is unavailable.
-
-Linked movement can change djay's selected row, not the track on a deck. Match keeps
-a read-only highlight and restores it only if the results still agree. Use local
-sources for DJ Rig search and filters. There is no native live search or streaming catalog.
+DJ Rig refreshes on selection changes and checks periodically, and you cannot copy
+during **stale cache, checking djay**. Linked movement changes selection, not playback.
+Match restores its read-only highlight only if results still agree.
 
 See [Browse load setup](exact-load-validation.md#protected-local-loading) or [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
 A verified paused load shows **DECK**. If unconfirmed, check the named deck in djay.

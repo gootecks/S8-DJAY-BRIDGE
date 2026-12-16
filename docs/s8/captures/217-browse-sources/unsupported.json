@@ -1,0 +1,13 @@
+{
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 2
+  },
+  "list": {
+    "source": "SoundCloud · unsupported",
+    "message": "Not in the library copy. Search and load in djay, not DJ Rig.",
+    "rows": [],
+    "selection": null
+  }
+}

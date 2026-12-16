@@ -1,0 +1,29 @@
+{
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 1
+  },
+  "list": {
+    "source": "Local · My Files · Sets · 3",
+    "message": "Browse only · 1 unreadable",
+    "rows": [
+      {
+        "id": "a",
+        "title": "Open Water",
+        "subtitle": "Lake House · 116 · 7A · 4:21"
+      },
+      {
+        "id": "b",
+        "title": "Night Lines",
+        "subtitle": "Daybreak · 120 · 8A · 3:56"
+      },
+      {
+        "id": "c",
+        "title": "Signal Fire",
+        "subtitle": "Tess · 122 · 8B · 5:09"
+      }
+    ],
+    "selection": 1
+  }
+}
