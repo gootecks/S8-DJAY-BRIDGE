@@ -146,6 +146,11 @@ a second. N showed No deck-state.
 B was paused and the fixture lacked audible and fader data. Rerun after
 [#253](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/253). This does not test phrase lock.
 
+### Default layout
+
+[All four #144 r9 rows passed](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/144#issuecomment-7756800288)
+on DJ Rig 0.6.0 (140). Left and right PLAY started A and B respectively. Hotcue pad 1
+jumped to the cue on each deck. No new TrackSense bindings were tested.
+
 The [remaining batch](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220#issuecomment-7748870934)
-includes the #144 r9 PLAY and Hotcue rows. No pass is implied for Stop and NI recovery
-or other carried checks without a recorded result.
+has no recorded pass for Stop and NI recovery. Do not infer a pass for other unrecorded rows.

@@ -97,14 +97,18 @@ These paired keyframes come from `practice-20261211-180658.jsonl.zst` at Unix ti
 1797041888.7, 1797041891.4 and 1797041894.1. Names and IDs are aliases. Counts use the
 recorded section boundaries: A Groove starts at deck bar 69 and Breakdown at 89. B Chorus
 starts at 67 and Trim at 83. Each step repeats the observed first beat with fresh timestamps.
-Missing boundaries are a deliberate omission. Do not score phrase lock.
+`coach`, `advance` and `wrap` simulate both decks playing with open channel faders.
+`missing` pauses B and omits the boundaries and audibility evidence. Do not score phrase lock.
 
 - **146-L5:** `coach`. A Groove 15/20, B Chorus 1/16. Deck bars 83 and 67.
 - **146-R8:** No command. Breakdown in 6 bars and Trim in 16.
 - **146-B:** `advance`. A 16/20, B 2/16. Both strips advance one block.
 - **146-W:** `wrap`. A 17/20 wraps to block one on the right panel. B is 3/16.
 - **146-L8:** `missing`. Keep bars 17 and 3 without totals or countdowns.
-- **146-R5:** No command. Keys 8A and 9A, both about 88.8 BPM. A vocals off, B stems up.
+- **146-R5:** Enter `coach` again after `missing`. With B in focus on the right, expect
+  **Live key 9A → 8A: −1** and **Live tempo: A +0.0 BPM vs B**. With A in focus on the
+  left, expect **Live key 8A → 9A: +1** and **Live tempo: B -0.0 BPM vs A**. The tempo
+  line shows the rounded difference, not two absolute BPMs. A vocals off, B stems up.
 - **146-D:** `stop`. Only replay deck frames stop. Leave the socket and DJ Rig running.
   Wait over one second for stale bars and sections to disappear.
 - **146-N:** No command. Return to Coach. Expect **No deck-state**.
