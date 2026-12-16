@@ -10,7 +10,8 @@ Status: FX assign, SNAP and QUANT (`0x82` 44-53) checked on this S8 on
 2026-11-11 (mixer plan M1-M17, recorded in
 [led-output-validation.md](led-output-validation.md)). The VU claim for
 `0x82` 0-43 was not reproduced, nothing was seen at 54-71, and byte 72 is
-not settled. `0xF3` and `0xF4` were not sent in that run. Descriptor facts are Observed.
+unidentified. The [December run](led-probe-plan-2026-12.md#run-2026-12-16) checked
+`0xF3` and the FILTER and THRU lights. Descriptor facts are Observed.
 
 This note covers the mixer report `0x82`, the feature reports `0xF3` and
 `0xF4`, the never-write list, deck selectors and VU meters. Evidence levels,
@@ -58,7 +59,7 @@ Mixxx and the Encdr descriptors already exclude the ID (Mixxx:15496-15509,
 | 52     | FX assign D-1       | Table; HW (Mixxx, Windows); HW (this S8): M2, M8        | 7    |
 | 53     | FX assign D-2       | Table; HW (Mixxx, Windows); HW (this S8): M2, M8        | 7    |
 | 54-71  | Unknown             | Not reproduced for 62 and 63; nothing seen (M15a, M15b) | 8    |
-| 72     | Unknown             | Unknown; not settled (M10a, M10b)                       | 9    |
+| 72     | Unknown             | No visible change in isolation (Z4–Z6)                  | 9    |
 
 Mixer map notes:
 
@@ -151,8 +152,8 @@ and matches the descriptor. Mixxx's 32-byte buffer excludes the ID.
 | Cmd    | Meaning             | Effect                      | Level                  | Note |
 | ------ | ------------------- | --------------------------- | ---------------------- | ---- |
 | `0x26` | CUE / PFL LEDs A-D  | Mask bit lit                | Table; HW (Mixxx, Win) | 2    |
-| `0x25` | FILTER (FX on) LEDs | Mask bit lit                | Table; HW (Mixxx, Win) | 3    |
-| `0x24` | THRU                | Direct THRU, not only a LED | Unconfirmed            | 4    |
+| `0x25` | FILTER (FX on) LEDs | Mask bit lit                | HW (this S8): F1–F2    | 3    |
+| `0x24` | THRU                | THRU light, bypass untested | HW (this S8): H1–H4    | 4    |
 
 Masks: A = 1, B = 2, C = 4, D = 8 (Encdr `quirks.feature_report_leds`, lines
 423-441 of `ni_kontrol_s8.json`). The state is carried in one cumulative mask.
@@ -230,10 +231,9 @@ bytes. `[F3 01]` is the ID plus one payload byte, one short of the two the
 descriptor wants. The "309-byte packet" is the concatenated `0x80`, `0x81` and
 `0x82` payload sum, not one report.
 
-Persistence is unknown. The meaning is
-unknown; "mixer mode" or a handshake are candidates. `[INFERENCE]` The worst
-case is mixer LEDs lit as a bank. Undo is a power cycle or a second write of
-`[F3 00 00]`, which is not documented anywhere.
+G1 sent `F3 01 00` as a feature. No group lit. Dim MIC, CUE and FILTER lights
+went out and stayed off through G5. A power cycle restored them. This does not
+establish a mode or a safe inverse command.
 
 ### Never write
 
@@ -324,7 +324,7 @@ Hypotheses, not findings, each resting on the sources above:
 - A mode set through a feature report gates the meters. `0xF3` is a
   candidate: its meaning is unknown, "mixer mode" is named as one
   possibility, and `s8_standalone.json` has `mixer_mixer_mode_global`. It
-  was not sent.
+  was not sent in November. In December G3 and G4 still lit no segments after G1.
 - The decompile's offsets 0..43 are not VU segments.
 
 ## Contradictions between sources
@@ -344,7 +344,7 @@ note](led-output.md#contradictions-between-sources). "Settled by" names the chec
 | 21  | `s8_full.json` interface 0, `0x01/0x81`  | Resolved   | Stale; interface 5                            |
 | 22  | VU `0x82` 0..43 vs zero response         | Unresolved | Zero response reproduced (M11a-M14; Q24, Q25) |
 | 23  | Mixxx `*_inactive` as off vs 0x14 dim    | Resolved   | `14` dim, `00` off (M2-M9); Mixxx right       |
-| 24  | `0xF3` group light vs no `0xF3` in Mixxx | Unresolved | `0xF3` test (Q28, Q29)                        |
+| 24  | `0xF3` group light vs no `0xF3` in Mixxx | Unresolved | G1 darkened dim lamps, no group lit           |
 
 Notes:
 
@@ -365,15 +365,14 @@ Answers are recorded where the plan ran. Questions 1-18 and 34-39 are in
 the [deck questions note](led-output-questions.md).
 Answered questions keep their text and carry the step id and the observation.
 
-The [December probe plan](led-probe-plan-2026-12.md) is pending approval. Q30 is
-settled CUE, not THRU as labelled in #220. THRU has its own routing check. A MIC 2
-tap during the December replay went from dim to bright green. That does not tie the
-LED to tag storage or identify a writable byte. No new Encdr corrections follow yet.
+[December results and recovery](led-probe-plan-2026-12.md#run-2026-12-16).
+Q30 is settled CUE, not THRU as labelled in #220. H1–H4 lit only THRU A, B, C
+and D respectively with `F4 24` masks `01`, `02`, `04`, `08`. H0 (`00`) restored
+baseline after each. Audio bypass was not tested.
 
 - **Q19.** Does `82` plus 73 zeros (74 bytes) turn off every LED a `0x82` byte
-  controls? (yes/no) Open. M1 was answered `no` to "Did any mixer LED
-  change?", and FX assign LEDs lit in later steps; the answer does not say
-  whether they were already off.
+  controls? Yes for all ten known lights, Z1–Z2. M1 lacked a lit baseline.
+  MIC 1/2, CUE A–D and FILTER A–D remained dim at Z4.
 - **Q20.** With the Mixxx seed written (B0), are FX C-1, FX D-2, SNAP and QUANT lit
   while FX A-1, A-2, B-1, B-2, C-2 and D-1 are dim? (yes/no for each) Answered,
   M2: yes, one answer for all.
@@ -381,7 +380,9 @@ LED to tag storage or identify a writable byte. No new Encdr corrections follow 
   (yes/no) Answered, M9: yes.
 - **Q22.** Does `0x82` offset 48 control SNAP, and offset 49 QUANT? (yes/no each)
   Answered, M3 and M4: yes, SNAP dimmed and QUANT dimmed.
-- **Q23.** Which LED, if any, does `0x82` offset 72 control? (name or none) Open.
+- **Q23.** Which LED, if any, does `0x82` offset 72 control? None seen. After
+  initial uncertainty, repeated Z4–Z5 isolated 72 with no visible change. Z6
+  was unchanged. Its function remains unknown.
   M10a and M10b named FX A-1 only (back on, then dim), which the plan bytes do
   not explain.
 - **Q24.** Do `0x82` offsets 11..21 light VU ch1 segments from the bottom up? (yes/no)
@@ -393,27 +394,31 @@ LED to tag storage or identify a writable byte. No new Encdr corrections follow 
   (yes/no) Partly answered. In [#123](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/123)
   on 2026-11-20, with only deck writes, the user reported: “the channel "volume" LEDs
   for deck 1 and 2, the vertical ones not the touchstrips, work now.” Channels 3 and 4
-  remain open.
+  remain open: V3 and V4 skipped for lack of a tone.
 - **Q27.** Which LED, if any, does any of offsets 54..71 control, including 62 and 63
   for MIC? (name or none) Answered for the two ranges, M15a and M15b: none.
-  The optional single-byte steps were not run.
-- **Q28.** Does `F3 01 00` light all mixer LEDs as a group on this unit? (yes/no)
-  Open: not sent.
-- **Q29.** Does that group light persist after a `0x82` all-zero write? (yes/no)
-  Open: not sent.
+  Without a client, MIC 2 latched bright green on I1 and returned to dim on I2.
+  Offset 63 alone did not brighten it (I3). I4 showed baseline.
+- **Q28.** Does `F3 01 00` light all mixer LEDs as a group on this unit? No.
+  G1 extinguished the dim MIC, CUE and FILTER lights instead.
+- **Q29.** Does that group light persist after a `0x82` all-zero write?
+  Not settled: no group lit. G2 left all lights off.
 - **Q30.** Does `F4 26 01` light CUE A, and `F4 26 0F` all four? (yes/no each)
   Answered, C1 and C2 (2026-11-20): yes and yes.
-- **Q31.** Does `F4 25 01` light FILTER A, and `F4 25 0F` all four? (yes/no each)
-  Open: not sent.
+- **Q31.** Does `F4 25 01` light FILTER A, and `F4 25 0F` all four? Yes to both
+  (F1, F2). F0 turned all four off.
 - **Q32.** Are `0xF4` LED states retained after the sender exits? (yes/no) Answered,
   C1 and C2: yes. Both writes exited at once and the user saw the LEDs lit afterwards.
 - **Q33.** Which byte, if any, lights the mixer deck-assign A..D LEDs? (offset or none)
-  Open. No tested byte lit one (M15a, M15b); byte 72 is not settled.
+  Not settled. M15a, M15b and Z5 identified none. H1–H4 lit THRU buttons,
+  not evidence for a separate deck-assign light.
 - **Q40.** After the M2 to M10b sequence, does writing the seed again (M17) return
-  all FX assign LEDs to the M2 state? (yes/no) Open: the answer names FX C-1
-  and FX D-2 as brighter and does not describe the dim ones.
+  all FX assign LEDs to the M2 state? Yes for seed restoration: Z3 after Z2
+  restored the full Z1 pattern, including the six dim lights. The full M2–M10b
+  sequence was not repeated.
 - **Q41.** Do the VU bytes light segments after a mode is set, for example by
-  `0xF3`? (yes/no) Open: no mode was set.
+  `0xF3`? No for the tested sequence after G1. G3 lit no channel 3 segments,
+  G4 lit nothing and G5 was unchanged. No mode identified.
 
 ## Proposed Encdr descriptor corrections
 
@@ -454,13 +459,12 @@ Unconfirmed: this proposal rests on the VU claim, which was not reproduced:
 1. Add VU groups (`0x82` 0..43 per the claim). Do not add them: Q24 and Q25
    were answered no. Segment order, clip and master are unknown.
 
-Needs the hardware test first:
+Supported by the 2026-12-16 run:
 
-1. Name `0x82` offset 72 and 54..71 only after Q23 and Q27. Q27 was answered
-   none for the two ranges and Q23 is open.
-2. Add mixer deck-assign A..D LEDs once a byte is found (Q33).
-3. Name `0xF3` and document the `0xF4` THRU effect only after Q28-Q32 and a
-   THRU test.
-4. Check the S5 JSON mixer `0x82` group (cue 0-3, filter 4-7) against the
-   S8: confirm the S8 sends cue and filter through `0xF4` only. Do not copy
-   S5 offsets.
+1. Document `F4 25` masks `01` and `0F` for FILTER A and all four. Document
+   `F4 24` single bits for the corresponding THRU lamps. Zero cleared each
+   tested command. Do not describe THRU as a safe LED-only write.
+2. Record `F3 01 00` as a feature that darkened the dim lamps here, not a
+   proven group-on or meter enable. Keep it out of normal start and stop.
+3. Leave offsets 54–72 unnamed. Do not map MIC 2 to 63, add separate deck-assign
+   lamps or copy S5 offsets. Keep channel 3 and 4 metering open pending audio.

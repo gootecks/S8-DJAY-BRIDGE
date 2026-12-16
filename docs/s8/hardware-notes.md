@@ -106,8 +106,8 @@ report ID first. Byte maps, values, feature reports and open questions are in
 | Deck single buttons          | `0x80`/`0x81` 24–67         | Checked on this S8, by group       |
 | Touchstrip blue, orange      | `0x80`/`0x81` 68–92, 93–117 | Checked on this S8: ends, middle   |
 | Mixer FX assign, SNAP, QUANT | `0x82` 44–53                | Checked on this S8                 |
-| Mixer CUE/FILTER/THRU        | `0xF4` feature, 32 bytes    | Unconfirmed                        |
-| Mixer bank                   | `0xF3` `[0xF3, 0x01]`       | Hardware-tested (Encdr)            |
+| Mixer CUE/FILTER/THRU        | `0xF4` feature, 32 bytes    | Lamps checked, not audio bypass    |
+| Mixer bank                   | `F3 01 00` feature          | Dim MIC/CUE/FILTER went dark       |
 | VU meters                    | `0x82` 0–43 (candidate)     | Not reproduced on this S8          |
 | Deck selectors               | `0x80`/`0x81` 53, 54        | Descriptor                         |
 
@@ -123,9 +123,12 @@ while Encdr documents `[0xF3, 0x01]` as an interrupt-OUT write.
 Offsets 118–121 are not report offsets. The deck buttons are at offsets 53 and
 54, and no source gives a byte for the mixer deck-assign LEDs.
 `mixer_led_results.json` and `probe_0x82.json` in `../Encdr` are empty.
-The deck framing and byte map were written and watched on this S8 on
-2026-11-11, as were mixer FX assign, SNAP and QUANT; VU and `0xF3`/`0xF4`
-stay open ([led-output-validation.md](led-output-validation.md)).
+
+See the [November deck and mixer checks](led-output-validation.md) and
+[CUE latch check](cue-led-check.md). The [December run](led-probe-plan-2026-12.md#run-2026-12-16)
+identified THRU button lights, not separate deck-assign LEDs. Both strip colours
+shared one row. The `F3` feature lit no group. After it, the candidate channel 3
+and 4 writes still lit no meter segments. No test tone was available.
 
 ## Screens (interface 6)
 

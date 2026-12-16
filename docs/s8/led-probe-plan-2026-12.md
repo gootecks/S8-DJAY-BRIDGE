@@ -1,12 +1,14 @@
 ---
-summary: "Approval plan for isolated S8 mixer, MIC 2 and touchstrip LED probes, with wire bytes and recovery."
+summary: "S8 mixer, MIC 2 and strip LED probes: approved steps, 2026-12-16 results and recovery."
 type: validation
 issues: [123, 149, 167, 220]
 ---
 
 # S8 LED probes, December 2026
 
-**Not run. Not permission to write.** Pick a short batch, including its cleanup, with the
+[Run 2026-12-16](#run-2026-12-16), except V3 and V4. **No approval to repeat.**
+
+Pick a short batch, including its cleanup, with the
 operator. Agree on each ID and the rollback before stopping NIHardwareAgent. Get separate
 approval for each feature batch. No live set, display buttons or panel output.
 
@@ -183,3 +185,45 @@ neither another mode nor device-local meters.
    A to C, C to A, right B to D and D to B separately. Confirm original LEDs and routing
    before restoring levels or cables. Record each failed check. Stop and investigate any
    mismatch without changing templates or mappings.
+
+## Run 2026-12-16
+
+The user approved batches 1–6 and watched S8 `530D134A` (`bcdDevice 0x50`) while the
+operator sent the reports. Session: 07:15–07:40 UTC. NIHardwareAgent received SIGTERM
+at 07:16:32. The [raw record](captures/led-2026-12-16/rows.jsonl) keeps each send and
+the answers, including corrections. V3 and V4 were skipped: no test tone.
+
+1. **Mixer.** Z1 showed the reference pattern. Z2 cleared all ten lamps. Z3 brought
+   back the full pattern, including the six dim lamps. Z4 matched Z2. The user was
+   unsure at Z5, so the operator repeated Z4 then Z5.
+
+   At zero, MIC 1/2, CUE A–D and FILTER A–D were dim and everything else was off.
+   Setting offset 72 alone made no visible change. Z6 was unchanged.
+
+2. **MIC 2.** Without a client, I1 latched bright green and I2 returned to dim.
+   I3 (offset 63 alone) did not brighten MIC 2. I4 showed baseline. The local light
+   cannot serve as evidence that a tag was stored.
+
+3. **Both strips.** L1 and R1 showed eight blue cells on the left. Steps 2 and 3
+   added nine dim then four bright orange cells on the right of the **same row**.
+   The user clarified at L3 that the L2 yes meant separate cells, not separate rows.
+   No cell showed both colours in these patterns. The user's estimate of about 32
+   cells was not a count.
+
+   L4 and R4 showed only cell five in orange (offset 97) within the blue bar.
+   Steps 5 restored the bar and steps 6 cleared it. Neither side showed a spare row.
+   Keep phrase cues on screen rather than mask the bar or touch dot.
+
+4. **FILTER.** F1 lit only A, F2 all four and F0 turned all four off.
+5. **THRU.** H1, H2, H3 and H4 each lit only the corresponding THRU button, A through
+   D respectively. Each H0 restored baseline. No audio was connected, so this says
+   nothing about bypass. It did not identify separate deck-assign lamps.
+6. **Group and meters.** G0 left the known FX lights dark. G1 did not light a group.
+   Instead the dim MIC, CUE and FILTER lights went fully off. G2 left everything off.
+
+   G3 lit no channel 3 segments. G4 lit neither channel 4 nor anything else. G5 left
+   the same state.
+
+The power cycle restored the dim lamps. NIHardwareAgent returned at 07:39:44 UTC.
+The user confirmed normal labels, A → C → A and B → D → B. LEDs, switches and routing
+matched the original photos.
