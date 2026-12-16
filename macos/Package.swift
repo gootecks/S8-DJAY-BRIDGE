@@ -13,7 +13,7 @@ let package = Package(
                 "build-app.sh", "Info.plist", "README.md", "DESIGN.md", "Tests", "S8Views", "S8Preview",
                 "S8ViewsTests", "DjaySidebar", "DjaySidebarTests", "S8Control", "S8ControlTests", "S8Host",
                 "DjayDecks", "DjayDecksTests", "S8Session", "S8SessionTests", "S8App", "S8AppTests",
-                "DJRig", "DJRigTests"
+                "DJRig", "DJRigTests", "Vendor"
             ],
             sources: [
                 "S4BridgeApp.swift", "ScreenPreferences.swift", "ScreenSupport.swift",
@@ -72,9 +72,21 @@ let package = Package(
             exclude: ["AgentControl.swift", "EvanUpgrade.swift", "NIConfiguration.swift", "Info.plist"]
         ),
         .testTarget(name: "S8AppTests", dependencies: ["S8App", "S8Agent"], path: "S8AppTests"),
+        // Syphon-Framework f4761677a45b8034a3c2069ec0f3d2553da81fba, Metal client and discovery only.
+        .target(
+            name: "Syphon",
+            path: "Vendor/Syphon",
+            exclude: ["LICENSE"],
+            cSettings: [
+                .headerSearchPath("."),
+                .headerSearchPath("include/Syphon"),
+                .unsafeFlags(["-include", "Syphon_Prefix.pch"])
+            ],
+            linkerSettings: [.linkedFramework("IOSurface")]
+        ),
         .executableTarget(
             name: "DJRig",
-            dependencies: ["S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary"],
+            dependencies: ["S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary", "Syphon"],
             path: "DJRig",
             exclude: ["Info.plist"]
         ),

@@ -11,6 +11,8 @@ final class AudienceOutput: ObservableObject {
     @Published private(set) var destinations: [AudienceDestination] = []
     @Published private(set) var status = "Audience output is off."
     var onLoss: (() -> Void)?
+    @Published var visualSource: AudienceVisualSource = .local
+    private(set) var visuals: AudienceVisuals?
 
     private var window: NSWindow?
     private var host: NSHostingView<PublicCanvas>?
@@ -56,13 +58,26 @@ final class AudienceOutput: ObservableObject {
 
     func present(_ next: PublicScene) {
         guard let window else { return }
-        if next == .blackout {
+        // A new host owns a new mailbox. Never let an old SwiftUI refresh
+        // closure carry a producer across a cut, scene change or re-arm.
+        if next == .blackout || (next != .visual && visuals != nil) {
+            visuals?.stop()
+            visuals = nil
             guard host != nil else { return }
             // Remove the renderer from the window. A cut cannot wait for SwiftUI to
             // observe a scene change or for an in-flight frame to be discarded.
             window.contentView = AudienceBlackView()
             window.displayIfNeeded()
             host = nil
+        }
+        guard next != .blackout else { return }
+        if next == .visual, visualSource != .local {
+            guard visuals == nil else { return }
+            let feed = AudienceVisuals(source: visualSource)
+            visuals = feed
+            let view = NSHostingView(rootView: PublicCanvas(scene: next, frames: feed.frames))
+            host = view
+            window.contentView = view
         } else if let host {
             host.rootView = PublicCanvas(scene: next)
         } else {
@@ -173,6 +188,7 @@ final class AudienceOutput: ObservableObject {
             self.sleepObserver = nil
         }
         present(.blackout)
+        visualSource = .local
         window?.orderOut(nil)
         window?.contentView = nil
         window?.close()

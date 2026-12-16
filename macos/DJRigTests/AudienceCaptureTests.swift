@@ -16,8 +16,8 @@ final class AudienceCaptureTests: XCTestCase {
 
     // Centres in points from the top-left of AudienceView's fixed layout.
     private static let left: CGFloat = 122, right: CGFloat = 337
-    private static let armRow: CGFloat = 263, cutRow: CGFloat = 303, stopRow: CGFloat = 343
-    private static let applyRow: CGFloat = 451, shareX: CGFloat = 30, shareY: CGFloat = 226
+    private static let armRow: CGFloat = 297, cutRow: CGFloat = 337, stopRow: CGFloat = 377
+    private static let applyRow: CGFloat = 485, shareX: CGFloat = 30, shareY: CGFloat = 260
 
     private func sheet(_ recorder: AudienceRecorder) -> (AudienceManager, OperatorHost) {
         let manager = AudienceManager(now: { Date(timeIntervalSince1970: 1_700_000_000) },
