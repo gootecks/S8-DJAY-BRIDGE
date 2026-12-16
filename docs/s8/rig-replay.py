@@ -59,30 +59,26 @@ TIMES = [(229.60802, 176.53426), (232.39455, 179.19696), (235.18658, 181.8649)]
 STEPS = {"coach": 0, "advance": 1, "wrap": 2, "missing": 2}
 
 
-def coach(deck, step):
-    offset = STEPS[step]
-    bar, start, end, section, following, key, bpm, level = (
-        (83, 69, 89, "Groove", "Breakdown", "8A", 88.79996, 1)
-        if deck == 1
-        else (67, 67, 83, "Chorus", "Trim", "9A", 88.79995, 0.992126)
-    )
-    bar += offset
-    fields = {
-        "schema": "coach/1",
-        "bar": bar,
-        "beat": 1,
-        "section": section,
-        "bar_in": bar - start + 1,
-        "key": key,
-        "bpm": bpm,
-        "drums": level,
-        "harmonic": level,
-        "bass": level,
-        "vocals": 0 if deck == 1 else level,
-    }
-    if step != "missing":
-        fields.update(next=following, bars_to_next=end - bar)
-    return fields
+def coach_frames():
+    frames = {}
+    for deck in json.loads(Path(__file__).with_name("rig-replay-coach.json").read_text()):
+        number = deck["deck"]
+        for step, offset in STEPS.items():
+            fields = deck["coach"].copy()
+            fields["bar"] += offset
+            fields["bar_in"] += offset
+            fields["bars_to_next"] -= offset
+            if step == "missing":
+                for key in ("next", "bars_to_next", "audible", "line_fader"):
+                    del fields[key]
+                # Keep the ordinary transport state (B paused) for the boundary check.
+                frames[step, number] = {"coach": fields}
+            else:
+                frames[step, number] = {**deck, "coach": fields}
+    return frames
+
+
+COACH_FRAMES = coach_frames()
 
 
 class Replay:
@@ -141,8 +137,9 @@ class Replay:
         }
         if self.step in STEPS:
             fields["time"] = TIMES[STEPS[self.step]][number - 1]
-            if with_coach:
-                fields["coach"] = coach(number, self.step)
+            fields.update(COACH_FRAMES[self.step, number])
+            if not with_coach:
+                del fields["coach"]
         return self.frame("deck", **fields)
 
     def rows(self):

@@ -1,0 +1,46 @@
+[
+  {
+    "deck": 1,
+    "playing": true,
+    "state": "playing",
+    "coach": {
+      "schema": "coach/1",
+      "bar": 83,
+      "beat": 1,
+      "section": "Groove",
+      "bar_in": 15,
+      "next": "Breakdown",
+      "bars_to_next": 6,
+      "key": "8A",
+      "bpm": 88.79996,
+      "audible": true,
+      "line_fader": 1.0,
+      "drums": 1,
+      "harmonic": 1,
+      "bass": 1,
+      "vocals": 0
+    }
+  },
+  {
+    "deck": 2,
+    "playing": true,
+    "state": "playing",
+    "coach": {
+      "schema": "coach/1",
+      "bar": 67,
+      "beat": 1,
+      "section": "Chorus",
+      "bar_in": 1,
+      "next": "Trim",
+      "bars_to_next": 16,
+      "key": "9A",
+      "bpm": 88.79995,
+      "audible": true,
+      "line_fader": 1.0,
+      "drums": 0.992126,
+      "harmonic": 0.992126,
+      "bass": 0.992126,
+      "vocals": 0.992126
+    }
+  }
+]

@@ -173,6 +173,32 @@ extension RigRoutedPanelTests {
         )
     }
 
+    func testCoachReplayShowsLivePairInBothFocusDirections() async throws {
+        let (_, workspace) = try await makeControls(.right)
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../docs/s8/rig-replay-coach.json")
+        let data = try Data(contentsOf: fixture)
+        let frames = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        var input = [rigSource(1, at: 5000)]
+        for frame in frames {
+            let deck = try XCTUnwrap(frame["deck"] as? Int)
+            XCTAssertEqual(frame["playing"] as? Bool, true)
+            input.append(rigDeck(UInt64(deck + 1), at: 5000 + Double(deck), deck: deck, with: frame))
+        }
+        let decks = try snapshots(input)
+        workspace.show(.coach, on: .left)
+        workspace.show(.coach, on: .right)
+        let left = workspace.input(.left, decks: decks)
+        let right = workspace.input(.right, decks: decks)
+        XCTAssertEqual(RigPageContent.pairLines(left.deck, left.partner), [
+            "Live tempo: B -0.0 BPM vs A", "Live key 8A → 9A: +1"
+        ])
+        XCTAssertEqual(RigPageContent.pairLines(right.deck, right.partner), [
+            "Live tempo: A +0.0 BPM vs B", "Live key 9A → 8A: −1"
+        ])
+        XCTAssertNotEqual(RigPageRenderer.render(left), RigPageRenderer.render(right))
+    }
+
     func testCoachUsesOnlySupportedMusicalEvidenceAndDropsUnprovenClaims() async throws {
         let (_, workspace) = try await makeControls(.right)
         workspace.show(.coach, on: .left)
