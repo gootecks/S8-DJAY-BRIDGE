@@ -131,7 +131,8 @@ extension RigWorkspaceTests {
         let cases = [
             ProtectedTargetCase(loaded: true, playing: true, reason: "target is playing"),
             ProtectedTargetCase(loaded: true, playing: false, reason: "target is occupied"),
-            ProtectedTargetCase(loaded: false, playing: nil, unknown: true, reason: "no fresh deck evidence"),
+            ProtectedTargetCase(loaded: false, playing: nil, unknown: true,
+                                reason: "D unknown since restart; load/eject empty decks off-air"),
             ProtectedTargetCase(
                 loaded: false, playing: nil, age: RigFeedState.maxObservationAge, reason: "no fresh deck evidence"
             )
@@ -148,7 +149,8 @@ extension RigWorkspaceTests {
             workspace.handle("S8_RIG press right down")
             XCTAssertEqual(workspace.page(.right), .browser)
             XCTAssertEqual(
-                workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — \(target.reason)"
+                workspace.input(.right, decks: [:]).list?.message,
+                target.unknown ? "Deck D: \(target.reason)" : "Deck D: load refused — \(target.reason)"
             )
             workspace.handle("S8_RIG press right up")
         }

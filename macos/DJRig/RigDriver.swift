@@ -64,6 +64,10 @@ final class RigDriver: RigDriving {
         run.output.read(errors.fileHandleForReading)
     }
 
+    func sendLoad(_ deck: Int) -> Bool {
+        child?.panels.sendLoad(deck) == true
+    }
+
     func present(left: RigPageInput, right: RigPageInput) {
         child?.panels.present(left: left, right: right)
     }

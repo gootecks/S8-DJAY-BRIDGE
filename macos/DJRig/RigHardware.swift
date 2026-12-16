@@ -12,6 +12,7 @@ protocol RigDriving: AnyObject {
         onExit: @escaping @MainActor (Int32) -> Void
     ) throws
     func present(left: RigPageInput, right: RigPageInput)
+    func sendLoad(_ deck: Int) -> Bool
     func stop() async
 }
 
@@ -47,6 +48,7 @@ final class RigHardware: ObservableObject {
     private var lease: RigLease?
     private var recoveryState: RigSavedState?
     private var runID: UUID?
+    private var loadRoute = RigBrowseRoute.none
     private var mappingInstruction = ""
     private var notices: [String] = []
     private var panelFailure: String?
@@ -150,6 +152,11 @@ final class RigHardware: ObservableObject {
         }
     }
 
+    func sendLoad(_ deck: Int) -> Bool {
+        isRunning && panelFailure == nil && loadRoute.owns(deck == 1 || deck == 3 ? .left : .right)
+            && driver.sendLoad(deck)
+    }
+
     func present(left: RigPageInput, right: RigPageInput) {
         guard isRunning, panelFailure == nil else { return }
         driver.present(left: left, right: right)
@@ -220,6 +227,7 @@ extension RigHardware {
     private func launch(layout: RigLayout, browseRoute: RigBrowseRoute) throws {
         let id = UUID()
         runID = id
+        loadRoute = layout == .standard ? browseRoute : .none
         phase = .starting
         status = "Starting the S8 bridge… \(mappingInstruction)"
         do {

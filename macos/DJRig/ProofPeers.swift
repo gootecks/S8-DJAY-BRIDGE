@@ -16,8 +16,22 @@ struct ProofPeers {
     let generation: UInt64
     let baseline: [Int: Witness]
 
+    /// An unknown baseline may have no observation timestamp at all. It is not an eject.
+    static func unknownDecks(_ snapshot: RigReadout?) -> String {
+        guard let snapshot, snapshot.source?.state != .stale else { return "" }
+        return (1 ... 4).compactMap { deck -> String? in
+            guard snapshot.deckReadings[deck]?.loadUnknown == true,
+                  snapshot.decks[deck]?.notice != "Deck telemetry stale",
+                  snapshot.freshReading(deck) != nil || snapshot.decks[deck]?.notice == "Deck state unknown"
+            else { return nil }
+            return deckLetter(deck)
+        }.joined(separator: "/")
+    }
+
     init(deck: Int, readout: @escaping RigProtectedLoad.Readout) throws {
-        guard let snapshot = readout(), let session = snapshot.source?.sessionId,
+        let initial = readout()
+        guard Self.unknownDecks(initial).isEmpty else { throw RigProtectedLoad.Refusal.restartUnknown }
+        guard let snapshot = initial, let session = snapshot.source?.sessionId,
               let target = snapshot.freshReading(deck), !target.loadUnknown
         else { throw RigProtectedLoad.Refusal.deckStale }
         if target.observedPlaying == true || snapshot.decks[deck]?.playing == true {
@@ -50,16 +64,17 @@ struct ProofPeers {
         return result
     }
 
-    func current() -> RigDeckReading? {
-        guard let snapshot = readout(), snapshot.source?.sessionId == session,
-              Self.witnesses(snapshot, excluding: deck) == baseline,
+    private func current(_ snapshot: RigReadout) -> RigDeckReading? {
+        guard snapshot.source?.sessionId == session, Self.witnesses(snapshot, excluding: deck) == baseline,
               let target = snapshot.freshReading(deck), !target.loadUnknown else { return nil }
         return target
     }
 
     func refusal() -> RigProtectedLoad.Refusal? {
-        guard let target = current() else { return .deckStale }
-        if target.observedPlaying == true {
+        guard let snapshot = readout() else { return .deckStale }
+        guard Self.unknownDecks(snapshot).isEmpty else { return .restartUnknown }
+        guard let target = current(snapshot) else { return .deckStale }
+        if target.observedPlaying == true || snapshot.decks[deck]?.playing == true {
             return .playing
         }
         if target.hasLoadedTrack {
@@ -68,12 +83,23 @@ struct ProofPeers {
         return target.loadGeneration == generation ? nil : .changed
     }
 
-    func safeToLoad() -> Bool {
-        refusal() == nil
-    }
+    enum Receipt { case pending, confirmed, conflict }
 
-    func loadedAndPaused() -> Bool {
-        guard let target = current(), target.hasLoadedTrack, generation < UInt64.max else { return false }
-        return target.loadGeneration == generation + 1 && target.observedPlaying == false
+    func receipt(for track: BrowserTrack) -> Receipt {
+        guard let snapshot = readout(), let target = current(snapshot), generation < UInt64.max,
+              target.observedPlaying != true, snapshot.decks[deck]?.playing != true else { return .conflict }
+        guard target.hasLoadedTrack else {
+            return target.loadGeneration == generation ? .pending : .conflict
+        }
+        guard target.loadGeneration == generation + 1 else { return .conflict }
+        let title = snapshot.decks[deck]?.title
+        if let title, title != track.title {
+            return .conflict
+        }
+        if let id = target.trackID, id != track.id {
+            return .conflict
+        }
+        guard target.observedPlaying == false, title != nil, target.trackID != nil else { return .pending }
+        return .confirmed
     }
 }

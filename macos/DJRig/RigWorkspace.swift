@@ -62,6 +62,7 @@ final class RigWorkspace: ObservableObject {
     private(set) var observedReadout: RigReadout?
     var protectedLoads: [PanelSide: RigProtectedLoad] = [:]
     var browseLoader: RigProtectedLoad.Loader?
+    var browseSelection: ((BrowserTrack?, PanelSide) -> Void)?
     var browseReadout: RigProtectedLoad.Readout?
     var browseLoad: Task<Void, Never>?
     let nextUp: RigNextUp
@@ -313,15 +314,6 @@ extension RigWorkspace {
         }
         active = isActive
         syncBrowsers()
-    }
-
-    func clearLoadSubmissions() {
-        if protectedLoads.values.contains(where: { $0.refusedLoad != nil }) {
-            objectWillChange.send()
-        }
-        for side in [PanelSide.left, .right] {
-            protectedLoads[side]?.forgetSubmission()
-        }
     }
 
     /// Points each browser at the page it is actually showing.

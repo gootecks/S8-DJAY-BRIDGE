@@ -1,4 +1,5 @@
 import AppKit
+import DjaySidebar
 
 @MainActor
 enum ProofAX {
@@ -23,44 +24,37 @@ enum ProofAX {
         else { return .null }
         return CGRect(origin: point, size: size)
     }
+}
 
-    static func hit(_ point: CGPoint) -> AXUIElement? {
-        var element: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y),
-                                               &element) == .success else { return nil }
-        return element
+/// Full table reads can take several panel ticks. Keep them off the display and control path.
+/// Only a turn may write AXSelectedRows; a press must never repair a changed selection.
+actor ProofTable {
+    private let list = DjayMainList(root: LiveRoot())
+    private var selectedIndex: Int?
+
+    func synchronize(_ identity: ProofIdentity) {
+        guard !Task.isCancelled, LiveRoot.isTrusted(),
+              case let .snapshot(snapshot) = list.read(limit: Int.max),
+              let target = identity.index(in: snapshot.rows),
+              let current = snapshot.rows.firstIndex(where: \.selected),
+              !Task.isCancelled, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == ProofDjay.testedBundle
+        else { return }
+        if target != current {
+            list.moveSelection(by: target - current)
+        }
     }
 
-    static func confirmSettings(_ app: AXUIElement) throws {
-        guard let window: AXUIElement = get(app, "AXFocusedWindow"), string(window, "AXTitle") != "djay Pro",
-              let close: AXUIElement = get(window, "AXCloseButton")
-        else {
-            throw RigProtectedLoad.Refusal.protectionUnverified
-        }
-        var nodes = [AXUIElement]()
-        func collect(_ element: AXUIElement) {
-            nodes.append(element)
-            children(element).forEach(collect)
-        }
-        collect(window)
-        let labels = nodes.filter { string($0, "AXValue") == "Protect active deck" }
-        let playback = nodes.filter {
-            string($0, "AXRole") == "AXPopUpButton" &&
-                ["Start", "Pause", "Keep Current State"].contains(string($0, "AXValue"))
-        }
-        guard nodes.filter({ string($0, "AXValue") == "Song Loading" }).count == 1,
-              playback.count == 1, string(playback[0], "AXValue") == "Pause", labels.count == 1
-        else {
-            throw RigProtectedLoad.Refusal.protectionUnverified
-        }
-        let checks = nodes.filter {
-            string($0, "AXRole") == "AXCheckBox" && abs(frame($0).midY - frame(labels[0]).midY) <= 10
-        }
-        guard checks.count == 1, get(checks[0], "AXValue") == 1,
-              AXUIElementPerformAction(close, kAXPressAction as CFString) == .success
-        else {
-            throw RigProtectedLoad.Refusal.protectionUnverified
-        }
+    func selected(_ identity: ProofIdentity) -> Bool {
+        selectedIndex = nil
+        guard case let .snapshot(snapshot) = list.read(limit: Int.max),
+              let index = identity.index(in: snapshot.rows), snapshot.rows[index].selected else { return false }
+        selectedIndex = index
+        return true
+    }
+
+    func stillSelected() -> Bool {
+        guard let selectedIndex else { return false }
+        return list.readSelection() == selectedIndex
     }
 }
 
@@ -71,14 +65,11 @@ private final class FocusEpoch {
 @MainActor
 final class ProofDjay {
     private typealias AXRead = ProofAX
-    static let testedBundle = "com.algoriddim.djay-iphone-free"
+    nonisolated static let testedBundle = "com.algoriddim.djay-iphone-free"
     let pid: pid_t
     let window: AXUIElement
     let app: AXUIElement
-    let windowID: CGWindowID
-    var deck: Int {
-        peers.deck
-    }
+    let deck: Int
 
     var deckName: String {
         "Deck \(deck)"
@@ -89,96 +80,63 @@ final class ProofDjay {
     private let menu: AXUIElement
     private let observer: AXObserver
     private let token = FocusEpoch()
-    private let peers: ProofPeers
 
-    /// The djay probe passes with a per-app grant, but the load drags with posted mouse events.
-    /// On macOS 27.3 a grant limited to djay does not allow posting them; only a full override does.
     nonisolated static func permissionRefusal(
-        screenCapture: Bool, trusted: Bool, postEvents: Bool, probe: @autoclosure () -> AXError
+        trusted: Bool, probe: @autoclosure () -> AXError
     ) -> RigProtectedLoad.Refusal? {
-        guard screenCapture else { return .screenRecordingMissing }
         guard trusted else { return .controlNotAllowed }
         switch probe() {
-        case .success: break
+        case .success: return nil
         case .apiDisabled: return .controlNotAllowed
-        default: return .protectionUnverified
+        default: return .focusChanged
         }
-        return postEvents ? nil : .eventsNotAllowed
     }
 
-    static func checkPermissions(for app: AXUIElement) throws {
+    static func prepare(deck: Int) throws -> ProofDjay {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.bundleIdentifier == testedBundle, front.localizedName == "djay Pro"
+        else { throw RigProtectedLoad.Refusal.focusChanged }
+        let app = AXUIElementCreateApplication(front.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 0.25)
         var role: CFTypeRef?
         if let refusal = permissionRefusal(
-            screenCapture: CGPreflightScreenCaptureAccess(), trusted: AXIsProcessTrusted(),
-            postEvents: CGPreflightPostEventAccess(),
+            trusted: AXIsProcessTrusted(),
             probe: AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
         ) {
             throw refusal
         }
-    }
-
-    static func prepare(peers: ProofPeers) async throws -> ProofDjay {
-        guard let front = NSWorkspace.shared.frontmostApplication,
-              front.bundleIdentifier == testedBundle, front.localizedName == "djay Pro"
-        else {
-            throw RigProtectedLoad.Refusal.focusChanged
-        }
-        let app = AXUIElementCreateApplication(front.processIdentifier)
-        AXUIElementSetMessagingTimeout(app, 0.25)
-        try checkPermissions(for: app)
-        try AXRead.confirmSettings(app)
-        let limit = DispatchTime.now().uptimeNanoseconds + 3_000_000_000
-        repeat {
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == front.processIdentifier else {
-                throw RigProtectedLoad.Refusal.focusChanged
-            }
-            let window: AXUIElement? = AXRead.get(app, "AXFocusedWindow")
-            let focused: AXUIElement? = AXRead.get(app, "AXFocusedUIElement")
-            if let window, let focused, mainTable(window, focused) {
-                let djay = try ProofDjay(
-                    app: app, pid: front.processIdentifier, window: window, focus: focused, peers: peers
-                )
-                guard djay.wave() != nil else { throw RigProtectedLoad.Refusal.targetUnverified }
-                return djay
-            }
-            try await Task.sleep(nanoseconds: 30_000_000)
-        } while DispatchTime.now().uptimeNanoseconds < limit
-        throw RigProtectedLoad.Refusal.focusChanged
+        guard let window: AXUIElement = AXRead.get(app, "AXFocusedWindow"),
+              let focused: AXUIElement = AXRead.get(app, "AXFocusedUIElement"), mainTable(window, focused)
+        else { throw RigProtectedLoad.Refusal.focusChanged }
+        return try ProofDjay(app: app, pid: front.processIdentifier, window: window, focus: focused, deck: deck)
     }
 
     private static func mainTable(_ window: AXUIElement, _ focused: AXUIElement) -> Bool {
         AXRead.string(window, "AXTitle") == "djay Pro" && AXRead.string(focused, "AXRole") == "AXTable"
     }
 
-    private init(app: AXUIElement, pid: pid_t, window: AXUIElement, focus: AXUIElement, peers: ProofPeers) throws {
+    private init(app: AXUIElement, pid: pid_t, window: AXUIElement, focus: AXUIElement, deck: Int) throws {
         self.app = app
         self.pid = pid
         self.window = window
-        self.peers = peers
+        self.deck = deck
         initialFocus = focus
         frame = AXRead.frame(window)
-        let visible = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
-        let windows = visible?.filter {
-            $0[kCGWindowOwnerPID as String] as? Int32 == pid && $0[kCGWindowLayer as String] as? Int == 0
-        }
-        guard windows?.count == 1, let identifier = windows?.first?[kCGWindowNumber as String] as? CGWindowID,
-              let menu: AXUIElement = AXRead.get(app, "AXMenuBar")
-        else { throw ProofFailure("Ambiguous djay window") }
-        windowID = identifier
+        guard let menu: AXUIElement = AXRead.get(app, "AXMenuBar") else { throw RigProtectedLoad.Refusal.focusChanged }
         self.menu = menu
         var created: AXObserver?
         guard AXObserverCreate(pid, { _, _, _, context in
             if let context {
                 Unmanaged<FocusEpoch>.fromOpaque(context).takeUnretainedValue().invalid = true
             }
-        }, &created) == .success, let created else { throw ProofFailure("No AX observer") }
+        }, &created) == .success, let created else { throw RigProtectedLoad.Refusal.focusChanged }
         observer = created
         let context = Unmanaged.passUnretained(token).toOpaque()
         let events = ["AXApplicationDeactivated", "AXFocusedWindowChanged", "AXFocusedUIElementChanged",
                       "AXWindowCreated", "AXMenuOpened", "AXSelectedRowsChanged"]
         for key in events {
             guard AXObserverAddNotification(created, app, key as CFString, context) == .success else {
-                throw ProofFailure("Cannot observe \(key)")
+                throw RigProtectedLoad.Refusal.focusChanged
             }
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
@@ -209,7 +167,7 @@ final class ProofDjay {
     nonisolated static func canTarget(_ deck: Int, markedLayouts: [String], visibleWaveCount: Int) -> Bool {
         guard visibleWaveCount == 1 else { return false }
         switch deck {
-        case 1, 2: return markedLayouts == ["Two Decks"]
+        case 1, 2: return markedLayouts == ["Two Decks"] || markedLayouts == ["Four Decks"]
         case 3, 4: return markedLayouts == ["Four Decks"]
         default: return false
         }
@@ -229,34 +187,16 @@ final class ProofDjay {
         return Self.canTarget(deck, markedLayouts: markedLayouts, visibleWaveCount: waves.count) ? waves[0] : nil
     }
 
-    private func target(occupied: Bool) -> Bool {
+    func emptyTarget() -> Bool {
         guard focused(), wave() != nil else { return false }
         // The on-screen Play button reports disabled even for a loaded, paused deck.
         // Use the deck-specific menu and the independent live load/transport reading.
         let menu = items(deckName)
         let eject = menu.filter { AXRead.string($0, "AXTitle") == "Eject" }
-        return menu.first.map { AXRead.string($0, "AXTitle") } == "Play" && eject.count == 1 &&
-            AXRead.get(eject[0], "AXEnabled") == occupied
-    }
-
-    func emptyTarget() -> Bool {
         let titles = controls("Title"), durations = controls("Duration")
-        let infos = AXRead.children(window).flatMap(AXRead.children).filter {
-            AXRead.string($0, "AXTitle") == "Info" && AXRead.string($0, "AXRole") == "AXScrollArea"
-        }
-        guard infos.count == 1 else { return false }
-        let content = AXRead.children(infos[0])
-        let sources = content.filter { AXRead.string($0, "AXRole") == "AXPopUpButton" }
-        return sources.count == 1 && AXRead.string(sources[0], "AXTitle") == deckName &&
-            !content.contains { AXRead.string($0, "AXRole") == "AXMenuButton" } &&
+        return menu.first.map { AXRead.string($0, "AXTitle") } == "Play" && eject.count == 1 &&
+            AXRead.get(eject[0], "AXEnabled") == false &&
             !titles.isEmpty && titles.allSatisfy { AXRead.get($0, "AXValue") == "" } &&
-            !durations.isEmpty && durations.allSatisfy { AXRead.get($0, "AXValue") == "00:00" } &&
-            target(occupied: false) && peers.safeToLoad()
-    }
-
-    func pausedTarget() -> Bool {
-        target(occupied: true) && peers.loadedAndPaused() && controls("Title").contains {
-            !AXRead.string($0, "AXValue").isEmpty
-        }
+            !durations.isEmpty && durations.allSatisfy { AXRead.get($0, "AXValue") == "00:00" }
     }
 }

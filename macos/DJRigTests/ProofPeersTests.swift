@@ -12,13 +12,31 @@ final class ProofPeersTests: XCTestCase {
                        ProofPeers.witnesses(readout(playing: true, position: 2), excluding: 2))
     }
 
+    func testUnknownPeerWithoutAnObservationIsNotAnEmptyOrExpiredDeck() throws {
+        let initial = readout()
+        var readings = initial.deckReadings
+        readings[3] = RigDeckReading(loadGeneration: 0, observationAgeMilliseconds: nil,
+                                     hasLoadedTrack: false, observedPlaying: nil, loadUnknown: true)
+        var decks = initial.decks
+        decks[3] = DeckSnapshot(deck: 3, notice: "Deck state unknown")
+        let cold = RigReadout(health: "Live", decks: decks, source: initial.source, deckReadings: readings)
+        XCTAssertEqual(ProofPeers.unknownDecks(cold), "C")
+        XCTAssertThrowsError(try ProofPeers(deck: 2) { cold }) { error in
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .restartUnknown)
+        }
+        let expired = readout(age: RigFeedState.maxObservationAge)
+        XCTAssertThrowsError(try ProofPeers(deck: 2) { expired }) { error in
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .deckStale)
+        }
+    }
+
     func testPeerSeekReloadOrSessionRestartCannotMatchBaseline() throws {
         var snapshot = readout()
         let peers = try ProofPeers(deck: 2) { snapshot }
-        XCTAssertTrue(peers.safeToLoad())
+        XCTAssertNil(peers.refusal())
         for changed in [readout(position: 1.1), readout(generation: 2), readout(session: otherRigSession)] {
             snapshot = changed
-            XCTAssertFalse(peers.safeToLoad())
+            XCTAssertNotNil(peers.refusal())
         }
     }
 
@@ -26,16 +44,19 @@ final class ProofPeersTests: XCTestCase {
         for deck in [3, 4] {
             var snapshot = secondaryReadout(deck)
             let peers = try ProofPeers(deck: deck) { snapshot }
-            XCTAssertTrue(peers.safeToLoad())
+            let track = BrowserTrack(id: "edit-37", title: "Song")
+            XCTAssertNil(peers.refusal())
             let rejectedLoads: [(UInt64, Bool?)] = [(1, false), (2, nil), (2, true), (3, false)]
             for rejected in rejectedLoads {
                 snapshot = secondaryReadout(deck, landed: rejected)
-                XCTAssertFalse(peers.loadedAndPaused())
+                XCTAssertNotEqual(peers.receipt(for: track), .confirmed)
             }
             snapshot = secondaryReadout(deck, landed: (2, false))
-            XCTAssertTrue(peers.loadedAndPaused())
+            XCTAssertEqual(peers.receipt(for: track), .confirmed)
+            XCTAssertEqual(peers.receipt(for: BrowserTrack(id: "edit-23", title: "Song")), .conflict)
+            XCTAssertEqual(peers.receipt(for: BrowserTrack(id: "edit-37", title: "Other")), .conflict)
             snapshot = secondaryReadout(deck, landed: (2, false), peerChanged: true)
-            XCTAssertFalse(peers.loadedAndPaused())
+            XCTAssertEqual(peers.receipt(for: track), .conflict)
         }
     }
 
@@ -48,8 +69,12 @@ final class ProofPeersTests: XCTestCase {
             if deck == target {
                 readings[deck] = RigDeckReading(
                     loadGeneration: landed?.0 ?? 1, observationAgeMilliseconds: 0,
-                    hasLoadedTrack: landed != nil, observedPlaying: landed?.1
+                    hasLoadedTrack: landed != nil, observedPlaying: landed?.1,
+                    trackID: landed == nil ? nil : "edit-37"
                 )
+                if landed != nil {
+                    decks[deck] = DeckSnapshot(deck: deck, title: "Song")
+                }
             } else {
                 readings[deck] = RigDeckReading(
                     loadGeneration: peerChanged && deck == target - 2 ? 2 : 1,

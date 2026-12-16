@@ -136,6 +136,13 @@ final class HardwareDriver: RigDriving {
         exit = onExit
     }
 
+    private(set) var loads: [Int] = []
+
+    func sendLoad(_ deck: Int) -> Bool {
+        loads.append(deck)
+        return true
+    }
+
     func present(left: RigPageInput, right: RigPageInput) {
         frames.append([left, right])
     }

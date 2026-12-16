@@ -76,16 +76,29 @@ pub fn read_record(
     reader: &mut impl Read,
     pixels: &mut [u8; PIXEL_BYTES],
 ) -> Result<Option<Panel>, Error> {
+    read_next(reader, pixels, &mut |_| false)
+}
+
+fn read_next(
+    reader: &mut impl Read,
+    pixels: &mut [u8; PIXEL_BYTES],
+    command: &mut impl FnMut([u8; HEADER_BYTES]) -> bool,
+) -> Result<Option<Panel>, Error> {
     let mut header = [0_u8; HEADER_BYTES];
-    match fill(reader, &mut header)? {
-        0 => return Ok(None),
-        HEADER_BYTES => {}
-        got => {
-            return Err(Error::Truncated {
-                part: "header",
-                got,
-                wanted: HEADER_BYTES,
-            });
+    loop {
+        match fill(reader, &mut header)? {
+            0 => return Ok(None),
+            HEADER_BYTES => {}
+            got => {
+                return Err(Error::Truncated {
+                    part: "header",
+                    got,
+                    wanted: HEADER_BYTES,
+                });
+            }
+        }
+        if !command(header) {
+            break;
         }
     }
     let [m0, m1, m2, m3, panel, r0, r1, r2, l0, l1, l2, l3] = header;
@@ -122,13 +135,23 @@ pub fn read_record(
 /// reason, after which the rest of the stream is read and discarded so the
 /// writer never blocks and the end of the stream is still seen. Returns when
 /// the stream ends.
-pub fn serve(mut reader: impl Read, handle: &Handle) {
+pub fn serve(reader: impl Read, handle: &Handle) {
+    serve_with_commands(reader, handle, |_| false);
+}
+
+/// Accept a header-only app command only at a record boundary. A false
+/// result leaves the normal strict frame validation in effect.
+pub fn serve_with_commands(
+    mut reader: impl Read,
+    handle: &Handle,
+    mut command: impl FnMut([u8; HEADER_BYTES]) -> bool,
+) {
     let Ok(mut pixels) = Box::<[u8; PIXEL_BYTES]>::try_from(vec![0_u8; PIXEL_BYTES]) else {
         handle.abort("could not allocate the frame buffer");
         return;
     };
     loop {
-        match read_record(&mut reader, &mut pixels) {
+        match read_next(&mut reader, &mut pixels, &mut command) {
             Ok(Some(panel)) => handle.submit(panel, &pixels),
             Ok(None) => return,
             Err(error) => {
@@ -195,6 +218,28 @@ mod tests {
         assert_eq!(read_record(&mut stream, &mut buffer), Ok(Some(Panel::Left)));
         assert_eq!(buffer[0], 0xa5);
         assert_eq!(read_record(&mut stream, &mut buffer), Ok(None));
+    }
+
+    #[test]
+    fn app_commands_are_only_recognized_at_record_boundaries() {
+        let load = *b"S8LD\x04\x00\x00\x00\x01\x00\x00\x00";
+        let mut bytes = load.to_vec();
+        bytes.extend(record(1, 0xab));
+        bytes[24..36].copy_from_slice(&load);
+        let mut seen = 0;
+        let mut command = |header| {
+            if header == load {
+                seen += 1;
+                return true;
+            }
+            false
+        };
+        assert_eq!(
+            read_next(&mut Cursor::new(bytes), &mut pixels(), &mut command),
+            Ok(Some(Panel::Right))
+        );
+        assert_eq!(seen, 1);
+        assert!(read_record(&mut Cursor::new(load), &mut pixels()).is_err());
     }
 
     #[test]
