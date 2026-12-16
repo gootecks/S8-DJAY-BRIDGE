@@ -26,7 +26,7 @@ pub fn check_device(args: &Args, device: Device) -> anyhow::Result<()> {
 /// Start the worker and the stdin reader. Dropping the returned worker sends
 /// the exit frames, releases the interface and reports the final status.
 /// Closing stdin asks the bridge to stop through `stop`.
-pub fn start(stop: Sender<()>) -> anyhow::Result<Worker> {
+pub fn start(stop: Sender<()>, loads: Sender<(u8, u64)>) -> anyhow::Result<Worker> {
     let on_status = stop.clone();
     let worker = Worker::start(Usb::default(), Config::default(), move |status| {
         if let Err(error) = output::emit(format_args!("S8_SCREEN_STATUS {status}")) {
@@ -40,7 +40,18 @@ pub fn start(stop: Sender<()>) -> anyhow::Result<Worker> {
     thread::Builder::new()
         .name("s8-screen-stdin".to_owned())
         .spawn(move || {
-            wire::serve(io::stdin().lock(), &handle);
+            wire::serve_with_commands(io::stdin().lock(), &handle, |header| {
+                let [b'S', b'8', b'L', b'D', deck @ 1..=4, timestamp @ ..] = header else {
+                    return false;
+                };
+                let mut bytes = [0; 8];
+                bytes[..7].copy_from_slice(&timestamp);
+                // Never block frame delivery or retry a load when the bridge is busy.
+                if let Err(error) = loads.try_send((deck, u64::from_le_bytes(bytes))) {
+                    tracing::warn!(%error, "S8 load command refused");
+                }
+                true
+            });
             if let Err(error) = stop.try_send(()) {
                 tracing::debug!(%error, "S8 screen stdin stop already requested");
             }

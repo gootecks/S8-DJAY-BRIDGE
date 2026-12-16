@@ -11,6 +11,7 @@ final class PanelOutput: @unchecked Sendable {
 
     private enum Work {
         case draw(PanelSide, RigPageInput)
+        case load(Data)
         case close
         case idle
     }
@@ -21,6 +22,7 @@ final class PanelOutput: @unchecked Sendable {
     private let lock = NSLock()
     // The lock protects the mailbox. Only the writer queue touches the handle and frame cache.
     private var pending: [PanelSide: RigPageInput] = [:]
+    private var pendingLoad: Data?
     private var preferredSide: PanelSide = .left
     private var scheduled = false
     private var closing = false
@@ -42,6 +44,22 @@ final class PanelOutput: @unchecked Sendable {
         pending[.left] = left
         pending[.right] = right
         schedule()
+    }
+
+    /// A header-only command goes between frames, never inside a partial bitmap.
+    /// Timestamp at authorization, not when the pipe becomes writable.
+    func sendLoad(_ deck: Int) -> Bool {
+        guard (1 ... 4).contains(deck) else { return false }
+        lock.lock()
+        defer { lock.unlock() }
+        guard !closing, pendingLoad == nil else { return false }
+        var record = Data("S8LD".utf8)
+        record.append(UInt8(deck))
+        let sent = UInt64(Date().timeIntervalSince1970 * 1000).littleEndian
+        withUnsafeBytes(of: sent) { record.append(contentsOf: $0.prefix(7)) }
+        pendingLoad = record
+        schedule()
+        return true
     }
 
     @discardableResult
@@ -67,6 +85,10 @@ final class PanelOutput: @unchecked Sendable {
         if closing {
             return .close
         }
+        if let pendingLoad {
+            self.pendingLoad = nil
+            return .load(pendingLoad)
+        }
         let otherSide: PanelSide = preferredSide == .left ? .right : .left
         let side = pending[preferredSide] == nil ? otherSide : preferredSide
         if let input = pending.removeValue(forKey: side) {
@@ -81,6 +103,8 @@ final class PanelOutput: @unchecked Sendable {
         do {
             while true {
                 switch next() {
+                case let .load(record):
+                    try input.write(contentsOf: record)
                 case let .draw(side, page):
                     try send(page, side: side)
                 case .close:

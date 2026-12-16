@@ -153,6 +153,24 @@ const READ_TIMEOUT_MS: i32 = 100;
 /// Apply Djay feedback and update LEDs even when the controller is idle.
 const FEEDBACK_READ_TIMEOUT_MS: i32 = 5;
 
+fn send_verified_load(
+    command: &crossbeam_channel::Receiver<(u8, u64)>,
+    translator: &mut Translator,
+    midi: &mut midi::Source,
+    counts: &mut ProbeCounts,
+) -> anyhow::Result<()> {
+    if let Ok((deck, sent)) = command.try_recv()
+        && let Some(notes) = translator.verified_load(deck, sent, std::time::SystemTime::now())
+    {
+        for note in notes {
+            midi.send(&note)
+                .map_err(|error| anyhow::anyhow!("send verified load: {error}"))?;
+        }
+        counts.midi_messages = counts.midi_messages.saturating_add(2);
+    }
+    Ok(())
+}
+
 /// Refuse the minimal profile and the options that drive S4 MK3 outputs.
 pub fn check_args(args: &Args) -> anyhow::Result<()> {
     ensure!(
@@ -203,10 +221,11 @@ fn open_translator(layout: Layout, browse: Option<RigBrowse>) -> (Translator, bo
 
 pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::Result<()> {
     let (stop_tx, stop_rx) = stop_signal()?;
+    let (load_tx, load_rx) = crossbeam_channel::bounded(1);
     let _screens = args
         .screens
         .s8_stdin
-        .then(|| super::screens::start(stop_tx.clone()))
+        .then(|| super::screens::start(stop_tx.clone(), load_tx))
         .transpose()?;
     let layout = args.s8_layout.unwrap_or_default();
     let evan = layout == Layout::Evan;
@@ -233,6 +252,7 @@ pub fn run(args: &Args, hid: &HidDevice, parser: &mut PacketParser) -> anyhow::R
             Err(crossbeam_channel::TryRecvError::Empty) => {}
             Err(crossbeam_channel::TryRecvError::Disconnected) => bail!("stop channel closed"),
         }
+        send_verified_load(&load_rx, &mut translator, &mut midi, &mut counts)?;
         let length = read_input(hid, &mut buffer, feedback.is_some())?;
         // Drain after the HID read so FX 4 uses feedback queued while it waited.
         if let Some(active) = feedback.as_mut()

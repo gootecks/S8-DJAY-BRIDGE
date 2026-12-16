@@ -1,5 +1,5 @@
 @testable import DJRig
-import ImageIO
+import Foundation
 import S8Views
 import XCTest
 
@@ -97,7 +97,7 @@ final class ProofBrowseTests: XCTestCase {
             XCTAssertEqual(loaded.freshReading(deck)?.observedPlaying, false)
             XCTAssertEqual(loaded.freshReading(deck)?.hasLoadedTrack, true)
             XCTAssertEqual(unknown.freshReading(deck)?.loadUnknown, true)
-            for (snapshot, reason) in [(loaded, RigProtectedLoad.Refusal.occupied), (unknown, .deckStale)] {
+            for (snapshot, reason) in [(loaded, RigProtectedLoad.Refusal.occupied), (unknown, .restartUnknown)] {
                 let workspace = try await stagedClip(side, deck: deck)
                 workspace.browseReadout = { snapshot }
                 workspace.browseLoader = { _, _, _ in
@@ -108,7 +108,12 @@ final class ProofBrowseTests: XCTestCase {
                 workspace.handle("S8_RIG browse \(side.workspaceName) 1")
                 await pressBrowse(workspace, on: side)
                 XCTAssertEqual(workspace.page(side), .browser)
-                XCTAssertEqual(workspace.protectedLoads[side]?.refusedLoad, .init(deck: deck, reason: reason))
+                XCTAssertEqual(workspace.protectedLoads[side]?.refusedLoad?.reason, reason)
+                if reason == .restartUnknown {
+                    let message = try XCTUnwrap(workspace.input(side, decks: [:]).list?.message)
+                    XCTAssertTrue(message.contains("A/B/C/D unknown since restart"))
+                    XCTAssertTrue(message.contains("load/eject"))
+                }
             }
         }
     }
@@ -175,7 +180,7 @@ extension ProofBrowseTests {
     func testRefusalAndUnconfirmedOutcomeKeepTheSelectedRowAndNeverRetry() async throws {
         let side = PanelSide.right
         let refusals: [RigProtectedLoad.Refusal] = [
-            .focusChanged, .screenRecordingMissing, .controlNotAllowed, .eventsNotAllowed, .protectionUnverified,
+            .focusChanged, .controlNotAllowed, .selectionMismatch, .bridgeUnavailable,
             .identityUnverified, .timedOut, .targetUnverified, .unconfirmed
         ]
         for refusal in refusals {
@@ -247,43 +252,7 @@ extension ProofBrowseTests {
             XCTAssertFalse(ProofDjay.canTarget(deck, markedLayouts: ["Two Decks", "Four Decks"], visibleWaveCount: 1))
         }
         XCTAssertTrue(ProofDjay.canTarget(2, markedLayouts: ["Two Decks"], visibleWaveCount: 1))
-        XCTAssertFalse(ProofDjay.canTarget(2, markedLayouts: ["Four Decks"], visibleWaveCount: 1))
-    }
-
-    func testRefusalPrecedenceDoesNotHideAnUncertainRelease() {
-        typealias Refusal = RigProtectedLoad.Refusal
-        func decision(
-            _ reported: Refusal?, issued: Bool = false, current: Bool = true,
-            identity: Bool = true, expired: Bool = false
-        ) -> Refusal {
-            ProofBrowse.refusalAfterFailure(
-                reported, issued: issued, contextCurrent: current, identityCurrent: identity, expired: expired
-            )
-        }
-        let afterRelease = decision(.focusChanged, issued: true, current: false, identity: false, expired: true)
-        XCTAssertEqual(afterRelease, .unconfirmed)
-        XCTAssertEqual(decision(.unconfirmed, current: false, identity: false, expired: true), .unconfirmed)
-        XCTAssertEqual(decision(.focusChanged, current: false, identity: false, expired: true), .changed)
-        XCTAssertEqual(decision(.focusChanged, identity: false, expired: true), .identityUnverified)
-        XCTAssertEqual(decision(.focusChanged, expired: true), .timedOut)
-        XCTAssertEqual(decision(.focusChanged), .focusChanged)
-        XCTAssertEqual(decision(.occupied), .occupied)
-        XCTAssertEqual(decision(nil), .targetUnverified)
-    }
-
-    func testMeasuredHoverOnlyNamesItsOwnDeckAndRequiresBothBlueEdges() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        let reference = root.appendingPathComponent("docs/s8/exact-load/receiver.png")
-        let source = try XCTUnwrap(CGImageSourceCreateWithURL(reference as CFURL, nil))
-        let hover = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        let interior = CGRect(x: 0, y: 8, width: hover.width, height: hover.height - 16)
-        let noEdges = try XCTUnwrap(hover.cropping(to: interior))
-        XCTAssertTrue(try ProofDropPixels.namesReceiver(hover, deck: 2))
-        for otherDeck in [1, 3, 4] {
-            XCTAssertFalse(try ProofDropPixels.namesReceiver(hover, deck: otherDeck))
-        }
-        XCTAssertFalse(try ProofDropPixels.namesReceiver(noEdges, deck: 2))
+        XCTAssertTrue(ProofDjay.canTarget(2, markedLayouts: ["Four Decks"], visibleWaveCount: 1))
     }
 
     func testFileWitnessDoesNotAcceptDifferentFileOrReplacedBytes() throws {
@@ -294,18 +263,10 @@ extension ProofBrowseTests {
         let second = directory.appendingPathComponent("different edit.wav")
         try Data([1, 2, 3]).write(to: first)
         try FileManager.default.copyItem(at: first, to: second)
-        let bound = try ProofFile.read(first)
-        let different = try ProofFile.read(second)
-        for deck in [3, 4] {
-            let receipt = ArtworkReceipt(file: bound, deck: deck, sequence: 1, before: 2, after: 3)
-            XCTAssertTrue(receipt.confirms(bound, on: deck))
-            XCTAssertFalse(receipt.confirms(different, on: deck))
-            XCTAssertFalse(receipt.confirms(bound, on: deck == 3 ? 4 : 3))
-            let stale = ArtworkReceipt(file: bound, deck: deck, sequence: 1, before: 2, after: 2)
-            XCTAssertFalse(stale.confirms(bound, on: deck))
-        }
-        try Data([3, 2, 1]).write(to: first)
-        XCTAssertNotEqual(try ProofFile.read(first), bound)
+        let bound = try XCTUnwrap(ProofFileStamp(first))
+        XCTAssertNotEqual(ProofFileStamp(second), bound)
+        try Data([3, 2, 1]).write(to: first, options: .atomic)
+        XCTAssertNotEqual(ProofFileStamp(first), bound)
     }
 
     private func readyWorkspace(_ side: PanelSide, deck: Int, nextUp: RigNextUp? = nil) async throws -> RigWorkspace {
@@ -315,7 +276,8 @@ extension ProofBrowseTests {
         let tracks = try ["edit-23", "edit-37"].map { name in
             let url = directory.appendingPathComponent("\(name).wav")
             try Data(name.utf8).write(to: url)
-            return BrowserTrack(id: name, title: "Same song", localRecording: url)
+            return BrowserTrack(id: name, title: "Same song", artist: "Artist",
+                                duration: name == "edit-23" ? 23 : 37, localRecording: url)
         }
         let crates = ["announcements", "same-name"].map { id in
             BrowserPlaylist(id: id, name: "Voice", entries: RigCatalog.entries(tracks, prefix: "p:"), missing: 0)

@@ -23,7 +23,11 @@ struct RigProtectedLoad {
     struct Request: Equatable {
         let selection: Selection
         let revision: UInt64
-        let recordingID: String
+        let track: BrowserTrack
+        var recordingID: String {
+            track.id
+        }
+
         let url: URL
         let fileStamp: ProofFileStamp
     }
@@ -34,23 +38,24 @@ struct RigProtectedLoad {
         case sourceUnverified = "source is browse only"
         case sourceStale = "library is not current"
         case identityUnverified = "local file identity unverified"
-        case targetUnverified = "target visibility unverified"
+        case targetUnverified = "target hidden or unverified"
+        case restartUnknown = "unknown since restart"
+        case selectionMismatch = "check selected djay row"
+        case bridgeUnavailable = "use default r9 with DJ Rig Browse"
         case deckStale = "no fresh deck evidence"
         case playing = "target is playing"
         case occupied = "target is occupied"
         case focusChanged = "djay focus unverified or changed"
-        case screenRecordingMissing = "allow Screen Recording for DJ Rig"
         case controlNotAllowed = "allow DJ Rig to control djay"
-        case eventsNotAllowed = "allow DJ Rig to override system protections"
-        case protectionUnverified = "check djay Pause and Protect"
         case busy = "another load is in progress"
-        case timedOut = "timed out before release"
+        case timedOut = "timed out before send"
         case unconfirmed = "load unconfirmed — check djay before pressing again"
     }
 
     struct RefusedLoad: Equatable {
         let deck: Int
         let reason: Refusal
+        var affected = ""
     }
 
     typealias Readout = @MainActor () -> RigReadout?
@@ -78,12 +83,14 @@ struct RigProtectedLoad {
         submitted = nil
     }
 
-    mutating func submit(_ selection: Selection?, track: BrowserTrack? = nil) {
+    @discardableResult
+    mutating func submit(_ selection: Selection?, track: BrowserTrack? = nil) -> Bool {
         guard submitted?.revision != revision || submitted?.selection != selection || submitted?.track != track else {
-            return
+            return false
         }
         submitted = Submission(revision: revision, selection: selection, track: track,
                                fileStamp: track?.localRecording.flatMap(ProofFileStamp.init))
+        return true
     }
 
     var submittedFile: ProofFileStamp? {
@@ -100,10 +107,26 @@ struct RigProtectedLoad {
 }
 
 extension RigWorkspace {
+    func configureBrowse(_ browse: ProofBrowse) {
+        browseLoader = browse.load
+        browseSelection = browse.select
+    }
+
+    func clearLoadSubmissions() {
+        if protectedLoads.values.contains(where: { $0.refusedLoad != nil }) {
+            objectWillChange.send()
+        }
+        for side in [PanelSide.left, .right] {
+            browseSelection?(nil, side)
+            protectedLoads[side]?.forgetSubmission()
+        }
+    }
+
     /// Records the inputs handed to the panel output path; desktop previews never call this.
     func submitLoadContext(_ input: RigPageInput, on side: PanelSide) {
         guard browseRoute.owns(side), input.page.showsList else {
             if protectedLoads[side] != nil {
+                browseSelection?(nil, side)
                 protectedLoads[side]?.forgetSubmission()
             }
             return
@@ -112,7 +135,10 @@ extension RigWorkspace {
         let selection = RigProtectedLoad.Selection(page: input.page, source: browser.source, list: input.list,
                                                    deck: input.deck.deck)
         let track = selection.flatMap { browser.displayedLocalTrack(occurrence: $0.occurrence, on: $0.deck) }
-        protectedLoads[side, default: RigProtectedLoad()].submit(selection, track: track)
+        let changed = protectedLoads[side, default: RigProtectedLoad()].submit(selection, track: track)
+        if changed, browseLoad == nil {
+            browseSelection?(!linked && !expanded && input.page == .browser ? track : nil, side)
+        }
     }
 
     func requestProtectedLoad(on side: PanelSide) {
@@ -135,13 +161,14 @@ extension RigWorkspace {
             return
         }
         guard let selection, let track, let url = track.localRecording, let stamp = load.submittedFile,
-              ProofFileStamp(url) == stamp, let browseLoader, let browseReadout
+              ProofFileStamp(url) == stamp, let browseLoader, let browseReadout,
+              ProofIdentity.unique(track, in: browser.catalog.tracks)
         else {
             setLoadRefusal(.identityUnverified, deck: deck, on: side)
             return
         }
         let request = RigProtectedLoad.Request(selection: selection, revision: load.revision,
-                                               recordingID: track.id, url: url, fileStamp: stamp)
+                                               track: track, url: url, fileStamp: stamp)
         setLoadRefusal(nil, deck: deck, on: side)
         browseLoad = Task { [weak self] in
             guard let self else { return }
@@ -161,7 +188,10 @@ extension RigWorkspace {
     }
 
     private func setLoadRefusal(_ refusal: RigProtectedLoad.Refusal?, deck: Int, on side: PanelSide) {
-        let refusedLoad = refusal.map { RigProtectedLoad.RefusedLoad(deck: deck, reason: $0) }
+        let refusedLoad = refusal.map { reason in
+            let affected = reason == .restartUnknown ? ProofPeers.unknownDecks(browseReadout?()) : ""
+            return RigProtectedLoad.RefusedLoad(deck: deck, reason: reason, affected: affected)
+        }
         guard protectedLoads[side]?.refusedLoad != refusedLoad else { return }
         objectWillChange.send()
         protectedLoads[side, default: RigProtectedLoad()].refusedLoad = refusedLoad
@@ -188,7 +218,11 @@ extension RigWorkspace {
         guard side.workspaceDecks.contains(deck), pinnedDeck(side) != nil || isFollowing(side) else {
             return .targetUnverified
         }
-        guard let readout = browseReadout?(), let reading = readout.freshReading(deck), !reading.loadUnknown else {
+        let snapshot = browseReadout?()
+        if !ProofPeers.unknownDecks(snapshot).isEmpty {
+            return .restartUnknown
+        }
+        guard let readout = snapshot, let reading = readout.freshReading(deck), !reading.loadUnknown else {
             return .deckStale
         }
         if reading.observedPlaying == true || readout.decks[deck]?.playing == true {

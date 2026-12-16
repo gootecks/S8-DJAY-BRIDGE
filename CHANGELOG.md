@@ -15,6 +15,9 @@ their detailed notes stay in `docs/release-*.md`.
 - DJ Rig builders can use [one djaykit checkout](docs/s8/app.md#build-transfer-and-open-dj-rig)
   for the bundled OSC receiver and the separate offline Next Up and waveform exports
   ([#220](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)). Not yet on the S8.
+- DJ Rig checks the selected djay row and sends one Browse load with the default
+  r9 mapping instead of dragging a file. If deck state is unknown after a restart,
+  the panel names the decks and explains how to recover. Not yet on the S8
 
 ### Fixed
 
