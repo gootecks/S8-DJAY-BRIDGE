@@ -1,4 +1,5 @@
 import Foundation
+import S8Agent
 
 enum MappingError: LocalizedError, Equatable {
     case notBundled(S8Layout)
@@ -42,7 +43,11 @@ struct MappingInstaller {
     }
 
     /// Copies every bundled mapping that djay's folder lacks and never overwrites a file.
-    func installMissing() throws -> [String] {
+    @MainActor
+    func installMissing(
+        layout: S8Layout? = nil,
+        confirm: @MainActor (EvanUpgrade) -> Bool = { $0.confirm() }
+    ) throws -> [String] {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: destination.path, isDirectory: &isFolder),
               isFolder.boolValue
@@ -53,6 +58,11 @@ struct MappingInstaller {
         for file in bundled() {
             let target = destination.appendingPathComponent(file.lastPathComponent)
             guard !FileManager.default.fileExists(atPath: target.path) else { continue }
+            if let upgrade = EvanUpgrade(target: target) {
+                guard layout != .standard else { continue }
+                guard confirm(upgrade) else { throw CancellationError() }
+                try upgrade.archive()
+            }
             try FileManager.default.copyItem(at: file, to: target)
             installed.append(file.deletingPathExtension().lastPathComponent)
         }

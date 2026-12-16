@@ -97,7 +97,7 @@ final class S8Runner {
         do {
             try checkBeforeStop(promptForAccessibility: true)
             mappingName = try mappings.mappingName(for: preferences.layout)
-            let installed = try mappings.installMissing()
+            let installed = try mappings.installMissing(layout: preferences.layout)
             if !installed.isEmpty, await !confirmDjayRestart(installed) {
                 await finish()
                 return
@@ -193,7 +193,12 @@ final class S8Runner {
         if line.contains("MIDI_FULL_READY"), state == .starting {
             state = .running
             if let mappingName {
-                detail = "In djay: Kontrol S8 MIDI Full with mapping \(mappingName)."
+                detail = "In djay, select \(mappingName) for Kontrol S8 MIDI Full."
+                let rollback = mappings.destination.appendingPathComponent("Kontrol S8 Bridge Evan r4.djayMidiMapping")
+                let evan = mappingName.hasPrefix(S8Layout.evan.mappingPrefix)
+                if evan, FileManager.default.fileExists(atPath: rollback.path) {
+                    detail += " Evan r4 stays as rollback."
+                }
             }
         } else if line.contains("S8_LEDS_DISABLED") {
             detail = "Deck LEDs are off after a write error; MIDI goes on."

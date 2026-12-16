@@ -122,10 +122,10 @@ fn default_mapping_is_byte_identical_to_the_frozen_r9() -> Result<()> {
 }
 
 #[test]
-fn evan_candidate_matches_the_export_and_only_adds_deck_a_downbeat() -> Result<()> {
-    let mut candidate = generate(Layout::Evan)?;
+fn evan_r5_matches_the_export_and_only_adds_deck_a_downbeat() -> Result<()> {
+    let mut mapping = generate(Layout::Evan)?;
     let mut actual = Vec::new();
-    candidate.to_writer_xml(&mut actual)?;
+    mapping.to_writer_xml(&mut actual)?;
     assert_eq!(
         actual.as_slice(),
         include_bytes!(
@@ -133,7 +133,7 @@ fn evan_candidate_matches_the_export_and_only_adds_deck_a_downbeat() -> Result<(
         )
     );
 
-    let controls = candidate
+    let controls = mapping
         .as_dictionary_mut()
         .and_then(|root| root.get_mut("controls"))
         .and_then(Value::as_array_mut)
@@ -150,7 +150,7 @@ fn evan_candidate_matches_the_export_and_only_adds_deck_a_downbeat() -> Result<(
     controls.remove(deck_a_downbeat);
 
     actual.clear();
-    candidate.to_writer_xml(&mut actual)?;
+    mapping.to_writer_xml(&mut actual)?;
     assert_eq!(
         actual.as_slice(),
         include_bytes!(

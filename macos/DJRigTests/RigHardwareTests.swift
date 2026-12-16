@@ -63,12 +63,16 @@ final class RigHardwareTests: XCTestCase {
 
     func testMappingInstallKeepsExistingEditsAndRequiresNewDjayProcessAcrossOwners() async throws {
         let fixture = try makeFixture(installed: false)
-        let custom = fixture.destination("Kontrol S8 Bridge Evan r4")
+        let rollback = fixture.destination("Kontrol S8 Bridge Evan r4")
+        try Data("rollback".utf8).write(to: rollback)
+        let custom = fixture.destination("Kontrol S8 Bridge Evan r5")
         try Data("user mapping".utf8).write(to: custom)
         let hardware = fixture.makeHardware()
         await hardware.start(layout: "evan")
         XCTAssertTrue(hardware.status.contains("Restart djay Pro"))
-        XCTAssertTrue(hardware.status.contains("select Kontrol S8 Bridge Evan r4"))
+        XCTAssertTrue(hardware.status.contains("select Kontrol S8 Bridge Evan r5"))
+        XCTAssertTrue(hardware.status.contains("r4 stays as rollback"))
+        XCTAssertEqual(try Data(contentsOf: rollback), Data("rollback".utf8))
         XCTAssertEqual(try Data(contentsOf: custom), Data("user mapping".utf8))
         let installed = fixture.destination("Kontrol S8 Bridge r9")
         XCTAssertEqual(try Data(contentsOf: installed), Data("frozen mapping".utf8))
@@ -81,6 +85,30 @@ final class RigHardwareTests: XCTestCase {
         await reopened.start(layout: "evan")
         XCTAssertEqual(fixture.driver.layouts, ["evan"])
         await reopened.stop()
+    }
+
+    func testEvanUpgradePreservesTheOldKitMappingAndOnlyRequestsRestartAfterConsent() throws {
+        let fixture = try makeFixture(installed: false)
+        let old = fixture.destination("Kontrol S8 Bridge Evan")
+        try Data("edited".utf8).write(to: old)
+        let mappings = RigMappings(
+            source: fixture.directory.appendingPathComponent("bundle"),
+            destination: old.deletingLastPathComponent()
+        )
+        let plan = try mappings.prepare(.evan)
+        var restart = false
+        let recordRestart = { restart = true }
+        XCTAssertThrowsError(try plan.installMissing(confirm: { _ in false }, beforeCopying: recordRestart))
+        XCTAssertFalse(restart)
+        XCTAssertEqual(try Data(contentsOf: old), Data("edited".utf8))
+        XCTAssertTrue(try plan.installMissing(confirm: { _ in true }, beforeCopying: recordRestart))
+        XCTAssertTrue(restart)
+        let backup = fixture.directory.appendingPathComponent("Kontrol S8 Bridge old")
+            .appendingPathComponent(old.lastPathComponent)
+        XCTAssertEqual(try Data(contentsOf: backup), Data("edited".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        let installed = fixture.destination("Kontrol S8 Bridge Evan r5")
+        XCTAssertEqual(try Data(contentsOf: installed), Data("frozen mapping".utf8))
     }
 
     func testLeaseRejectsSecondStartWhileFirstOwnerHasHardware() async throws {
