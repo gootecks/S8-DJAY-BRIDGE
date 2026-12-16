@@ -12,7 +12,7 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 crossbeam-channel = "0.5"
 ctrlc = "3"
-encdr = { git = "https://github.com/gootecks/Encdr.git", rev = "89863020c79358ff496227501544eb1e6bbcbad6" }
+encdr = { git = "https://github.com/RufusIbiza/Encdr.git", rev = "a5414658a69c4330d10b95f2359371dfc8550326" } # v0.9.0
 hidapi = { version = "2.6", features = ["macos-shared-device"] }
 midir = "0.11"
 nusb = "0.2.3"
