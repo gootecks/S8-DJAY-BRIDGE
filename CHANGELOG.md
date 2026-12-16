@@ -10,6 +10,13 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Added
+
+- DJ Rig [Browse](docs/s8/user-guide.md#browsing) shows readable library files by
+  folder and combines Favorites playlists. Both are browse only. Unavailable sources
+  and unsupported live catalogs explain why
+  ([#217](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/217)). Not yet on the S8.
+
 ### Changed
 
 - DJ Rig builders can use [one djaykit checkout](docs/s8/app.md#build-transfer-and-open-dj-rig)

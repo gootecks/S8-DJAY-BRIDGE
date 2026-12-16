@@ -21,7 +21,7 @@ struct RigBrowserControls: View {
     var body: some View {
         let status = status
         HStack(spacing: 6) {
-            if browser.focusPage == .browser, browser.source != .linked {
+            if browser.focusPage == .browser, browser.canSearchSource {
                 searchField
             }
             if browser.focusPage == .browser, browser.isSearching {
@@ -70,15 +70,11 @@ struct RigBrowserControls: View {
 private struct RigBrowserOptions: View {
     @ObservedObject var browser: RigBrowser
 
-    private var searchable: Bool {
-        browser.source != .linked
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if browser.focusPage == .browser {
                 sourceSection
-                if searchable {
+                if browser.canSearchSource {
                     sortSection
                     filterSection
                 }
@@ -107,6 +103,9 @@ private struct RigBrowserOptions: View {
                 ForEach(browser.sources, id: \.self) { source in
                     Text(source == .linked ? "Linked · djay" : browser.name(of: source)).tag(source)
                 }
+            }
+            if let notice = browser.sourceNotice {
+                Text(notice).font(.caption).fixedSize(horizontal: false, vertical: true)
             }
             if browser.source == .linked {
                 Picker("Follow", selection: Binding(get: { browser.linkedTarget }, set: { browser.follow($0) })) {

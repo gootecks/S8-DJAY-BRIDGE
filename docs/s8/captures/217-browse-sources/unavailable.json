@@ -1,0 +1,13 @@
+{
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 1
+  },
+  "list": {
+    "source": "Local · My Files · Sets · unavailable",
+    "message": "No readable files. Check the drive and permissions, then reload.",
+    "rows": [],
+    "selection": null
+  }
+}

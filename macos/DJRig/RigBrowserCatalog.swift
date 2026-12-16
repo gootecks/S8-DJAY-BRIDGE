@@ -85,6 +85,9 @@ struct BrowserEntry: Equatable, Sendable {
 enum BrowserSource: Hashable, Sendable {
     case library
     case history
+    case myFiles(URL?)
+    case favorites
+    case unsupported(OnlineCatalog)
     case playlist(String)
     case linked
 }
@@ -108,8 +111,15 @@ struct RigCatalog: Equatable, Sendable {
     let keys: [String]
     let genres: [String]
     private let playlistIndices: [String: Int]
+    let files: BrowserFiles
+    let favoriteIDs: [String]
 
-    init(tracks: [BrowserEntry], playlists: [BrowserPlaylist], history: [BrowserEntry], historyMissing: Int) {
+    init(
+        tracks: [BrowserEntry], playlists: [BrowserPlaylist], history: [BrowserEntry], historyMissing: Int,
+        favoriteIDs: [String] = []
+    ) {
+        files = BrowserFiles(tracks)
+        self.favoriteIDs = favoriteIDs
         self.tracks = tracks
         self.playlists = playlists
         self.history = history
@@ -209,8 +219,15 @@ struct RigCatalog: Equatable, Sendable {
                 missing += 1
             }
         }
+        let favorites = snapshot.playlists.compactMap { playlist -> String? in
+            guard playlist.kind == .playlist,
+                  let name = playlist.name?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                  name == "favorites" || name == "favourites" else { return nil }
+            return playlist.id
+        }
         self.init(
-            tracks: Self.entries(library), playlists: playlists, history: history, historyMissing: missing
+            tracks: Self.entries(library), playlists: playlists, history: history, historyMissing: missing,
+            favoriteIDs: favorites
         )
     }
 
@@ -235,6 +252,9 @@ struct RigCatalog: Equatable, Sendable {
         switch source {
         case .library: "Library"
         case .history: "History"
+        case let .myFiles(folder): files.label(folder)
+        case .favorites: "Favorites · playlists"
+        case let .unsupported(service): service.rawValue
         case .linked: "djay window"
         case let .playlist(id): playlist(id)?.name ?? "Playlist"
         }
@@ -244,6 +264,14 @@ struct RigCatalog: Equatable, Sendable {
         switch source {
         case .library: return tracks
         case .history: return history
+        case let .myFiles(folder): return files.rows(in: folder, tracks: tracks)
+        case .favorites:
+            return favoriteIDs.flatMap { id in
+                (playlist(id)?.entries ?? []).map {
+                    BrowserEntry(id: "fav:\(id.utf8.count):\(id):\($0.id)", track: $0.track)
+                }
+            }
+        case .unsupported: return nil
         case .linked: return nil
         case let .playlist(id):
             guard let selected = playlist(id) else { return nil }
@@ -260,6 +288,8 @@ struct RigCatalog: Equatable, Sendable {
     func missing(in source: BrowserSource) -> Int {
         switch source {
         case .history: return historyMissing
+        case let .myFiles(folder): return files.missing(in: folder)
+        case .favorites: return favoriteIDs.reduce(0) { $0 + (playlist($1)?.missing ?? 0) }
         case let .playlist(id):
             guard let selected = playlist(id) else { return 0 }
             return descendants(of: selected).reduce(selected.missing) { $0 + $1.missing }
@@ -270,6 +300,7 @@ struct RigCatalog: Equatable, Sendable {
     func contains(_ source: BrowserSource) -> Bool {
         switch source {
         case let .playlist(id): playlistIndices[id] != nil
+        case let .myFiles(folder?): files.contains(folder)
         default: true
         }
     }
@@ -347,45 +378,4 @@ enum BrowserSort: String, CaseIterable, Sendable {
             }
         }.map(\.entry)
     }
-}
-
-struct BrowserFilter: Equatable, Sendable {
-    var bpmMin: Double?
-    var bpmMax: Double?
-    var key: String?
-    var genre: String?
-
-    var isActive: Bool {
-        bpmMin != nil || bpmMax != nil || key != nil || genre != nil
-    }
-
-    func matches(_ track: BrowserTrack) -> Bool {
-        if bpmMin != nil || bpmMax != nil {
-            guard let bpm = track.bpm else { return false }
-            if let bpmMin, bpm < bpmMin {
-                return false
-            }
-            if let bpmMax, bpm > bpmMax {
-                return false
-            }
-        }
-        if let key, track.key?.caseInsensitiveCompare(key) != .orderedSame {
-            return false
-        }
-        if let genre, BrowserTrack.fold(track.genre) != BrowserTrack.fold(genre) {
-            return false
-        }
-        return true
-    }
-}
-
-/// Search, filter and sort applied in that order; every word of the query must match.
-func browserResults(
-    _ entries: [BrowserEntry], query: String, filter: BrowserFilter, sort: BrowserSort, descending: Bool
-) -> [BrowserEntry] {
-    let words = BrowserTrack.fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
-    let kept = words.isEmpty && !filter.isActive ? entries : entries.filter { entry in
-        filter.matches(entry.track) && words.allSatisfy { entry.track.haystack.contains($0) }
-    }
-    return sort.sorted(kept, descending: descending)
 }

@@ -65,7 +65,7 @@ extension RigBrowser {
             )
         }
         let heading = localSourceHeading
-        if !hasLoadedCatalog || !catalog.contains(source) {
+        if !hasLoadedCatalog || !catalog.contains(source) || catalog.unavailableReason(source) != nil {
             return RigList(source: heading, rows: [], selection: nil, message: status)
         }
         let found = results(for: source)
@@ -99,7 +99,11 @@ extension RigBrowser {
         }
         let missing = missingCount
         if missing > 0 {
-            notes.append("\(missing) missing from library")
+            if case .myFiles = source {
+                notes.append("\(missing) unreadable")
+            } else {
+                notes.append("\(missing) missing from library")
+            }
         }
         return notes.joined(separator: " · ")
     }
@@ -139,6 +143,9 @@ extension RigBrowser {
     }
 
     private var localSourceHeading: String {
+        if case .unsupported = source {
+            return name(of: source)
+        }
         let kind = source == announcementCrate ? "Announcements" : "Local"
         return "\(kind) · \(name(of: source))"
     }
@@ -152,6 +159,9 @@ extension RigBrowser {
         if source == .linked {
             return linked?.list.message ?? "Linked browse unavailable"
         }
+        if case .unsupported = source, let notice = sourceNotice {
+            return notice
+        }
         switch loadState {
         case .idle:
             return "Local library not loaded"
@@ -162,6 +172,9 @@ extension RigBrowser {
                 ? "\(localSourceHeading) · stale cache: \(reason)"
                 : "Library unavailable: \(reason)"
         case .ready:
+            if let reason = catalog.unavailableReason(source) {
+                return reason
+            }
             guard catalog.contains(source) else { return "Local source missing from library" }
             return "\(localSourceHeading) · \(localCountLabel(shown: resultCount)) tracks"
         }
