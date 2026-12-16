@@ -13,12 +13,14 @@ struct ShowImportReport: Equatable {
 enum ShowArchive {
     private static let documentKeys: Set<String> = [
         "schema", "version", "name", "profile", "workspace", "bindings", "macros", "layout",
-        "equipment", "themes", "visuals", "assets", "base"
+        "equipment", "themes", "visuals", "assets", "base", "modules", "placements"
     ]
     private static let nested: [(String, Set<String>)] = [
         ("bindings", ["id", "control", "scope", "match", "native", "midi", "protectedOverride"]),
         ("equipment", ["id", "kind", "label"]), ("themes", ["name", "accent", "background"]),
-        ("visuals", ["name", "theme", "asset"]), ("assets", ["name", "mime", "data"])
+        ("visuals", ["name", "theme", "asset"]), ("assets", ["name", "mime", "data"]),
+        ("modules", ["id", "deckMode", "footer", "theme", "requires"]),
+        ("placements", ["module", "side", "enabled"])
     ]
     private static let macroKeys: Set<String> = ["id", "steps", "timeout"]
     private static let stepKeys: Set<String> = ["kind", "target", "value", "seconds", "condition", "then", "otherwise"]
@@ -213,6 +215,15 @@ enum ShowArchive {
             for (index, item) in (node[key] as? [Any] ?? []).enumerated() {
                 guard let item = item as? [String: Any] else { continue }
                 found += extraKeys(item, allowed: allowed, path: "\(path)\(key)[\(index)].")
+            }
+        }
+        for (index, module) in (node["modules"] as? [[String: Any]] ?? []).enumerated() {
+            let prefix = "\(path)modules[\(index)]."
+            for key in ["deckMode", "footer", "theme", "requires"] where module[key] is NSNull {
+                found.append("\(prefix)\(key) must not be null.")
+            }
+            if let needs = module["requires"] as? [String: Any] {
+                found += extraKeys(needs, allowed: RigLayoutRequirements.keys, path: prefix + "requires.")
             }
         }
         found += macroProblems(node["macros"], path: path + "macros")

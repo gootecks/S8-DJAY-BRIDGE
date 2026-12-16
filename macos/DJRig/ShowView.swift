@@ -54,7 +54,7 @@ private struct ShowRevisionReview {
 struct ShowView: View {
     @ObservedObject var shows: RigShows
     @ObservedObject var preflight: RigPreflightMonitor
-    let workspace: RigWorkspace
+    @ObservedObject var workspace: RigWorkspace
 
     @State private var pending: ShowAction?
     @State private var message = ""
@@ -88,6 +88,7 @@ struct ShowView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .environment(\.showLocalLayout, workspace.layoutDocument)
         .onChange(of: shows.active) { _ in
             revisionReview = nil
             pending = nil

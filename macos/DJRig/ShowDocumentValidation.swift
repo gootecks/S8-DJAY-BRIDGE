@@ -10,6 +10,7 @@ enum ShowLimits {
     static let bindings = 512
     static let macros = 128
     static let equipment = 32
+    static let modules = 32
     static let layers = 16
     static let revisions = 50
 }
@@ -101,6 +102,7 @@ extension ShowDocument {
         }
         let merged = effective
         found += merged.referenceProblems()
+        found += merged.moduleReferences()
         found += actionProblems(merged)
         return found
     }
@@ -143,6 +145,9 @@ extension ShowDocument {
             found += layout.problems().map { "Layout: \($0)" }
         }
         found += equipmentProblems() + themeProblems() + assetProblems()
+        found += duplicates(modules.map(\.id), "module")
+        found += duplicates(placements.map(\.id), "placement")
+        found += moduleProblems()
         return found
     }
 
@@ -170,6 +175,11 @@ extension ShowDocument {
         }
         if equipment.contains(where: { ShowPrivateText.any([$0.id, $0.kind, $0.label]) }) {
             found.append("Equipment contains private data; use logical equipment roles and labels.")
+        }
+        let privateModule = modules.contains { ShowPrivateText.any([$0.id, $0.theme]) }
+            || placements.contains { ShowPrivateText.any([$0.module]) }
+        if privateModule {
+            found.append("Modules must use portable names.")
         }
         let hasPrivatePresentation = themes.contains { ShowPrivateText.any([$0.name, $0.accent, $0.background]) }
             || visuals.contains { ShowPrivateText.any([$0.name, $0.theme, $0.asset]) }

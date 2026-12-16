@@ -65,7 +65,12 @@ struct ShowDocument: Codable, Equatable {
     var workspace: String
     var bindings: [RigBinding]
     var macros: [RigMacro]
-    var layout: RigLayoutDocument?
+    var layout: RigLayoutDocument? {
+        didSet { layout?.showSurfaces = [:] }
+    }
+
+    var modules: [ShowModule]
+    var placements: [ShowPlacement]
     var equipment: [ShowEquipment]
     var themes: [ShowTheme]
     var visuals: [ShowVisual]
@@ -77,7 +82,8 @@ struct ShowDocument: Codable, Equatable {
         name: String = "Show", profile: String = "default", workspace: String = "default",
         bindings: [RigBinding] = [], macros: [RigMacro] = [], layout: RigLayoutDocument? = nil,
         equipment: [ShowEquipment] = [], themes: [ShowTheme] = [], visuals: [ShowVisual] = [],
-        assets: [ShowAsset] = [], base: [ShowDocument] = []
+        assets: [ShowAsset] = [], base: [ShowDocument] = [],
+        modules: [ShowModule] = [], placements: [ShowPlacement] = []
     ) {
         self.name = name
         self.profile = profile
@@ -85,6 +91,9 @@ struct ShowDocument: Codable, Equatable {
         self.bindings = bindings
         self.macros = macros
         self.layout = layout
+        self.layout?.showSurfaces = [:]
+        self.modules = modules
+        self.placements = placements
         self.equipment = equipment
         self.themes = themes
         self.visuals = visuals
@@ -102,6 +111,8 @@ struct ShowDocument: Codable, Equatable {
         bindings = try values.decodeIfPresent([RigBinding].self, forKey: .bindings) ?? []
         macros = try values.decodeIfPresent([RigMacro].self, forKey: .macros) ?? []
         layout = try values.decodeIfPresent(RigLayoutDocument.self, forKey: .layout)
+        modules = values.contains(.modules) ? try values.decode([ShowModule].self, forKey: .modules) : []
+        placements = values.contains(.placements) ? try values.decode([ShowPlacement].self, forKey: .placements) : []
         equipment = try values.decodeIfPresent([ShowEquipment].self, forKey: .equipment) ?? []
         themes = try values.decodeIfPresent([ShowTheme].self, forKey: .themes) ?? []
         visuals = try values.decodeIfPresent([ShowVisual].self, forKey: .visuals) ?? []
@@ -115,6 +126,8 @@ struct ShowDocument: Codable, Equatable {
         var result = ShowDocument(name: name, profile: profile, workspace: workspace)
         for layer in base.map(\.effective) + [self] {
             result.layout = layer.layout ?? result.layout
+            result.modules = Self.merge(result.modules, layer.modules) { $0.id }
+            result.placements = Self.merge(result.placements, layer.placements) { $0.id }
             result.bindings = Self.merge(result.bindings, layer.bindings) { $0.id }
             result.macros = Self.merge(result.macros, layer.macros) { $0.id }
             result.equipment = Self.merge(result.equipment, layer.equipment) { $0.id }
