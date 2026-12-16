@@ -16,6 +16,14 @@ their detailed notes stay in `docs/release-*.md`.
   for the bundled OSC receiver and the separate offline Next Up and waveform exports
   ([#220](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220)). Not yet on the S8.
 
+### Fixed
+
+- DJ Rig keeps the same MIDI IDs across starts on macOS. It waits for
+  [S8 input](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/71)
+  before reporting the bridge running. It shows HID read errors and explains how to
+  [check and recover the djay mapping](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/251)
+  after a relaunch. Not yet on the S8.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
