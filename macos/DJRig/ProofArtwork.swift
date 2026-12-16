@@ -17,7 +17,8 @@ final class ProofArtwork {
 
         let board = NSPasteboard(name: .drag)
         let generation = board.changeCount // Never read payload from the global drag board.
-        guard active(until: deadline), CGPreflightPostEventAccess(), NSEvent.pressedMouseButtons == 0,
+        try ProofDjay.checkPermissions(for: djay.app)
+        guard active(until: deadline), NSEvent.pressedMouseButtons == 0,
               let original = CGEvent(source: nil)?.location, let anchor = anchor(),
               let landing = anchor.landing()
         else { throw ProofFailure("Target deck Info artwork is not safely reachable") }

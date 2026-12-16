@@ -34,6 +34,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- Protected Browse loads accept the [per-app grant](docs/s8/user-guide.md#browsing)
+  for djay on macOS 27.3. Screen recording is still required
+  ([#248](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/248)); not yet on the S8.
 - Next Up keeps the same fresh A/B song when only a staged announcement plays
   on C or D ([#165](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/165)). Not yet on the S8.
 - DJ Rig clears old titles when its bundled receiver exits and can recover loaded

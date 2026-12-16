@@ -62,7 +62,8 @@ final class ProofDrop {
     }
 
     private func start() throws {
-        guard CGPreflightPostEventAccess(), NSEvent.pressedMouseButtons == 0, validate(),
+        try ProofDjay.checkPermissions(for: djay.app)
+        guard NSEvent.pressedMouseButtons == 0, validate(),
               let pointer = CGEvent(source: nil)?.location, let target = ProofDropTarget(djay: djay)
         else { throw ProofFailure("Drop preflight could not prove focus, pointer, or the visible waveform") }
         originalPointer = pointer

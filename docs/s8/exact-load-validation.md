@@ -197,12 +197,20 @@ Choose the panel under **Browse knobs** before starting DJ Rig. A side not
 assigned to DJ Rig keeps its normal djay controls. Use the independent
 **BROWSE → Library** list or a designated announcement crate, without a search.
 
+Before a set, open **System Settings → Privacy & Security**:
+
+- On macOS 27.3 or later, open **System & App Protection Override → DJ Rig → Choose Apps**.
+  Add **djay** and select **At Any Time**. **Ask First** shows a system alert on first use.
+- On earlier versions, allow **DJ Rig** under **Accessibility**.
+- For protected loads, also allow **DJ Rig** under **Screen & System Audio Recording**
+  (called **Screen Recording** on older systems).
+
 1. Leave the target empty. Use **Two Decks** for A/B or **Four Decks** for C/D.
    On the panel, select the target deck. In djay, show **Info** for that
    numbered deck (1–4) and focus the track table.
 2. Open djay **Settings → Decks** and leave it open. Under **Song Loading**,
-   set **Pause** and turn on **Protect active deck**. Allow DJ Rig Accessibility
-   and Screen Recording access. Keep djay frontmost and leave the mouse alone.
+   set **Pause** and turn on **Protect active deck**. Keep djay frontmost and
+   leave the mouse alone.
 3. Highlight the local recording on the panel and press its large Browse knob once.
    DJ Rig checks and closes Settings, then checks the named deck. It returns
    that panel to **DECK** only after it verifies the exact file there, paused.

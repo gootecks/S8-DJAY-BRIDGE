@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// One protected direct-file drag followed by an independent deck artwork receipt.
 @MainActor
@@ -29,6 +30,8 @@ enum ProofBrowse {
         }
         return reported ?? .targetUnverified
     }
+
+    private static let logger = Logger(subsystem: "com.gootecks.dj-rig", category: "ProtectedLoad")
 
     @MainActor
     private final class Attempt {
@@ -64,10 +67,15 @@ enum ProofBrowse {
             } catch {
                 let reported = (error as? RigProtectedLoad.Refusal) ?? (error as? ProofFailure)?.refusal
                 let current = issued == nil && reported != .unconfirmed && context()
-                return ProofBrowse.refusalAfterFailure(
+                let refusal = ProofBrowse.refusalAfterFailure(
                     reported, issued: issued != nil, contextCurrent: current,
                     identityCurrent: current && ProofFileStamp(request.url) == request.fileStamp, expired: now >= limit
                 )
+                let reason = String(describing: error)
+                ProofBrowse.logger.error(
+                    "Load refused: \(refusal.rawValue, privacy: .public) after \(reason, privacy: .public)"
+                )
+                return refusal
             }
         }
 

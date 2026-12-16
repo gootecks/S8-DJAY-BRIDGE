@@ -91,10 +91,33 @@ final class ProofDjay {
     private let token = FocusEpoch()
     private let peers: ProofPeers
 
-    static func prepare(peers: ProofPeers) async throws -> ProofDjay {
-        guard AXIsProcessTrusted(), CGPreflightPostEventAccess(), CGPreflightScreenCaptureAccess() else {
-            throw RigProtectedLoad.Refusal.permissionMissing
+    /// The djay probe passes with a per-app grant, but the load drags with posted mouse events.
+    /// On macOS 27.3 a grant limited to djay does not allow posting them; only a full override does.
+    nonisolated static func permissionRefusal(
+        screenCapture: Bool, trusted: Bool, postEvents: Bool, probe: @autoclosure () -> AXError
+    ) -> RigProtectedLoad.Refusal? {
+        guard screenCapture else { return .screenRecordingMissing }
+        guard trusted else { return .controlNotAllowed }
+        switch probe() {
+        case .success: break
+        case .apiDisabled: return .controlNotAllowed
+        default: return .protectionUnverified
         }
+        return postEvents ? nil : .eventsNotAllowed
+    }
+
+    static func checkPermissions(for app: AXUIElement) throws {
+        var role: CFTypeRef?
+        if let refusal = permissionRefusal(
+            screenCapture: CGPreflightScreenCaptureAccess(), trusted: AXIsProcessTrusted(),
+            postEvents: CGPreflightPostEventAccess(),
+            probe: AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
+        ) {
+            throw refusal
+        }
+    }
+
+    static func prepare(peers: ProofPeers) async throws -> ProofDjay {
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.bundleIdentifier == testedBundle, front.localizedName == "djay Pro"
         else {
@@ -102,6 +125,7 @@ final class ProofDjay {
         }
         let app = AXUIElementCreateApplication(front.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.25)
+        try checkPermissions(for: app)
         try AXRead.confirmSettings(app)
         let limit = DispatchTime.now().uptimeNanoseconds + 3_000_000_000
         repeat {
