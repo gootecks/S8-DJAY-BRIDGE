@@ -74,6 +74,54 @@ final class HiddenDeckReplayTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(later.decks[3]?.elapsed), try XCTUnwrap(both.decks[3]?.elapsed))
     }
 
+    func testHiddenCueJumpsAndWrapsKeepTheSameVoiceLoaded() throws {
+        let states = try replayHiddenDecks("hidden-actions")
+        for (deck, title) in [(3, "Study North"), (4, "Study South")] {
+            let seek = try XCTUnwrap(states.firstIndex { ($0.decks[deck]?.elapsed ?? 0) > 4.7 })
+            let afterSeek = states.dropFirst(seek + 1)
+            let jump = try XCTUnwrap(afterSeek.first { ($0.decks[deck]?.elapsed ?? 10) < 1.5 })
+            XCTAssertEqual(jump.decks[deck]?.title, title)
+            let wrap = try XCTUnwrap(zip(afterSeek, afterSeek.dropFirst()).first { before, after in
+                before.freshReading(deck)?.observedPlaying == true &&
+                    after.freshReading(deck)?.observedPlaying == true &&
+                    (before.decks[deck]?.elapsed ?? 0) > 2.6 &&
+                    (after.decks[deck]?.elapsed ?? 10) < 2.2
+            })
+            XCTAssertEqual(wrap.1.decks[deck]?.title, title)
+            XCTAssertEqual(states.last?.freshReading(deck)?.observedPlaying, false)
+        }
+    }
+
+    func testSpokenEndIsObservedPauseUnderMusicUntilSeparateEjects() throws {
+        let states = try replayHiddenDecks("spoken-end")
+        let ended = try XCTUnwrap(states.first {
+            $0.decks[3]?.elapsed == 0 && $0.decks[4]?.elapsed == 0
+        })
+        XCTAssertEqual(ended.freshReading(1)?.observedPlaying, true)
+        for (deck, title) in [(3, "Study North"), (4, "Study South")] {
+            XCTAssertEqual(ended.freshReading(deck)?.observedPlaying, false)
+            XCTAssertEqual(ended.decks[deck]?.title, title)
+            XCTAssertTrue(try XCTUnwrap(ended.freshReading(deck)).hasLoadedTrack)
+            XCTAssertNil(ended.resolvedLoad(for: deck))
+            XCTAssertEqual(states.last?.freshReading(deck)?.hasLoadedTrack, false)
+            XCTAssertNil(states.last?.decks[deck]?.title)
+        }
+    }
+
+    func testDjayRelaunchDoesNotCarryTitlesAcrossStaleEjects() throws {
+        let states = try replayHiddenDecks("djay-launch")
+        let warm = try XCTUnwrap(states.first { $0.decks[4]?.title != nil })
+        let recovered = try XCTUnwrap(states.last)
+        for deck in 1 ... 4 {
+            XCTAssertEqual(warm.decks[deck]?.title, "Music \(deck)")
+            XCTAssertNil(recovered.decks[deck]?.title)
+            XCTAssertNil(recovered.resolvedLoad(for: deck))
+            XCTAssertEqual(recovered.freshReading(deck)?.loadUnknown, false)
+            XCTAssertEqual(recovered.freshReading(deck)?.hasLoadedTrack, false)
+            XCTAssertNil(recovered.freshReading(deck)?.observedPlaying)
+        }
+    }
+
     func testColdMotionDoesNotIdentifyTheTrackOrProvePause() throws {
         let state = try XCTUnwrap(replayHiddenDecks("cold").last)
         XCTAssertEqual(state.freshReading(3)?.startupTransport, .moving)

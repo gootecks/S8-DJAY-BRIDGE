@@ -1,7 +1,7 @@
 ---
 summary: djay Pro 6.0.2 preset inventory, S8 key comparison, and TrackSense MIDI Learn evidence.
 type: validation
-issues: [144]
+issues: [144, 166]
 ---
 
 # djay Pro 6.0.2 MIDI action keys
@@ -77,3 +77,87 @@ approved for the S8, and no installed import or runtime feedback check was run.
 Keep the catalog and generator unchanged and keep using Default r9. Add a binding
 only after its address is chosen and the action is exercised in an isolated test
 mapping. [Evan CAPTURE](mapping-evan.md#capture) is a separate change.
+
+## Four-channel Neural Mix pre-trigger
+
+The [Deck 1 MIDI Learn list](captures/144-djay-602/learn-deck-1.txt) at lines 610–621 offers
+all twelve actions. In `turntableN.unmixerFourTrackChannelK` use deck N = 1–4 and channel
+K = 1 drums, 2 bass, 3 harmonic or 4 vocals. Append one suffix from this table.
+
+| Suffix                  | MIDI metadata | Current state | Blinking state    |
+| ----------------------- | ------------- | ------------- | ----------------- |
+| `ScheduleActive`        | button-toggle | `Active`      | `ActiveScheduled` |
+| `ScheduleSolo`          | button-action | `Solo`        | `SoloScheduled`   |
+| `ScheduleSoloExclusive` | button-action | `Solo`        | `SoloScheduled`   |
+
+The state prefixes in `MidiModelMetadata.plist` are `turntable.unmixer.fourTrackChannelK`.
+Solo and Solo Exclusive share both state keys. There is no separate next-section or loop-end
+selector in these twelve keys. `turntable.cancelLoopIn` cancels loop entry, not a stem change.
+A declared blinking state alone does not establish that djay sends it to a MIDI destination.
+
+### Isolated MIDI probe
+
+A throwaway CoreMIDI source and destination shared a unique name. The temporary mapping used
+that name and a new UUID. It addressed decks on channels 1–4. Each input was a Note On at 127
+followed by Note Off about 80 ms later. Each group below runs from drums through vocals.
+
+| Notes | Role                                      |
+| ----- | ----------------------------------------- |
+| 20–23 | Schedule Active, embedded blinking output |
+| 24–27 | Schedule Solo, embedded blinking output   |
+| 28–31 | Schedule Solo Exclusive, same output type |
+| 40–43 | Standalone output for `ActiveScheduled`   |
+| 44–47 | Standalone output for `SoloScheduled`     |
+| 60–63 | Standalone output for current `Active`    |
+| 64–67 | Standalone output for current `Solo`      |
+
+Standalone outputs used the deck number in place of the generic `turntable` prefix, for
+example `turntable1.unmixer.fourTrackChannel1ActiveScheduled`. The mapped range was 0–127.
+Do not treat a zero sent while djay quits as cancellation.
+
+### Live result on 6.0.2
+
+**Use the standalone pending bits. Do not promise a specific next section.** The
+[playback trace](captures/hidden-cd/playback.log.gz) and
+[boundary trace](captures/stem-scheduling/boundary.log.gz) use the same
+[JSON lines format](hidden-cd-capability.md#live-playback-with-cd-visible-and-hidden).
+
+Times below are seconds from the start of each trace. `send` gives deck, note and velocity.
+`feedback` gives the raw status, note and value. Status 144 is deck A, 145 deck B.
+
+- Playback 99.52–99.55: the mapping editor showed all twelve Deck 1 labels. From 60.49 to
+  76.59 each first press set the matching scheduled note to 127. A second press cleared it
+  to zero without changing the current stem. This is a **toggle**, not a safe standalone
+  cancel. Solo requests also produced brief changes on other pending bits. For example, at
+  67.405 the bass Solo request changed 40, 43 and 42 before they settled back to zero.
+  Embedded notes blinked even when not armed. They cannot identify a pending action.
+- Boundary 15.143: A armed drums inside a one-beat loop. At 15.451 note 60 went to zero,
+  note 40 cleared and v2 reported a wrap (302790). The loop remained active. In contrast,
+  playback 77.772–83.199 armed drums inside an eight-beat loop and exited before a wrap.
+  The pending bit cleared on loop exit without a current-state change.
+- Boundary 20.497: A armed vocals. B then played, armed bass and cancelled it on channel 2.
+  A stayed armed. At 32.634 A's current vocals and pending vocals both went to zero.
+  Adjacent v2 positions were 12.752 and 12.795 s. AX still showed Intro on either side.
+  The first sampled Verse was at 25.856 s of music. The action ran, but this does **not**
+  prove a trigger on the next named section. There was no MIDI boundary label.
+- Boundary 60.890–62.244: A armed bass, paused and still had a pending bit. Eject cleared
+  that bit and reset the current stem states. A deck change must not redirect a pending
+  cancellation. A new track must not inherit the old pending state.
+- Empty C (boundary 13.169) and paused speech C with no AX section label (playback
+  45.870–46.507) produced no positive scheduled drums output. A blank label does not
+  establish why. No stem-unavailable reason or capability bit was verified. Treat missing
+  sections or unavailable stems as unsupported, not a cue to estimate a time.
+
+### Opt-in mapping only
+
+Reserve a separate virtual port with the note groups above, fixed deck channels and no
+automatic assignment to S8 controls. Leave CAPTURE, MIC 2 and all mapping revisions alone.
+Show the deck, stem and **Pending** only from the standalone scheduled state. Offer **Cancel**
+only while that same deck and load still have a confirmed pending action. A second press
+can rearm after a boundary, so do not send unattended cancels or retry a toggle.
+
+Wait for
+the pending bit to clear and check the current bit to distinguish execution from cancellation.
+On disconnect or load change, clear the display and disable the shortcut until resynchronized.
+Keep manual controls available. Do not run Solo and Solo Exclusive together because their
+pending bits are indistinguishable. No S8 binding or output was tested or added.
