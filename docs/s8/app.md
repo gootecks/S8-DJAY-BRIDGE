@@ -241,33 +241,32 @@ remain available separately.
 
 ### Before opening a DJ Rig pull request
 
-Build and install the commit under review. Quit external receivers, then open
-`~/Applications/DJ Rig.app` with the S8 stopped. Check the menu and window version.
-In djay's two-deck layout, load two different tracks with short, readable titles.
-Display A and B in DJ Rig and keep both windows on screen.
+Install the review commit, stop the S8 and quit external receivers. Open
+`~/Applications/DJ Rig.app` and check the menu and window versions. Grant Accessibility
+and Screen Recording. Keep both windows visible with A/B in DJ Rig and two distinct,
+short titles in djay.
 
-Run `mise run rig:smoke "Left title" "Right title"` with the actual titles.
-The check compares the visible text on each side of both windows and verifies
-the installed build and bundled service. It needs Accessibility and Screen Recording.
-If a title is cut off or hard to read, pick another track and retry.
+Use `mise run rig:smoke "Left title" "Right title"` to check
+the build, bundled service and visible titles. Inspect `docs/s8/captures/rig-live-<commit>/`
+and embed the DJ Rig image with commit, version, build and titles in the PR.
 
-For a deck change, check the transitions too. With both tracks paused, load a
-replacement on A, play it, pause it and replace it again. Repeat on B. Check the
-opposite deck stays put. At each step, use the actual titles and a new step name:
+For transitions, pause both decks. Replace A, play, pause and replace it again.
+Repeat on B and check the other deck stays put. At each step, supply both titles,
+a unique step name and the expected A/B states:
 
 ```sh
 bash docs/s8/rig-smoke.sh "Left title" "Right title" left-play PLAYING PAUSED
 ```
 
-The last two arguments are the expected states on A and B. The check reads both
-titles in djay and DJ Rig and both transport labels in DJ Rig. Compare time and
-playback against djay in `docs/s8/captures/rig-transitions-<commit>/<step>/`.
-An estimated label is not direct confirmation from djay. Check the physical panels
-separately with the [attended plan](user-guide.md#attended-dj-rig-check).
+Compare time and playback in `docs/s8/captures/rig-transitions-<commit>/<step>/`.
+Estimates are not proof. Check the [S8 separately](user-guide.md#attended-dj-rig-check).
 
-Inspect both images in `docs/s8/captures/rig-live-<commit>/`. Embed the DJ Rig window
-in the PR with the commit, version, build and both track titles. A replay, a panel
-preview or a picture from another commit does not show the commit under review.
+Test library only: pause both decks in Two Decks and set Song Loading to Pause.
+`mise run s8:djay-steps "Next title" "Artist"` loads the next track on deck 2,
+saves cue 1 and switches to One Deck and back. Use a disposable track without cues.
+Inspect `docs/s8/captures/djay-compare-steps-*/pair-*.png`. For the legacy cue 7
+comparison and short attended plans, run `bash docs/s8/djay-compare.sh --help`.
+S8Preview pictures do not prove packaged DJ Rig or hardware behaviour.
 
 ### Start, stop and recover DJ Rig
 

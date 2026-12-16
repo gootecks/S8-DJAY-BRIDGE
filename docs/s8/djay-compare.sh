@@ -17,6 +17,10 @@ Commands (default: capture)
                                      or Four Decks, nothing else. Changes djay's layout; it is
                                      restored and checked at the end, or the run fails loudly
               --restore-layout NAME  layout restored at the end (default: the checked one now)
+  steps     MUTATES the test library. Start in Two Decks, paused, Song Loading set to Pause.
+              --title TITLE --artist ARTIST
+            Load Next Track on deck 2, require the named track with no cues, save cue 1,
+            capture One Deck and return to Two Decks. The track and new cue stay in place.
   fixture   Offline. Uncoloured vs colour-resolved cue N on a fixture deck, rendered by the
             current binary and, with --old-preview, by an older one. No djay, no AX.
               --cue-number N         cue number 1-8 (default 7)
@@ -24,9 +28,34 @@ Commands (default: capture)
   menus     Print a top-level menu tree (default "View") with checkmarks. Read-only.
               --menu NAME
 Options: --help
-There is no track or cue setup: load tracks and set cues yourself, attended, then capture.
+Only steps loads a track or sets a cue. Use capture for an existing legacy cue.
 Needs Accessibility (decks, menus) and Screen Recording (djay window) for the terminal.
-The tool never activates djay, switches Spaces, plays, presses Space or selects rows.
+Keep djay visible. View changes deck layouts, not Spaces. Mission Control shortcuts
+depend on desktop order and bindings; this tool never sends global keystrokes.
+After steps, check deck 2 before retrying, even on failure. Inspect report.txt and
+pair-*.png for the new flag, the hidden deck and both decks after returning.
+
+Legacy #101: keep the original cue 7 (51.428 s, no stored colour) on Noche Without You.
+Pause it on deck 2 in Two Decks. Compare the parent of #103 with the current checkout:
+  git worktree add --detach ../preview-before-103 aa63cf4
+  swift build --package-path ../preview-before-103/macos --product S8Preview
+  old=$(swift build --package-path ../preview-before-103/macos --show-bin-path)
+  bash docs/s8/djay-compare.sh capture --decks 2 --old-preview "$old/S8Preview"
+The old parser passes no colour (renderer: amber). At 624150c the legacy parser
+supplies teal (#00CCCC). Check both JSON snapshots at that time and compare
+pair-current-deck2.png with djay. Offline snapshots bypass both library parsers;
+neither the fixture nor a new section cue can reproduce the original live record.
+This needs that recording, its saved cue and Screen Recording permission.
+
+Attended plans (no hardware until you remove plan or replace it with run):
+  mise run s8:deck-data plan 11 13
+  mise run s8:screen-batch plan deck:101:11 deck:93:13 panel:90:13
+Get approval for the NIHardwareAgent handoff and screen output first. Omit plan
+for deck rows 11/13, stop 15 and recovery 24-26. Replace plan with run for the
+batch: also check encoder lag, stop 17, then one recovery R1-R3 instead of 24-26.
+Answer stop to skip remaining live rows. See notes.txt for UTC, stream seconds
+(n/a outside a stream), layout, visible Space and batch issue tags. Record which
+deck was visible in row 13: the probe samples at answer time, not during the switch.
 EOF
 }
 
@@ -43,7 +72,7 @@ if [ "$#" -gt 0 ] && [[ $1 != -* ]]; then
     command=$1
     shift
 fi
-case "$command" in capture | fixture | menus) ;; *)
+case "$command" in capture | fixture | menus | steps) ;; *)
     echo "djay-compare: unknown command $command" >&2
     usage >&2
     exit 1
@@ -51,7 +80,7 @@ case "$command" in capture | fixture | menus) ;; *)
 esac
 
 preview=${S8_PREVIEW:-}
-if [ -z "$preview" ] && [[ $command =~ ^(capture|fixture)$ ]]; then
+if [ -z "$preview" ] && [[ $command =~ ^(capture|fixture|steps)$ ]]; then
     swift build --package-path macos --product S8Preview > /dev/null
     preview="$(swift build --package-path macos --show-bin-path)/S8Preview"
 fi

@@ -25,7 +25,7 @@ func say(_ line: String) {
 // MARK: Arguments
 
 let valued: Set<String> = [
-    "decks", "old-preview", "layout", "restore-layout", "base", "cue-number", "menu"
+    "decks", "old-preview", "layout", "restore-layout", "base", "cue-number", "menu", "title", "artist"
 ]
 var values: [String: [String]] = [:]
 let argv = CommandLine.arguments
@@ -134,13 +134,22 @@ func djay() -> (app: NSRunningApplication, element: AXUIElement) {
     return (app, element)
 }
 
-/// The one enabled menu item titled `title` inside the top-level menu `menu`, if unique.
-func menuItem(_ app: AXUIElement, menu: String, _ title: String) -> AXUIElement? {
+func menuEntry(_ app: AXUIElement, menu: String, path: [String]) -> AXUIElement? {
     guard let bar = axElement(app, "AXMenuBar") else { return nil }
     let tops = kids(bar).filter { text($0, "AXTitle") == menu }
     guard tops.count == 1 else { return nil }
-    let items = kids(tops[0]).flatMap(kids).filter { text($0, "AXTitle") == title }
-    return items.count == 1 && enabled(items[0]) ? items[0] : nil
+    var parent = tops[0]
+    for title in path {
+        let items = kids(parent).flatMap(kids).filter { text($0, "AXTitle") == title }
+        guard items.count == 1 else { return nil }
+        parent = items[0]
+    }
+    return parent
+}
+
+func menuItem(_ app: AXUIElement, menu: String, _ title: String) -> AXUIElement? {
+    guard let item = menuEntry(app, menu: menu, path: [title]), enabled(item) else { return nil }
+    return item
 }
 
 func checked(_ item: AXUIElement) -> Bool {
@@ -306,7 +315,8 @@ func write(_ data: Data, _ name: String, in directory: URL) throws {
 
 // MARK: capture
 
-func capturePass(label: String, decks: [Int], app: (app: NSRunningApplication, element: AXUIElement)) throws {
+@discardableResult
+func capturePass(label: String, decks: [Int], app: (app: NSRunningApplication, element: AXUIElement)) throws -> [DeckRead] {
     let directory = stage.appendingPathComponent(label, isDirectory: true)
     let oldBinary = option("old-preview")
     var current: [DeckRead] = []
@@ -353,6 +363,7 @@ func capturePass(label: String, decks: [Int], app: (app: NSRunningApplication, e
         let heading = "\(label) - deck \(read.deck) - \(read.title ?? "no track")"
         try write(compose(heading: heading, djay: window, cells: cells), "pair-\(label)-deck\(read.deck).png", in: stage)
     }
+    return current
 }
 
 func runCapture() throws {
@@ -363,7 +374,10 @@ func runCapture() throws {
     }
     let app = djay()
     let layouts = values["layout"] ?? []
-    guard !layouts.isEmpty else { return try capturePass(label: "current", decks: decks, app: app) }
+    guard !layouts.isEmpty else {
+        try capturePass(label: "current", decks: decks, app: app)
+        return
+    }
     for title in layouts + [option("restore-layout")].compactMap({ $0 }) where !layoutTitles.contains(title) {
         die("Only \(layoutTitles) are accepted for --layout and --restore-layout, not \"\(title)\"")
     }
@@ -374,11 +388,20 @@ func runCapture() throws {
     guard layoutItem(app.element, restore) != nil else {
         throw Failure("Unsupported: View > \(restore) is not available for restoring; nothing was changed.")
     }
+    try captureLayouts(layouts, decks: decks, app: app, restore: restore)
+}
+
+func captureLayouts(
+    _ layouts: [String], decks: [Int], app: (app: NSRunningApplication, element: AXUIElement), restore: String,
+    validate: ((String, [DeckRead]) throws -> Void)? = nil
+) throws {
     var failure: Error?
     for (index, title) in layouts.enumerated() where failure == nil {
         do {
             try selectLayout(app.element, title)
-            try capturePass(label: String(format: "layout%02d-%@", index + 1, slug(title)), decks: decks, app: app)
+            let label = String(format: "layout%02d-%@", index + 1, slug(title))
+            let reads = try capturePass(label: label, decks: decks, app: app)
+            try validate?(title, reads)
         } catch {
             failure = error
         }
@@ -394,6 +417,70 @@ func runCapture() throws {
 
 func slug(_ value: String) -> String {
     String(value.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" })
+}
+
+// MARK: Test-library steps
+
+func pressDeckTwo(_ app: AXUIElement, path: [String]) throws {
+    guard layoutItem(app, "Two Decks").map(checked) == true,
+          menuItem(app, menu: "Deck 2", "Play") != nil,
+          let item = menuEntry(app, menu: "Deck 2", path: path),
+          ax(item, "AXEnabled") as? Bool == true, press(item) else {
+        throw Failure("Expected paused deck 2 in Two Decks with \(path.joined(separator: " > ")) available.")
+    }
+    say("Pressed Deck 2 > \(path.joined(separator: " > ")).")
+}
+
+func expectTrack(_ read: DeckRead, title: String, artist: String, cueCount: Int) -> Bool {
+    read.title == title && read.artist == artist && read.json["playing"] as? Bool == false &&
+        (read.json["duration"] as? Double ?? 0) > 0 && (read.json["cues"] as? [Any])?.count == cueCount
+}
+
+// Poll the saved library state, never replay the menu command on a timeout.
+func waitForTrack(title: String, artist: String, cueCount: Int) throws {
+    let deadline = Date().addingTimeInterval(20)
+    let poll = stage.appendingPathComponent("poll")
+    repeat {
+        let read = try readDeck(preview, 2, into: poll)
+        try FileManager.default.removeItem(at: poll)
+        if expectTrack(read, title: title, artist: artist, cueCount: cueCount) { return }
+    } while Date() < deadline
+    throw Failure("Expected paused deck 2: \(title) / \(artist), \(cueCount) cue(s). Inspect djay before retrying.")
+}
+
+func runSteps() throws {
+    guard Set(values.keys) == ["title", "artist"], values["title"]?.count == 1, values["artist"]?.count == 1,
+          let title = option("title"), !title.isEmpty, let artist = option("artist"), !artist.isEmpty else {
+        throw Failure("steps requires --title TITLE --artist ARTIST for a disposable, cue-free next track.")
+    }
+    requireAccessibility()
+    let app = djay()
+    guard CGPreflightScreenCaptureAccess(), layoutItem(app.element, "Two Decks").map(checked) == true,
+          layoutItem(app.element, "One Deck") != nil else {
+        throw Failure("Grant Screen Recording and start in Two Decks with One Deck available.")
+    }
+    let initial = try capturePass(label: "before", decks: [1, 2], app: app)
+    guard let before = initial.last, before.title != nil, before.title != title,
+          before.json["playing"] as? Bool == false else {
+        throw Failure("Start with a different paused track on deck 2.")
+    }
+    try pressDeckTwo(app.element, path: ["Load Next Track"])
+    try waitForTrack(title: title, artist: artist, cueCount: 0)
+    let loaded = try capturePass(label: "loaded", decks: [2], app: app)
+    guard let second = loaded.first, expectTrack(second, title: title, artist: artist, cueCount: 0),
+          let jump = menuEntry(app.element, menu: "Deck 2", path: ["Cue Points", "Jump to Cue Point 1"]),
+          ax(jump, "AXEnabled") as? Bool == false else {
+        throw Failure("Cannot confirm the expected recording and empty cue slot 1. No cue command sent.")
+    }
+    try pressDeckTwo(app.element, path: ["Cue Points", "Set Cue Point 1"])
+    try waitForTrack(title: title, artist: artist, cueCount: 1)
+    try captureLayouts(["Two Decks", "One Deck", "Two Decks"], decks: [1, 2], app: app, restore: "Two Decks") { layout, reads in
+        guard layout == "Two Decks" else { return }
+        guard let read = reads.last, expectTrack(read, title: title, artist: artist, cueCount: 1) else {
+            throw Failure("Expected track or cue missing in Two Decks. Inspect deck 2.")
+        }
+    }
+    say("Deck 2 and saved cue 1 left in place. Inspect the window and panel pairs.")
 }
 
 // MARK: fixture
@@ -468,11 +555,12 @@ func runMenus() throws {
 do {
     switch command {
     case "capture": try runCapture()
+    case "steps": try runSteps()
     case "fixture": try runFixture()
     case "menus": try runMenus()
     default: die("unknown command \(command)")
     }
-    if ["capture", "fixture"].contains(command) {
+    if ["capture", "fixture", "steps"].contains(command) {
         try write(Data((reportLines.joined(separator: "\n") + "\n").utf8), "report.txt", in: stage)
     }
 } catch {
