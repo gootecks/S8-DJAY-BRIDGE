@@ -168,7 +168,7 @@ private final class RigChild {
 
 private final class RigChildOutput: @unchecked Sendable {
     private static let pendingLimit = 512
-    private static let controlPrefixes = ["S8_CONTROL ", "S8_RIG "]
+    private static let controlPrefixes = ["S8_CONTROL ", "S8_RIG ", "S8_BRIDGE_STATUS "]
     let readers = DispatchGroup()
     private let onLine: @MainActor (String) -> Void
     private let lock = NSLock()
@@ -215,7 +215,8 @@ private final class RigChildOutput: @unchecked Sendable {
             // Shed the oldest diagnostic first so a burst of diagnostics cannot drop control events.
             let shed = pending.firstIndex { line in
                 !Self.controlPrefixes.contains { line.hasPrefix($0) }
-            } ?? 0
+            } ?? pending.firstIndex { !$0.hasPrefix("S8_BRIDGE_STATUS ") }
+            guard let shed else { return }
             pending.remove(at: shed)
         }
         pending.append(line)

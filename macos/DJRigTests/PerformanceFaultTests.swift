@@ -11,7 +11,8 @@ final class PerformanceFaultTests: XCTestCase {
         await ready(rig) { rig.model.launch() }
         await ready(rig) { rig.model.startConfirmed() }
         let bridge = try XCTUnwrap(rig.hardware.driver.line)
-        bridge("INFO MIDI_FULL_READY")
+        bridge("S8_BRIDGE_STATUS endpoint")
+        bridge("S8_BRIDGE_STATUS input")
         let model = rig.model
         let monitor = model.preflight
         let binding = RigBinding(
@@ -106,7 +107,8 @@ final class PerformanceFaultTests: XCTestCase {
         XCTAssertFalse(model.canRefreshTitles)
         model.preflight.unlock()
         await ready(rig) { model.startConfirmed() }
-        rig.hardware.driver.line?("INFO MIDI_FULL_READY")
+        rig.hardware.driver.line?("S8_BRIDGE_STATUS endpoint")
+        rig.hardware.driver.line?("S8_BRIDGE_STATUS input")
         XCTAssertFalse(model.canRefreshTitles)
         await model.shutdown()
         XCTAssertFalse(model.canRefreshTitles)
@@ -116,7 +118,8 @@ final class PerformanceFaultTests: XCTestCase {
         let rig = try makeRig()
         await ready(rig) { rig.model.launch() }
         await ready(rig) { rig.model.startConfirmed() }
-        rig.hardware.driver.line?("INFO MIDI_FULL_READY")
+        rig.hardware.driver.line?("S8_BRIDGE_STATUS endpoint")
+        rig.hardware.driver.line?("S8_BRIDGE_STATUS input")
         let model = rig.model
         XCTAssertTrue(model.canStop)
         XCTAssertTrue(model.canRetryService)

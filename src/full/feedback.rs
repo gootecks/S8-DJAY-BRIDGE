@@ -213,38 +213,57 @@ impl Decoder {
     }
 }
 
-pub struct FeedbackInput {
-    _connection: MidiInputConnection<Decoder>,
+pub struct FeedbackInput<C = MidiInputConnection<Decoder>> {
+    _connection: C,
     receiver: Receiver<Message>,
     overflow: Arc<AtomicBool>,
 }
 
 impl FeedbackInput {
     pub fn new(port_name: &str) -> anyhow::Result<Self> {
+        Self::open(port_name, |queue| {
+            MidiInput::new("S4 MK3 LED feedback")
+                .context("create feedback MIDI client")?
+                .create_virtual(
+                    port_name,
+                    move |timestamp, bytes, decoder| queue.feed(decoder, timestamp, bytes),
+                    Decoder::default(),
+                )
+                .map_err(|error| anyhow::anyhow!("create feedback destination: {error}"))
+        })
+    }
+}
+
+/// Both MIDI backends share the same nonblocking decoder and overflow policy.
+pub struct FeedbackQueue {
+    sender: crossbeam_channel::Sender<Message>,
+    overflow: Arc<AtomicBool>,
+}
+
+impl FeedbackQueue {
+    pub(crate) fn feed(&self, decoder: &mut Decoder, timestamp: u64, bytes: &[u8]) {
+        decoder.feed(bytes, |message| {
+            debug!(timestamp, ?message, "MIDI_FEEDBACK");
+            match self.sender.try_send(message) {
+                Ok(()) => {}
+                Err(TrySendError::Full(_)) => self.overflow.store(true, Ordering::Relaxed),
+                Err(TrySendError::Disconnected(_)) => warn!("MIDI feedback receiver closed"),
+            }
+        });
+    }
+}
+
+impl<C> FeedbackInput<C> {
+    pub(crate) fn open(
+        port_name: &str,
+        connect: impl FnOnce(FeedbackQueue) -> anyhow::Result<C>,
+    ) -> anyhow::Result<Self> {
         let (sender, receiver) = crossbeam_channel::bounded(QUEUE_CAPACITY);
         let overflow = Arc::new(AtomicBool::new(false));
-        let callback_overflow = Arc::clone(&overflow);
-        let connection = MidiInput::new("S4 MK3 LED feedback")
-            .context("create feedback MIDI client")?
-            .create_virtual(
-                port_name,
-                move |timestamp, bytes, decoder: &mut Decoder| {
-                    decoder.feed(bytes, |message| {
-                        debug!(timestamp, ?message, "MIDI_FEEDBACK");
-                        match sender.try_send(message) {
-                            Ok(()) => {}
-                            Err(TrySendError::Full(_)) => {
-                                callback_overflow.store(true, Ordering::Relaxed);
-                            }
-                            Err(TrySendError::Disconnected(_)) => {
-                                warn!("MIDI feedback receiver closed");
-                            }
-                        }
-                    });
-                },
-                Decoder::default(),
-            )
-            .map_err(|error| anyhow::anyhow!("create feedback destination: {error}"))?;
+        let connection = connect(FeedbackQueue {
+            sender,
+            overflow: Arc::clone(&overflow),
+        })?;
         info!(port = port_name, "MIDI_FEEDBACK_READY");
         Ok(Self {
             _connection: connection,
