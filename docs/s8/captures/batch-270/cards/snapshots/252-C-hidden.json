@@ -4,35 +4,7 @@
   "deck": {
     "schema": 1,
     "deck": 3,
-    "title": "Soma",
-    "artist": "Skrillex, Nitepunk",
-    "duration": 204.85713,
-    "elapsed": 0.0,
-    "remaining": 204.85713,
-    "playing": false,
-    "playbackInferred": false,
-    "cues": [
-      {
-        "color": "#CC0000",
-        "time": 0.8600000143051147,
-        "name": "Energy 7"
-      },
-      {
-        "color": "#CC8800",
-        "time": 55.71800231933594,
-        "name": "Energy 7"
-      },
-      {
-        "color": "#0000CC",
-        "time": 151.72000122070312,
-        "name": "Energy 7"
-      },
-      {
-        "color": "#CCCC00",
-        "time": 165.43399047851562,
-        "name": "Energy 3"
-      }
-    ]
+    "notice": "No track loaded"
   },
   "partner": {
     "schema": 1,
@@ -180,6 +152,6 @@
       }
     ],
     "selection": 0,
-    "message": "Deck C: load refused — target is occupied"
+    "message": "Deck C: load refused — target hidden or unverified"
   }
 }

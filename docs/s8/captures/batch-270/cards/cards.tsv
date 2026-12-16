@@ -10,7 +10,7 @@ group	id	action	question	picture-path
 2	#222-SW	Promote the right placement	Is the example now confined to the right?	222-right.png
 2	#222-OLDL	Restore the saved show	Does the left appearance match its baseline?	222-restore-left.png
 2	#222-OLDR	Check the same restore	Does the right appearance match its baseline?	222-restore-right.png
-2	#222-ROUTE	Check the same restore	Are the original routes intact?	222-restore-right.png
+2	#222-ROUTE	Read Setup after that restore	Are the original routes intact?	
 3a	#222-C	Select C	Does C show its own ordinary deck data?	222-C.png
 3a	#222-A	Select A	Does A show its own ordinary deck data?	222-A.png
 3a	#222-D	Select D	Does D show its own ordinary deck data?	222-D.png
@@ -31,11 +31,13 @@ group	id	action	question	picture-path
 3b	#254-TR1B0	Press right Browse once	Does djay show Tranki on B?	254-TR1B.png
 3b	#254-TR1B1	Check that same press	Does DJ Rig show Tranki on B?	254-TR1B.png
 3b	#254-TR1B2	Check that same press	Does physical DECK show Tranki on B?	254-TR1B.png
-3b	#254-PAUSE	Inspect untitled pair, all paused	Was there at most one guarded refresh?	254-PAUSE.png
-3b	#254-LIVE	Inspect loss during existing play	Are there zero sender refreshes?	254-LIVE.png
+3b	#254-PAUSE	Conditional: inspect untitled pair, all paused	Was there at most one guarded refresh?	254-PAUSE.png
+3b	#254-LIVE	Conditional: inspect loss during existing play	Are there zero sender refreshes?	254-LIVE.png
 4a	#252-AT	Turn left Browse one detent	Does djay highlight Soma?	252-AT.png
 4a	#252-AN	Press Browse for empty A	Is there exactly one r9 load note pair?	252-A-loaded.png
-4a	#252-A1	Check that same press	Does A receive the exact selection paused within 5 s?	252-A-loaded.png
+4a	#252-A1	Check that same press	Does A receive the selected Soma recording?	252-A-loaded.png
+4a	#252-A1-P	Check that same press	Is A paused on receipt?	252-A-loaded.png
+4a	#252-A1-T	Check that same press	Did the receipt arrive within 5 seconds?	252-A-loaded.png
 4a	#252-AP	Check that same press	Are all peer decks unchanged?	252-A-loaded.png
 4a	#252-AD	Check that same press	Does only the loading panel return to DECK?	252-A-loaded.png
 4a	#252-A2	Press Browse for occupied A	Does the row show a named A occupied refusal?	252-A-occupied.png
@@ -44,18 +46,23 @@ group	id	action	question	picture-path
 4a	#217-MD	Check that same press	Are all decks unchanged?	217-refusal.png
 4b	#252-CT	Turn left Browse one detent	Does djay highlight Soma?	252-CT.png
 4b	#252-CN	Press Browse for empty C	Is there exactly one r9 load note pair?	252-C-loaded.png
-4b	#252-C1	Check that same press	Does C receive the exact selection paused within 5 s?	252-C-loaded.png
+4b	#252-C1	Check that same press	Does C receive the selected Soma recording?	252-C-loaded.png
+4b	#252-C1-P	Check that same press	Is C paused on receipt?	252-C-loaded.png
+4b	#252-C1-T	Check that same press	Did the receipt arrive within 5 seconds?	252-C-loaded.png
 4b	#252-CP	Check that same press	Are all peer decks unchanged?	252-C-loaded.png
 4b	#252-CD	Check that same press	Does only the loading panel return to DECK?	252-C-loaded.png
 4b	#252-C2	Press Browse for occupied C	Does the row show a named C occupied refusal?	252-C-occupied.png
 4b	#252-C0	Check that same press	Is the MIDI load log silent?	252-C-occupied.png
-4b	#252-C3	Press Browse for hidden C	Does Browse retain the row with a named C refusal?	252-C-hidden.png
+4b	#252-C3	Press Browse for hidden C	Does the hidden refusal name C?	252-C-hidden.png
+4b	#252-C3-R	Check that same press	Does Diwali stay highlighted?	252-C-hidden.png
 4b	#252-CH	Check that same press	Is the load log silent?	252-C-hidden.png
 4b	#252-CX	Check that same press	Are A/B unchanged?	252-C-hidden.png
 4b	#252-PLAY	Press Browse for playing C	Is the load log silent?	252-PLAY.png
 4c	#252-BT	Turn right Browse one detent	Does djay highlight Soma?	252-BT.png
 4c	#252-BN	Press Browse for empty B	Is there exactly one r9 load note pair?	252-B-loaded.png
-4c	#252-B1	Check that same press	Does B receive the exact selection paused within 5 s?	252-B-loaded.png
+4c	#252-B1	Check that same press	Does B receive the selected Soma recording?	252-B-loaded.png
+4c	#252-B1-P	Check that same press	Is B paused on receipt?	252-B-loaded.png
+4c	#252-B1-T	Check that same press	Did the receipt arrive within 5 seconds?	252-B-loaded.png
 4c	#252-BP	Check that same press	Are all peer decks unchanged?	252-B-loaded.png
 4c	#252-BD	Check that same press	Does only the loading panel return to DECK?	252-B-loaded.png
 4c	#252-B2	Press Browse for occupied B	Does the row show a named B occupied refusal?	252-B-occupied.png
@@ -64,17 +71,22 @@ group	id	action	question	picture-path
 4c	#252-FOCUS	Press Browse without table focus	Is the load log silent?	252-FOCUS.png
 4d	#252-DT	Turn right Browse one detent	Does djay highlight Soma?	252-DT.png
 4d	#252-DN	Press Browse for empty D	Is there exactly one r9 load note pair?	252-D-loaded.png
-4d	#252-D1	Check that same press	Does D receive the exact selection paused within 5 s?	252-D-loaded.png
+4d	#252-D1	Check that same press	Does D receive the selected Soma recording?	252-D-loaded.png
+4d	#252-D1-P	Check that same press	Is D paused on receipt?	252-D-loaded.png
+4d	#252-D1-T	Check that same press	Did the receipt arrive within 5 seconds?	252-D-loaded.png
 4d	#252-DP	Check that same press	Are all peer decks unchanged?	252-D-loaded.png
 4d	#252-DD	Check that same press	Does only the loading panel return to DECK?	252-D-loaded.png
 4d	#252-D2	Press Browse for occupied D	Does the row show a named D occupied refusal?	252-D-occupied.png
 4d	#252-D0	Check that same press	Is the MIDI load log silent?	252-D-occupied.png
-4d	#252-D3	Press Browse for hidden D	Does Browse retain the row with a named D refusal?	252-D-hidden.png
+4d	#252-D3	Press Browse for hidden D	Does the hidden refusal name D?	252-D-hidden.png
+4d	#252-D3-R	Check that same press	Does Diwali stay highlighted?	252-D-hidden.png
 4d	#252-DH	Check that same press	Is the load log silent?	252-D-hidden.png
 4d	#252-DX	Check that same press	Are A/B unchanged?	252-D-hidden.png
-4e	#252-COPY	Press Browse on 270 Copy	Is the copy refused without a load note?	252-COPY.png
-4e	#252-EDIT	Press Browse on the short edit	Is D paused on the 24 s edit?	252-EDIT.png
-4f	#252-COLD	Conditional: press Browse with unknown decks	Does the refusal name the unknown decks?	252-COLD.png
+4e	#252-COPY	Press Browse on 270 Copy	Is 270 Copy refused?	252-COPY.png
+4e	#252-COPY-N	Check that same press	Is the load log silent?	252-COPY.png
+4e	#252-EDIT	Press Browse on the short edit	Does D receive the 24 s edit?	252-EDIT.png
+4e	#252-EDIT-P	Check that same press	Is D paused on receipt?	252-EDIT.png
+4f	#252-COLD	Conditional: press Browse with unknown decks	Does it name only the unknown decks?	252-COLD.png
 4f	#252-HELP	Conditional: check that same press	Does it give off-air recovery guidance?	252-COLD.png
 4f	#252-ZERO	Conditional: check that same press	Is the load log silent?	252-COLD.png
 4f	#252-STALE	Conditional: press Browse with stale data	Is the load log silent until fresh evidence?	252-STALE.png
@@ -84,9 +96,9 @@ group	id	action	question	picture-path
 4f	#252-wrongU	Conditional: inspect wrong receipt event	Does the row stay marked load unconfirmed?	252-wrong.png
 4f	#252-wrongN	Conditional: check that same press	Is there no second load note pair?	252-wrong.png
 4f	#252-wrongP	Conditional: check that same press	Is there no automatic Play?	252-wrong.png
-4g	#220-N1	Press right 8 into NEXT UP	Does the first suggestion match the export leader?	../../next-up-164/next-up-right.png
-4g	#220-W1	Play C across its join	Does the left waveform scroll without a blank gap?	../../../images/waveform-162/pair-1.png
-4g	#220-W2	Play D across its join	Does the right waveform scroll without a blank gap?	../../../images/waveform-162/pair-1.png
+4g	#220-N1	Press right 8 into NEXT UP	Is Febreze (feat. 2 Chainz) first?	220-N1.png
+4g	#220-W1	Play C across its join	Does the left waveform scroll without a blank gap?	220-W1.png
+4g	#220-W2	Play D across its join	Does the right waveform scroll without a blank gap?	220-W2.png
 5	#253-146-R5BK	Press right 5 into Coach	Does Right B show 9A → 8A (−1)?	253-B.png
 5	#253-146-R5BT	Read that same frame	Is the rounded difference A +0.0 BPM vs B?	253-B.png
 5	#253-146-R5BS	Read that same frame	Are all B stems up?	253-B.png
@@ -94,23 +106,29 @@ group	id	action	question	picture-path
 5	#253-146-R5AT	Read that same frame	Is the rounded difference B −0.0 BPM vs A?	253-A.png
 5	#253-146-R5AS	Read that same frame	Is A VOX empty?	253-A.png
 6a	#217-AF	Turn the left list encoder	Is Pente Rala selected?	217-A-turn.png
-6a	#217-AC	Check that same turn	Does Coach stay on B?	217-A-turn.png
+6a	#217-AC	Watch the opposite right S8 panel	Does Coach stay on B?	
 6a	#217-AH	Return left to My Files	Is Pente Rala selected again?	217-A-return.png
 6a	#217-AS	Check that same return	Is Noche Without You still first?	217-A-return.png
-6a	#217-FAV-A	Return left to Favorites	Is Duro selected with Diwali first?	217-FAV-A.png
+6a	#217-FAV-A	Return left to Favorites	Is Duro selected?	217-FAV-A.png
+6a	#217-FAV-A-S	Check that same return	Is Diwali first?	217-FAV-A.png
 6a	#217-FR	Press left Browse on Duro	Does Favorites refuse the load?	217-FAV-A.png
-6a	#217-FD	Check that same press	Are all four paused decks unchanged?	217-FAV-A.png
+6a	#217-FD	Check that same press	Are all four deck states unchanged?	217-FAV-A.png
 6a	#217-BF	Turn the right list encoder	Is La Noche 2 selected?	217-B-turn.png
-6a	#217-BC	Check that same turn	Does Coach stay on A?	217-B-turn.png
+6a	#217-BC	Watch the opposite left S8 panel	Does Coach stay on A?	
 6a	#217-BH	Return right to My Files	Is La Noche 2 selected again?	217-B-return.png
 6a	#217-BS	Check that same return	Is Cheeni still first?	217-B-return.png
-6a	#217-FAV-B	Return right to Favorites	Is La Noche 2 selected with Diwali first?	217-FAV-B.png
+6a	#217-FAV-B	Return right to Favorites	Is La Noche 2 selected?	217-FAV-B.png
+6a	#217-FAV-B-S	Check that same return	Is Diwali first?	217-FAV-B.png
 6b	#217-CS	Cancel the search	Is the original source restored?	217-cancel.png
 6b	#217-CO	Check that same cancel	Are the original options restored?	217-cancel.png
 6b	#217-CH	Check that same cancel	Is Thistle highlighted again?	217-cancel.png
-6b	#217-U0	Select Apple Music	Does it rule out native search and loading?	217-U0.png
-6b	#217-U1	Select SoundCloud	Does it rule out native search and loading?	217-U1.png
-6b	#217-U2	Select Live search	Does it rule out native search and loading?	217-U2.png
-6c	#217-MISS	Open Partial	Is 270 Anchor shown with one unreadable item?	217-MISS.png
-6c	#217-OFF	Open detached Portable	Is it unavailable with no rows?	217-OFF.png
+6b	#217-U0	Select Apple Music	Does it direct you to djay instead of DJ Rig?	217-U0.png
+6b	#217-U1	Select SoundCloud	Does it direct you to djay instead of DJ Rig?	217-U1.png
+6b	#217-U2	Select Live search	Does it direct you to djay instead of DJ Rig?	217-U2.png
+6c	#217-MISS	Open Partial	Is 270 Anchor listed?	217-MISS.png
+6c	#217-MISS-N	Read that same list	Is one file unreadable?	217-MISS.png
+6c	#217-OFF	Open detached Portable	Is Portable marked unavailable?	217-OFF.png
+6c	#217-OFF-N	Read that same list	Are there zero rows?	217-OFF.png
 6c	#217-RE	Reload Portable after reattaching	Does 270 Portable return at 0:35?	217-RE.png
+7	#251-END	Stop S8 once	Do both bridge endpoints disappear?	
+7	#251-NI	Check that same Stop	Does NIHardwareAgent return?	
