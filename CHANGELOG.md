@@ -15,9 +15,10 @@ their detailed notes stay in `docs/release-*.md`.
 - The [djay Pro 6.0.2 MIDI action audit](docs/s8/djay-action-keys-6.0.2.md) shows
   which TrackSense actions appear in MIDI Learn and leaves the gig mapping unchanged
   ([#144](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/144)). Not yet on the S8.
-- The [Evan r5 CAPTURE candidate](docs/s8/mapping-evan.md#capture-candidate)
-  adds Set Downbeat on deck A as well as B. Evan r4 remains the gig mapping
-  ([#147](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147)). Not yet on the S8.
+- Kontrol S8 Bridge, DJ Rig and the kit now install [Evan r5](docs/s8/mapping-evan.md#capture).
+  CAPTURE sets the downbeat on A as well as B and leaves C and D alone.
+  [All four S8 checks passed](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147#issuecomment-7756934366).
+  Before installing r5, you can move r4 to a backup folder for rollback.
 - [Coach](docs/s8/user-guide.md#coach-and-waveforms) shows the known section length
   and a 16-bar strip. Missing or stale deck data shows **No deck-state** instead of
   old phrase information ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
@@ -172,10 +173,9 @@ their detailed notes stay in `docs/release-*.md`.
   save the latest two panel images without connecting to the S8
   ([preview guide](macos/S8Views/README.md#live-deck-waveform), #162).
 
-- The Evan mapping export adds **Set Downbeat** on deck A's CAPTURE button for testing.
-  CAPTURE on B is unchanged; C and D stay unassigned. The apps and kit still ship checked
-  Evan r4 and Default r9. The candidate is not yet on the S8
-  ([CAPTURE candidate](docs/s8/mapping-evan.md#capture-candidate), #147).
+- The Evan mapping export added **Set Downbeat** on deck A's CAPTURE button for testing.
+  This release shipped Evan r4 and Default r9
+  ([CAPTURE](docs/s8/mapping-evan.md#capture), #147).
 
 - `S8Preview --waveform` replays recorded deck timing and previews verified local
   waveforms at panel size. It saves frame files and matching images without
