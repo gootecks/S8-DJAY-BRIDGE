@@ -12,8 +12,8 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
-- The opt-in [TrackSense draft](docs/s8/mapping.md#tracksense-draft) adds Magic Cues and
-  section jumps without changing Default r9 or Evan r5
+- `--s8-layout tracksense` selects the [TrackSense draft](docs/s8/mapping-tracksense.md).
+  Its Magic Cues and section jumps are unverified and have not been exercised in MIDI Learn
   ([#257](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/257)). Not yet on the S8.
 - DJ Rig [Browse](docs/s8/user-guide.md#browsing) shows readable library files by
   folder and combines Favorites playlists. Both are browse only. Unavailable sources
