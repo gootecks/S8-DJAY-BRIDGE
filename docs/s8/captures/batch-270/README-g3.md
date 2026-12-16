@@ -30,12 +30,25 @@ A, C, B and D respectively. No analysis waveform appeared on C or D.
 | 4 lower right | La Noche 2 | 127.0 / 5B     | 2:24.57   | 2:24        | 8          |
 | 2 upper right | Duro       | 150.0 / 5B     | 3:04.00   | 3:04        | 5          |
 
-The pass is for deck identity and ordinary data, **not full field parity**. BPM and key
-were dashes on all four mirrors, including A/B, and neither field appeared in the v2 deck
-snapshots, though djay showed both. Cue positions broadly matched the overviews.
+Cue positions broadly matched the overviews. Duro's first two cues (0.20 and 2.20 s)
+overlap at this scale. Only four distinct flags were clear on B. See `g3-state.log.gz`
+for v2 readings and saved cue times by track ID.
 
-Duro's first two cues (0.20 and 2.20 s) overlap at this scale, so only four distinct flags
-were clear on B. See `g3-state.log.gz` for v2 readings and saved cue times by track ID.
+### Why BPM and key were dashes even on A and B
+
+The pass covers deck selection and the ordinary data this live feed supplies, **not full
+field parity**. All four mirrors lacked BPM and key while djay showed both. The service
+was connected. In `g3-feed.log.gz` the source was receiving, all four track IDs resolved
+and none of the four complete deck frames contained BPM or key.
+
+Build 161 expects dashes on this path for **every** deck. This is not a C/D analysis
+fallback or a failed title lookup. In `d91a97c`, under `macos/`:
+
+- `DJRig/HubFrame.swift:9–22,48–72` decodes the live deck and builds its snapshot without
+  BPM or key. `S8Views/DeckSnapshot.swift:81–82` defaults both to nil.
+- `DJRig/RigSession.swift:108–123` adds saved cues, not tempo or key from the library.
+- `S8Views/RigPageRenderer.swift:240–253` reads those two snapshot fields directly and
+  draws a dash for each missing value. It does not read the waveform or Coach for them.
 
 ## Issue 254: Baselines only
 
@@ -74,8 +87,18 @@ Use the sender log to count refreshes, not a still picture. Do not provoke title
 ## Handoff
 
 I reset to empty decks and quit DJ Rig. I removed the two selector pins it saved. Exported
-preferences and Shows matched the backup.
+preferences and Shows matched the backup. I reopened djay muted as PID 91905 after the
+second exit and repeated the empty Tranki reset. I did not replace djay library or
+settings files.
 
-At 09:58:02.137 djay exited unexpectedly. The log ends with the local time (UTC−08:00) and
-launchd status `(2, 9, 9)`. Cause unknown. I reopened djay muted as PID 91905 and repeated
-the empty Tranki reset. No library or settings files were replaced in djay.
+### Both djay exits came from the agent harness
+
+`g3-exits.log.gz` records local time (UTC−08:00). At 09:46:15.313 UTC during group 2 and
+09:58:02.126 during group 3, launchd reported the same sender for djay PIDs 55601 and
+85712: `SIGKILL | sent by 19.7.0[18223]`. The process listing identifies PID 18223 as
+`omp`, the agent harness, not djay or DJ Rig. This points to omp job cleanup. The log
+identifies the sender, not the specific cleanup trigger.
+
+DJ Rig PID 86618 finished quitting normally at 09:57:59.161, almost three seconds before
+the second kill. The same harness PID also killed NIHardwareService at 09:58:02.087.
+That event is not evidence of an S8 handoff or NIHardwareAgent recovery.
