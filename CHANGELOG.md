@@ -33,6 +33,10 @@ their detailed notes stay in `docs/release-*.md`.
   before reporting the bridge running. It shows HID read errors and explains how to
   [check and recover the djay mapping](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/251)
   after a relaunch. Not yet on the S8.
+- With its own S8 bridge running, unlocked DJ Rig can request fresh titles after
+  receiver loss or a new load with a missing title. All four decks must be stopped
+  or empty ([#218](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/218),
+  [#254](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/254)). Not yet on the S8.
 
 ## [0.7.0] - 2026-12-16
 

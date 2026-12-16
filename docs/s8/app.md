@@ -213,20 +213,19 @@ service, not the decks. If **No telemetry** persists, stop and start OSC in djay
 so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
 Never reload a playing deck to force it.
 
-Reloading the same track can leave a deck with timing but no title. djay can send
-the unload, duration and load without repeating the title or artist. DJ Rig clears
-old track details on unload rather than showing a previous track.
+On reload, djay may send timing but no title or artist. DJ Rig clears old details
+on unload or receiver loss. It never copies another deck's title.
 
-A new receiver may miss titles for tracks already loaded in djay. Outside a set,
-check that all four decks are stopped, including hidden decks. With DJ Rig unlocked
-and the S8 stopped, choose **Refresh titles…** under **djaykit service**. Confirm
-only after checking djay. This briefly turns **Enable OSC** off and back on in djay,
-interrupting data for every deck. It never changes the destination or loads a track.
+Unlocked DJ Rig can refresh once within 30 seconds of losing its own receiver,
+even with its S8 bridge running. While forwarding, it can also refresh once for a
+new untitled load after all decks were known. Startup needs the S8 off and
+**Automatically refresh missing titles at startup** enabled. All require its own
+receiver and fresh, stable stopped or empty readings for A–D. Playback cancels it.
 
-After its receiver exits, DJ Rig clears old titles and can try one refresh for 30 seconds.
-On fresh launch this is off unless **Automatically refresh missing titles at startup**
-is enabled. Both require fresh, stable readings that show A–D stopped or empty,
-with the S8 off and DJ Rig unlocked. DJ Rig leaves external receivers alone.
+If unsure, check **Recover track titles**. Outside a set, verify all four decks
+are stopped in djay, stop the S8, unlock and confirm **djaykit service → Refresh
+titles…**. This briefly restarts **Enable OSC** for all decks without changing
+the destination or loading a track. DJ Rig leaves external receivers alone.
 
 [Allow DJ Rig to control djay](exact-load-validation.md#protected-local-loading).
 On macOS 27.3+, choose **At Any Time** instead of **Ask First**. Close djay dialogs.
