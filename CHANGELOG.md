@@ -39,6 +39,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- After receiver loss, DJ Rig waits for djay or DJ Rig to come to the front
+  and checks all four decks again before refreshing titles
+  ([#271](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/271)). Not yet on the S8.
 - DJ Rig keeps the same MIDI IDs across starts on macOS. It waits for
   [S8 input](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/71)
   before reporting the bridge running. It shows HID read errors and explains how to

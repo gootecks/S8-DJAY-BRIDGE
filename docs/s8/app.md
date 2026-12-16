@@ -216,11 +216,16 @@ Never reload a playing deck to force it.
 On reload, djay may send timing but no title or artist. DJ Rig clears old details
 on unload or receiver loss. It never copies another deck's title.
 
-Unlocked DJ Rig can refresh once within 30 seconds of losing its own receiver,
-even with its S8 bridge running. While forwarding, it can also refresh once for a
-new untitled load after all decks were known. Startup needs the S8 off and
-**Automatically refresh missing titles at startup** enabled. All require its own
-receiver and fresh, stable stopped or empty readings for A–D. Playback cancels it.
+Unlocked DJ Rig checks titles for 30 seconds after losing its receiver, even
+with the S8 running. If another app is in front, a ready refresh waits without
+a timeout for djay or DJ Rig to come to the front. A new receiver or load
+cancels it. On return, DJ Rig has 30 seconds to verify A–D are stopped or empty
+again. It refreshes at most once and never during playback.
+
+While forwarding, DJ Rig can also refresh once for a new untitled load after all
+decks were known. Startup needs the S8 off and **Automatically refresh missing
+titles at startup** enabled. Both require its own receiver and fresh, stable
+stopped or empty readings for A–D. Playback cancels these checks.
 
 If unsure, check **Recover track titles**. Outside a set, verify all four decks
 are stopped in djay, stop the S8, unlock and confirm **djaykit service → Refresh
