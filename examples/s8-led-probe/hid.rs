@@ -10,25 +10,14 @@ pub fn open() -> anyhow::Result<HidDevice> {
     let mut found = api
         .device_list()
         .filter(|info| S8.matches(info.vendor_id(), info.product_id()));
-    let first = found.next();
-    let mut count = usize::from(first.is_some());
-    let match_interface = first
-        .filter(|info| info.interface_number() == HID_INTERFACE)
-        .or_else(|| {
-            found.find(|info| {
-                count += 1;
-                info.interface_number() == HID_INTERFACE
-            })
-        });
-    let chosen = match match_interface {
-        Some(info) => info,
-        None => match first {
-            Some(only) if count == 1 && only.interface_number() < 0 => only,
-            _ => bail!(
-                "no S8 HID collection on interface {HID_INTERFACE} ({count} S8 collections seen)"
-            ),
-        },
-    };
+    let chosen = found.next().context("no S8 HID collection")?;
+    if found.next().is_some()
+        || chosen.interface_number() != HID_INTERFACE
+        || chosen.usage_page() != 0xff01
+        || chosen.usage() != 0
+    {
+        bail!("expected exactly one S8 HID collection, interface 5, usage ff01:0000");
+    }
     println!(
         "device: interface {}, usage page 0x{:04x}, usage 0x{:04x}",
         chosen.interface_number(),

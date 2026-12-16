@@ -384,7 +384,7 @@ footer: "\n"
 - [`docs/s8/hidden-cd-capability.md`](docs/s8/hidden-cd-capability.md): What a warm receiver, Accessibility and the analysis cache can prove about hidden C/D decks.
 - [`docs/s8/kit.md`](docs/s8/kit.md): The prebuilt S8 bridge, S8Host, launcher and two mappings: build, transfer, run and limits.
 - [`docs/s8/led-output-mixer.md`](docs/s8/led-output-mixer.md): S8 mixer LED output: report 0x82, VU meters, deck selectors, feature reports and Encdr corrections.
-- [`docs/s8/led-output-questions.md`](docs/s8/led-output-questions.md): S8 deck LED open questions Q1-18 and Q34-39 with the answers the 2026-11-11 probe run and two djay-driven LED checks gave.
+- [`docs/s8/led-output-questions.md`](docs/s8/led-output-questions.md): S8 deck LED questions Q1–18 and Q34–39: probe results, djay checks and the single strip row.
 - [`docs/s8/led-output.md`](docs/s8/led-output.md): S8 LED output for decks: report framing, write API, the 0x80 and 0x81 byte map, values and state.
 - [`docs/s8/mapping-evan.md`](docs/s8/mapping-evan.md): Evan's Kontrol S8 layout on the bridge: select it, find each address and see what differs.
 - [`docs/s8/mapping.md`](docs/s8/mapping.md): The default Djay layout generated from the S8 catalog: addresses, pad modes, local and unassigned controls.

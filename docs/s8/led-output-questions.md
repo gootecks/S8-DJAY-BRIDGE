@@ -1,7 +1,7 @@
 ---
-summary: "S8 deck LED open questions Q1-18 and Q34-39 with the answers the 2026-11-11 probe run and two djay-driven LED checks gave."
+summary: "S8 deck LED questions Q1–18 and Q34–39: probe results, djay checks and the single strip row."
 type: reference
-issues: [21, 22, 23]
+issues: [21, 22, 23, 167]
 ---
 
 # Kontrol S8 deck LED questions
@@ -131,12 +131,16 @@ not fully cover stays open and says what is missing.
     if there's a bottom row of lights for the touchstrip i've never seen them turn on.  but i don't think there are.  i think there's just the top row with blue or orange
     ```
 
-  Missing: a test of the bottom row, or the hardware fact whether it exists; the
-  cause of purple in T12 is not shown.
+  [2026-12-16, L1–L6 and R1–R6](led-probe-plan-2026-12.md#run-2026-12-16):
+  both strips showed one row. The user clarified that “separate” at L2 meant
+  different cells on that row. Orange appeared at the right end with the blue bar
+  intact, then at cell five with blue off there. No independent lower row was
+  found. These patterns did not test the cause of purple in T12.
 
 - **Q38.** Which byte, if any, controls the deck CUE, filter and arrow LEDs
   that stayed lit after the all-zero writes of T0? (offset, report or none)
-  Open.
+  For the mixer, `F4 26` controls CUE ([C1–C2](cue-led-check.md)) and `F4 25`
+  lit FILTER (F1–F2). No new evidence for the arrows.
 - **Q39.** Do the right deck offsets other than PLAY (59) match the left?
   (yes/no) Answered, djay-driven LED check, run 2, row L16: yes, "yes works as
   expected". One answer for all right-side controls the row listed (PLAY, CUE,

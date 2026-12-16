@@ -1,8 +1,7 @@
 //! Send the LED check plan's output reports to the S8, one step at a time.
 //!
-//! `--dump` and `--list` never open the device. Only `--step` and `--clear`
-//! write, and only `0x80` and `0x81` output reports, plus `0x82` with
-//! `--allow-mixer`. There is no feature report path.
+//! JSON plans can only send output reports. The separate December research
+//! plan has fixed feature bytes; review with `--dry-run ID` before approval.
 
 mod hid;
 mod plan;
@@ -32,6 +31,12 @@ struct Mode {
     /// Send all-zero reports
     #[arg(long)]
     clear: bool,
+    /// Print one December research step's full wire bytes without opening HID
+    #[arg(long, value_name = "ID", conflicts_with_all = ["plan", "pause_ms"])]
+    dry_run: Option<String>,
+    /// Send exactly one approved December research step (not a JSON plan)
+    #[arg(long, value_name = "ID", conflicts_with_all = ["plan", "pause_ms"])]
+    attended: Option<String>,
 }
 
 #[derive(Parser)]
@@ -47,13 +52,61 @@ struct Args {
     /// Accept the 0x82 mixer report in the plan and in --clear
     #[arg(long)]
     allow_mixer: bool,
+    /// Permit a fixed feature step only after separate mixer routing approval
+    #[arg(long, requires_all = ["attended", "allow_mixer"], conflicts_with_all = ["clear", "step", "dump", "list", "dry_run"])]
+    allow_feature: bool,
     /// Pause between the writes of one step
     #[arg(long, default_value_t = 500)]
     pause_ms: u64,
 }
 
+#[test]
+fn research_never_combines_with_a_file_or_legacy_send_mode() {
+    for args in [
+        &["probe", "--dry-run", "H1", "--clear"][..],
+        &["probe", "--dry-run", "H1", "--attended", "H1"],
+        &["probe", "--attended", "H1", "--plan", "other.json"],
+        &["probe", "--attended", "H1", "--allow-feature"],
+        &["probe", "--clear", "--allow-mixer", "--allow-feature"],
+    ] {
+        assert!(Args::try_parse_from(args).is_err(), "{args:?}");
+    }
+    assert!(Args::try_parse_from(["probe", "--dry-run", "H1"]).is_ok());
+    assert!(
+        Args::try_parse_from([
+            "probe",
+            "--attended",
+            "H1",
+            "--allow-mixer",
+            "--allow-feature"
+        ])
+        .is_ok()
+    );
+}
+
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
+    if let Some(id) = args.mode.dry_run.as_ref().or(args.mode.attended.as_ref()) {
+        let step = plan::research(id)?;
+        let wire = step.bytes();
+        println!("{id} ({} bytes): {wire:02X?}", wire.len());
+        if args.mode.dry_run.is_some() || wire.is_empty() {
+            return Ok(());
+        }
+        match step {
+            plan::Research::Feature(_) => {
+                if !args.allow_feature {
+                    bail!("feature step requires --allow-mixer --allow-feature");
+                }
+                hid::open()?
+                    .send_feature_report(wire)
+                    .context("send feature report")?;
+                return Ok(());
+            }
+            plan::Research::Mixer(_) if !args.allow_mixer => bail!("requires --allow-mixer"),
+            _ => return send(&hid::open()?, &[wire], Duration::ZERO, true),
+        }
+    }
     let reports = allowed_reports(args.allow_mixer);
     let load = || -> anyhow::Result<Plan> {
         let text = std::fs::read_to_string(&args.plan)

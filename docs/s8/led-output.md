@@ -172,7 +172,7 @@ Framing notes:
    This was not read in the research. The first write must return success
    with the length accepted.
 
-These three reports do not use EP0 SET_REPORT. Only the `0xF4` feature report
+These three reports do not use EP0 SET_REPORT. The `0xF4` feature report
 does: control OUT, `wIndex=5`, `wValue=0x03F4` (Protocol
 `docs/hid-output-leds.md:19`; Encdr main `feature_report_leds`). Encdr
 `s8_discovery/TRAKTOR_MODE_TESTING.md` also tried SET_REPORT with
@@ -489,5 +489,6 @@ and Q34-39 for the deck, with the answers the run gave. Questions 19-33 and
   hidapi writes with values `0x00`, `0x14` and `0x7F`. Not Encdr's LED
   builder, whose values exceed the declared range.
 - Report `0x82` is not sent by the bridge.
-- Feature reports are not sent by the bridge: not `0xF3`, `0xF4` or any report
-  in the never-write list.
+- The bridge sends only `F4 26` for [mixer CUE feedback](cue-led-check.md).
+  The [December probe](led-probe-plan-2026-12.md) keeps `F3`, FILTER and THRU
+  separate from the bridge and from the original output-only JSON plans.
