@@ -1,5 +1,5 @@
 ---
-summary: Replay MIC 2, Next Up and Coach cards in packaged DJ Rig without live OSC.
+summary: Use private practice cards and replay MIC 2, Next Up and Coach without live OSC.
 type: procedure
 issues: [220, 149, 164, 146, 168]
 ---
@@ -15,6 +15,10 @@ Never load a track from replay data. It does not describe the real decks.
 Unlock DJ Rig and choose **Open practice…** to open a practice file. On a panel showing
 **DECK**, use **Left card** or **Right card**. A drill or challenge shows the track pair,
 section and move. A set plan shows the next track, its place and any deviation.
+
+Card labels come from the file. DJ Rig does not match them against loaded tracks.
+The S8Preview practice pictures use the first frame’s left deck for every card’s
+track detail and transport, even when a card names another track.
 
 A card never loads a track and stays off the audience feed. A post-mix measurement
 clears after eight bars on the displayed deck. If bars stop or are unknown, it clears
@@ -44,8 +48,9 @@ except the two whole numbers:
   not exceed the total.
 
 Optional `frames` are paired `deck` and `partner` snapshots in the rig page fixture
-format, left then right. Use deck schema 1 without analysis. Include at least two
-frames for replay.
+format. Use A and B (1 and 2) or C and D (3 and 4), left then right. These are the
+two previews, not the same-side PARTNER footer. Use deck schema 1 without analysis.
+Include at least two frames for replay.
 
 Start `at` zero and increase the offset in seconds for each frame. Name seek points
 with `transition`. The last frame stays marked **REPLAY** until you restart, seek or
