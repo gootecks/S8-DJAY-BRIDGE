@@ -91,10 +91,30 @@ final class ProofDjay {
     private let token = FocusEpoch()
     private let peers: ProofPeers
 
-    static func prepare(peers: ProofPeers) async throws -> ProofDjay {
-        guard AXIsProcessTrusted(), CGPreflightPostEventAccess(), CGPreflightScreenCaptureAccess() else {
-            throw RigProtectedLoad.Refusal.permissionMissing
+    /// The global event preflight can be false even when macOS allows control of djay.
+    nonisolated static func permissionRefusal(
+        screenCapture: Bool, trusted: Bool, probe: @autoclosure () -> AXError
+    ) -> RigProtectedLoad.Refusal? {
+        guard screenCapture else { return .screenRecordingMissing }
+        guard trusted else { return .controlNotAllowed }
+        switch probe() {
+        case .success: return nil
+        case .apiDisabled: return .controlNotAllowed
+        default: return .protectionUnverified
         }
+    }
+
+    static func checkPermissions(for app: AXUIElement) throws {
+        var role: CFTypeRef?
+        if let refusal = permissionRefusal(
+            screenCapture: CGPreflightScreenCaptureAccess(), trusted: AXIsProcessTrusted(),
+            probe: AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
+        ) {
+            throw refusal
+        }
+    }
+
+    static func prepare(peers: ProofPeers) async throws -> ProofDjay {
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.bundleIdentifier == testedBundle, front.localizedName == "djay Pro"
         else {
@@ -102,6 +122,7 @@ final class ProofDjay {
         }
         let app = AXUIElementCreateApplication(front.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.25)
+        try checkPermissions(for: app)
         try AXRead.confirmSettings(app)
         let limit = DispatchTime.now().uptimeNanoseconds + 3_000_000_000
         repeat {
