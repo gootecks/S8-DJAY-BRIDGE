@@ -39,14 +39,13 @@ The build number is the commit count; `S8BridgeCommit` names the commit.
 
 ## Contents
 
-| Path in `Contents/`             | Source                                   |
-| ------------------------------- | ---------------------------------------- |
-| `MacOS/S8App`                   | `macos/S8App`, the menu-bar app.         |
-| `MacOS/S8Host`                  | Release build of `macos/S8Host`.         |
-| `MacOS/s4mk3-hid-midi-bridge`   | Release build of the Rust bridge.        |
-| `Resources/Mappings/`           | Checked Default r9 and Evan r4 mappings. |
-| `Resources/Mapping Candidates/` | DJ Rig only: unverified Evan r5 (#147).  |
-| `Resources/AppIcon.icns`        | `macos/Assets/AppIcon.png`.              |
+| Path in `Contents/`           | Source                                   |
+| ----------------------------- | ---------------------------------------- |
+| `MacOS/S8App`                 | `macos/S8App`, the menu-bar app.         |
+| `MacOS/S8Host`                | Release build of `macos/S8Host`.         |
+| `MacOS/s4mk3-hid-midi-bridge` | Release build of the Rust bridge.        |
+| `Resources/Mappings/`         | Checked Default r9 and Evan r5 mappings. |
+| `Resources/AppIcon.icns`      | `macos/Assets/AppIcon.png`.              |
 
 ## Build
 
@@ -55,9 +54,11 @@ The build number is the commit count; `S8BridgeCommit` names the commit.
 `dist/Kontrol S8 Bridge <commit>.zip`. `<commit>` ends in `-dirty` when tracked files have
 uncommitted changes. The build stops when that output exists, or when the generated
 Default mapping differs from its newest frozen revision in [mappings](mappings/README.md).
-Both app builds copy checked Evan r4. DJ Rig also bundles the unverified
-[Evan r5 CAPTURE candidate](mapping-evan.md#capture-candidate) under
-`Resources/Mapping Candidates/`, outside the mapping installer.
+
+Both apps bundle [Evan r5](mapping-evan.md#capture). In djay, select
+`Kontrol S8 Bridge Evan r5` to set the downbeat with CAPTURE on A as well as B.
+If r5 is missing, choosing Evan prompts you to move r4 or the old kit mapping to
+`~/Music/djay/Kontrol S8 Bridge old/` before installing r5. Cancel to keep your setup.
 
 ### Signing
 
@@ -107,8 +108,8 @@ loses it at every rebuild.
 1. Checks: no other bridge, exactly one S8, NIHardwareAgent installed, Controller Editor
    closed, no Traktor, Maschine or Komplete Kontrol running, djay Pro running, and
    Accessibility access.
-2. Copies both mappings into `~/Music/djay/MIDI Mappings/` when they are missing. It never
-   overwrites a file. After a copy with djay Pro open it asks before going on.
+2. Copies missing mappings into `~/Music/djay/MIDI Mappings/` without overwriting files.
+   Default skips an Evan upgrade. If djay is open after a copy, the app asks you to restart.
 3. Stops NIHardwareAgent only after checking again that Controller Editor is closed. The
    app requests a normal stop; it does not force-quit the agent.
 4. Runs `S8Host` with the bridge and the menu settings. The menu shows Running once the

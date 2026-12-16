@@ -43,9 +43,8 @@ cmp -s "$stage/Kontrol S8 Bridge.djayMidiMapping" "$frozen" ||
     fail "the generated mapping differs from $frozen; check it on the S8 and freeze a new revision first"
 mv "$stage/Kontrol S8 Bridge.djayMidiMapping" "$stage/$revision.djayMidiMapping"
 
-# Bundle checked Evan r4, not the unverified CAPTURE candidate (#147).
-cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r4 2026-11-20.djayMidiMapping' \
-    "$stage/Kontrol S8 Bridge Evan.djayMidiMapping"
+cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r5 2026-12-15.djayMidiMapping' \
+    "$stage/Kontrol S8 Bridge Evan r5.djayMidiMapping"
 
 sed -e "s/@COMMIT@/$commit/" -e "s/@KIT@/$(basename "$kit")/" -e "s/@MAPPING@/$revision/" \
     docs/s8/kit-readme.txt > "$stage/README.txt"

@@ -41,7 +41,7 @@ case "$answer" in
         ;;
     e | evan)
         layout=evan
-        mapping="./Kontrol S8 Bridge Evan.djayMidiMapping"
+        mapping="./Kontrol S8 Bridge Evan r5.djayMidiMapping"
         ;;
     *) fail "Choose Default (Return) or Evan (e)." ;;
 esac
@@ -49,6 +49,17 @@ esac
 name="$(basename "$mapping" .djayMidiMapping)"
 [ -d "$mappings" ] || fail "djay's mapping folder is missing: $mappings. Start djay Pro once, then start again."
 if [ ! -e "$mappings/$name.djayMidiMapping" ]; then
+    if [ "$layout" = evan ]; then
+        backup="$HOME/Music/djay/Kontrol S8 Bridge old"
+        for old in "$mappings/Kontrol S8 Bridge Evan r4.djayMidiMapping" "$mappings/Kontrol S8 Bridge Evan.djayMidiMapping"; do
+            [ -e "$old" ] || continue
+            read -r -p "Move $old to $backup for rollback and install Evan r5? [y/N] " answer
+            [ "$answer" = y ] || fail "Evan r5 was not installed."
+            mkdir -p "$backup"
+            mv -n "$old" "$backup/"
+            [ ! -e "$old" ] || fail "Backup already exists in $backup. Nothing was overwritten."
+        done
+    fi
     cp -n "$mapping" "$mappings/"
     echo "Installed the mapping \"$name\" in $mappings."
     if djay_running; then

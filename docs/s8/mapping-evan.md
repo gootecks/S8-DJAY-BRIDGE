@@ -8,15 +8,13 @@ issues: [65, 144, 147]
 
 The Evan layout follows Evan's Hotcues and Slicer Controller Editor templates and his
 `1.1 DynColor` Djay mapping. The bridge uses its own MIDI addresses and the virtual device
-`Kontrol S8 MIDI Full`, not Controller Editor's `Traktor Kontrol S8` port. The app and
-kit ship Evan r4, the layout [checked on the S8](evan-layout-validation.md).
+`Kontrol S8 MIDI Full`, not Controller Editor's `Traktor Kontrol S8` port.
+Kontrol S8 Bridge, DJ Rig and the kit ship Evan r5.
 
 ## Choose the layout
 
-- In the [S8 kit](kit.md), choose Evan (`e`). In Djay's MIDI settings, select
-  `Kontrol S8 Bridge Evan` on `Kontrol S8 MIDI Full`.
-- The [Evan r5 CAPTURE candidate](#capture-candidate) is available for isolated testing.
-  Use the checked r4 mapping for a set.
+- Choose Evan in either app or press `e` in the [S8 kit](kit.md). In djay's MIDI
+  settings, select `Kontrol S8 Bridge Evan r5` on `Kontrol S8 MIDI Full`.
 - Start the bridge with `--device s8 --midi full --s8-layout evan`, or launch through
   `S8Host --bridge <path> --layout evan`. The mapping and bridge must use the same layout.
   Leave the layout option out to use the [default layout](mapping.md).
@@ -34,7 +32,7 @@ channels 9–12. Numbers are bridge note or CC numbers, not the template's MIDI 
 | Browse encoder                 | Scroll (flipped); press to load and toggle library expanded                  | CC 3; note 12                          |
 | Shift + browse press           | Switch back on A/B; same as base on C/D                                      | Shift note 12 on A/B                   |
 | FX SELECT                      | Toggle library expanded                                                      | Note 14                                |
-| CAPTURE                        | Set downbeat on B in r4; A and B in the candidate                            | Note 22 (A: ch. 1; B: ch. 2)           |
+| CAPTURE                        | Set Downbeat on A or B; no action on C or D                                  | Note 22 (A: ch. 1; B: ch. 2)           |
 | HOTCUE / LOOP / FREEZE / REMIX | Hold bounce loop: 1 / ½ / ¼ / ⅛ beat                                         | Notes 25–28                            |
 | Shift + HOTCUE / FREEZE        | Select Hotcues / toggle between Hotcues and Slicer                           | Shift note 25 (Hotcues) or 27 (Slicer) |
 | Hotcues pads 1–8               | Set/jump to cue and select it for Pitch Play; Shift clears cue               | Notes 40–47 (base or Shift)            |
@@ -92,9 +90,7 @@ before pressing FX 4 again.
 - Source rows with only a bare application, mixer or deck target (e.g. on FX 1, A's
   CAPTURE, shifted B PLAY, modified A FX+, quantize/snap and the touchstrips) do not name
   actions and were not copied.
-  [The CAPTURE candidate](mappings/Kontrol%20S8%20Bridge%20Evan%20r5%202026-12-15.djayMidiMapping)
-  adds an explicit action for A;
-  there is still no action on C/D. Mic 2 and Snap remain unassigned.
+  [CAPTURE](#capture) now has an explicit action on A. Mic 2 and Snap remain unassigned.
 - The bridge retains mixer PFL, crossfader assign, mic, quantize, headphone mix and booth/
   master mappings; these are not extra Controller Editor assignments.
 
@@ -103,33 +99,23 @@ transport, hotcue colors and strip progress. As with Default, deck CUE is fully 
 when pressed or when Djay's CUE feedback is on; it cannot get brighter if already lit.
 Slicer has local bank lighting, and Pitch Play and Key + / Key − have no LED feedback.
 
-## CAPTURE candidate
+## CAPTURE
 
-The [CAPTURE change](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147)
-adds **Set Downbeat** (`turntable1.downBeat`) on A's CAPTURE note 22. B retains
-`turntable2.downBeat` on its own note 22.
-There is no CAPTURE assignment on C or D and no new LED feedback. The
-default layout does not change.
+On an editable grid, CAPTURE sets the downbeat at the playhead on the selected deck:
+A on the left (`turntable1.downBeat`) or B on the right (`turntable2.downBeat`).
+It leaves every grid alone on C and D. The LED and the Default layout are unchanged.
 
-The [Evan r5 candidate](mappings/Kontrol%20S8%20Bridge%20Evan%20r5%202026-12-15.djayMidiMapping)
-matches the Evan export byte for byte. DJ Rig V2 bundles it under
-`Contents/Resources/Mapping Candidates`, outside the mapping installer.
-The normal V2 install and the V1 kit continue to use r4.
+All four [S8 checks for #147](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147#issuecomment-7756934366)
+passed on 2026-12-15 with DJ Rig 0.6.0 (140) and djay Pro 6.0.2.
 
-**Do not install Evan r4 and r5 side by side.** They share a mapping ID.
+Do not install r4 and r5 side by side: they share a mapping ID. Before installing r5,
+the apps and kit ask to move the old Evan mapping to `~/Music/djay/Kontrol S8 Bridge old/`.
+If r5 is already installed, they leave both files alone.
 
-Test in a separate djay setup where you can select r5 without changing the gig setup.
-Injecting MIDI without an active r5 mapping would not test this file. Use the
-[virtual MIDI injector](captures/evan-layout-djay-20261120/s8inject.swift)
-with editable tracks paused away from their downbeats on A and B. Send `n 1 22 127` then
-`o 1 22 0`: only A's downbeat should change. Repeat with `n 2 22 127` then `o 2 22 0`:
-only B's downbeat should change.
-
-For the attended S8 check, follow the [safe handoff](user-guide.md#safe-s8-handoff).
-With A selected on the left and B on the right, confirm CAPTURE changes only its own
-deck's downbeat. Switch to C and D and confirm neither has an action. Keep r4
-as the gig and rollback mapping until the isolated djay check and the attended
-S8 check both pass.
+To roll back, quit djay and move r5 out of `~/Music/djay/MIDI Mappings/`.
+Put your backup or the [frozen r4 file](mappings/README.md) there instead.
+Use the previous app or kit, reopen djay and select `Kontrol S8 Bridge Evan r4`.
+In r4 only B sets the downbeat.
 
 ## djay Pro 6.0.2 action audit
 
@@ -148,6 +134,7 @@ compares the checked S8 mappings against the corresponding preset sets.
 | ---------- | ------------- | ------------------------- | ------------------------- |
 | Default r9 | 364 / 405     | 104 / 104                 | 8 / 12                    |
 | Evan r4    | 346 / 368     | 58 / 58                   | 8 / 12                    |
+| Evan r5    | 347 / 369     | 58 / 58                   | 8 / 12                    |
 
 - All 41 Default input exceptions have metadata declarations when deck and
   sampler bank prefixes are normalized: stem volumes (16), sampler pause
@@ -157,8 +144,7 @@ compares the checked S8 mappings against the corresponding preset sets.
 - Both layouts' four unobserved standalone outputs are `turntable1.playing`
   through `turntable4.playing`. No equivalent was established by this scan;
   absence from the built-in inventories is not evidence of removal.
-- The candidate adds just `turntable1.downBeat`, making its input match
-  count 347 / 369. Both concrete downbeat keys occur in shipped presets such
+- Evan r5 adds just `turntable1.downBeat`. Both downbeat keys occur in shipped presets such
   as NI Traktor Kontrol S3. `turntable.downBeat` is labeled **Set Downbeat**
   and gated by `turntable.song.canEditGrid` in metadata.
 
@@ -196,4 +182,4 @@ of the three keys that djay dropped.
 
 No MIDI Learn UI or live import was checked. Do not treat an action not
 identified in the bundle as unmappable. No TrackSense bindings or S8
-feedback addresses change with the CAPTURE candidate.
+feedback addresses change with Evan r5.

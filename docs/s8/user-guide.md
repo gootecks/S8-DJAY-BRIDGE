@@ -50,13 +50,12 @@ max-level: 2
 2. If macOS says the app cannot be opened, open System Settings > Privacy & Security and
    choose Open Anyway, or see [transfer and first start](app.md#transfer-and-first-start).
 3. With djay Pro open, follow the [safe S8 handoff](#safe-s8-handoff) and choose Start.
-   macOS asks for Accessibility access: allow Kontrol S8 Bridge, then choose Start
-   again. The app uses this access to read djay's decks and library for the screens,
-   and to switch djay's sidebar.
-4. The app copies its two mappings into djay's MIDI mappings folder. It asks you to
-   restart djay Pro once so that djay sees them.
-5. In djay's MIDI settings, choose the device `Kontrol S8 MIDI Full` and the mapping the
-   app's menu names, for example `Kontrol S8 Bridge r9`.
+   Allow Accessibility access for the screens and sidebar, then choose Start again.
+4. Allow the app to move old Evan files to a backup if asked. Restart djay after install.
+5. In djay's MIDI settings, choose `Kontrol S8 MIDI Full` and the mapping the menu names:
+   `Kontrol S8 Bridge r9` or `Kontrol S8 Bridge Evan r5`.
+   To roll back, [select Evan r4](mapping-evan.md#capture). Keep only one Evan version
+   in djay's mapping folder: both use the same ID.
 
 ## Start and finish a set
 
@@ -136,9 +135,9 @@ djay. The tempo encoder changes the selected deck's tempo; pressing it resets it
 QUANTIZE toggles quantize. MAIN, BOOTH and the headphone controls set the S8's own audio
 outputs.
 
-See [all MIDI addresses](mapping.md). In [Evan r4](mapping-evan.md), CAPTURE sets
-the downbeat on B only. The [test export](mapping-evan.md#capture-candidate) adds A.
-Keep r4 selected for a set.
+See [all MIDI addresses](mapping.md). In [Evan r5](mapping-evan.md#capture),
+press CAPTURE to set the downbeat on deck A or B. Only the selected deck changes.
+On C and D, CAPTURE does nothing.
 
 ## Screens and screen buttons
 
@@ -226,7 +225,7 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   setup before confirmation. Confirming stops NI and starts MIDI, LEDs and both panels.
   DJ Rig installs only missing mappings. **Bridge preset** chooses the MIDI messages
   the bridge sends. It does not change what djay has selected. In djay, choose
-  `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r4.
+  `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r5.
 - Unlock if needed, then choose **Stop** to finish. After an interruption, reopen
   DJ Rig and recover first. Wait for NI, then [verify both sides](#safe-s8-handoff)
   before using V1 or NI.

@@ -16,14 +16,14 @@ also sends LED reports. Both need the user's go-ahead on this Mac (see _Approval
 
 ## Contents
 
-| File                                     | Source                                                 |
-| ---------------------------------------- | ------------------------------------------------------ |
-| `s4mk3-hid-midi-bridge`                  | Release build of the Rust bridge.                      |
-| `S8Host`                                 | Release build of `macos/S8Host`.                       |
-| `Start S8.command`                       | `docs/s8/kit-start.sh`.                                |
-| `Kontrol S8 Bridge r9.djayMidiMapping`   | Checked Default r9 mapping.                            |
-| `Kontrol S8 Bridge Evan.djayMidiMapping` | Checked Evan r4 mapping.                               |
-| `README.txt`                             | `docs/s8/kit-readme.txt` with commit and names filled. |
+| File                                        | Source                                                 |
+| ------------------------------------------- | ------------------------------------------------------ |
+| `s4mk3-hid-midi-bridge`                     | Release build of the Rust bridge.                      |
+| `S8Host`                                    | Release build of `macos/S8Host`.                       |
+| `Start S8.command`                          | `docs/s8/kit-start.sh`.                                |
+| `Kontrol S8 Bridge r9.djayMidiMapping`      | Checked Default r9 mapping.                            |
+| `Kontrol S8 Bridge Evan r5.djayMidiMapping` | Checked Evan r5 mapping.                               |
+| `README.txt`                                | `docs/s8/kit-readme.txt` with commit and names filled. |
 
 Both programs are signed ad hoc, not with a Developer ID, and are not notarized.
 
@@ -43,8 +43,10 @@ The build stops when:
 - the generated default mapping differs from the newest frozen default revision in
   [mappings](mappings/README.md). Check the new default on the S8 and freeze it first.
 
-The kit copies checked Evan r4. The [CAPTURE candidate](mapping-evan.md#capture-candidate)
-is a separate export for testing, not a kit mapping.
+The kit copies [Evan r5](mapping-evan.md#capture). CAPTURE sets the downbeat
+on deck A as well as B. Before installing r5, the launcher asks to move r4
+or the old kit mapping to `~/Music/djay/Kontrol S8 Bridge old/` for rollback.
+Do not install both versions: they share a mapping ID.
 
 ## Transfer and first start
 
