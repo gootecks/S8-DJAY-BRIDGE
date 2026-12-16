@@ -392,6 +392,7 @@ footer: "\n"
 - [`docs/s8/panel-views.md`](docs/s8/panel-views.md): The library and deck views on the panels (S8Host --screens): run, expected pictures, state at stop, limits and check plan.
 - [`docs/s8/releasing.md`](docs/s8/releasing.md): Publish DJ Rig versions, release notes and the signed macOS zip.
 - [`docs/s8/research-sources.md`](docs/s8/research-sources.md): Survey of kontrol-s8-protocol, Encdr and Mixxx, with licensing notes.
+- [`docs/s8/rig-replay.md`](docs/s8/rig-replay.md): Replay MIC 2, Next Up and Coach cards in packaged DJ Rig without live OSC.
 - [`docs/s8/s4-coupling-audit.md`](docs/s8/s4-coupling-audit.md): S4 MK3 assumptions in the bridge with file anchors, and the device-profile seam.
 - [`docs/s8/screen-transport.md`](docs/s8/screen-transport.md): The app-to-bridge channel for screen frames and status: record layout, status lines and worker policy.
 - [`docs/s8/screens.md`](docs/s8/screens.md): Display protocol summary, source conflicts, macOS ownership and the phased first-frame test plan.
