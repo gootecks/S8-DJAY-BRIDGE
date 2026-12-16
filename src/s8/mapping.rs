@@ -264,7 +264,7 @@ mod tests {
                 (72, "jumpToPreviousSongSegment"),
                 (73, "jumpToNextSongSegment"),
             ] {
-                let address = (deck - 1 + 8, 1, note);
+                let address = (deck - 1 + catalog::SHIFT_CHANNEL_OFFSET, 1, note);
                 let rows = inputs
                     .remove(&address)
                     .with_context(|| format!("missing {action} at {address:?}"))?;

@@ -93,11 +93,14 @@ fn layouts_keep_distinct_mapping_names_and_the_same_bridge_endpoint() -> Result<
     let evan_name = Layout::Evan.mapping_file_name();
     assert_eq!(evan_name, "Kontrol S8 Bridge Evan.djayMidiMapping");
     assert_ne!(evan_name, Layout::Default.mapping_file_name());
+    let draft_name = Layout::TrackSense.mapping_file_name();
+    assert_ne!(draft_name, Layout::Default.mapping_file_name());
+    assert_ne!(draft_name, evan_name);
     assert_ne!(
         evan_name,
         "Evan's Traktor Kontrol S8 1.1 DynColor.djayMidiMapping"
     );
-    for layout in [Layout::Default, Layout::Evan] {
+    for layout in [Layout::Default, Layout::Evan, Layout::TrackSense] {
         let document = generate(layout)?;
         let endpoint = document
             .as_dictionary()

@@ -162,6 +162,9 @@ mod tests {
         assert_eq!(pad_feedback(Layout::Default, PadMode::Hotcue, 8), None);
         assert_eq!(pad_feedback(Layout::Evan, PadMode::Hotcue, 0), Some(40));
         assert_eq!(pad_feedback(Layout::Evan, PadMode::Freeze, 0), None);
+        for pad in 0..8 {
+            assert_eq!(pad_feedback(Layout::TrackSense, PadMode::Freeze, pad), None);
+        }
     }
 
     #[test]

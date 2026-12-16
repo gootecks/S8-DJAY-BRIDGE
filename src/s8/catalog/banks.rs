@@ -68,8 +68,7 @@ const LOOP_PADS: &[Binding] = &[
     note("pad_8", 71, "turntable{deck}.bounceLoop4BeatInterval"),
 ];
 
-// The first eight rows are the original bank shared by all layouts.
-pub(super) const TRACKSENSE_SLICER: &[Binding] = &[
+const SLICER_PADS: &[Binding] = &[
     note("pad_1", 72, "turntable{deck}.slicer8Slice1"),
     note("pad_2", 73, "turntable{deck}.slicer8Slice2"),
     note("pad_3", 74, "turntable{deck}.slicer8Slice3"),
@@ -78,6 +77,17 @@ pub(super) const TRACKSENSE_SLICER: &[Binding] = &[
     note("pad_6", 77, "turntable{deck}.slicer8Slice6"),
     note("pad_7", 78, "turntable{deck}.slicer8Slice7"),
     note("pad_8", 79, "turntable{deck}.slicer8Slice8"),
+];
+
+pub(super) const TRACKSENSE_SLICER: &[Binding] = &[
+    SLICER_PADS[0],
+    SLICER_PADS[1],
+    SLICER_PADS[2],
+    SLICER_PADS[3],
+    SLICER_PADS[4],
+    SLICER_PADS[5],
+    SLICER_PADS[6],
+    SLICER_PADS[7],
     note("pad_1", 72, "turntable{deck}.jumpToPreviousSongSegment").shift(),
     note("pad_2", 73, "turntable{deck}.jumpToNextSongSegment").shift(),
 ];
@@ -137,7 +147,7 @@ pub const fn pads(mode: PadMode) -> &'static [Binding] {
     match mode {
         PadMode::Hotcue => HOTCUE_PADS,
         PadMode::Loop => LOOP_PADS,
-        PadMode::Freeze => TRACKSENSE_SLICER.split_at(8).0,
+        PadMode::Freeze => SLICER_PADS,
         PadMode::Remix => SAMPLER_PADS,
     }
 }
