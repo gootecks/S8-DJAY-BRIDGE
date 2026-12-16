@@ -7,7 +7,8 @@ public enum RigPageRenderer {
 
     public static func render(_ input: RigPageInput) -> Bitmap {
         let canvas = Canvas()
-        canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), Palette.background)
+        let background = input.layout.showBackground.flatMap { DeckWaveform.parseHex($0) } ?? Palette.background
+        canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), background)
         let accent = DeckWaveform.parseHex(input.layout.accent) ?? Palette.accent
         drawStrip(canvas, current: input.page, accent: accent)
         let main = input.layout.main

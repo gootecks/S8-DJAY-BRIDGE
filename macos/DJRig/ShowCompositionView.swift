@@ -204,6 +204,7 @@ struct ShowCompositionView: View {
 
 struct ShowPreviewDetails: View {
     let preview: ShowPreview
+    @Environment(\.showLocalLayout) private var localLayout
     @State private var changesExpanded: Bool
     @State private var assignmentsExpanded: Bool
 
@@ -223,6 +224,7 @@ struct ShowPreviewDetails: View {
                 Text("Layers: \(layers)").font(.callout).foregroundStyle(.secondary)
             }
             if preview.problems.isEmpty {
+                ShowModulePreview(show: document.effective, localLayout: localLayout)
                 Text("No conflicts.").font(.callout).foregroundStyle(.secondary)
             } else {
                 Text("Conflicts and validation issues").font(.callout.weight(.semibold))

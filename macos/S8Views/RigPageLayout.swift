@@ -34,6 +34,8 @@ public struct RigPageLayout: Equatable, Codable {
     )
 
     public var accent: String
+    /// A show-only token. Standalone layouts use the internal panel background.
+    package var showBackground: String?
     public var main: CGRect
     public var footer: CGRect
     public var footerModule: RigFooterModule
@@ -119,7 +121,7 @@ public struct RigPageLayout: Equatable, Codable {
     }
 
     /// WCAG contrast ratio of a six-digit colour against black.
-    static func contrastOnBlack(_ hex: String) -> Double {
+    package static func contrastOnBlack(_ hex: String) -> Double {
         guard isHexColour(hex), let value = UInt32(hex, radix: 16) else { return 0 }
         func channel(_ shift: UInt32) -> Double {
             let unit = Double((value >> shift) & 0xFF) / 255

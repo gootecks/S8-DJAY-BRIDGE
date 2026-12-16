@@ -1,7 +1,7 @@
 ---
 summary: "Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits."
 type: procedure
-issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 223]
+issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 222, 223]
 ---
 
 # Kontrol S8 Bridge app
@@ -423,28 +423,28 @@ S8, djay MIDI or Launchpad result is recorded for them. See the
   (`pageParameter` in the file). It zooms a verified C/D waveform or moves local list
   selection. It does nothing without a supported parameter, including in linked
   djay lists. Browse knob ownership is unchanged.
-- **Compose a show (#180).** In **Shows**, save a reusable layer from the live or staged
-  show. Pick **Layer kind** and **Layer name**, then **Save Layer**. Names use up to 29
-  ASCII letters, digits, spaces, `.`, `_` or `-`, start with a letter or digit and
-  cannot end with a space. Saving cannot overwrite a layer of the same kind and name.
-  Compose in Rig → Venue → Profile → Workspace order. Later definitions replace earlier
-  ones by ID; the last layout wins. The selected Profile and Workspace set those contexts.
-- **Draft, promotion and restore (#180).** Set **Show name** and use
-  **Preview Composition** to check assignment sources, overrides, conflicts and open
-  equipment slots. Resolve blockers before **Stage Composition… → Stage**. Under
-  **Staged preview**, use **Promote… → Confirm** to go live; staging alone does not. Under
-  **Revisions**, use **Preview**, then **Restore… → Confirm**. This changes the show, not
-  the app. Promotion and restore save the current live show first; a failed write leaves
-  it and its history intact. The store keeps up to 50 known-good revisions and refuses
-  damaged or incompatible ones without removing them.
-- **Import and export (#180).** `.djrig` is one bounded `djrig-show/1` UTF-8 JSON
-  file, not YAML or TOML. Import rejects unknown fields, invalid data and private paths,
-  endpoints, secrets or machine IDs. Images must be small single PNG or JPEG assets
-  without text metadata, EXIF/GPS, app metadata or trailing data. Do not include music
-  or private data. Import stages a preview. Before promotion, map its slots to local S8,
-  Launchpad or DAW roles and choose sources in **Devices**. Export saves the live show.
-  Themes and visuals travel with the file but are not applied. Shows are stored in
-  `~/Library/Application Support/DJRig/Shows/`. There is no sync or visual macro editor.
+- **Compose (#180).** In **Shows**, pick a kind and name, then **Save Layer** from the
+  staged or live show. Use 1–29 ASCII letters, digits, spaces, `.`, `_` or `-`. Start
+  with a letter or digit, omit trailing spaces and use a fresh name for that kind.
+  Rig → Venue → Profile → Workspace sets priority. Later IDs and layouts win. Profile
+  and Workspace set the contexts. Set **Show name**, then **Preview Composition** to
+  check sources, overrides, conflicts and slots before **Stage Composition… → Stage**.
+- **Workspace modules (#222).** In **Shows → Workspace modules**, enter a unique ID.
+  Choose a deck mode, footer or imported theme (accent and optional background).
+  **Stage New Module** adds to `modules`. Switch it on for either panel (`placements`).
+  Check **Panel modules** with simulated tracks. Save a layer to reuse it elsewhere.
+  Turn it off and promote to reveal the original settings. A missing waveform shows Deck.
+- **Go live.** Staging is a preview. Use **Promote… → Confirm** or **Revisions → Preview
+  → Restore… → Confirm**. Both save the live show first. A failed write leaves it and
+  its history intact. DJ Rig keeps up to 50 good revisions and refuses damaged or
+  incompatible ones without deleting them.
+- **Import and export.** `.djrig` is one bounded `djrig-show/1` UTF-8 JSON file. Import
+  rejects unknown fields, invalid data, private paths, endpoints, secrets and machine IDs.
+  Use small single PNG or JPEG images without metadata or trailing data. Never include
+  music or private data. Import stages a preview. Map slots to S8, Launchpad or DAW and
+  pick sources in **Devices** before promotion. Export saves the live show. Visuals
+  travel but do not run. Shows stay in `~/Library/Application Support/DJRig/Shows/`.
+  There is no sync or visual macro editor.
 - **Performance Lock (#179).** **Lock performance** cancels armed Learn and prevents
   setup edits, Stop, manual recovery and djaykit retries, and MIDI restart. Controls,
   **Back to live**, show preview, export, audience blackout and confirmed Quit still

@@ -54,7 +54,7 @@ private struct ShowRevisionReview {
 struct ShowView: View {
     @ObservedObject var shows: RigShows
     @ObservedObject var preflight: RigPreflightMonitor
-    let workspace: RigWorkspace
+    @ObservedObject var workspace: RigWorkspace
 
     @State private var pending: ShowAction?
     @State private var message = ""
@@ -82,12 +82,15 @@ struct ShowView: View {
                 Divider()
                 ShowCompositionView(shows: shows, locked: locked) { message = $0 }
                 Divider()
+                ShowModuleEditor(shows: shows, locked: locked || shows.isLocked()) { message = $0 }
+                Divider()
                 ShowEditor(shows: shows, workspace: workspace, locked: locked) { message = $0 }
                 revisionSection
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .environment(\.showLocalLayout, workspace.layoutDocument)
         .onChange(of: shows.active) { _ in
             revisionReview = nil
             pending = nil

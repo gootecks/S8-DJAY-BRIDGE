@@ -39,7 +39,7 @@ final class RigWorkspace: ObservableObject {
     @Published private(set) var coachPair = (left: 1, right: 2)
     @Published var layoutDocument = RigLayoutDocument(name: "My layout", layout: .standard) {
         didSet {
-            guard layoutDocument != oldValue else { return }
+            guard !layoutDocument.hasSameBase(as: oldValue) else { return }
             syncBrowsers()
             if let data = try? layoutDocument.exported() {
                 defaults.set(data, forKey: Self.documentKey)

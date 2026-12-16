@@ -156,8 +156,10 @@ struct LayoutStudio: View {
     }
 
     private var input: RigPageInput {
-        simulation.input(side: previewSide, page: page ?? .deck, layout: current)
-            ?? workspace.input(previewSide, decks: model.panels.readout.decks, page: page, layout: current)
+        let base = RigLayoutDocument(name: draft.name, layout: current)
+        let panel = model.shows.resolved.presenting(base).resolved(for: previewSide)
+        return simulation.input(side: previewSide, page: page ?? .deck, layout: panel)
+            ?? workspace.input(previewSide, decks: model.panels.readout.decks, page: page, layout: panel)
     }
 
     private var messages: some View {
@@ -211,6 +213,15 @@ extension LayoutStudio {
             Text("Themes use the accent of the \(target.rawValue) layout.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if !model.shows.resolved.themes.isEmpty {
+                Menu("Copy show accent") {
+                    ForEach(model.shows.resolved.themes, id: \.name) { theme in
+                        Button(theme.name) { current = current.withAccent(theme.panelAccent) }
+                    }
+                }
+                Text("Use Shows → Workspace modules to apply the full theme. Live modules override draft colors.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             TextField("Layout name", text: $draft.name)
                 .accessibilityLabel("Layout name")
             HStack {

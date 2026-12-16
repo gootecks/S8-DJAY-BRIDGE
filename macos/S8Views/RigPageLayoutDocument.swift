@@ -38,7 +38,7 @@ public struct RigLayoutRequirements: Equatable, Codable {
         integrations = try container.decodeWhenPresent([String].self, forKey: .integrations) ?? []
     }
 
-    static let keys: Set<String> = ["pages", "widgets", "providers", "actions", "hardware", "integrations"]
+    package static let keys: Set<String> = ["pages", "widgets", "providers", "actions", "hardware", "integrations"]
 }
 
 public struct RigLayoutCapabilities: Equatable {
@@ -119,6 +119,8 @@ public struct RigLayoutDocument: Equatable, Codable {
     public var surfaces: [String: RigPageLayout]
     public var requires: RigLayoutRequirements
     public var pageRules: [String: RigPageRule]
+    /// Resolved show overrides. Never part of a standalone layout or the saved local defaults.
+    package var showSurfaces: [String: RigPageLayout] = [:]
 
     private enum CodingKeys: String, CodingKey { case schema, name, layout, surfaces, requires, pageRules }
 
@@ -159,7 +161,8 @@ public struct RigLayoutDocument: Equatable, Codable {
     }
 
     public func resolved(for side: PanelSide) -> RigPageLayout {
-        surfaces[side == .left ? "left" : "right"] ?? layout
+        let key = side == .left ? "left" : "right"
+        return showSurfaces[key] ?? surfaces[key] ?? layout
     }
 
     public func exported() throws -> Data {

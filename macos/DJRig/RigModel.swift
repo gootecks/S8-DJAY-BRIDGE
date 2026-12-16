@@ -120,7 +120,7 @@ final class RigModel: ObservableObject {
 
     func setLayoutDocument(_ document: RigLayoutDocument) {
         guard !isLocked else { return }
-        workspace.layoutDocument = document
+        apply(layout: document)
     }
 
     func showExample(from url: URL? = Bundle.main.url(forResource: "Example", withExtension: "json")) {
@@ -390,7 +390,6 @@ extension RigModel {
 private extension RigModel {
     /// A promoted show's layout replaces the workspace layout once; later edits are not overwritten.
     func apply(layout: RigLayoutDocument?) {
-        guard let layout, workspace.layoutDocument != layout else { return }
-        workspace.layoutDocument = layout
+        workspace.applyPresentation(shows.resolved, layout: layout)
     }
 }
