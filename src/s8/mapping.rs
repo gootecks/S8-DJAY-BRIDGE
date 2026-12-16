@@ -246,6 +246,41 @@ mod tests {
     }
 
     #[test]
+    fn tracksense_only_adds_unique_shift_notes_to_r9() -> Result<()> {
+        assert_eq!(
+            Layout::TrackSense.mapping_file_name(),
+            "Kontrol S8 Bridge r10-tracksense.djayMidiMapping"
+        );
+        let r9 = reparsed()?;
+        let draft = generate(Layout::TrackSense)?
+            .into_dictionary()
+            .context("TrackSense mapping")?;
+        assert_eq!(draft.get("outputs"), r9.get("outputs"));
+        assert_eq!(draft.get("endpointName"), r9.get("endpointName"));
+        let mut inputs = by_address(&controls_of(&draft)?)?;
+        for deck in catalog::DECKS {
+            for (note, action) in [
+                (13, "toggleMagicCuePoints"),
+                (72, "jumpToPreviousSongSegment"),
+                (73, "jumpToNextSongSegment"),
+            ] {
+                let address = (deck - 1 + 8, 1, note);
+                let rows = inputs
+                    .remove(&address)
+                    .with_context(|| format!("missing {action} at {address:?}"))?;
+                let [row] = rows.as_slice() else {
+                    anyhow::bail!("shared TrackSense address {address:?}");
+                };
+                let key = format!("turntable{deck}.{action}");
+                assert_eq!(key_path_of(row), Some(key.as_str()));
+                assert!(!row.contains_key("output"));
+            }
+        }
+        assert_eq!(inputs, by_address(&controls_of(&r9)?)?);
+        Ok(())
+    }
+
+    #[test]
     fn every_catalog_entry_is_generated_once_at_its_address() -> Result<()> {
         let root = reparsed()?;
         let controls = controls_of(&root)?;

@@ -15,12 +15,13 @@ pub(super) fn side(name: &str) -> Option<(usize, &str)> {
 /// Evan's normal pad-mode buttons are bounce loops; Shift selects a pad bank instead.
 pub(super) fn pad_mode(layout: Layout, button: &str, shifted: bool) -> Option<PadMode> {
     match (layout, button, shifted) {
-        (Layout::Default, "hotcue", true) => Some(PadMode::Loop),
-        (Layout::Default, "hotcue", false) | (Layout::Evan, "hotcue", true) => {
-            Some(PadMode::Hotcue)
+        (Layout::Default | Layout::TrackSense, "hotcue", true) => Some(PadMode::Loop),
+        (Layout::Default | Layout::TrackSense, "hotcue", false)
+        | (Layout::Evan, "hotcue", true) => Some(PadMode::Hotcue),
+        (Layout::Default | Layout::TrackSense, "freeze", _) | (Layout::Evan, "freeze", true) => {
+            Some(PadMode::Freeze)
         }
-        (Layout::Default, "freeze", _) | (Layout::Evan, "freeze", true) => Some(PadMode::Freeze),
-        (Layout::Default, "remix", _) => Some(PadMode::Remix),
+        (Layout::Default | Layout::TrackSense, "remix", _) => Some(PadMode::Remix),
         _ => None,
     }
 }

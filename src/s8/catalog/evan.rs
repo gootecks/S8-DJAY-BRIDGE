@@ -12,16 +12,17 @@ impl Layout {
         let extra = match self {
             Self::Default => &[][..],
             Self::Evan => DECK_OVERRIDES,
+            Self::TrackSense => super::TRACKSENSE_DECK,
         };
         DECK.iter()
-            .filter(move |row| self == Self::Default || !is_replaced(row.input))
+            .filter(move |row| self != Self::Evan || !is_replaced(row.input))
             .chain(extra.iter().filter(move |row| row.applies_to(deck)))
     }
 
     pub const fn fx(self, side: usize) -> &'static [Binding] {
         match (self, side) {
-            (Self::Default, 0) => FX_LEFT,
-            (Self::Default, _) => FX_RIGHT,
+            (Self::Default | Self::TrackSense, 0) => FX_LEFT,
+            (Self::Default | Self::TrackSense, _) => FX_RIGHT,
             (Self::Evan, 0) => LEFT_FX,
             (Self::Evan, _) => RIGHT_FX,
         }
@@ -29,7 +30,7 @@ impl Layout {
 
     pub fn mixer_rows(self) -> impl Iterator<Item = &'static Binding> {
         let extra = match self {
-            Self::Default => &[][..],
+            Self::Default | Self::TrackSense => &[][..],
             Self::Evan => TEMPO_NUDGE,
         };
         MIXER.iter().chain(extra)
@@ -37,7 +38,8 @@ impl Layout {
 
     pub const fn pad_rows(self, mode: PadMode) -> &'static [Binding] {
         match (self, mode) {
-            (Self::Default, _) | (Self::Evan, PadMode::Freeze) => pads(mode),
+            (Self::TrackSense, PadMode::Freeze) => super::banks::TRACKSENSE_SLICER,
+            (Self::Default | Self::TrackSense, _) | (Self::Evan, PadMode::Freeze) => pads(mode),
             (Self::Evan, PadMode::Hotcue) => HOTCUES,
             (Self::Evan, PadMode::Loop | PadMode::Remix) => &[],
         }
@@ -45,7 +47,7 @@ impl Layout {
 
     pub const fn pitch_rows(self) -> &'static [Binding] {
         match self {
-            Self::Default => &[],
+            Self::Default | Self::TrackSense => &[],
             Self::Evan => PITCH_PLAY,
         }
     }

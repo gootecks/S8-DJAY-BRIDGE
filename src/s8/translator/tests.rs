@@ -62,6 +62,54 @@ fn shift_tap(translator: &mut Translator, name: &'static str) -> Vec<[u8; 3]> {
 }
 
 #[test]
+fn tracksense_emits_only_the_mapped_shift_note_on_each_deck() {
+    use crate::s8::catalog::Layout;
+
+    let mut translator = Translator::with_layout(Layout::TrackSense);
+    for (side, shift, select, freeze, edit, first, second) in [
+        (
+            0,
+            "left_shift",
+            "left_deck",
+            "left_freeze",
+            "left_edit",
+            "left_pad_1",
+            "left_pad_2",
+        ),
+        (
+            1,
+            "right_shift",
+            "right_deck",
+            "right_freeze",
+            "right_edit",
+            "right_pad_1",
+            "right_pad_2",
+        ),
+    ] {
+        for channel in [side, side + 2] {
+            tap(&mut translator, freeze);
+            for (name, note) in [(edit, 13), (first, 72), (second, 73)] {
+                assert_eq!(
+                    tap(&mut translator, name),
+                    [[0x90 | channel, note, 127], [0x80 | channel, note, 0]]
+                );
+                assert!(run(&mut translator, &[button(shift, true)]).is_empty());
+                assert_eq!(
+                    run(&mut translator, &[button(name, true)]),
+                    [[0x98 | channel, note, 127]]
+                );
+                assert!(run(&mut translator, &[button(shift, false)]).is_empty());
+                assert_eq!(
+                    run(&mut translator, &[button(name, false)]),
+                    [[0x88 | channel, note, 0]]
+                );
+            }
+            tap(&mut translator, select);
+        }
+    }
+}
+
+#[test]
 fn a_button_sends_note_on_then_note_off_on_its_deck_channel() {
     let mut translator = Translator::new();
 
