@@ -18,6 +18,10 @@ their detailed notes stay in `docs/release-*.md`.
   ([#217](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/217)). Not yet on the S8.
 - `mise run s8:djay-steps` loads a test track on deck 2, saves a cue and pairs
   djay window captures with S8Preview pictures across layout changes. Not yet on the S8
+- DJ Rig's [Audience output](docs/s8/user-guide.md#audience-output) can show a Metal
+  sky or a chosen Syphon feed. Both are optional. Built-in graphics take over if the
+  feed stalls or the renderer fails
+  ([#223](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/223)). Not yet on the S8.
 
 ### Changed
 
