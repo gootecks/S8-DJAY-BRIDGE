@@ -1,0 +1,18 @@
+{
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "notice": "No live deck data"
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 3,
+    "notice": "No live deck data"
+  },
+  "list": {
+    "source": "Apple Music",
+    "rows": [],
+    "message": "Not in the library copy. Search and load in djay, not DJ Rig."
+  }
+}

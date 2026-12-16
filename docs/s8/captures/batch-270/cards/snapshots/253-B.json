@@ -1,0 +1,60 @@
+{
+  "page": "coach",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Paper Comet",
+    "artist": "Replay",
+    "playing": true,
+    "elapsed": 176.53426,
+    "duration": 300,
+    "coach": {
+      "schema": "coach/1",
+      "bar": 67,
+      "beat": 1,
+      "section": "Chorus",
+      "barIn": 1,
+      "next": "Trim",
+      "barsToNext": 16,
+      "key": "9A",
+      "bpm": 88.79995,
+      "audible": true,
+      "lineFader": 1.0,
+      "drums": 0.992126,
+      "harmonic": 0.992126,
+      "bass": 0.992126,
+      "vocals": 0.992126
+    }
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Glass Horizon",
+    "artist": "Replay",
+    "playing": true,
+    "elapsed": 229.60802,
+    "duration": 300,
+    "coach": {
+      "schema": "coach/1",
+      "bar": 83,
+      "beat": 1,
+      "section": "Groove",
+      "barIn": 15,
+      "next": "Breakdown",
+      "barsToNext": 6,
+      "key": "8A",
+      "bpm": 88.79996,
+      "audible": true,
+      "lineFader": 1.0,
+      "drums": 1,
+      "harmonic": 1,
+      "bass": 1,
+      "vocals": 0
+    }
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 4,
+    "notice": "No live deck data"
+  }
+}

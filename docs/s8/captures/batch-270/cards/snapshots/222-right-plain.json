@@ -1,0 +1,13 @@
+{
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "notice": "No live deck data"
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 4,
+    "notice": "No live deck data"
+  }
+}

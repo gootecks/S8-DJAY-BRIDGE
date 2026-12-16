@@ -1,0 +1,43 @@
+{
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Simulated deck track",
+    "artist": "Simulation",
+    "elapsed": 56,
+    "remaining": 184,
+    "duration": 240,
+    "playing": true,
+    "playbackInferred": true
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Simulated partner track",
+    "artist": "Simulation",
+    "elapsed": 90,
+    "remaining": 150,
+    "duration": 240,
+    "playing": true,
+    "playbackInferred": true
+  },
+  "background": "261030",
+  "layout": {
+    "accent": "FFB832",
+    "main": {
+      "x": 4,
+      "y": 36,
+      "width": 472,
+      "height": 182
+    },
+    "footer": {
+      "x": 4,
+      "y": 222,
+      "width": 472,
+      "height": 46
+    },
+    "footerModule": "status",
+    "deckMode": "waveform"
+  }
+}

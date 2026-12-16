@@ -1,0 +1,25 @@
+{
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Simulated deck track",
+    "artist": "Simulation",
+    "elapsed": 56,
+    "remaining": 184,
+    "duration": 240,
+    "playing": true,
+    "playbackInferred": true
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Simulated partner track",
+    "artist": "Simulation",
+    "elapsed": 90,
+    "remaining": 150,
+    "duration": 240,
+    "playing": true,
+    "playbackInferred": true
+  }
+}
