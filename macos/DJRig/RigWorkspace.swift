@@ -64,7 +64,7 @@ final class RigWorkspace: ObservableObject {
     var browseLoader: RigProtectedLoad.Loader?
     var browseReadout: RigProtectedLoad.Readout?
     var browseLoad: Task<Void, Never>?
-    private let nextUp: RigNextUp
+    let nextUp: RigNextUp
     private var nextUpLoaded: Set<String> = []
     private var waveformRevisions: (left: UInt64?, right: UInt64?) = (nil, nil)
     private var active = true
@@ -339,7 +339,7 @@ extension RigWorkspace {
 
     private func syncNextUp(pagesChanged: Bool = false) {
         let showing = active && (page(.left) == .nextUp || page(.right) == .nextUp)
-        let reference = showing ? observedReadout.flatMap(RigNextUpReference.playing(in:)) : nil
+        let reference = showing ? observedReadout.flatMap(nextUp.musicReference(in:)) : nil
         let changed = nextUp.update(reference: reference)
         var loaded: Set<String> = []
         if reference != nil, let observedReadout {

@@ -150,6 +150,7 @@ extension RigWorkspace {
             if let refusal {
                 setLoadRefusal(refusal, deck: request.selection.deck, on: side)
             } else if loadContextMatches(request, on: side) {
+                nextUp.stagedAnnouncements[deck] = selection.source == .library ? nil : request.recordingID
                 show(.deck, on: side)
             } else {
                 setLoadRefusal(.unconfirmed, deck: request.selection.deck, on: side)
