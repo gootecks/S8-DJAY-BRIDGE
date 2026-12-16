@@ -1,0 +1,82 @@
+{
+  "side": "left",
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Tranki",
+    "artist": "Skrillex, Tracey, TAICHU, Anita B Queen",
+    "elapsed": 0.0,
+    "remaining": 198.2,
+    "duration": 198.2,
+    "playing": false,
+    "playbackInferred": true,
+    "cues": [
+      {
+        "time": 3.503999948501587,
+        "color": "#CC0000",
+        "name": "Energy 4"
+      },
+      {
+        "time": 28.703001022338867,
+        "color": "#CC8800",
+        "name": "Energy 5"
+      },
+      {
+        "time": 54.303001403808594,
+        "color": "#0000CC",
+        "name": "Energy 2"
+      },
+      {
+        "time": 67.10199737548828,
+        "color": "#CCCC00",
+        "name": "Energy 6"
+      },
+      {
+        "time": 79.9020004272461,
+        "color": "#00CC00",
+        "name": "Energy 3"
+      },
+      {
+        "time": 105.50199890136719,
+        "color": "#CC00CC",
+        "name": "Energy 4"
+      },
+      {
+        "time": 131.1009979248047,
+        "color": "#00CCCC",
+        "name": "Energy 6"
+      },
+      {
+        "time": 156.6999969482422,
+        "color": "#8800CC",
+        "name": "Energy 5"
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 3,
+    "notice": "Deck state unknown"
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 3,
+    "notice": "Deck state unknown"
+  }
+}

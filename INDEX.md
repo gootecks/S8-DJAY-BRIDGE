@@ -143,6 +143,7 @@ footer: "\n"
 ?>
 
 - [`docs/s8/captures/2026-11-09-input-capture/README.md`](docs/s8/captures/2026-11-09-input-capture/README.md): Recovered logs of the agent-stopped input capture of 2026-11-09. [#10](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/10)
+- [`docs/s8/captures/batch-270/cards/README.md`](docs/s8/captures/batch-270/cards/README.md): Morning swipe cards and offline panel examples for the attended DJ Rig release check. [#270](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/270)
 - [`docs/s8/captures/batch-270/README-220.md`](docs/s8/captures/batch-270/README-220.md): NEXT UP leader on live A and the missing player evidence for C/D waveform joins. [#270](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/270) [#220](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/220)
 - [`docs/s8/captures/batch-270/README-g1.md`](docs/s8/captures/batch-270/README-g1.md): Attended S8 start, handoff and title recovery results for DJ Rig builds 157 and 161. [#270](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/270) [#254](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/254) [#251](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/251) [#271](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/271)
 - [`docs/s8/captures/batch-270/README-g2.md`](docs/s8/captures/batch-270/README-g2.md): DJ Rig show promotions and restore with paused Tranki and Duro on the Mac. [#270](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/270) [#222](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/222)

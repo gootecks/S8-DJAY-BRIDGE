@@ -1,0 +1,125 @@
+{
+  "side": "right",
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 4,
+    "notice": "No track loaded"
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "duration": 184.0,
+    "elapsed": 0.0,
+    "remaining": 184.0,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#00CC00",
+        "time": 0.19998665153980255
+      },
+      {
+        "name": "Chorus",
+        "color": "#CC0000",
+        "time": 2.1999733448028564
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CC8800",
+        "time": 14.401000022888184
+      },
+      {
+        "name": "Energy 6",
+        "color": "#0000CC",
+        "time": 52.801002502441406
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CCCC00",
+        "time": 136.00099182128906
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "duration": 184.0,
+    "elapsed": 0.0,
+    "remaining": 184.0,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#00CC00",
+        "time": 0.19998665153980255
+      },
+      {
+        "name": "Chorus",
+        "color": "#CC0000",
+        "time": 2.1999733448028564
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CC8800",
+        "time": 14.401000022888184
+      },
+      {
+        "name": "Energy 6",
+        "color": "#0000CC",
+        "time": 52.801002502441406
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CCCC00",
+        "time": 136.00099182128906
+      }
+    ]
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "list": {
+    "source": "Local · Library · 17",
+    "rows": [
+      {
+        "id": "0",
+        "title": "Diwali",
+        "subtitle": "Skrillex, Naisha, BEAM · 135 · 2A · 3:07"
+      },
+      {
+        "id": "1",
+        "title": "Soma",
+        "subtitle": "Skrillex, Nitepunk · 140 · 12A · 3:25"
+      },
+      {
+        "id": "2",
+        "title": "Noche Without You",
+        "subtitle": "Skrillex, Feid · 140 · 6A · 3:24"
+      },
+      {
+        "id": "3",
+        "title": "Scut 2",
+        "subtitle": "Skrillex, ROM · 140 · 1A · 2:58"
+      }
+    ],
+    "selection": 1,
+    "message": "Browse only"
+  }
+}
