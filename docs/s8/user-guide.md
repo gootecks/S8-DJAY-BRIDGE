@@ -320,7 +320,7 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
 
 In **Privacy & Security → System & App Protection Override → DJ Rig → Choose Apps**,
 add **djay** and select **At Any Time** to avoid an **Ask First** alert. Before macOS 27.3,
-use **Accessibility**. Protected loads also need **Screen & System Audio Recording**.
+use **Accessibility**. Protected loads need only control of djay.
 
 Choose **Linked · djay**, then **djay sidebar** or **djay main list** under **Follow**.
 Click a track in djay. For Queue or Match, open it in djay and follow the sidebar.
@@ -368,14 +368,15 @@ With the S8 stopped and unlocked, open **Assignments… → Browse knobs**. Keep
 knobs in djay (the default) or route just the left or right knob to DJ Rig for the next
 **Start S8**. Turning and pressing stay together, including with Shift.
 
-Turn the DJ Rig knob to move the highlight, or to open a temporary **BROWSE** page
-if the panel is not pinned to a page. On an independent list, an unassigned press
-stays on the list and shows **Deck B: load refused — …** (or the named deck).
-The reason can be a changed list or target, no selection, a browse-only source,
-stale evidence, or a playing, occupied or unverified target. Even an apparently empty
-B can say **exact file and empty target unverified**. A frame sent toward the S8 is
-not proof of what its screen showed. Use **DECK** (display button 3 by default) or
-the temporary view's close control to leave the list.
+Use default **r9**, **Pause** on load and **Protect active deck**. Close Settings,
+show the empty deck (Four Decks for C/D) and click a djay library track.
+
+Turn **BROWSE → Library** and check djay follows. Press once for a unique local
+title, artist and duration match. Only a confirmed paused load returns to **DECK**.
+Otherwise check djay before pressing again. DJ Rig never retries or sends Play.
+
+**Unknown since restart**: off-air, check each named deck in Four Decks. Load and
+eject a test track only on empty decks. For stale data, check the feed instead.
 
 On a linked panel or linked djay list, the default press only navigates: close a
 temporary view, undo an expansion or leave unpinned **BROWSE** for **DECK**.
