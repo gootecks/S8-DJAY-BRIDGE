@@ -43,7 +43,8 @@ flags `--screens` and `--screen-control-stdin`.
 | `--app-events`       | bridge → app, stdout | `S8_CONTROL` lines   |
 | `--s8-screens-stdin` | app → bridge, stdin  | `S8FR` frame records |
 
-`--s8-screens-stdin` also writes `S8_SCREEN_STATUS` lines on stdout.
+The S8 full MIDI bridge writes `S8_BRIDGE_STATUS` lines on stdout.
+`--s8-screens-stdin` also writes `S8_SCREEN_STATUS` lines there.
 Every line starts at column 0 and ends with `\n`. Bridge log output may
 share stdout; a reader MUST ignore lines with other prefixes.
 
@@ -108,6 +109,33 @@ Full-panel literal frames are hardware-validated
   never blocks, and EOF still stops the bridge.
 
 ## Status lines
+
+The bridge reports local MIDI and HID state separately from the panels:
+
+```text
+S8_BRIDGE_STATUS endpoint
+S8_BRIDGE_STATUS input
+S8_BRIDGE_STATUS read_failed <reason>
+```
+
+`endpoint` follows creation of the virtual source and any requested feedback
+destination. The `MIDI_FULL_READY` log still means only that.
+
+`input` marks the first valid S8 control report, once per run. An idle S8 may
+send nothing. Move a control to check input. If it stays silent, stop and check
+the USB connection. `read_failed` is terminal, before or after `input`. It carries the HID read
+error on one line, with control characters replaced by spaces.
+
+On macOS the bridge reuses two CoreMIDI IDs for **Kontrol S8 MIDI Full**:
+`0x53385478` for the source and `0x53385278` for feedback. It logs each as
+`S8_MIDI_ID` and stops before `endpoint` if CoreMIDI rejects an ID.
+
+None of these lines proves that djay attached or selected a mapping. After a
+relaunch, check **Settings → MIDI** in djay for **Kontrol S8 MIDI Full** and
+the selected mapping. If missing, when safe to interrupt control, choose
+**Stop**, then **Start S8** and check again.
+
+The panel worker reports its own state:
 
 ```text
 S8_SCREEN_STATUS pending

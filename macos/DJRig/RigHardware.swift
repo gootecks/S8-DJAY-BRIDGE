@@ -18,7 +18,7 @@ protocol RigDriving: AnyObject {
 @MainActor
 final class RigHardware: ObservableObject {
     private enum Phase {
-        case idle, preparing, starting, running, stopping, recovering
+        case idle, preparing, starting, waitingForInput, running, readFailed, stopping, recovering
     }
 
     @Published private var phase: Phase = .idle
@@ -51,6 +51,7 @@ final class RigHardware: ObservableObject {
     private var notices: [String] = []
     private var panelFailure: String?
     private var diagnostic: String?
+    private var readFailure: String?
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
     convenience init() {
@@ -89,6 +90,7 @@ final class RigHardware: ObservableObject {
         status = "Checking hardware…"
         panelFailure = nil
         diagnostic = nil
+        readFailure = nil
         notices.removeAll()
         do {
             guard let layout = RigLayout(rawValue: layout) else { throw RigHardwareError("Choose an S8 layout.") }
@@ -119,10 +121,10 @@ final class RigHardware: ObservableObject {
         case .preparing:
             markStopping()
             await waitForFinish()
-        case .starting, .running:
+        case .starting, .waitingForInput, .running, .readFailed:
             markStopping()
             await driver.stop()
-            await finish()
+            await finish(failure: readFailure)
         case .stopping, .recovering:
             await waitForFinish()
         }
@@ -233,17 +235,23 @@ extension RigHardware {
     }
 
     private func handleLine(_ line: String, id: UUID) {
-        guard runID == id, phase == .starting || isRunning else { return }
+        guard runID == id, phase == .starting || phase == .waitingForInput || isRunning else { return }
         if line.hasPrefix("S8_CONTROL ") || line.hasPrefix("S8_RIG ") {
             onControl?(line)
             return
         }
         let screenFailed = "S8_SCREEN_STATUS failed "
-        if line.hasPrefix(screenFailed) {
+        let readFailed = "S8_BRIDGE_STATUS read_failed "
+        if line.hasPrefix(readFailed) {
+            phase = .readFailed
+            readFailure = "S8 HID read failed: \(line.dropFirst(readFailed.count))"
+        } else if line == "S8_BRIDGE_STATUS endpoint", phase == .starting {
+            phase = .waitingForInput
+        } else if line == "S8_BRIDGE_STATUS input", phase == .waitingForInput {
+            phase = .running
+        } else if line.hasPrefix(screenFailed) {
             let reason = line.dropFirst(screenFailed.count).prefix(160)
             panelFailure = "S8 panels stopped: \(reason). Restart hardware to retry."
-        } else if line.contains("MIDI_FULL_READY") {
-            phase = .running
         } else if line.contains("S8_LEDS_DISABLED") {
             feedbackAvailable = false
             addNotice("Deck LEDs are off after a write error; MIDI continues.")
@@ -255,9 +263,21 @@ extension RigHardware {
         } else {
             return
         }
-        let summary = isRunning ? "Bridge running. Check that the S8 responds." : "Starting the S8 bridge…"
         let details = [panelFailure, diagnostic].compactMap { $0 }
-        status = ([summary, mappingInstruction] + notices + details).joined(separator: " ")
+        status = ([bridgeSummary, mappingInstruction] + notices + details).joined(separator: " ")
+    }
+
+    private var bridgeSummary: String {
+        switch phase {
+        case .waitingForInput:
+            "MIDI endpoint ready. No S8 input yet. Move a control; if still silent, Stop and check USB."
+        case .running:
+            "S8 input received. djay MIDI unverified. If missing in Settings → MIDI, Stop then Start S8."
+        case .readFailed:
+            readFailure ?? "S8 HID read failed."
+        default:
+            "Starting the S8 bridge…"
+        }
     }
 
     private func isBridgeError(_ line: String) -> Bool {
@@ -271,9 +291,10 @@ extension RigHardware {
     }
 
     private func handleExit(_ code: Int32, id: UUID) {
-        guard runID == id, phase == .starting || isRunning else { return }
+        guard runID == id, phase == .starting || phase == .waitingForInput || isRunning || phase == .readFailed
+        else { return }
         markStopping()
-        let reason = (panelFailure ?? diagnostic).map { " \($0)" } ?? ""
+        let reason = (readFailure ?? panelFailure ?? diagnostic).map { " \($0)" } ?? ""
         let message = "The S8 bridge exited with status \(code).\(reason) "
             + "Check the S8 connection and quit any other S8 controller app before trying again."
         Task { await finish(failure: message) }

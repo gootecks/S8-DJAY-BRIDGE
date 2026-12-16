@@ -218,9 +218,17 @@ extension RigHardwareTests {
         hardware.present(left: left, right: right)
         XCTAssertTrue(fixture.driver.frames.isEmpty)
         fixture.driver.line?("INFO MIDI_FULL_READY")
+        XCTAssertFalse(hardware.isRunning)
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        hardware.present(left: left, right: right)
+        XCTAssertTrue(fixture.driver.frames.isEmpty)
+        XCTAssertFalse(hardware.isRunning)
+        XCTAssertTrue(hardware.status.contains("Move a control"))
+        fixture.driver.line?("S8_BRIDGE_STATUS input")
         fixture.driver.line?("WARN S8_LEDS_DISABLED")
         XCTAssertTrue(hardware.isRunning)
-        XCTAssertTrue(hardware.status.contains("Check that the S8 responds"))
+        XCTAssertTrue(hardware.status.contains("djay MIDI unverified"))
+        XCTAssertTrue(hardware.status.contains("Stop then Start S8"))
         XCTAssertTrue(hardware.status.contains("Deck LEDs are off"))
         XCTAssertTrue(hardware.status.contains("select Kontrol S8 Bridge r9"))
         hardware.present(left: left, right: right)
@@ -235,7 +243,8 @@ extension RigHardwareTests {
         let hardware = fixture.makeHardware()
         let (left, right) = (fixture.left, fixture.right)
         await hardware.start(layout: "default")
-        fixture.driver.line?("INFO MIDI_FULL_READY")
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        fixture.driver.line?("S8_BRIDGE_STATUS input")
         hardware.present(left: left, right: right)
         fixture.driver.line?("S8_SCREEN_STATUS failed could not claim interface 6")
         fixture.driver.line?("Error: later bridge diagnostic")
@@ -247,7 +256,8 @@ extension RigHardwareTests {
         XCTAssertEqual(fixture.driver.frames, [[left, right]])
         await hardware.stop()
         await hardware.start(layout: "default")
-        fixture.driver.line?("INFO MIDI_FULL_READY")
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        fixture.driver.line?("S8_BRIDGE_STATUS input")
         hardware.present(left: left, right: right)
         XCTAssertFalse(hardware.status.contains("S8 panels stopped"))
         XCTAssertEqual(fixture.driver.frames, [[left, right], [left, right]])
@@ -264,7 +274,8 @@ extension RigHardwareTests {
         await hardware.start(layout: "default")
         let stale = try XCTUnwrap(fixture.driver.line)
         fixture.driver.line?("S8_RIG deck left 3")
-        fixture.driver.line?("INFO MIDI_FULL_READY")
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        fixture.driver.line?("S8_BRIDGE_STATUS input")
         fixture.driver.line?("S8_CONTROL display_button left 2 down")
         fixture.driver.line?("S8_RIGHT not a control")
         XCTAssertEqual(lines, ["S8_RIG deck left 3", "S8_CONTROL display_button left 2 down"])
@@ -275,6 +286,9 @@ extension RigHardwareTests {
 
         await hardware.start(layout: "default", browseRoute: .right)
         stale("S8_RIG browse left 1")
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        stale("S8_BRIDGE_STATUS input")
+        XCTAssertFalse(hardware.isRunning)
         fixture.driver.line?("S8_RIG press right up")
         XCTAssertEqual(lines.dropFirst(2), ["S8_RIG press right up"])
         XCTAssertEqual(fixture.driver.browseRoutes, [.none, .right])
@@ -290,6 +304,30 @@ extension RigHardwareTests {
 // MARK: - Start and exit recovery
 
 extension RigHardwareTests {
+    func testReadFailureBeforeOrAfterFirstInputSurvivesExitAndRecovery() async throws {
+        for received in [false, true] {
+            let fixture = try makeFixture()
+            let hardware = fixture.makeHardware()
+            await hardware.start(layout: "default")
+            fixture.driver.line?("S8_BRIDGE_STATUS input")
+            XCTAssertFalse(hardware.isRunning)
+            fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+            if received {
+                fixture.driver.line?("S8_BRIDGE_STATUS input")
+            }
+            XCTAssertEqual(hardware.isRunning, received)
+            fixture.driver.line?("S8_BRIDGE_STATUS read_failed IOHIDDevice: 0xe00002c0")
+            fixture.driver.line?("Error: read S8 HID input")
+            fixture.driver.line?("S8_BRIDGE_STATUS input")
+            XCTAssertFalse(hardware.isRunning)
+            XCTAssertTrue(hardware.status.contains("IOHIDDevice: 0xe00002c0"))
+            fixture.driver.exit?(1)
+            await hardware.stop()
+            XCTAssertTrue(hardware.failure?.contains("IOHIDDevice: 0xe00002c0") == true)
+            XCTAssertEqual(fixture.agent.events, [.stop, .restore])
+        }
+    }
+
     func testUnexpectedExitLeavesFailedRestorePendingForAnotherInstance() async throws {
         for running in [false, true] {
             let fixture = try makeFixture()
