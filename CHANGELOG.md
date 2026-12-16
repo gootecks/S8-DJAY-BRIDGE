@@ -37,6 +37,9 @@ their detailed notes stay in `docs/release-*.md`.
   receiver loss or a new load with a missing title. All four decks must be stopped
   or empty ([#218](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/218),
   [#254](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/254)). Not yet on the S8.
+- [Coach replay](docs/s8/rig-replay.md) now shows live keys and the tempo difference
+  for both deck directions ([#253](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/253)).
+  Not yet on the S8
 
 ## [0.7.0] - 2026-12-16
 
