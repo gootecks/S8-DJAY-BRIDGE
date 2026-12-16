@@ -1,0 +1,61 @@
+{
+  "side": "right",
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "duration": 184,
+    "elapsed": 0,
+    "remaining": 184,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "list": {
+    "source": "Local · My Files · Portable · unavailable",
+    "selection": null,
+    "message": "No readable files. Check the drive and permissions, then reload.",
+    "rows": []
+  }
+}

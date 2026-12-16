@@ -1,0 +1,82 @@
+{
+  "side": "right",
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "duration": 184,
+    "elapsed": 0,
+    "remaining": 184,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "list": {
+    "source": "Local · Favorites · 4",
+    "selection": 2,
+    "message": "Browse only",
+    "rows": [
+      {
+        "id": "9",
+        "title": "Diwali",
+        "subtitle": "Skrillex, Naisha, BEAM · 135 · 2A · 3:07"
+      },
+      {
+        "id": "10",
+        "title": "Duro",
+        "subtitle": "Skrillex, Young Miko · 150 · 5B · 3:04"
+      },
+      {
+        "id": "5",
+        "title": "La Noche 2",
+        "subtitle": "Skrillex, Chris Lake, Anita B Queen · 127 · 5B · 2:25"
+      },
+      {
+        "id": "4",
+        "title": "É o Bonde",
+        "subtitle": "Skrillex, Chris Lake, RHR · 130 · 5A · 4:42"
+      }
+    ]
+  }
+}

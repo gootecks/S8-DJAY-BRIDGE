@@ -1,0 +1,172 @@
+{
+  "side": "left",
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Tranki",
+    "artist": "Skrillex, Tracey, TAICHU, Anita B Queen",
+    "elapsed": 0,
+    "remaining": 198.2,
+    "duration": 198.2,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "name": "Energy 4",
+        "time": 3.503999948501587
+      },
+      {
+        "color": "#CC8800",
+        "name": "Energy 5",
+        "time": 28.703001022338867
+      },
+      {
+        "color": "#0000CC",
+        "name": "Energy 2",
+        "time": 54.303001403808594
+      },
+      {
+        "color": "#CCCC00",
+        "name": "Energy 6",
+        "time": 67.10199737548828
+      },
+      {
+        "color": "#00CC00",
+        "name": "Energy 3",
+        "time": 79.9020004272461
+      },
+      {
+        "color": "#CC00CC",
+        "name": "Energy 4",
+        "time": 105.50199890136719
+      },
+      {
+        "color": "#00CCCC",
+        "name": "Energy 6",
+        "time": 131.1009979248047
+      },
+      {
+        "color": "#8800CC",
+        "name": "Energy 5",
+        "time": 156.6999969482422
+      }
+    ]
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 3,
+    "title": "Diwali",
+    "artist": "Skrillex, Naisha, BEAM",
+    "elapsed": 0,
+    "remaining": 186.66667,
+    "duration": 186.66667,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 14.209792137145996
+      },
+      {
+        "color": "#CC8800",
+        "time": 28.44475555419922
+      },
+      {
+        "color": "#0000CC",
+        "name": "Energy 5",
+        "time": 43.000999450683594
+      },
+      {
+        "color": "#CCCC00",
+        "name": "Energy 8",
+        "time": 57.22200012207031
+      },
+      {
+        "color": "#00CC00",
+        "name": "Energy 6",
+        "time": 75
+      },
+      {
+        "color": "#CC00CC",
+        "name": "Energy 5",
+        "time": 135.4429931640625
+      },
+      {
+        "color": "#00CCCC",
+        "name": "Energy 5",
+        "time": 156.7760009765625
+      },
+      {
+        "color": "#8800CC",
+        "time": 168.8866424560547
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 3,
+    "title": "Diwali",
+    "artist": "Skrillex, Naisha, BEAM",
+    "elapsed": 0,
+    "remaining": 186.66667,
+    "duration": 186.66667,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 14.209792137145996
+      },
+      {
+        "color": "#CC8800",
+        "time": 28.44475555419922
+      },
+      {
+        "color": "#0000CC",
+        "name": "Energy 5",
+        "time": 43.000999450683594
+      },
+      {
+        "color": "#CCCC00",
+        "name": "Energy 8",
+        "time": 57.22200012207031
+      },
+      {
+        "color": "#00CC00",
+        "name": "Energy 6",
+        "time": 75
+      },
+      {
+        "color": "#CC00CC",
+        "name": "Energy 5",
+        "time": 135.4429931640625
+      },
+      {
+        "color": "#00CCCC",
+        "name": "Energy 5",
+        "time": 156.7760009765625
+      },
+      {
+        "color": "#8800CC",
+        "time": 168.8866424560547
+      }
+    ]
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  }
+}

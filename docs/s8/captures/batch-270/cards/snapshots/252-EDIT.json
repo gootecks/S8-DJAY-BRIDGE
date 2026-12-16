@@ -1,0 +1,105 @@
+{
+  "side": "right",
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 4,
+    "title": "270 Edit",
+    "artist": "S8 Batch",
+    "duration": 24.0,
+    "elapsed": 0.0,
+    "remaining": 24.0,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "duration": 184.0,
+    "elapsed": 0.0,
+    "remaining": 184.0,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#00CC00",
+        "time": 0.19998665153980255
+      },
+      {
+        "name": "Chorus",
+        "color": "#CC0000",
+        "time": 2.1999733448028564
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CC8800",
+        "time": 14.401000022888184
+      },
+      {
+        "name": "Energy 6",
+        "color": "#0000CC",
+        "time": 52.801002502441406
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CCCC00",
+        "time": 136.00099182128906
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "duration": 184.0,
+    "elapsed": 0.0,
+    "remaining": 184.0,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#00CC00",
+        "time": 0.19998665153980255
+      },
+      {
+        "name": "Chorus",
+        "color": "#CC0000",
+        "time": 2.1999733448028564
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CC8800",
+        "time": 14.401000022888184
+      },
+      {
+        "name": "Energy 6",
+        "color": "#0000CC",
+        "time": 52.801002502441406
+      },
+      {
+        "name": "Energy 6",
+        "color": "#CCCC00",
+        "time": 136.00099182128906
+      }
+    ]
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "side": "left",
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 3,
+    "notice": "No track loaded"
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Tranki",
+    "artist": "Skrillex, Tracey, TAICHU, Anita B Queen",
+    "duration": 198.2,
+    "elapsed": 0.0,
+    "remaining": 198.2,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 3.503999948501587,
+        "name": "Energy 4"
+      },
+      {
+        "color": "#CC8800",
+        "time": 28.703001022338867,
+        "name": "Energy 5"
+      },
+      {
+        "color": "#0000CC",
+        "time": 54.303001403808594,
+        "name": "Energy 2"
+      },
+      {
+        "color": "#CCCC00",
+        "time": 67.10199737548828,
+        "name": "Energy 6"
+      },
+      {
+        "color": "#00CC00",
+        "time": 79.9020004272461,
+        "name": "Energy 3"
+      },
+      {
+        "color": "#CC00CC",
+        "time": 105.50199890136719,
+        "name": "Energy 4"
+      },
+      {
+        "color": "#00CCCC",
+        "time": 131.1009979248047,
+        "name": "Energy 6"
+      },
+      {
+        "color": "#8800CC",
+        "time": 156.6999969482422,
+        "name": "Energy 5"
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Tranki",
+    "artist": "Skrillex, Tracey, TAICHU, Anita B Queen",
+    "duration": 198.2,
+    "elapsed": 0.0,
+    "remaining": 198.2,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 3.503999948501587,
+        "name": "Energy 4"
+      },
+      {
+        "color": "#CC8800",
+        "time": 28.703001022338867,
+        "name": "Energy 5"
+      },
+      {
+        "color": "#0000CC",
+        "time": 54.303001403808594,
+        "name": "Energy 2"
+      },
+      {
+        "color": "#CCCC00",
+        "time": 67.10199737548828,
+        "name": "Energy 6"
+      },
+      {
+        "color": "#00CC00",
+        "time": 79.9020004272461,
+        "name": "Energy 3"
+      },
+      {
+        "color": "#CC00CC",
+        "time": 105.50199890136719,
+        "name": "Energy 4"
+      },
+      {
+        "color": "#00CCCC",
+        "time": 131.1009979248047,
+        "name": "Energy 6"
+      },
+      {
+        "color": "#8800CC",
+        "time": 156.6999969482422,
+        "name": "Energy 5"
+      }
+    ]
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "list": {
+    "source": "Local · Library · 17",
+    "rows": [
+      {
+        "id": "0",
+        "title": "Diwali",
+        "subtitle": "Skrillex, Naisha, BEAM · 135 · 2A · 3:07"
+      },
+      {
+        "id": "1",
+        "title": "Soma",
+        "subtitle": "Skrillex, Nitepunk · 140 · 12A · 3:25"
+      },
+      {
+        "id": "2",
+        "title": "Noche Without You",
+        "subtitle": "Skrillex, Feid · 140 · 6A · 3:24"
+      },
+      {
+        "id": "3",
+        "title": "Scut 2",
+        "subtitle": "Skrillex, ROM · 140 · 1A · 2:58"
+      }
+    ],
+    "selection": 1,
+    "message": "Browse only"
+  }
+}

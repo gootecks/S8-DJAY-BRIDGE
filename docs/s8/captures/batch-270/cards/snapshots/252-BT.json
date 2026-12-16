@@ -1,0 +1,153 @@
+{
+  "side": "right",
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "notice": "No track loaded"
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0.0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 0.48975056409835815
+      },
+      {
+        "color": "#CC8800",
+        "time": 11.809455871582031
+      },
+      {
+        "name": "Energy 5",
+        "color": "#0000CC",
+        "time": 23.325000762939453
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CCCC00",
+        "time": 46.00199890136719
+      },
+      {
+        "name": "Energy 4",
+        "color": "#00CC00",
+        "time": 57.340999603271484
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CC00CC",
+        "time": 68.68000030517578
+      },
+      {
+        "name": "Energy 5",
+        "color": "#00CCCC",
+        "time": 80.01899719238281
+      },
+      {
+        "name": "Energy 4",
+        "color": "#8800CC",
+        "time": 102.69599914550781
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0.0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 0.48975056409835815
+      },
+      {
+        "color": "#CC8800",
+        "time": 11.809455871582031
+      },
+      {
+        "name": "Energy 5",
+        "color": "#0000CC",
+        "time": 23.325000762939453
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CCCC00",
+        "time": 46.00199890136719
+      },
+      {
+        "name": "Energy 4",
+        "color": "#00CC00",
+        "time": 57.340999603271484
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CC00CC",
+        "time": 68.68000030517578
+      },
+      {
+        "name": "Energy 5",
+        "color": "#00CCCC",
+        "time": 80.01899719238281
+      },
+      {
+        "name": "Energy 4",
+        "color": "#8800CC",
+        "time": 102.69599914550781
+      }
+    ]
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "list": {
+    "source": "Local · Library · 17",
+    "rows": [
+      {
+        "id": "0",
+        "title": "Diwali",
+        "subtitle": "Skrillex, Naisha, BEAM · 135 · 2A · 3:07"
+      },
+      {
+        "id": "1",
+        "title": "Soma",
+        "subtitle": "Skrillex, Nitepunk · 140 · 12A · 3:25"
+      },
+      {
+        "id": "2",
+        "title": "Noche Without You",
+        "subtitle": "Skrillex, Feid · 140 · 6A · 3:24"
+      },
+      {
+        "id": "3",
+        "title": "Scut 2",
+        "subtitle": "Skrillex, ROM · 140 · 1A · 2:58"
+      }
+    ],
+    "selection": 1,
+    "message": "Browse only"
+  }
+}

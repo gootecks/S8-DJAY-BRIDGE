@@ -1,13 +1,66 @@
 {
+  "side": "right",
   "page": "deck",
   "deck": {
     "schema": 1,
     "deck": 2,
-    "notice": "No live deck data"
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "elapsed": 0.0,
+    "remaining": 184,
+    "duration": 184.0,
+    "playing": false,
+    "playbackInferred": true,
+    "cues": [
+      {
+        "time": 0.19998665153980255,
+        "color": "#00CC00"
+      },
+      {
+        "time": 2.1999733448028564,
+        "color": "#CC0000",
+        "name": "Chorus"
+      },
+      {
+        "time": 14.401000022888184,
+        "color": "#CC8800",
+        "name": "Energy 6"
+      },
+      {
+        "time": 52.801002502441406,
+        "color": "#0000CC",
+        "name": "Energy 6"
+      },
+      {
+        "time": 136.00099182128906,
+        "color": "#CCCC00",
+        "name": "Energy 6"
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 4,
+    "notice": "Deck state unknown"
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
   },
   "partner": {
     "schema": 1,
     "deck": 4,
-    "notice": "No live deck data"
+    "notice": "Deck state unknown"
   }
 }

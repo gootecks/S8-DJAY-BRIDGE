@@ -1,0 +1,154 @@
+{
+  "side": "right",
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Soma",
+    "artist": "Skrillex, Nitepunk",
+    "duration": 204.85713,
+    "elapsed": 0.0,
+    "remaining": 204.85713,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 0.8600000143051147,
+        "name": "Energy 7"
+      },
+      {
+        "color": "#CC8800",
+        "time": 55.71800231933594,
+        "name": "Energy 7"
+      },
+      {
+        "color": "#0000CC",
+        "time": 151.72000122070312,
+        "name": "Energy 7"
+      },
+      {
+        "color": "#CCCC00",
+        "time": 165.43399047851562,
+        "name": "Energy 3"
+      }
+    ]
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0.0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 0.48975056409835815
+      },
+      {
+        "color": "#CC8800",
+        "time": 11.809455871582031
+      },
+      {
+        "name": "Energy 5",
+        "color": "#0000CC",
+        "time": 23.325000762939453
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CCCC00",
+        "time": 46.00199890136719
+      },
+      {
+        "name": "Energy 4",
+        "color": "#00CC00",
+        "time": 57.340999603271484
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CC00CC",
+        "time": 68.68000030517578
+      },
+      {
+        "name": "Energy 5",
+        "color": "#00CCCC",
+        "time": 80.01899719238281
+      },
+      {
+        "name": "Energy 4",
+        "color": "#8800CC",
+        "time": 102.69599914550781
+      }
+    ]
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 4,
+    "title": "La Noche 2",
+    "artist": "Skrillex, Chris Lake, Anita B Queen",
+    "duration": 144.56694,
+    "elapsed": 0.0,
+    "remaining": 144.56694,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 0.48975056409835815
+      },
+      {
+        "color": "#CC8800",
+        "time": 11.809455871582031
+      },
+      {
+        "name": "Energy 5",
+        "color": "#0000CC",
+        "time": 23.325000762939453
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CCCC00",
+        "time": 46.00199890136719
+      },
+      {
+        "name": "Energy 4",
+        "color": "#00CC00",
+        "time": 57.340999603271484
+      },
+      {
+        "name": "Energy 4",
+        "color": "#CC00CC",
+        "time": 68.68000030517578
+      },
+      {
+        "name": "Energy 5",
+        "color": "#00CCCC",
+        "time": 80.01899719238281
+      },
+      {
+        "name": "Energy 4",
+        "color": "#8800CC",
+        "time": 102.69599914550781
+      }
+    ]
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  }
+}

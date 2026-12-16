@@ -1,0 +1,82 @@
+{
+  "side": "left",
+  "page": "browser",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Tranki",
+    "artist": "Skrillex, Tracey, TAICHU, Anita B Queen",
+    "duration": 198.2,
+    "elapsed": 0,
+    "remaining": 198.2,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 3,
+    "title": "Thistle",
+    "artist": "Skrillex, Randomer, Blawan, MC Dricka",
+    "duration": 235.03448,
+    "elapsed": 0,
+    "remaining": 235.03448,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 3,
+    "title": "Thistle",
+    "artist": "Skrillex, Randomer, Blawan, MC Dricka",
+    "duration": 235.03448,
+    "elapsed": 0,
+    "remaining": 235.03448,
+    "playing": false,
+    "playbackInferred": false,
+    "cues": []
+  },
+  "layout": {
+    "accent": "00A8FF",
+    "footer": {
+      "height": 46,
+      "width": 472,
+      "x": 4,
+      "y": 222
+    },
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    }
+  },
+  "list": {
+    "source": "Local · My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS · 12",
+    "selection": 3,
+    "message": "Browse only",
+    "rows": [
+      {
+        "id": "1",
+        "title": "Scut 2",
+        "subtitle": "Skrillex, ROM · 140 · 1A · 2:58"
+      },
+      {
+        "id": "6",
+        "title": "Smoke",
+        "subtitle": "Skrillex, ISOxo, Cristale, TeeZandos · 145 · 1A · 2:31"
+      },
+      {
+        "id": "7",
+        "title": "Soma",
+        "subtitle": "Skrillex, Nitepunk · 140 · 12A · 3:25"
+      },
+      {
+        "id": "8",
+        "title": "Thistle",
+        "subtitle": "Skrillex, Randomer, Blawan, MC Dricka · 145 · 11A · 3:55"
+      }
+    ]
+  }
+}

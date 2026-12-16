@@ -1,43 +1,69 @@
 {
+  "side": "right",
   "page": "deck",
   "deck": {
     "schema": 1,
     "deck": 2,
-    "title": "Simulated deck track",
-    "artist": "Simulation",
-    "elapsed": 56,
+    "title": "Duro",
+    "artist": "Skrillex, Young Miko",
+    "elapsed": 0.0,
     "remaining": 184,
-    "duration": 240,
-    "playing": true,
-    "playbackInferred": true
+    "duration": 184.0,
+    "playing": false,
+    "playbackInferred": true,
+    "cues": [
+      {
+        "time": 0.19998665153980255,
+        "color": "#00CC00"
+      },
+      {
+        "time": 2.1999733448028564,
+        "color": "#CC0000",
+        "name": "Chorus"
+      },
+      {
+        "time": 14.401000022888184,
+        "color": "#CC8800",
+        "name": "Energy 6"
+      },
+      {
+        "time": 52.801002502441406,
+        "color": "#0000CC",
+        "name": "Energy 6"
+      },
+      {
+        "time": 136.00099182128906,
+        "color": "#CCCC00",
+        "name": "Energy 6"
+      }
+    ]
   },
-  "partner": {
+  "physicalPartner": {
     "schema": 1,
-    "deck": 1,
-    "title": "Simulated partner track",
-    "artist": "Simulation",
-    "elapsed": 90,
-    "remaining": 150,
-    "duration": 240,
-    "playing": true,
-    "playbackInferred": true
+    "deck": 4,
+    "notice": "Deck state unknown"
   },
-  "background": "261030",
   "layout": {
     "accent": "FFB832",
-    "main": {
-      "x": 4,
-      "y": 36,
-      "width": 472,
-      "height": 182
-    },
     "footer": {
-      "x": 4,
-      "y": 222,
+      "height": 46,
       "width": 472,
-      "height": 46
+      "x": 4,
+      "y": 222
     },
-    "footerModule": "status",
-    "deckMode": "waveform"
+    "main": {
+      "height": 182,
+      "width": 472,
+      "x": 4,
+      "y": 36
+    },
+    "deckMode": "waveform",
+    "footerModule": "status"
+  },
+  "background": "261030",
+  "partner": {
+    "schema": 1,
+    "deck": 4,
+    "notice": "Deck state unknown"
   }
 }

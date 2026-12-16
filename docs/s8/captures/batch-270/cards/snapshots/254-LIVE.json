@@ -1,0 +1,59 @@
+{
+  "side": "left",
+  "page": "deck",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "notice": "No track loaded"
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 3,
+    "title": "Diwali",
+    "artist": "Skrillex, Naisha, BEAM",
+    "elapsed": 2.1122916,
+    "remaining": 184.55437840000002,
+    "duration": 186.66667,
+    "playing": true,
+    "playbackInferred": false,
+    "cues": [
+      {
+        "color": "#CC0000",
+        "time": 14.209792137145996
+      },
+      {
+        "color": "#CC8800",
+        "time": 28.44475555419922
+      },
+      {
+        "color": "#0000CC",
+        "name": "Energy 5",
+        "time": 43.000999450683594
+      },
+      {
+        "color": "#CCCC00",
+        "name": "Energy 8",
+        "time": 57.22200012207031
+      },
+      {
+        "color": "#00CC00",
+        "name": "Energy 6",
+        "time": 75
+      },
+      {
+        "color": "#CC00CC",
+        "name": "Energy 5",
+        "time": 135.4429931640625
+      },
+      {
+        "color": "#00CCCC",
+        "name": "Energy 5",
+        "time": 156.7760009765625
+      },
+      {
+        "color": "#8800CC",
+        "time": 168.8866424560547
+      }
+    ]
+  }
+}
