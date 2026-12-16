@@ -16,7 +16,8 @@ Never load a track from replay data. It does not describe the real decks.
    Do not kill any receiver. If another service owns TCP 10002, stop here.
 2. For Next Up, check `~/Library/Application Support/DJRig/next-up.json` is absent.
    If present, leave it alone and skip that group. Keep other exporters off.
-3. From the bridge checkout, run the publisher first. Use djaykit commit `b5cce83`.
+3. From the bridge checkout, run the publisher first. Set `kit` below to your copy of
+   [the pinned djaykit source](app.md#build-transfer-and-open-dj-rig).
 
 ```sh
 kit="$HOME/Working/djaykit-set-hub"
