@@ -213,6 +213,7 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 - #252-C3-R · Check that same press — Does Diwali stay highlighted?
 - #252-CH · Check that same press — Is the load log silent?
 - #252-CX · Check that same press — Are A/B unchanged?
+  C3 picture: synthetic snapshot, not a recorded refusal.
   ![252-C-hidden reference](252-C-hidden.png)
 - #252-PLAY · Press Browse for playing C — Is the load log silent?
   ![252-PLAY reference](252-PLAY.png)
@@ -268,6 +269,7 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 - #252-D3-R · Check that same press — Does Diwali stay highlighted?
 - #252-DH · Check that same press — Is the load log silent?
 - #252-DX · Check that same press — Are A/B unchanged?
+  D3 picture: synthetic snapshot, not a recorded refusal.
   ![252-D-hidden reference](252-D-hidden.png)
 
 ## 4e: Four Decks, identity on D, 6 min
@@ -302,6 +304,7 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
   decks?
 - #252-HELP · Conditional: check that same press — Does it give off-air recovery guidance?
 - #252-ZERO · Conditional: check that same press — Is the load log silent?
+  COLD picture: synthetic snapshot, not a recorded refusal.
   ![252-COLD reference](252-COLD.png)
 - #252-STALE · Conditional: press Browse with stale data — Is the load log silent until fresh
   evidence?
@@ -366,9 +369,13 @@ this fixture. For FR press once on left Duro; restore local Browse after a full 
 
 At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
+Before each turn, photograph the opposite Coach panel for AC/BC. No G6 Coach picture was
+supplied. The list pictures show only the moving side.
+
 - #217-AF · Turn the left list encoder — Is Pente Rala selected?
   ![217-A-turn reference](217-A-turn.png)
-- #217-AC · Watch the opposite right S8 panel — Does Coach stay on B?
+- #217-AC · Compare the right panel to your pre-turn G6 Coach photo, not the list above.
+  Does the right panel still show Coach B?
 - #217-AH · Return left to My Files — Is Pente Rala selected again?
 - #217-AS · Check that same return — Is Noche Without You still first?
   ![217-A-return reference](217-A-return.png)
@@ -379,7 +386,8 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
   ![217-FAV-A reference](217-FAV-A.png)
 - #217-BF · Turn the right list encoder — Is La Noche 2 selected?
   ![217-B-turn reference](217-B-turn.png)
-- #217-BC · Watch the opposite left S8 panel — Does Coach stay on A?
+- #217-BC · Compare the left panel to your pre-turn G6 Coach photo, not the list above.
+  Does the left panel still show Coach A?
 - #217-BH · Return right to My Files — Is La Noche 2 selected again?
 - #217-BS · Check that same return — Is Cheeni still first?
   ![217-B-return reference](217-B-return.png)

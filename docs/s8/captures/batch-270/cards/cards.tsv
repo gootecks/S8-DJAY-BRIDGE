@@ -53,7 +53,7 @@ group	id	action	question	picture-path
 4b	#252-CD	Check that same press	Does only the loading panel return to DECK?	252-C-loaded.png
 4b	#252-C2	Press Browse for occupied C	Does the row show a named C occupied refusal?	252-C-occupied.png
 4b	#252-C0	Check that same press	Is the MIDI load log silent?	252-C-occupied.png
-4b	#252-C3	Press Browse for hidden C	Does the hidden refusal name C?	252-C-hidden.png
+4b	#252-C3	Press Browse for hidden C (picture: synthetic snapshot, not a recorded refusal)	Does the hidden refusal name C?	252-C-hidden.png
 4b	#252-C3-R	Check that same press	Does Diwali stay highlighted?	252-C-hidden.png
 4b	#252-CH	Check that same press	Is the load log silent?	252-C-hidden.png
 4b	#252-CX	Check that same press	Are A/B unchanged?	252-C-hidden.png
@@ -78,7 +78,7 @@ group	id	action	question	picture-path
 4d	#252-DD	Check that same press	Does only the loading panel return to DECK?	252-D-loaded.png
 4d	#252-D2	Press Browse for occupied D	Does the row show a named D occupied refusal?	252-D-occupied.png
 4d	#252-D0	Check that same press	Is the MIDI load log silent?	252-D-occupied.png
-4d	#252-D3	Press Browse for hidden D	Does the hidden refusal name D?	252-D-hidden.png
+4d	#252-D3	Press Browse for hidden D (picture: synthetic snapshot, not a recorded refusal)	Does the hidden refusal name D?	252-D-hidden.png
 4d	#252-D3-R	Check that same press	Does Diwali stay highlighted?	252-D-hidden.png
 4d	#252-DH	Check that same press	Is the load log silent?	252-D-hidden.png
 4d	#252-DX	Check that same press	Are A/B unchanged?	252-D-hidden.png
@@ -86,7 +86,7 @@ group	id	action	question	picture-path
 4e	#252-COPY-N	Check that same press	Is the load log silent?	252-COPY.png
 4e	#252-EDIT	Press Browse on the short edit	Does D receive the 24 s edit?	252-EDIT.png
 4e	#252-EDIT-P	Check that same press	Is D paused on receipt?	252-EDIT.png
-4f	#252-COLD	Conditional: press Browse with unknown decks	Does it name only the unknown decks?	252-COLD.png
+4f	#252-COLD	Conditional: press Browse with unknown decks (picture: synthetic snapshot, not a recorded refusal)	Does it name only the unknown decks?	252-COLD.png
 4f	#252-HELP	Conditional: check that same press	Does it give off-air recovery guidance?	252-COLD.png
 4f	#252-ZERO	Conditional: check that same press	Is the load log silent?	252-COLD.png
 4f	#252-STALE	Conditional: press Browse with stale data	Is the load log silent until fresh evidence?	252-STALE.png
@@ -105,16 +105,16 @@ group	id	action	question	picture-path
 5	#253-146-R5AK	Select A focus in Coach	Does Left A show 8A → 9A (+1)?	253-A.png
 5	#253-146-R5AT	Read that same frame	Is the rounded difference B −0.0 BPM vs A?	253-A.png
 5	#253-146-R5AS	Read that same frame	Is A VOX empty?	253-A.png
-6a	#217-AF	Turn the left list encoder	Is Pente Rala selected?	217-A-turn.png
-6a	#217-AC	Watch the opposite right S8 panel	Does Coach stay on B?	
+6a	#217-AF	Photograph right Coach before turning the left list encoder	Is Pente Rala selected?	217-A-turn.png
+6a	#217-AC	Compare the right panel to your pre-turn G6 Coach photo, not the list above	Does the right panel still show Coach B?	
 6a	#217-AH	Return left to My Files	Is Pente Rala selected again?	217-A-return.png
 6a	#217-AS	Check that same return	Is Noche Without You still first?	217-A-return.png
 6a	#217-FAV-A	Return left to Favorites	Is Duro selected?	217-FAV-A.png
 6a	#217-FAV-A-S	Check that same return	Is Diwali first?	217-FAV-A.png
 6a	#217-FR	Press left Browse on Duro	Does Favorites refuse the load?	217-FAV-A.png
 6a	#217-FD	Check that same press	Are all four deck states unchanged?	217-FAV-A.png
-6a	#217-BF	Turn the right list encoder	Is La Noche 2 selected?	217-B-turn.png
-6a	#217-BC	Watch the opposite left S8 panel	Does Coach stay on A?	
+6a	#217-BF	Photograph left Coach before turning the right list encoder	Is La Noche 2 selected?	217-B-turn.png
+6a	#217-BC	Compare the left panel to your pre-turn G6 Coach photo, not the list above	Does the left panel still show Coach A?	
 6a	#217-BH	Return right to My Files	Is La Noche 2 selected again?	217-B-return.png
 6a	#217-BS	Check that same return	Is Cheeni still first?	217-B-return.png
 6a	#217-FAV-B	Return right to Favorites	Is La Noche 2 selected?	217-FAV-B.png
