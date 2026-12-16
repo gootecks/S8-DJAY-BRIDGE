@@ -1,7 +1,6 @@
 # Agent guide
 
-For S8 and DJ Rig V2 work, start with [the fork rules](#fork-context-gootecks).
-The S4 MK3 instructions describe upstream. Preserve its behaviour.
+S8 and DJ Rig V2: read [fork rules](#fork-context-gootecks). Keep upstream S4 MK3 behaviour.
 
 ## Upstream project goal
 
@@ -387,6 +386,7 @@ footer: "\n"
 - [`docs/s8/led-output-questions.md`](docs/s8/led-output-questions.md): S8 deck LED questions Q1–18 and Q34–39: probe results, djay checks and the single strip row.
 - [`docs/s8/led-output.md`](docs/s8/led-output.md): S8 LED output for decks: report framing, write API, the 0x80 and 0x81 byte map, values and state.
 - [`docs/s8/mapping-evan.md`](docs/s8/mapping-evan.md): Evan's Kontrol S8 layout on the bridge: select it, find each address and see what differs.
+- [`docs/s8/mapping-tracksense.md`](docs/s8/mapping-tracksense.md): TrackSense draft for the S8: Magic Cues, section jumps and attended MIDI Learn checks.
 - [`docs/s8/mapping.md`](docs/s8/mapping.md): The default Djay layout generated from the S8 catalog: addresses, pad modes, local and unassigned controls.
 - [`docs/s8/mappings/README.md`](docs/s8/mappings/README.md): Frozen copies of Djay mappings that were checked on the S8, with install steps.
 - [`docs/s8/panel-views.md`](docs/s8/panel-views.md): The library and deck views on the panels (S8Host --screens): run, expected pictures, state at stop, limits and check plan.
