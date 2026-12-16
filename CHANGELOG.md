@@ -10,6 +10,8 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
 ### Added
 
 - DJ Rig [Browse](docs/s8/user-guide.md#browsing) shows readable library files by
@@ -621,7 +623,8 @@ See [docs/release-0.1.1-beta.2.md](docs/release-0.1.1-beta.2.md).
 
 First published beta of the S4 MK3 Bridge app.
 
-[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.7.0...main
+[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.8.0...main
+[0.8.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.0
 [0.7.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.7.0
 [0.6.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.6.0
 [0.5.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.5.0
