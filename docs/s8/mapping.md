@@ -22,6 +22,7 @@ default and [translator validation](translator-validation.md) for the attended c
   - [Notes](#notes)
   - [CCs](#ccs)
 - [Pads](#pads)
+- [TrackSense draft](#tracksense-draft)
 - [FX units](#fx-units)
 - [Mixer (channel 5)](#mixer-channel-5)
   - [Mixer CCs](#mixer-ccs)
@@ -43,8 +44,7 @@ default and [translator validation](translator-validation.md) for the attended c
 
 ## Channels and message types
 
-Channels below are one-based, as Djay shows them. The plist stores them
-zero-based.
+Djay shows one-based channels. The plist stores them zero-based.
 
 | Scope                 | Channel |
 | --------------------- | ------- |
@@ -55,15 +55,12 @@ zero-based.
 
 Notes are message type 1; CCs are type 3. Number is the note or CC number.
 
-Each deck side (left and right) sends on the channel of the deck it currently
-controls. The DECK button switches a side between A/C or B/D and sends the
-deck-select note. A control that has a Shift row uses it while Shift is held;
-a control without one keeps its base row. Shift rows share the number of their
-base row and sit on channel + 8.
+Each side sends on its current deck's channel. DECK switches between A/C or B/D and
+sends the deck-select note. Holding Shift keeps the same number and adds 8 to the channel
+for controls with a Shift row. Other controls keep their base row.
 
-A control can run several Djay actions. The bridge still sends one message;
-the mapping binds that address to each action, and Djay's MIDI configuration
-lists it once per action.
+One message can trigger several actions. Djay's MIDI settings list its address once
+per mapped action.
 
 ## Deck controls
 
@@ -91,22 +88,14 @@ same numbers.
 | REMIX                | 28    | `padModeSampler` and `sampler.toggleSamplerShown` |                        |
 | Stem ON 1-4          | 56-59 | `unmixerFourTrackChannel{1-4}Muted`               | `...Channel{1-4}Solo`  |
 
-Unqualified names are `turntable{deck}.` actions. These are
-`musicLibrary.` actions:
+Names with no prefix use `turntable{deck}.`. The library keys start with `musicLibrary.`.
+Djay calls `libraryBack` "Switch Back" and `toggleLibrarySource` "Switch Library Table".
+It calls `toggleLibraryVisible` "Toggle Library Expanded". The other two keys are
+`togglePreview` and `load{deck}`. The latter loads the track into the sending deck.
 
-- `libraryBack`
-- `toggleLibrarySource`
-- `load{deck}`, which loads into the sending deck
-- `toggleLibraryVisible`
-- `togglePreview`
-
-Djay names `toggleLibrarySource` "Switch Library Table", `libraryBack`
-"Switch Back" and `toggleLibraryVisible` "Toggle Library Expanded".
-
-REMIX therefore toggles Djay's sampler view each time it is pressed
-(`toggleSamplerShown`, "Toggle Sampler"). `sampler.showSampler`, which has no
-title in Djay's MIDI configuration, did not open the sampler in the second
-attended check and is not used.
+REMIX toggles Djay's sampler view (`toggleSamplerShown`, "Toggle Sampler").
+The unused `sampler.showSampler` has no title in Djay's MIDI settings. It failed to
+open the sampler in the second attended check.
 
 LOOP toggles Djay's Looper view in the same way and does not change the pad
 layer. The Looper's own pad triggers are not mapped.
@@ -133,11 +122,9 @@ catalog.
 
 ## Pads
 
-The pad layer is chosen by HOTCUE, Shift + HOTCUE, FREEZE and REMIX. Each
-switches the bridge's pad layer for its side and sends its pad-mode note
-(25, 27 and 28 above; Shift + HOTCUE sends 25 on the Shift channel), so
-Djay's pad view follows. Pad numbers 1-8 map to the note numbers shown. All
-pad rows are notes on the deck channel.
+HOTCUE, FREEZE and REMIX switch their side's pad layer and send notes 25, 27 and 28
+so Djay's pad view follows. Shift + HOTCUE sends 25 on the Shift channel. Pads 1–8
+send the notes below on the deck channel.
 
 | Mode           | Pads 1-8 | Base action                                                                 | Shift action       |
 | -------------- | -------- | --------------------------------------------------------------------------- | ------------------ |
@@ -148,6 +135,11 @@ pad rows are notes on the deck channel.
 
 Shift+FREEZE (note 27 on the Shift channel) toggles slicer loop mode. Decks A
 and C use sampler bank 1; decks B and D use bank 2.
+
+## TrackSense draft
+
+The [TrackSense draft](mapping-tracksense.md) adds Magic Cues and section jumps on Shift.
+These bindings need an attended MIDI Learn check and are not part of Default r9.
 
 ## FX units
 
@@ -251,7 +243,9 @@ Sent by a DECK button for the deck its side switches to.
 With `--s8-leds`, the deck and mixer CUE LEDs can follow Djay feedback.
 Without the flag, the bridge sends no LED reports:
 
-       cargo run --locked -- --device s8 --midi full --s8-leds
+```text
+   cargo run --locked -- --device s8 --midi full --s8-leds
+```
 
 `--s8-leds` needs `--midi` and the S8. The bridge then opens the destination
 `Kontrol S8 MIDI Full` that the mapping's `outputs` feed and decodes the
