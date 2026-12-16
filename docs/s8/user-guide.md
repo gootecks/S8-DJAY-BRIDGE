@@ -319,11 +319,12 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
    Equal titles stay separate. If the selected row disappears from the source after a
    reload, no replacement row is selected for you; move the highlight to choose one.
 
-To follow djay instead, choose **Linked · djay**, then **djay sidebar** or
-**djay main list** under **Follow**. Allow DJ Rig to control djay Pro in Privacy &
-Security. On macOS 27.3 use **System & App Protection Override → Choose Apps** and
-choose **djay Pro**. Click a row in the open track list. For djay's Queue or
-Match, open it in djay and follow the sidebar.
+In **Privacy & Security → System & App Protection Override → DJ Rig → Choose Apps**,
+add **djay** and select **At Any Time** to avoid an **Ask First** alert. Before macOS 27.3,
+use **Accessibility**. Protected loads also need **Screen & System Audio Recording**.
+
+Choose **Linked · djay**, then **djay sidebar** or **djay main list** under **Follow**.
+Click a track in djay. For Queue or Match, open it in djay and follow the sidebar.
 
 When you change the selection in djay, DJ Rig refreshes the linked panel. It also
 checks periodically in case djay misses a notification. While it says

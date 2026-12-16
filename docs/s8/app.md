@@ -227,10 +227,10 @@ On fresh launch this is off unless **Automatically refresh missing titles at sta
 is enabled. Both require fresh, stable readings that show A–D stopped or empty,
 with the S8 off and DJ Rig unlocked. DJ Rig leaves external receivers alone.
 
-Allow DJ Rig to control djay Pro in macOS Privacy & Security. Close any djay dialogs
-before refreshing. If DJ Rig cannot find the English settings or verify the sender,
-use **Settings → Advanced** in djay to check the address and restart OSC manually.
-Expand **Recover track titles** to compare each fresh title with djay. Waiting for
+[Allow DJ Rig to control djay](exact-load-validation.md#protected-local-loading).
+On macOS 27.3+, choose **At Any Time** instead of **Ask First**. Close djay dialogs.
+If DJ Rig can't verify the English settings, check the address and restart OSC in
+**Settings → Advanced**. Compare **Recover track titles** with djay. Waiting for
 data does not mean a deck is empty or paused.
 
 The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
