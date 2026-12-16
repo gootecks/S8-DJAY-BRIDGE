@@ -9,11 +9,9 @@ private struct AudienceButtonSpec {
 }
 
 /// Private operator controls. Host in the DJ Rig sheet only, never on the
-/// audience surface. Fixed layout: 460 x 590 points, 20 point padding, 10 point
-/// spacing, content x20-440. Button rows are two 205 x 30 columns at x 20 and
-/// x 235: row 1 y248, row 2 y288, row 3 y328.
+/// audience surface.
 struct AudienceView: View {
-    static let size = CGSize(width: 460, height: 590)
+    static let size = CGSize(width: 460, height: 624)
 
     @ObservedObject var manager: AudienceManager
     @ObservedObject private var output: AudienceOutput
@@ -39,6 +37,9 @@ struct AudienceView: View {
                 .accessibilityIdentifier("audience.status")
             displayPicker
             modePicker
+            AudienceVisualPicker(source: $output.visualSource)
+                .disabled(!manager.canArm)
+                .frame(width: 420, height: 24)
             shareToggle
             buttonRow(
                 AudienceButtonSpec(
