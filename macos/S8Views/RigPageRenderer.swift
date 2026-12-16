@@ -10,7 +10,16 @@ public enum RigPageRenderer {
         let background = input.layout.showBackground.flatMap { DeckWaveform.parseHex($0) } ?? Palette.background
         canvas.fill(CGRect(x: 0, y: 0, width: Metrics.width, height: Metrics.height), background)
         let accent = DeckWaveform.parseHex(input.layout.accent) ?? Palette.accent
-        drawStrip(canvas, current: input.page, accent: accent)
+        if let speed = input.replaySpeed {
+            let style = TextStyle(size: 16, bold: true, color: Palette.amber)
+            canvas.text("REPLAY  \(speed)×  ·  PRIVATE PREVIEW", at: CGPoint(x: 12, y: 24), style)
+        } else {
+            drawStrip(canvas, current: input.page, accent: accent)
+        }
+        if input.page == .deck, let card = input.practice {
+            drawPractice(canvas, card, deck: input.deck)
+            return canvas.bitmap
+        }
         let main = input.layout.main
         clipped(canvas, main) {
             switch input.page {
@@ -32,6 +41,20 @@ public enum RigPageRenderer {
             }
         }
         return canvas.bitmap
+    }
+
+    /// Reserve transport space even for a performing layout with no footer.
+    private static func drawPractice(_ canvas: Canvas, _ card: PracticeCard, deck: DeckSnapshot) {
+        let label = TextStyle(size: 14, bold: true, color: Palette.amber, maxWidth: 456)
+        canvas.text("PRIVATE  ·  \(card.title.uppercased())", at: CGPoint(x: 12, y: 56), label)
+        for (index, line) in card.lines.enumerated() {
+            let style = TextStyle(size: 18, bold: index < 2, color: Palette.text, maxWidth: 456)
+            canvas.text(line, at: CGPoint(x: 12, y: 86 + CGFloat(index) * 29), style)
+        }
+        let detail = deck.notice ?? deck.title ?? deck.artist ?? "No track data"
+        let style = TextStyle(size: 13, color: deck.notice == nil ? Palette.dim : Palette.amber, maxWidth: 456)
+        canvas.text(detail, at: CGPoint(x: 12, y: 207), style)
+        drawStatusFooter(canvas, deck, in: RigPageLayout.standard.footer, mixFocus: false)
     }
 
     private static func clipped(_ canvas: Canvas, _ rect: CGRect, _ body: () -> Void) {

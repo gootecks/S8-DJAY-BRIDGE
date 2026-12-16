@@ -6,16 +6,25 @@ struct DeckView: View {
     @ObservedObject var model: RigModel
     @ObservedObject var hardware: RigHardware
     @ObservedObject var preflight: RigPreflightMonitor
+    @State private var practice: PracticeDocument?
     @State private var confirmsStart = false
     @State private var preflightFailure: String?
     @State private var showsSetup = false
     @State private var setupTab = PerformanceTab.devices
 
     var body: some View {
+        if let replay = model.replay {
+            PracticeReplayView(replay: replay, back: model.endReplay)
+        } else {
+            live
+        }
+    }
+
+    private var live: some View {
         let readout = model.panels.readout
         let hasLiveData = readout.hasLiveDeckData
         let deckStatus = readout.health == "Live" && !hasLiveData ? "Waiting for deck state" : readout.health
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
                 if let error = model.exampleError {
@@ -28,6 +37,8 @@ struct DeckView: View {
                 PerformanceServiceRetry(model: model)
                 if model.showingExample {
                     exampleBanner
+                } else {
+                    PracticeBar(model: model, workspace: model.workspace, document: $practice)
                 }
                 HStack(alignment: .top, spacing: 16) {
                     deck(on: .left, title: "Left deck")
@@ -214,7 +225,7 @@ private struct WorkspaceDeck: View {
 }
 
 /// The panel image the bridge would draw, rendered from the same input.
-private struct PagePicture: View, Equatable {
+struct PagePicture: View, Equatable {
     let input: RigPageInput
 
     var body: some View {
@@ -239,7 +250,9 @@ private struct PagePicture: View, Equatable {
         let deck = input.deck
         let track = [deck.title, deck.artist].compactMap { $0 }.joined(separator: " – ")
         let detail = track.isEmpty ? deck.notice ?? "No track" : track
-        return "\(input.page.title) page, deck \(deckLetter(deck.deck)), \(detail)"
+        let mode = input.replaySpeed.map { "REPLAY \($0)×" } ?? input.page.title
+        let card = input.practice.map { " · \($0.title): \($0.lines.joined(separator: ", "))" } ?? ""
+        return "\(mode) page, deck \(deckLetter(deck.deck)), \(detail)\(card)"
     }
 }
 

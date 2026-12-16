@@ -28,6 +28,27 @@ struct RigPanels {
 }
 
 extension RigModel {
+    func select(_ deck: Int, on side: RigSelection.Side) {
+        guard replay == nil, !showingExample, side.decks.contains(deck) else { return }
+        workspace.select(deck, on: side.panel)
+        render()
+    }
+
+    func setBrowseRoute(_ route: RigBrowseRoute) {
+        guard canChangeLayout else { return }
+        workspace.browseRoute = route
+    }
+
+    func setLayoutDocument(_ document: RigLayoutDocument) {
+        guard !isLocked else { return }
+        apply(layout: document)
+    }
+
+    /// A promoted show's layout replaces the workspace layout once; later edits are not overwritten.
+    func apply(layout: RigLayoutDocument?) {
+        workspace.applyPresentation(shows.resolved, layout: layout)
+    }
+
     var isLocked: Bool {
         preflight.locked
     }
@@ -38,7 +59,8 @@ extension RigModel {
 
     /// A locked restart can use an existing mapping, but cannot install or update it.
     var canStart: Bool {
-        phase == .ready && hardware.isIdle && !hardware.needsRecovery && !showingExample && titleRefresh == nil
+        replay == nil && phase == .ready && hardware.isIdle && !hardware.needsRecovery
+            && !showingExample && titleRefresh == nil
     }
 
     /// Stopping is disruptive, so it needs an explicit unlock. Quitting always cleans up regardless.
@@ -47,7 +69,7 @@ extension RigModel {
     }
 
     var canChangeLayout: Bool {
-        phase == .ready && hardware.isIdle && !isLocked
+        replay == nil && phase == .ready && hardware.isIdle && !isLocked
     }
 
     var canRetryRecovery: Bool {
@@ -55,7 +77,8 @@ extension RigModel {
     }
 
     var canRetryService: Bool {
-        !isLocked && phase == .ready && !retryingService && titleRefresh == nil && !panels.readout.isServiceConnected
+        replay == nil && !isLocked && phase == .ready && !retryingService
+            && titleRefresh == nil && !panels.readout.isServiceConnected
     }
 
     var lockedGuidance: String? {
