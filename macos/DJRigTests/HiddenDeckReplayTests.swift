@@ -3,27 +3,27 @@ import Foundation
 @testable import S8Views
 import XCTest
 
-final class HiddenDeckReplayTests: XCTestCase {
-    private func replay(_ name: String) throws -> [RigReadout] {
-        let url = try XCTUnwrap(Bundle.module.url(
-            forResource: name, withExtension: "json", subdirectory: "Fixtures/hidden-cd"
-        ))
-        let frames = try HubFrame.makeDecoder().decode([HubFrame].self, from: Data(contentsOf: url))
-        var feed = RigFeedState(phase: .open)
-        return try frames.map { frame in
-            let clock: Double
-            switch frame.payload {
-            case let .deck(_, timing), let .source(_, timing): clock = timing.published
-            case .tagAck, .ignored, .incompatible: throw CocoaError(.fileReadCorruptFile)
-            }
-            feed.receive(frame, at: clock)
-            return feed.snapshot(at: clock)
+func replayHiddenDecks(_ name: String) throws -> [RigReadout] {
+    let url = try XCTUnwrap(Bundle.module.url(
+        forResource: name, withExtension: "json", subdirectory: "Fixtures/hidden-cd"
+    ))
+    let frames = try HubFrame.makeDecoder().decode([HubFrame].self, from: Data(contentsOf: url))
+    var feed = RigFeedState(phase: .open)
+    return try frames.map { frame in
+        let clock: Double
+        switch frame.payload {
+        case let .deck(_, timing), let .source(_, timing): clock = timing.published
+        case .tagAck, .ignored, .incompatible: throw CocoaError(.fileReadCorruptFile)
         }
+        feed.receive(frame, at: clock)
+        return feed.snapshot(at: clock)
     }
+}
 
+final class HiddenDeckReplayTests: XCTestCase {
     func testVisibleLoadsAndHiddenLateAttachDoNotProveRecordingIdentity() throws {
         for name in ["loads", "visible", "hidden"] {
-            let state = try XCTUnwrap(replay(name).last)
+            let state = try XCTUnwrap(replayHiddenDecks(name).last)
             for (deck, title) in [(3, "Voice North"), (4, "Voice South")] {
                 XCTAssertEqual(state.decks[deck]?.title, title)
                 XCTAssertEqual(state.freshReading(deck)?.observedPlaying, false)
@@ -34,9 +34,9 @@ final class HiddenDeckReplayTests: XCTestCase {
     }
 
     func testReceiverRestartLosesTitlesUntilSenderRefresh() throws {
-        let warm = try XCTUnwrap(replay("hidden").last)
-        let restarted = try XCTUnwrap(replay("restart").last)
-        let refreshed = try XCTUnwrap(replay("refresh").last)
+        let warm = try XCTUnwrap(replayHiddenDecks("hidden").last)
+        let restarted = try XCTUnwrap(replayHiddenDecks("restart").last)
+        let refreshed = try XCTUnwrap(replayHiddenDecks("refresh").last)
         XCTAssertNotEqual(warm.source?.sessionId, restarted.source?.sessionId)
         XCTAssertEqual(restarted.source?.sessionId, refreshed.source?.sessionId)
         for deck in 1 ... 4 {
@@ -51,7 +51,7 @@ final class HiddenDeckReplayTests: XCTestCase {
     }
 
     func testEjectClearsOnlyTheNamedDeck() throws {
-        let states = try replay("eject")
+        let states = try replayHiddenDecks("eject")
         let first = try XCTUnwrap(states.dropLast().last)
         XCTAssertNil(first.decks[3]?.title)
         XCTAssertEqual(first.freshReading(3)?.hasLoadedTrack, false)
@@ -62,7 +62,7 @@ final class HiddenDeckReplayTests: XCTestCase {
     }
 
     func testLosingDDoesNotExpireMovingC() throws {
-        let states = try replay("moving")
+        let states = try replayHiddenDecks("moving")
         let both = try XCTUnwrap(states.dropLast().last)
         let later = try XCTUnwrap(states.last)
         XCTAssertEqual(both.freshReading(4)?.observedPlaying, true)
@@ -75,7 +75,7 @@ final class HiddenDeckReplayTests: XCTestCase {
     }
 
     func testColdMotionDoesNotIdentifyTheTrackOrProvePause() throws {
-        let state = try XCTUnwrap(replay("cold").last)
+        let state = try XCTUnwrap(replayHiddenDecks("cold").last)
         XCTAssertEqual(state.freshReading(3)?.startupTransport, .moving)
         for deck in 3 ... 4 {
             XCTAssertEqual(state.freshReading(deck)?.loadUnknown, true)
@@ -86,9 +86,9 @@ final class HiddenDeckReplayTests: XCTestCase {
 
     @MainActor
     func testProtectedLoadCannotUseWarmHiddenOrColdTransportAsEmptyEvidence() throws {
-        let warm = try XCTUnwrap(replay("hidden").last)
-        let cold = try XCTUnwrap(replay("restart").last)
-        let dropped = try replay("moving")
+        let warm = try XCTUnwrap(replayHiddenDecks("hidden").last)
+        let cold = try XCTUnwrap(replayHiddenDecks("restart").last)
+        let dropped = try replayHiddenDecks("moving")
         let moving = try XCTUnwrap(dropped.dropLast().last)
         let stale = try XCTUnwrap(dropped.last)
         for deck in [3, 4] {
@@ -111,7 +111,7 @@ final class HiddenDeckReplayTests: XCTestCase {
 
     @MainActor
     func testMusicViewKeepsPartnerCountdownButEndReplayCannotRearmVoiceDeck() throws {
-        let states = try replay("end")
+        let states = try replayHiddenDecks("end")
         let nearEnd = try XCTUnwrap(states.first { ($0.decks[4]?.elapsed ?? 0) > 244.7 })
         let last = try XCTUnwrap(states.last)
         let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self))
@@ -129,7 +129,7 @@ final class HiddenDeckReplayTests: XCTestCase {
     }
 
     func testReturnToZeroIsNotEjectionOrObservedPause() throws {
-        let states = try replay("end")
+        let states = try replayHiddenDecks("end")
         let last = try XCTUnwrap(states.last)
         let nearEnd = try XCTUnwrap(states.first { ($0.decks[4]?.elapsed ?? 0) > 244.7 })
         XCTAssertGreaterThan(try XCTUnwrap(last.decks[2]?.elapsed), try XCTUnwrap(nearEnd.decks[2]?.elapsed))

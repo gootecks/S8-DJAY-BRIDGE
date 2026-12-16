@@ -75,6 +75,78 @@ final class ProofBrowseTests: XCTestCase {
         }
     }
 
+    private func stagedClip(_ side: PanelSide, deck: Int, nextUp: RigNextUp? = nil) async throws -> RigWorkspace {
+        let workspace = try await readyWorkspace(side, deck: deck, nextUp: nextUp)
+        let browser = workspace.browser(side)
+        browser.select(.playlist("announcements"))
+        browser.toggleAnnouncementCrate()
+        workspace.browseLoader = { request, _, current in
+            XCTAssertEqual(request.recordingID, "edit-23")
+            XCTAssertEqual(request.selection.deck, deck)
+            return current() ? nil : .changed
+        }
+        await pressBrowse(workspace, on: side)
+        XCTAssertEqual(workspace.page(side), .deck)
+        return workspace
+    }
+
+    func testSecondCratePressRefusesStoppedAndUnknownVoiceDecks() async throws {
+        let loaded = try XCTUnwrap(replayHiddenDecks("hidden").last)
+        let unknown = try XCTUnwrap(replayHiddenDecks("restart").last)
+        for (side, deck) in [(PanelSide.left, 3), (.right, 4)] {
+            XCTAssertEqual(loaded.freshReading(deck)?.observedPlaying, false)
+            XCTAssertEqual(loaded.freshReading(deck)?.hasLoadedTrack, true)
+            XCTAssertEqual(unknown.freshReading(deck)?.loadUnknown, true)
+            for (snapshot, reason) in [(loaded, RigProtectedLoad.Refusal.occupied), (unknown, .deckStale)] {
+                let workspace = try await stagedClip(side, deck: deck)
+                workspace.browseReadout = { snapshot }
+                workspace.browseLoader = { _, _, _ in
+                    XCTFail("A second press must not reach the loader")
+                    return nil
+                }
+                workspace.show(.browser, on: side)
+                workspace.handle("S8_RIG browse \(side.workspaceName) 1")
+                await pressBrowse(workspace, on: side)
+                XCTAssertEqual(workspace.page(side), .browser)
+                XCTAssertEqual(workspace.protectedLoads[side]?.refusedLoad, .init(deck: deck, reason: reason))
+            }
+        }
+    }
+
+    func testVoiceOnlyPlaybackKeepsTheFreshMusicReference() async throws {
+        for (side, deck) in [(PanelSide.left, 3), (.right, 4)] {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            let nextUp = RigNextUp(url: url)
+            let workspace = try await stagedClip(side, deck: deck, nextUp: nextUp)
+            workspace.show(.nextUp, on: side.workspaceOpposite)
+            let music = deck - 2
+            func observe(voiceOnly: Bool, clip: String = "edit-23", generation: UInt64 = 2) {
+                func reading(_ id: String, playing: Bool, load: UInt64) -> RigDeckReading {
+                    RigDeckReading(loadGeneration: load, observationAgeMilliseconds: 0, hasLoadedTrack: true,
+                                   observedPlaying: playing, trackID: id)
+                }
+                let source = RigSourceReading(sessionId: rigSession, state: .receiving, observationAgeMilliseconds: 0)
+                workspace.observe(RigReadout(health: "Live", decks: [:], source: source, deckReadings: [
+                    1: reading("song-a", playing: music == 1 && !voiceOnly, load: generation),
+                    2: reading("song-b", playing: music == 2 && !voiceOnly, load: generation),
+                    deck: reading(clip, playing: voiceOnly, load: clip == "edit-23" ? 2 : 3)
+                ]))
+            }
+            observe(voiceOnly: false)
+            let reference = try XCTUnwrap(nextUp.presentation(loaded: []).reference)
+            XCTAssertEqual(reference.deck, music)
+            observe(voiceOnly: true)
+            XCTAssertEqual(nextUp.presentation(loaded: []).reference, reference)
+            observe(voiceOnly: true, generation: 3)
+            XCTAssertNil(nextUp.presentation(loaded: []).reference, "Do not retain a replaced music load")
+            observe(voiceOnly: true, clip: "other-music", generation: 3)
+            XCTAssertEqual(nextUp.presentation(loaded: []).reference?.deck, deck)
+            await nextUp.settle()
+        }
+    }
+}
+
+extension ProofBrowseTests {
     func testRevokingAndRestoringAnnouncementCrateDoesNotRearmAnInFlightPress() async throws {
         let workspace = try await readyWorkspace(.right, deck: 4)
         let browser = workspace.browser(.right)
@@ -236,7 +308,7 @@ final class ProofBrowseTests: XCTestCase {
         XCTAssertNotEqual(try ProofFile.read(first), bound)
     }
 
-    private func readyWorkspace(_ side: PanelSide, deck: Int) async throws -> RigWorkspace {
+    private func readyWorkspace(_ side: PanelSide, deck: Int, nextUp: RigNextUp? = nil) async throws -> RigWorkspace {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         addTeardownBlock { try FileManager.default.removeItem(at: directory) }
@@ -251,7 +323,8 @@ final class ProofBrowseTests: XCTestCase {
         let catalog = RigCatalog(tracks: RigCatalog.entries(tracks), playlists: crates, history: [], historyMissing: 0)
         let browser = RigBrowser(queues: RigQueues(), linked: nil, loader: { catalog })
         let workspace = RigWorkspace(defaults: makeWorkspaceDefaults(for: self),
-                                     left: side == .left ? browser : nil, right: side == .right ? browser : nil)
+                                     left: side == .left ? browser : nil, right: side == .right ? browser : nil,
+                                     nextUp: nextUp)
         workspace.browseRoute = side == .left ? .left : .right
         workspace.handle("S8_RIG deck \(side.workspaceName) \(deck)")
         workspace.show(.browser, on: side)

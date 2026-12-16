@@ -119,6 +119,17 @@ final class RigNextUp {
         self.loader = loader
     }
 
+    var stagedAnnouncements: [Int: String] = [:]
+
+    func musicReference(in readout: RigReadout) -> RigNextUpReference? {
+        guard let playing = RigNextUpReference.playing(in: readout) else { return nil }
+        guard stagedAnnouncements[playing.deck] == playing.load.track else { return playing }
+        // A spoken interlude may pause the music, but never carry a reference across a reload.
+        guard let reference, reference.deck <= 2, readout.resolvedLoad(for: reference.deck) == reference.load
+        else { return nil }
+        return reference
+    }
+
     @discardableResult
     func update(reference: RigNextUpReference?) -> Bool {
         let changed = self.reference != reference
