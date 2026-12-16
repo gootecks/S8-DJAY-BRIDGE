@@ -74,9 +74,9 @@ metadata only.
 
 No studied feature is proven impossible to map. No TrackSense address has been
 approved for the S8, and no installed import or runtime feedback check was run.
-Keep the catalog and generator unchanged and keep using Default r9. Add a binding
-only after its address is chosen and the action is exercised in an isolated test
-mapping. [Evan CAPTURE](mapping-evan.md#capture) is a separate change.
+Keep using Default r9. The [TrackSense draft](mapping-tracksense.md) isolates three
+candidates for attended checks. Test each action and its feedback separately before
+adopting it. [Evan CAPTURE](mapping-evan.md#capture) is a separate change.
 
 ## Four-channel Neural Mix pre-trigger
 

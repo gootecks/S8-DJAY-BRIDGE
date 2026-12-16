@@ -35,8 +35,14 @@ scratch=$(mktemp -d)
 cargo run --locked -- --device s8 --s8-layout tracksense --generate-mapping "$scratch"
 ```
 
-The file is `Kontrol S8 Bridge r10-tracksense.djayMidiMapping`. Use the same layout on the
-bridge for an attended check. Isolate each candidate in djay MIDI Learn with a real S8.
+The file is `Kontrol S8 Bridge r10-tracksense.djayMidiMapping`. Neither DJ Rig nor S8Host
+can select this layout. For an attended check only, start the bridge from the command line:
+
+```sh
+cargo run --locked -- --device s8 --midi full --s8-layout tracksense
+```
+
+Isolate each candidate in djay MIDI Learn with a real S8.
 Check one press and release at a time on each deck. Confirm only the named action runs,
 record any feedback and recheck plain presses. Do not freeze or install this draft as a
 replacement for r9 or Evan r5.
