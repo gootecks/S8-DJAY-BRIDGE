@@ -143,13 +143,14 @@ feedback and hardware behavior remain distinct from software regressions.
 
 The user flagged [Encdr v0.7.2](https://github.com/RufusIbiza/Encdr/releases#release-v0.7.2).
 The release notes and tagged descriptor/helper source were inspected. The
-bridge still pins revision `5d7a689ca5789161b3efd1b2049d7e54504fe881`;
-this review does not upgrade it.
+bridge pinned revision `5d7a689ca5789161b3efd1b2049d7e54504fe881` at the
+time of this review. The later v0.9.0 pin retains both ring groups but
+keeps the bridge's own output path.
 
-| Upstream addition | Relevance to this bridge | Remaining check |
+| Upstream addition | Relevance to this bridge | Resolution or remaining check |
 | --- | --- | --- |
-| Separate left/right ring groups and 32-segment arrays | Could replace custom low-level ring plumbing and enable richer patterns. | New IDs are `left_wheel_leds` / `right_wheel_leds`, not the old `wheel_leds` selector used by our descriptor filtering. Review integration rather than just changing the pin. |
-| Absolute physical jog positions | `left_jog_pos` and `right_jog_pos` expose platter angle from Report 3. | Physical angle is not Djay track position or playback phase; stationary unpowered platters do not automatically track a playing song. |
+| Separate left/right ring groups and 32-segment arrays | Could replace custom low-level ring plumbing and enable richer patterns. | Resolved with v0.9.0: the full profile selects `left_wheel_leds` and `right_wheel_leds` instead of `wheel_leds`. The bridge still sends its own ring reports. |
+| Absolute physical jog positions | `left_jog_pos` and `right_jog_pos` expose platter angle from Report 3. | Resolved with v0.9.0: both profiles strip these sliders before parsing and keep relative jog motion. Physical angle is not Djay track position or playback phase. |
 | Needle, flash, addressable-ring and tracker helpers | Candidate for wheel-following indication during manipulation and configurable ring presentation. | Our physical tests established modes 2/3. Mode 5 previously failed to produce the requested result; upstream support is a reason to retest, not a hardware pass on this S4. |
 | Live wheel/ring synchronization APIs | Could follow manual motion without software position feedback. | Preserve the existing playback-driven chase unless a different behavior is chosen; physical synchronization does not solve backspin audio sensitivity. |
 
