@@ -25,8 +25,14 @@ struct PracticeBar: View {
                     }
                     if !document.frames.isEmpty {
                         Button("Replay on Mac") {
-                            if !model.beginReplay(document) {
-                                error = "Unlock, stop the S8, release controls and wait for pending actions to finish."
+                            if model.beginReplay(document) {
+                                error = nil
+                            } else {
+                                error = """
+                                Unlock, stop S8 forwarding, finish recovery and close the example. \
+                                Exit Learn and release controls. Wait for Ready and for service retries, \
+                                title refreshes, loads and macros to finish.
+                                """
                             }
                         }
                         .disabled(model.isLocked)

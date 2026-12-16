@@ -65,6 +65,7 @@ final class RigModel: ObservableObject {
         let preflight = preflight ?? RigPreflightMonitor()
         let shows = shows ?? RigShows()
         self.preflight = preflight
+        workspace.preflight = preflight
         self.shows = shows
         self.controls = controls
         layout = RigLayout(rawValue: defaults.string(forKey: Self.layoutKey) ?? "") ?? .standard

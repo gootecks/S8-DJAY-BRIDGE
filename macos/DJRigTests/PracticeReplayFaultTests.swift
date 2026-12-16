@@ -3,6 +3,18 @@ import S8Views
 import XCTest
 
 extension PerformanceFaultTests {
+    func testLearnCannotArmAcrossReplay() async throws {
+        let rig = try makeRig()
+        let model = rig.model
+        await ready(rig) { model.launch() }
+        XCTAssertTrue(try model.beginReplay(PracticeFixture.load()))
+        model.controls.beginLearn { _ in XCTFail("Learn captured a control across replay") }
+        XCTAssertFalse(model.controls.learning)
+        model.endReplay()
+        model.controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
+        model.controls.handleMIDI("midi.1.note.64", value: 0, role: .daw)
+    }
+
     func testReplayIsolatesWritesAndReturnsToLatestLiveSnapshot() async throws {
         let rig = try makeRig()
         let model = rig.model
@@ -48,7 +60,9 @@ extension PerformanceFaultTests {
         model.endReplay()
         XCTAssertNil(model.replay)
         XCTAssertEqual(model.panels.livePair.left, rig.feed.readout.decks[1])
-        XCTAssertNil(model.workspace.input(.left, decks: model.panels.readout.decks).replaySpeed)
+        model.controls.handleMIDI("midi.1.note.64", value: 127, role: .daw)
+        model.controls.handleMIDI("midi.1.note.64", value: 0, role: .daw)
+        XCTAssertEqual(rig.midi.backend.sent, sent + sent)
         model.hardware.onControl?("S8_RIG mix_tag")
         XCTAssertEqual(tags, 1)
         await ready(rig) { model.startConfirmed() }

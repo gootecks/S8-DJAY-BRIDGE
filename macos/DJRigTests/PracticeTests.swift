@@ -53,6 +53,80 @@ final class PracticeTests: XCTestCase {
         }
     }
 
+    func testCardAndDocumentLimits() throws {
+        func data(count: Int = 1, next: String = "Track", position: Int = 1) throws -> Data {
+            let card: [String: Any] = [
+                "kind": "setPlan", "next": next, "position": position, "total": 1, "deviation": "On plan"
+            ]
+            return try JSONSerialization.data(withJSONObject: [
+                "schema": "practice/1", "cards": Array(repeating: card, count: count)
+            ])
+        }
+        var boundary = try data(count: 64, next: String(repeating: "a", count: 100))
+        boundary.append(Data(repeating: 32, count: 2 * 1024 * 1024 - boundary.count))
+        XCTAssertEqual(try PracticeDocument.decode(boundary).cards.count, 64)
+        boundary.append(32)
+        for invalid in try [
+            boundary, data(count: 65), data(position: 2), data(next: "   "),
+            data(next: "A\nB"), data(next: String(repeating: "a", count: 101))
+        ] {
+            XCTAssertThrowsError(try PracticeDocument.decode(invalid))
+        }
+    }
+
+    func testFrameTimesAndLeftRightPairs() throws {
+        func data(_ offsets: [Int], left: Int = 1, right: Int = 2) throws -> Data {
+            let frames = offsets.map { offset -> [String: Any] in
+                ["at": offset, "deck": ["schema": 1, "deck": left], "partner": ["schema": 1, "deck": right]]
+            }
+            return try JSONSerialization.data(withJSONObject: ["schema": "practice/1", "cards": [], "frames": frames])
+        }
+        XCTAssertEqual(try PracticeDocument.decode(data([0, 86400], left: 3, right: 4)).frames.last?.offset, 86400)
+        for times in [[0], [1, 2], [0, 0], [0, 2, 1], [0, 86401]] {
+            let invalid = try data(times)
+            XCTAssertThrowsError(try PracticeDocument.decode(invalid), "\(times)")
+        }
+        for (left, right) in [(1, 4), (3, 2), (1, 3), (2, 4), (2, 1)] {
+            let invalid = try data([0, 1], left: left, right: right)
+            XCTAssertThrowsError(try PracticeDocument.decode(invalid), "\(left), \(right)")
+        }
+    }
+
+    func testReplayReplacesTabsAndCardPreservesTransportPixels() throws {
+        let document = try PracticeFixture.load()
+        var input = document.frames[0].preview(left: true, speed: 1)
+        let replay = RigPageRenderer.render(input)
+        input.replaySpeed = nil
+        let live = RigPageRenderer.render(input)
+        input.practice = document.cards[0]
+        let card = RigPageRenderer.render(input)
+        let strip = Int(RigPageLayout.stripHeight) * live.width * 4
+        let footer = Int(input.layout.footer.minY) * live.width * 4
+        func stripContains(_ bitmap: Bitmap, matching: (Pixel) -> Bool) -> Bool {
+            (0 ..< Int(RigPageLayout.stripHeight)).contains { row in
+                (0 ..< bitmap.width).contains { column in matching(bitmap.pixel(column: column, row: row)) }
+            }
+        }
+        let activeTab: (Pixel) -> Bool = { $0.red < 20 && $0.green > 140 && $0.blue > 220 }
+        XCTAssertTrue(stripContains(live, matching: activeTab))
+        XCTAssertFalse(stripContains(replay, matching: activeTab))
+        XCTAssertTrue(stripContains(replay) { $0.red > 220 && $0.green > 130 && $0.blue < 90 })
+        XCTAssertTrue(replay.rgba[strip...].elementsEqual(live.rgba[strip...]))
+        XCTAssertTrue(card.rgba[..<strip].elementsEqual(live.rgba[..<strip]))
+        XCTAssertFalse(card.rgba[strip ..< footer].elementsEqual(live.rgba[strip ..< footer]))
+        XCTAssertTrue(card.rgba[footer...].elementsEqual(live.rgba[footer...]))
+    }
+
+    func testLockedWorkspaceRefusesCard() throws {
+        let rig = try OperatorRig()
+        defer { rig.teardown() }
+        let workspace = rig.model.workspace
+        workspace.show(.deck, on: .left)
+        rig.model.preflight.lock()
+        try workspace.showPractice(PracticeFixture.load().cards[0], on: .left, at: 0)
+        XCTAssertNil(workspace.practice)
+    }
+
     func testPostMixExpiresAtEightKnownBarsOrOnLostClockOrReload() throws {
         let card = try PracticeFixture.load().cards[2]
         func presentation(_ bar: Int?) -> PracticePresentation {

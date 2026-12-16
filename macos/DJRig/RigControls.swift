@@ -260,7 +260,7 @@ extension RigControls {
 
     /// Consume the next press or turn, keeping its equipment role for assignment resolution.
     func beginLearn(_ onCapture: @escaping (RigControlInput) -> Void) {
-        guard preflight?.locked != true else { return }
+        guard accepting, preflight?.locked != true else { return }
         listEncoder = RigListEncoder()
         self.onCapture = onCapture
         learning = true

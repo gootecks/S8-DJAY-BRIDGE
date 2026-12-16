@@ -27,6 +27,7 @@ final class RigWorkspace: ObservableObject {
     let left: RigBrowser
     let right: RigBrowser
     let waveforms: RigWaveforms
+    weak var preflight: RigPreflightMonitor?
     @Published var practice: PracticePresentation?
 
     @Published private(set) var surfaces: [PanelSide: Surface] = [

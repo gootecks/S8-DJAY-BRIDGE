@@ -47,7 +47,7 @@ extension RigControls {
 
 extension RigWorkspace {
     func showPractice(_ card: PracticeCard, on side: PanelSide, at now: TimeInterval) {
-        guard page(side) == .deck, protectedLoads[side]?.refusedLoad == nil else { return }
+        guard preflight?.locked != true, page(side) == .deck, protectedLoads[side]?.refusedLoad == nil else { return }
         practice = PracticePresentation(card: card, side: side, deck: deck(side), readout: observedReadout, now: now)
     }
 

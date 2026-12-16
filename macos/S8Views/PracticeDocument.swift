@@ -28,8 +28,7 @@ package struct PracticeDocument: Decodable {
         }
 
         fileprivate var valid: Bool {
-            guard (1 ... 4).contains(deck.deck), !deck.deck.isMultiple(of: 2),
-                  partner.deck == 2 || partner.deck == 4,
+            guard deck.deck == 1 || deck.deck == 3, partner.deck == deck.deck + 1,
                   transition.map(PracticeDocument.validLabel) ?? true else { return false }
             return Self.validSnapshot(deck) && Self.validSnapshot(partner)
         }
