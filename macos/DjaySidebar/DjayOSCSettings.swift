@@ -9,21 +9,29 @@ public enum DjayOSCSettings {
         case access = "Open djay Pro and allow DJ Rig to control it in macOS Privacy & Security."
         case settings = "Close any open djay dialogs. If needed, use Settings → Advanced in djay manually."
         case destination = "Check that Enable OSC is on and sending to 127.0.0.1:10000 in djay."
+        case notFrontmost = "Bring djay or DJ Rig to the front before refreshing titles."
         case interrupted = "Refresh cancelled because the rig or deck state changed."
         case restore = "Check djay now: make sure Enable OSC is back on and sending to 127.0.0.1:10000."
+    }
+
+    private static func isDjay(_ app: NSRunningApplication) -> Bool {
+        app.bundleIdentifier == LiveRoot.bundleID || app.bundleIdentifier == "com.algoriddim.djay-iphone-free"
+    }
+
+    public static var hasRefreshFocus: Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return false }
+        return app.processIdentifier == ProcessInfo.processInfo.processIdentifier || isDjay(app)
     }
 
     public static func refresh(allowed: () -> Bool) async throws {
         guard !Task.isCancelled, allowed() else { throw Failure.interrupted }
         let workspace = NSWorkspace.shared
-        let instances = workspace.runningApplications.filter {
-            $0.bundleIdentifier == LiveRoot.bundleID || $0.bundleIdentifier == "com.algoriddim.djay-iphone-free"
-        }
+        let instances = workspace.runningApplications.filter { isDjay($0) }
         guard LiveRoot.isTrusted(), instances.count == 1, let djay = instances.first else { throw Failure.access }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let djayPID = djay.processIdentifier
         let originalPID = workspace.frontmostApplication?.processIdentifier
-        guard originalPID == ownPID || originalPID == djayPID else { throw Failure.interrupted }
+        guard originalPID == ownPID || originalPID == djayPID else { throw Failure.notFrontmost }
 
         let app = AXUIElementCreateApplication(djayPID)
         AXUIElementSetMessagingTimeout(app, 0.5)
