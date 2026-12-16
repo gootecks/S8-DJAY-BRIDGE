@@ -184,7 +184,7 @@ final class PerformanceFaultTests: XCTestCase {
         await ready(rig) { rig.model.launch() }
         let model = rig.model
         let selected = rig.hardware.destination("Kontrol S8 Bridge r9")
-        let alternate = rig.hardware.destination("Kontrol S8 Bridge Evan r4")
+        let alternate = rig.hardware.destination("Kontrol S8 Bridge Evan r5")
         await ready(rig) {
             model.startConfirmed()
             model.preflight.lock()

@@ -38,7 +38,13 @@ FIRST TIME
 4. Answer the questions about deck LEDs and the deck page. When the bridge
    runs, choose Settings > MIDI in djay Pro, then device "Kontrol S8 MIDI
    Full" and the matching mapping: "@MAPPING@" for Default or
-   "Kontrol S8 Bridge Evan" for Evan. Match the launcher choice every time.
+   "Kontrol S8 Bridge Evan r5" for Evan. Match the launcher choice every time.
+
+   In Evan r5, CAPTURE sets the downbeat on A as well as B. It does nothing
+   on C or D. The kit asks before moving your old Evan file to
+   ~/Music/djay/Kontrol S8 Bridge old/. To roll back, quit djay, swap r5 for
+   your backup, reopen djay and select Evan r4 with the previous kit.
+   Keep only one version in djay's mapping folder: both share a mapping ID.
 
 EVERY TIME
 
@@ -65,8 +71,6 @@ IF SOMETHING IS WRONG
 KNOWN LIMITS
 
 - Both layouts use the bridge, not Controller Editor's MIDI addresses.
-- Evan was checked on the S8 as mapping Evan r4. Default is the checked
-  mapping above.
 - No VU meters and no mixer LEDs yet.
 - Display buttons 1 and 4 do nothing while the kit runs.
 - Deck LEDs and panels in one run were not yet checked on the S8 when this

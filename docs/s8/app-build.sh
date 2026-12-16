@@ -123,16 +123,8 @@ cmp -s "$stage/Kontrol S8 Bridge.djayMidiMapping" "$frozen" ||
     fail "the generated Default mapping differs from $frozen; check it on the S8 and freeze a new revision first"
 mv "$stage/Kontrol S8 Bridge.djayMidiMapping" "$mappings/$revision.djayMidiMapping"
 
-cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r4 2026-11-20.djayMidiMapping' \
-    "$mappings/Kontrol S8 Bridge Evan r4.djayMidiMapping"
-
-if [ "$product" = DJRig ]; then
-    # Keep r5 out of Mappings so the installer still selects r4 (#147).
-    candidates="$app/Contents/Resources/Mapping Candidates"
-    mkdir "$candidates"
-    cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r5 2026-12-15.djayMidiMapping' \
-        "$candidates/Kontrol S8 Bridge Evan r5.djayMidiMapping"
-fi
+cp 'docs/s8/mappings/Kontrol S8 Bridge Evan r5 2026-12-15.djayMidiMapping' \
+    "$mappings/Kontrol S8 Bridge Evan r5.djayMidiMapping"
 
 for binary in "${helpers[@]}"; do
     codesign --force --sign "$identity" "$@" "$app/Contents/MacOS/$binary"

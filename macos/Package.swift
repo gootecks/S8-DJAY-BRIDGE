@@ -63,13 +63,13 @@ let package = Package(
                 "MappingInstaller.swift", "Preflight.swift", "RunLog.swift", "S8Preferences.swift",
                 "S8Runner.swift", "StatusMenu.swift"
             ],
-            sources: ["AgentControl.swift", "NIConfiguration.swift"]
+            sources: ["AgentControl.swift", "EvanUpgrade.swift", "NIConfiguration.swift"]
         ),
         .executableTarget(
             name: "S8App",
             dependencies: ["DjaySidebar", "S8Agent"],
             path: "S8App",
-            exclude: ["AgentControl.swift", "NIConfiguration.swift", "Info.plist"]
+            exclude: ["AgentControl.swift", "EvanUpgrade.swift", "NIConfiguration.swift", "Info.plist"]
         ),
         .testTarget(name: "S8AppTests", dependencies: ["S8App", "S8Agent"], path: "S8AppTests"),
         .executableTarget(

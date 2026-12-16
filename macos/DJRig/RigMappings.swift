@@ -1,4 +1,5 @@
 import Foundation
+import S8Agent
 
 enum RigLayout: String, CaseIterable {
     case standard = "default"
@@ -60,11 +61,20 @@ struct RigMappingPlan {
 
     var selectionInstruction: String {
         let name = selected.deletingPathExtension().lastPathComponent
-        return "In djay, select \(name) for Kontrol S8 MIDI Full."
+        let instruction = "In djay, select \(name) for Kontrol S8 MIDI Full."
+        let rollback = destination.appendingPathComponent("Kontrol S8 Bridge Evan r4.djayMidiMapping")
+        if name.hasPrefix(RigLayout.evan.mappingPrefix), FileManager.default.fileExists(atPath: rollback.path) {
+            return "\(instruction) Evan r4 stays as rollback."
+        }
+        return instruction
     }
 
     /// Records the required restart before copying, including if only one copy succeeds.
-    func installMissing(beforeCopying: () throws -> Void) throws -> Bool {
+    @MainActor
+    func installMissing(
+        confirm: @MainActor (EvanUpgrade) -> Bool = { $0.confirm() },
+        beforeCopying: () throws -> Void
+    ) throws -> Bool {
         let files = FileManager.default
         var isFolder: ObjCBool = false
         guard files.fileExists(atPath: destination.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -74,9 +84,15 @@ struct RigMappingPlan {
         for mapping in mappings {
             let target = destination.appendingPathComponent(mapping.lastPathComponent)
             guard !files.fileExists(atPath: target.path) else { continue }
+            let upgrade = EvanUpgrade(target: target)
+            if let upgrade {
+                guard mapping == selected else { continue }
+                guard confirm(upgrade) else { throw CancellationError() }
+            }
             if !copied {
                 try beforeCopying()
             }
+            try upgrade?.archive()
             try files.copyItem(at: mapping, to: target)
             copied = true
         }

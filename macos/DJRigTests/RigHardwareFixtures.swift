@@ -21,7 +21,7 @@ final class HardwareFixture {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
         let data = Data("frozen mapping".utf8)
-        for name in ["Kontrol S8 Bridge r9", "Kontrol S8 Bridge Evan r4"] {
+        for name in ["Kontrol S8 Bridge r9", "Kontrol S8 Bridge Evan r5"] {
             try data.write(to: bundle.appendingPathComponent("\(name).djayMidiMapping"))
             if installed {
                 try data.write(to: destination(name))

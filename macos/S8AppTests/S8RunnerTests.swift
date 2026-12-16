@@ -20,7 +20,7 @@ final class S8RunnerTests: XCTestCase {
         prompts = []
         answer = true
         let source = folder.folder("bundle")
-        for name in ["Kontrol S8 Bridge r9", "Kontrol S8 Bridge Evan r4"] {
+        for name in ["Kontrol S8 Bridge r9", "Kontrol S8 Bridge Evan r5"] {
             FileManager.default.createFile(
                 atPath: source.appendingPathComponent("\(name).djayMidiMapping").path, contents: Data("x".utf8)
             )
@@ -66,7 +66,11 @@ final class S8RunnerTests: XCTestCase {
         XCTAssertNil(host.arguments)
     }
 
-    func testRunStopsAgentAndStopRestoresIt() async {
+    func testRunStopsAgentAndStopRestoresIt() async throws {
+        let rollback = folder.folder("djay").appendingPathComponent("Kontrol S8 Bridge Evan r4.djayMidiMapping")
+        try Data("edited".utf8).write(to: rollback)
+        let current = folder.folder("djay").appendingPathComponent("Kontrol S8 Bridge Evan r5.djayMidiMapping")
+        try Data("current".utf8).write(to: current)
         let runner = makeRunner()
         await start(runner, S8Preferences(layout: .evan, leds: true, panels: true, rightPanelDeck: 2))
         XCTAssertEqual(agent.events, ["stop"])
@@ -79,7 +83,9 @@ final class S8RunnerTests: XCTestCase {
         host.onLine?("2026-11-20 INFO MIDI_FULL_READY")
         await settle { runner.state == .running }
         XCTAssertEqual(runner.state, .running)
-        XCTAssertEqual(runner.mappingName, "Kontrol S8 Bridge Evan r4")
+        XCTAssertEqual(runner.mappingName, "Kontrol S8 Bridge Evan r5")
+        XCTAssertTrue(runner.detail.contains("r4 stays as rollback"))
+        XCTAssertEqual(try Data(contentsOf: rollback), Data("edited".utf8))
 
         host.running.onStop = { [host] in host?.onExit?(0) }
         await runner.stop()
@@ -223,7 +229,7 @@ final class S8RunnerTests: XCTestCase {
         answer = false
         let runner = makeRunner()
         await start(runner)
-        XCTAssertEqual(prompts, [["Kontrol S8 Bridge Evan r4", "Kontrol S8 Bridge r9"]])
+        XCTAssertEqual(prompts, [["Kontrol S8 Bridge Evan r5", "Kontrol S8 Bridge r9"]])
         XCTAssertEqual(agent.events, [])
 
         await start(runner)

@@ -163,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     ? "djay's MIDI Mappings folder has every mapping this app carries."
                     : "Installed \(installed.joined(separator: " and ")). Quit and reopen djay Pro to see them."
             )
+        } catch is CancellationError {
+            return
         } catch {
             Self.alert("Mappings not installed", error.localizedDescription)
         }
