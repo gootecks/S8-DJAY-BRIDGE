@@ -74,6 +74,20 @@ final class HiddenDeckReplayTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(later.decks[3]?.elapsed), try XCTUnwrap(both.decks[3]?.elapsed))
     }
 
+    func testDjayRelaunchDoesNotCarryTitlesAcrossStaleEjects() throws {
+        let states = try replayHiddenDecks("djay-launch")
+        let warm = try XCTUnwrap(states.first { $0.decks[4]?.title != nil })
+        let recovered = try XCTUnwrap(states.last)
+        for deck in 1 ... 4 {
+            XCTAssertEqual(warm.decks[deck]?.title, "Music \(deck)")
+            XCTAssertNil(recovered.decks[deck]?.title)
+            XCTAssertNil(recovered.resolvedLoad(for: deck))
+            XCTAssertEqual(recovered.freshReading(deck)?.loadUnknown, false)
+            XCTAssertEqual(recovered.freshReading(deck)?.hasLoadedTrack, false)
+            XCTAssertNil(recovered.freshReading(deck)?.observedPlaying)
+        }
+    }
+
     func testColdMotionDoesNotIdentifyTheTrackOrProvePause() throws {
         let state = try XCTUnwrap(replayHiddenDecks("cold").last)
         XCTAssertEqual(state.freshReading(3)?.startupTransport, .moving)
