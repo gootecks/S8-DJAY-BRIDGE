@@ -95,7 +95,7 @@ struct RigTitleRecovery {
             return
         }
         // Retain identity, never permission. Focus starts a new bounded evidence window.
-        guard eligible, started == nil || isInStartup(at: now),
+        guard eligible, !playing, started == nil || isInStartup(at: now),
               readout.source?.sessionId == deferred.session, readout.needsSenderRefresh,
               deferred.decks.enumerated().allSatisfy({ index, deck in
                   readout.deckReadings[index + 1]?.loadGeneration == deck.generation

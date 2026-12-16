@@ -142,7 +142,7 @@ final class RigModel: ObservableObject {
 
     func startConfirmed() {
         guard canStart else { return }
-        if startupTitleRecovery.waitingForFocus {
+        if startupTitleRecovery.waitingForFocus, refreshFailure == RigTitleRecovery.waitingMessage {
             refreshFailure = nil
         }
         startupTitleRecovery.consume()
@@ -347,8 +347,10 @@ extension RigModel {
         ), titleRefresh == nil {
             refreshTitles(automatically: true, forwarding: true)
         }
-        if wasWaiting != waitingForFocus {
-            refreshFailure = waitingForFocus ? RigTitleRecovery.waitingMessage : nil
+        if !wasWaiting, waitingForFocus {
+            refreshFailure = RigTitleRecovery.waitingMessage
+        } else if wasWaiting, !waitingForFocus, refreshFailure == RigTitleRecovery.waitingMessage {
+            refreshFailure = nil
         }
         publishAudience(now: now)
         render()
