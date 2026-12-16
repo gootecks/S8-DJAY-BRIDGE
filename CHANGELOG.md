@@ -22,6 +22,9 @@ their detailed notes stay in `docs/release-*.md`.
   sky or a chosen Syphon feed. Both are optional. Built-in graphics take over if the
   feed stalls or the renderer fails
   ([#223](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/223)). Not yet on the S8.
+- [DJ Rig shows](docs/s8/app.md#dj-rig-010-v2) can share deck, footer and theme
+  modules across workspaces. Preview and switch them on for either panel
+  ([#222](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/222)). Not yet on the S8.
 
 ### Changed
 
