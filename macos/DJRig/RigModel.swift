@@ -1,4 +1,5 @@
 import Combine
+import DjaySidebar
 import Foundation
 import S8Views
 
@@ -39,7 +40,6 @@ final class RigModel: ObservableObject {
     private var readoutUptime: TimeInterval?
     private var startupTitleRecovery = RigTitleRecovery()
     private var forwardingRecovery = RigForwardingRecovery()
-    private var automaticTitleEvidence: RigTitleRecovery.Evidence?
 
     init(
         defaults: UserDefaults = .standard,
@@ -142,6 +142,9 @@ final class RigModel: ObservableObject {
 
     func startConfirmed() {
         guard canStart else { return }
+        if startupTitleRecovery.waitingForFocus, refreshFailure == RigTitleRecovery.waitingMessage {
+            refreshFailure = nil
+        }
         startupTitleRecovery.consume()
         let selectedLayout = layout.rawValue
         let browseRoute = workspace.browseRoute
@@ -240,17 +243,12 @@ extension RigModel {
         titleRefresh == nil && refreshAllowed
     }
 
-    private var refreshAllowed: Bool {
-        canChangeLayout && !hardware.needsRecovery && !retryingService && !showingExample
-            && panels.readout.needsSenderRefresh && !panels.readout.playbackDetected
-    }
-
     func setAutomaticTitleRefresh(_ enabled: Bool) {
         guard !enabled || !isLocked else { return }
         automaticTitleRefreshEnabled = enabled
         defaults.set(enabled, forKey: Self.automaticTitleRefreshKey)
         if !enabled {
-            automaticTitleEvidence = nil
+            startupTitleRecovery.startupAttempt = nil
             _ = startupTitleRecovery.observe(nil, at: ProcessInfo.processInfo.systemUptime)
         }
     }
@@ -261,23 +259,21 @@ extension RigModel {
         refreshTitles(automatically: false)
     }
 
-    private func observeStartupTitles(at now: TimeInterval) {
-        if panels.readout.playbackDetected {
-            startupTitleRecovery.consume()
-        }
-        guard automaticTitleEvidence != nil || startupTitleRecovery.isWatching(at: now) else { return }
-        let eligible = (automaticTitleRefreshEnabled || startupTitleRecovery.receiverLoss > 0)
-            && service.isUsingBundled && refreshAllowed
-            && hardware.failure == nil && startupTitleRecovery.isInStartup(at: now)
-        let evidence = eligible ? panels.readout.stoppedStartupEvidence : nil
+    func deferReceiverRefresh(forwarding: Bool) -> Bool {
+        forwarding ? forwardingRecovery.waitForFocus() : startupTitleRecovery.deferStartupReceiver()
+    }
 
-        if let automaticTitleEvidence {
-            // A change is terminal for this attempt, even if the same state returns while AX is waiting.
-            if automaticTitleEvidence != evidence || !startupTitleRecovery.continueAttempt(at: now) {
-                self.automaticTitleEvidence = nil
-            }
-        } else if titleRefresh == nil, let stable = startupTitleRecovery.observe(evidence, at: now) {
-            automaticTitleEvidence = stable
+    private var waitingForFocus: Bool {
+        startupTitleRecovery.waitingForFocus || forwardingRecovery.waitingForFocus
+    }
+
+    private func observeStartupTitles(at now: TimeInterval) {
+        let eligible = (automaticTitleRefreshEnabled || startupTitleRecovery.receiverLoss > 0)
+            && service.isUsingBundled && idleForRefresh && hardware.failure == nil
+            && (titleRefresh == nil || startupTitleRecovery.startupAttempt != nil)
+        if startupTitleRecovery.observeStartup(
+            panels.readout, eligible: eligible, focused: { DjayOSCSettings.hasRefreshFocus }, at: now
+        ) {
             refreshTitles(automatically: true)
         }
     }
@@ -287,14 +283,14 @@ extension RigModel {
         titleRefresh = Task { [self] in
             defer {
                 forwardingRecovery.finish()
-                automaticTitleEvidence = nil
+                startupTitleRecovery.startupAttempt = nil
                 titleRefresh = nil
             }
             refreshFailure = await refreshSender(forwarding: forwarding) {
                 if forwarding {
                     return forwardingEligible && forwardingRecovery.permitted
                 }
-                return refreshAllowed && (!automatically || automaticTitleEvidence != nil)
+                return refreshAllowed && (!automatically || startupTitleRecovery.startupAttempt != nil)
             }
         }
     }
@@ -322,10 +318,10 @@ extension RigModel {
         mirrorSelection()
         let now = ProcessInfo.processInfo.systemUptime
         let running = phase == .ready && hardware.isRunning
+        let wasWaiting = waitingForFocus
         if startupTitleRecovery.receiverExited(
             service.receiverLoss, at: now, inhibit: !canChangeLayout || panels.readout.playbackDetected
         ) {
-            automaticTitleEvidence = nil
             if forwardingEligible {
                 forwardingRecovery.lostReceiver(after: panels.readout, at: now)
             }
@@ -346,8 +342,15 @@ extension RigModel {
         observeStartupTitles(at: now)
         if !forwardingEligible {
             forwardingRecovery = RigForwardingRecovery()
-        } else if forwardingRecovery.observe(readout, bundled: service.isUsingBundled, at: now), titleRefresh == nil {
+        } else if forwardingRecovery.observe(
+            readout, bundled: service.isUsingBundled, at: now, focused: { DjayOSCSettings.hasRefreshFocus }
+        ), titleRefresh == nil {
             refreshTitles(automatically: true, forwarding: true)
+        }
+        if !wasWaiting, waitingForFocus {
+            refreshFailure = RigTitleRecovery.waitingMessage
+        } else if wasWaiting, !waitingForFocus, refreshFailure == RigTitleRecovery.waitingMessage {
+            refreshFailure = nil
         }
         publishAudience(now: now)
         render()

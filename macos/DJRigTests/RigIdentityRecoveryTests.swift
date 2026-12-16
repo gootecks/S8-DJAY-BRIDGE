@@ -118,6 +118,118 @@ extension RigFeedTests {
         return state.snapshot(at: 5010)
     }
 
+    private func deferredReplacement(_ replacement: RigReadout) throws -> RigForwardingRecovery {
+        var recovery = RigForwardingRecovery()
+        try recovery.lostReceiver(after: parked(session: otherRigSession, missing: false), at: 0)
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 0))
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 0.5))
+        XCTAssertTrue(recovery.observe(replacement, bundled: true, at: 1))
+        XCTAssertTrue(recovery.waitForFocus())
+        recovery.finish()
+        XCTAssertFalse(recovery.permitted)
+        return recovery
+    }
+
+    func testFocusReturnAfterStartupRequiresFreshEvidenceAndRefreshesOnlyOnce() throws {
+        let replacement = try parked()
+        var recovery = try deferredReplacement(replacement)
+        for now in [2.0, 45, 45.5, 46] {
+            XCTAssertFalse(recovery.observe(replacement, bundled: true, at: now) { false })
+        }
+        XCTAssertTrue(recovery.waitingForFocus)
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 46.1) { true })
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 46.6) { true })
+        XCTAssertTrue(recovery.observe(replacement, bundled: true, at: 47.1) { true })
+        XCTAssertTrue(recovery.permitted)
+        recovery.finish()
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 48) { false })
+        for now in [49.0, 49.5, 50] {
+            XCTAssertFalse(recovery.observe(replacement, bundled: true, at: now) { true })
+        }
+    }
+
+    func testPlaybackBeforeOrOnFocusReturnPermanentlyCancelsDeferredRefresh() throws {
+        let replacement = try parked()
+        let moving = try parked(fourth: ["playing": true, "state": "playing"])
+        for focused in [false, true] {
+            var recovery = try deferredReplacement(replacement)
+            XCTAssertFalse(recovery.observe(moving, bundled: true, at: 45) { focused })
+            XCTAssertFalse(recovery.waitingForFocus)
+            for now in [46.0, 46.5, 47] {
+                XCTAssertFalse(recovery.observe(replacement, bundled: true, at: now) { true })
+            }
+        }
+    }
+
+    func testUncertainDeckRequiresFreshStableEvidenceAfterActivation() throws {
+        let replacement = try parked()
+        var recovery = try deferredReplacement(replacement)
+        let uncertain = try parked(fourth: ["time": NSNull()])
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 46.5))
+        XCTAssertFalse(recovery.observe(uncertain, bundled: true, at: 47))
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 47.5))
+        XCTAssertFalse(recovery.observe(replacement, bundled: true, at: 48))
+        XCTAssertTrue(recovery.observe(replacement, bundled: true, at: 48.5))
+    }
+
+    func testChangedReceiverOrLoadCancelsDeferredRefreshEvenIfStateReturns() throws {
+        let replacement = try parked()
+        let changed = try parked(fourth: ["load_generation": 3])
+        let other = try parked(session: otherRigSession)
+        for (reading, bundled) in [(replacement, false), (changed, true), (other, true)] {
+            var recovery = try deferredReplacement(replacement)
+            XCTAssertFalse(recovery.observe(reading, bundled: bundled, at: 2) { false })
+            XCTAssertFalse(recovery.waitingForFocus)
+            for now in [3.0, 3.5, 4] {
+                XCTAssertFalse(recovery.observe(replacement, bundled: true, at: now) { true })
+            }
+        }
+    }
+
+    private func deferredIdleReceiver(_ replacement: RigReadout) -> RigTitleRecovery {
+        var recovery = RigTitleRecovery()
+        XCTAssertTrue(recovery.receiverExited(1, at: 0, inhibit: false))
+        for now in [0.0, 0.5] {
+            XCTAssertFalse(recovery.observeStartup(replacement, eligible: true, focused: { false }, at: now))
+        }
+        XCTAssertTrue(recovery.observeStartup(replacement, eligible: true, focused: { false }, at: 1))
+        XCTAssertTrue(recovery.deferStartupReceiver())
+        XCTAssertTrue(recovery.waitingForFocus)
+        return recovery
+    }
+
+    func testIdleWaitCannotResumeAfterIneligibilityChangedLoadOrPlayback() throws {
+        let replacement = try parked()
+        let changed = try parked(fourth: ["load_generation": 3])
+        let playing = try parked(fourth: ["playing": true, "state": "playing"])
+        for (reading, eligible) in [(replacement, false), (changed, true), (playing, true)] {
+            var recovery = deferredIdleReceiver(replacement)
+            XCTAssertFalse(recovery.observeStartup(reading, eligible: eligible, focused: { false }, at: 2))
+            XCTAssertFalse(recovery.waitingForFocus)
+            for now in [3.0, 3.5, 4] {
+                XCTAssertFalse(recovery.observeStartup(replacement, eligible: true, focused: { true }, at: now))
+            }
+        }
+    }
+
+    func testNewReceiverLossReplacesIdleWaitRatherThanExtendingIt() throws {
+        let replacement = try parked()
+        var recovery = deferredIdleReceiver(replacement)
+        XCTAssertTrue(recovery.receiverExited(2, at: 2, inhibit: false))
+        XCTAssertFalse(recovery.waitingForFocus)
+        for now in [45.0, 45.5, 46] {
+            XCTAssertFalse(recovery.observeStartup(replacement, eligible: true, focused: { true }, at: now))
+        }
+    }
+
+    func testIdleReceiverRetryExpiresAfterThirtySecondsOfFocus() throws {
+        let replacement = try parked()
+        var recovery = deferredIdleReceiver(replacement)
+        for now in [45.0, 74, 74.5, 75, 75.5] {
+            XCTAssertFalse(recovery.observeStartup(replacement, eligible: true, focused: { true }, at: now))
+        }
+    }
+
     func testNewUntitledLoadArmsOnceAndDoesNotBorrowTheOtherTitle() throws {
         var recovery = RigForwardingRecovery()
         let clean = try parked(missing: false)
