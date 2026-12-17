@@ -117,11 +117,21 @@ deck pages with djay's deck data
 
 ### DJ Rig V2
 
-[DJ Rig 0.7.0](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.7.0)
-is available for Apple Silicon alongside V1. It is not yet ready for sets.
+[DJ Rig 0.8.0](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.0)
+is not yet ready for sets. Its S8 acceptance batch (#270) remains open.
 `mise run rig:app` builds it from source. The regular window shows live decks
 or an opt-in, laptop-only offline example. Starting the S8 requires
 confirmation.
+
+Three fixes on `main` are not in 0.8.0. One confirmation saves one show revision
+on **Promote** or **Restore**. An older preview cannot replace the restored
+show (#280). With all decks paused, protected Browse checks an unchanged row
+without waiting for a panel redraw (#282). If another deck blocks a load,
+the refusal names that deck and explains why (#281).
+
+The next S8 batch must check the press without an encoder turn, the refusal
+text on the panel and a manual retry after recovery. A mismatched selection
+or missing deck evidence must send no MIDI.
 
 A second development Mac passed the scoped bundle check (#175),
 not a clean, toolchain-free run. See #219 for clean-Mac start and rollback
