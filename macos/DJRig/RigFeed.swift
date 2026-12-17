@@ -244,8 +244,8 @@ struct RigFeedState {
         // A new source baseline supersedes all earlier deck values, but not generation/eject fences.
         for number in 1 ... 4 {
             guard let slot = slots[number], state != .receiving || precedes(slot.timing, timing) else { continue }
-            // Keep producer-supplied display history across source expiry, never its observation.
-            if state != .stale || slot.reading?.state != .stale {
+            // Keep producer-supplied display history across source transitions, never its observation.
+            if slot.reading?.state != .stale {
                 slots[number]?.reading = nil
             }
             slots[number]?.observation = nil
