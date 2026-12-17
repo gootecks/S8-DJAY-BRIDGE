@@ -255,6 +255,8 @@ preserved.
    not empty. Do not depend on a generation increment to detect eject.
 3. Refuse occupied or playing decks. Require independent exact local identity and confirmed
    pause after loading. Neither a matching title nor motion proves either. Leave unmatched,
-   ambiguous and unsupported providers browse-only.
+   ambiguous and unsupported providers browse-only. Other loaded decks may be witnessed by
+   inferred play state ([#301](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/301)); any
+   change to that witness during the load refuses.
 4. On timeout or conflicting evidence stop without autoplay, retry or another load. Preserve A/B
    and the partner. Qualify visible C and D separately. The hidden route remains unproved.

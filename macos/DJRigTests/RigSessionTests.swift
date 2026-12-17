@@ -109,8 +109,8 @@ final class RigSessionTests: XCTestCase {
             let rightObserved = phase.estimated ? nil : phase.rightPlaying
             feed.readout = RigReadout(
                 health: "Live", decks: [3: left, 4: right], source: Self.source("producer-a"),
-                deckReadings: [3: Self.reading(phase.generation, playing: leftObserved),
-                               4: Self.reading(phase.generation, playing: rightObserved)]
+                deckReadings: [3: Self.reading(phase.generation, playing: leftObserved, transport: phase.leftPlaying),
+                               4: Self.reading(phase.generation, playing: rightObserved, transport: phase.rightPlaying)]
             )
 
             let readout = session.sample(running: true, selection: selection)
@@ -119,10 +119,11 @@ final class RigSessionTests: XCTestCase {
             XCTAssertEqual(readout.decks[4], right)
             XCTAssertEqual(session.selectedPanelPair?.left, left)
             XCTAssertEqual(session.selectedPanelPair?.right, right)
-            XCTAssertEqual(readout.deckReadings[3]?.observedPlaying, leftObserved)
-            XCTAssertEqual(readout.deckReadings[4]?.observedPlaying, rightObserved)
-            XCTAssertEqual(session.state.decks[3]?.track?.identity.generation, phase.generation)
-            XCTAssertEqual(session.state.decks[4]?.track?.identity.generation, phase.generation)
+            XCTAssertEqual([3, 4].map { readout.deckReadings[$0]?.observedPlaying }, [leftObserved, rightObserved])
+            // Protected loads witness peers by this value (#301); dropping it refuses every load.
+            let transport = [3, 4].map { readout.deckReadings[$0]?.transportPlaying }
+            XCTAssertEqual(transport, [phase.leftPlaying, phase.rightPlaying])
+            XCTAssertEqual(Set([3, 4].map { session.state.decks[$0]?.track?.identity.generation }), [phase.generation])
         }
 
         let stale = try XCTUnwrap(feed.readout.decks[3])
@@ -324,11 +325,12 @@ extension RigSessionTests {
     }
 
     static func reading(
-        _ generation: UInt64, age: Double = 50, hasLoadedTrack: Bool = true, playing: Bool? = true
+        _ generation: UInt64, age: Double = 50, hasLoadedTrack: Bool = true, playing: Bool? = true,
+        transport: Bool? = nil
     ) -> RigDeckReading {
         RigDeckReading(
             loadGeneration: generation, observationAgeMilliseconds: age,
-            hasLoadedTrack: hasLoadedTrack, observedPlaying: playing
+            hasLoadedTrack: hasLoadedTrack, observedPlaying: playing, transportPlaying: transport
         )
     }
 

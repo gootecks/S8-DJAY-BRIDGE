@@ -42,6 +42,39 @@ final class ProofPeersTests: XCTestCase {
         }
     }
 
+    func testInferredPausedPeerThatMovesOrHasNoPlayReportRefuses() throws {
+        var state = RigFeedState(phase: .open)
+        let decoder = HubFrame.makeDecoder()
+        func receive(_ fields: [String: Any]) throws {
+            let bytes = try JSONSerialization.data(withJSONObject: fields)
+            try state.receive(decoder.decode(HubFrame.self, from: bytes), at: 5000)
+        }
+        func peer(_ sequence: UInt64, deck: Int, elapsed: Double = 7, source: Any = "inferred") throws {
+            try receive(rigDeck(sequence, at: 5000, deck: deck, elapsed: elapsed, with: [
+                "state": "paused", "playing": false, "playing_source": source,
+                "identity": "resolved", "track_id": "track-\(deck)"
+            ]))
+        }
+        try receive(rigSource(1, at: 5000))
+        try receive(rigDeck(2, at: 5000, deck: 1, with: [
+            "state": "unloaded", "loaded": false, "playing": NSNull(), "playing_source": NSNull()
+        ]))
+        for deck in 2 ... 4 {
+            try peer(UInt64(deck + 1), deck: deck)
+        }
+        var snapshot = state.snapshot(at: 5000)
+        let peers = try ProofPeers(deck: 1) { snapshot }
+        try peer(6, deck: 3, elapsed: 9)
+        snapshot = state.snapshot(at: 5000)
+        XCTAssertEqual(peers.refusal(), .peer(3, .changed))
+
+        try peer(7, deck: 4, source: NSNull())
+        snapshot = state.snapshot(at: 5000)
+        XCTAssertThrowsError(try ProofPeers(deck: 1) { snapshot }) { error in
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(4, .playUnobserved))
+        }
+    }
+
     func testContradictoryPeerEvidenceIsNotReportedAsAChangeOrEmptyDeck() throws {
         let initial = readout()
         for loaded in [true, false] {
