@@ -15,9 +15,9 @@ group	id	action	question	picture-path
 3a	#222-A	Select A	Does A show its own ordinary deck data?	222-A.png
 3a	#222-D	Select D	Does D show its own ordinary deck data?	222-D.png
 3a	#222-B	Select B	Does B show its own ordinary deck data?	222-B.png
-3a	#222-BR0	Turn the left Browse control	Does only the left highlight move to Soma?	222-BR0.png
+3a	#222-BR0	Turn the first smooth encoder under the left screen one click down	Does only the left highlight move to Soma?	222-BR0.png
 3a	#222-PG0	Press left display button 5	Does only the left side return to DECK?	222-A.png
-3a	#222-BR1	Turn the right Browse control	Does only the right highlight move to Soma?	222-BR1.png
+3a	#222-BR1	Turn the first smooth encoder under the right screen one click down	Does only the right highlight move to Soma?	222-BR1.png
 3a	#222-PG1	Press right display button 5	Does only the right side return to DECK?	222-B.png
 3b	#254-TR0A0	Press left Browse once	Does djay show Tranki on A?	254-TR0A.png
 3b	#254-TR0A1	Check that same press	Does DJ Rig show Tranki on A?	254-TR0A.png
@@ -42,7 +42,7 @@ group	id	action	question	picture-path
 4a	#252-AD	Check that same press	Does only the loading panel return to DECK?	252-A-loaded.png
 4a	#252-A2	Press Browse for occupied A	Does the row show a named A occupied refusal?	252-A-occupied.png
 4a	#252-A0	Check that same press	Is the MIDI load log silent?	252-A-occupied.png
-4a	#217-MR	Press Browse on My Files	Does My Files refuse the load?	217-refusal.png
+4a	#217-MR	Under the left preview: page menu → Browse → sliders icon → Source → My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS. Press Browse on Soma	Does My Files refuse the load?	217-refusal.png
 4a	#217-MD	Check that same press	Are all decks unchanged?	217-refusal.png
 4b	#252-CT	Turn left Browse one detent	Does djay highlight Soma?	252-CT.png
 4b	#252-CN	Press Browse for empty C	Is there exactly one r9 load note pair?	252-C-loaded.png
@@ -82,9 +82,9 @@ group	id	action	question	picture-path
 4d	#252-D3-R	Check that same press	Does Diwali stay highlighted?	252-D-hidden.png
 4d	#252-DH	Check that same press	Is the load log silent?	252-D-hidden.png
 4d	#252-DX	Check that same press	Are A/B unchanged?	252-D-hidden.png
-4e	#252-COPY	Press Browse on 270 Copy	Is 270 Copy refused?	252-COPY.png
+4e	#252-COPY	Scroll without search to 270 Copy (0:32) and press Browse	Is 270 Copy refused?	252-COPY.png
 4e	#252-COPY-N	Check that same press	Is the load log silent?	252-COPY.png
-4e	#252-EDIT	Press Browse on the short edit	Does D receive the 24 s edit?	252-EDIT.png
+4e	#252-EDIT	Press Browse on 270 Edit (0:24) without search	Does D receive the 24 s edit?	252-EDIT.png
 4e	#252-EDIT-P	Check that same press	Is D paused on receipt?	252-EDIT.png
 4f	#252-COLD	Conditional: press Browse with unknown decks (picture: synthetic snapshot, not a recorded refusal)	Does it name only the unknown decks?	252-COLD.png
 4f	#252-HELP	Conditional: check that same press	Does it give off-air recovery guidance?	252-COLD.png
@@ -102,32 +102,32 @@ group	id	action	question	picture-path
 5	#253-146-R5BK	Press right 5 into Coach	Does Right B show 9A → 8A (−1)?	253-B.png
 5	#253-146-R5BT	Read that same frame	Is the rounded difference A +0.0 BPM vs B?	253-B.png
 5	#253-146-R5BS	Read that same frame	Are all B stems up?	253-B.png
-5	#253-146-R5AK	Select A focus in Coach	Does Left A show 8A → 9A (+1)?	253-A.png
+5	#253-146-R5AK	Press left display button 5 into Coach on A	Does Left A show 8A → 9A (+1)?	253-A.png
 5	#253-146-R5AT	Read that same frame	Is the rounded difference B −0.0 BPM vs A?	253-A.png
 5	#253-146-R5AS	Read that same frame	Is A VOX empty?	253-A.png
-6a	#217-AF	Photograph right Coach before turning the left list encoder	Is Pente Rala selected?	217-A-turn.png
+6a	#217-AF	Photograph right Coach, then turn the first smooth encoder under the left screen one click down	Is Pente Rala selected?	217-A-turn.png
 6a	#217-AC	Compare the right panel to your pre-turn G6 Coach photo, not the list above	Does the right panel still show Coach B?	
-6a	#217-AH	Return left to My Files	Is Pente Rala selected again?	217-A-return.png
+6a	#217-AH	Under the left preview: page menu → Browse → sliders icon → Source → My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS	Is Pente Rala selected again?	217-A-return.png
 6a	#217-AS	Check that same return	Is Noche Without You still first?	217-A-return.png
-6a	#217-FAV-A	Return left to Favorites	Is Duro selected?	217-FAV-A.png
+6a	#217-FAV-A	Under the left preview: page menu → Browse → sliders icon → Source → Favorites · playlists	Is Duro selected?	217-FAV-A.png
 6a	#217-FAV-A-S	Check that same return	Is Diwali first?	217-FAV-A.png
 6a	#217-FR	Press left Browse on Duro	Does Favorites refuse the load?	217-FAV-A.png
 6a	#217-FD	Check that same press	Are all four deck states unchanged?	217-FAV-A.png
-6a	#217-BF	Photograph left Coach before turning the right list encoder	Is La Noche 2 selected?	217-B-turn.png
+6a	#217-BF	Photograph left Coach, then turn the first smooth encoder under the right screen one click down	Is La Noche 2 selected?	217-B-turn.png
 6a	#217-BC	Compare the left panel to your pre-turn G6 Coach photo, not the list above	Does the left panel still show Coach A?	
-6a	#217-BH	Return right to My Files	Is La Noche 2 selected again?	217-B-return.png
+6a	#217-BH	Under the right preview: page menu → Browse → sliders icon → Source → My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS	Is La Noche 2 selected again?	217-B-return.png
 6a	#217-BS	Check that same return	Is Cheeni still first?	217-B-return.png
-6a	#217-FAV-B	Return right to Favorites	Is La Noche 2 selected?	217-FAV-B.png
+6a	#217-FAV-B	Under the right preview: page menu → Browse → sliders icon → Source → Favorites · playlists	Is La Noche 2 selected?	217-FAV-B.png
 6a	#217-FAV-B-S	Check that same return	Is Diwali first?	217-FAV-B.png
 6b	#217-CS	Cancel the search	Is the original source restored?	217-cancel.png
 6b	#217-CO	Check that same cancel	Are the original options restored?	217-cancel.png
 6b	#217-CH	Check that same cancel	Is Thistle highlighted again?	217-cancel.png
-6b	#217-U0	Select Apple Music	Does it direct you to djay instead of DJ Rig?	217-U0.png
-6b	#217-U1	Select SoundCloud	Does it direct you to djay instead of DJ Rig?	217-U1.png
-6b	#217-U2	Select Live search	Does it direct you to djay instead of DJ Rig?	217-U2.png
-6c	#217-MISS	Open Partial	Is 270 Anchor listed?	217-MISS.png
+6b	#217-U0	Under the left preview: page menu → Browse → sliders icon → Source → Apple Music	Does it direct you to djay instead of DJ Rig?	217-U0.png
+6b	#217-U1	Under the left preview: page menu → Browse → sliders icon → Source → SoundCloud	Does it direct you to djay instead of DJ Rig?	217-U1.png
+6b	#217-U2	Under the left preview: page menu → Browse → sliders icon → Source → Live search	Does it direct you to djay instead of DJ Rig?	217-U2.png
+6c	#217-MISS	Under the left preview: page menu → Browse → sliders icon → Source → My Files · Partial	Is 270 Anchor listed?	217-MISS.png
 6c	#217-MISS-N	Read that same list	Is one file unreadable?	217-MISS.png
-6c	#217-OFF	Open detached Portable	Is Portable marked unavailable?	217-OFF.png
+6c	#217-OFF	Under the left preview: page menu → Browse → sliders icon → Source → My Files · Portable after detach	Is Portable marked unavailable?	217-OFF.png
 6c	#217-OFF-N	Read that same list	Are there zero rows?	217-OFF.png
 6c	#217-RE	Reload Portable after reattaching	Does 270 Portable return at 0:35?	217-RE.png
 7	#251-END	Stop S8 once	Do both bridge endpoints disappear?	
