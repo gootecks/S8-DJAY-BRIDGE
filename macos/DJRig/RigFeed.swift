@@ -320,7 +320,8 @@ struct RigFeedState {
                     hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying,
                     loadUnknown: freshDeck == nil || freshDeck?.state == .unknown || freshDeck?.state == .stale,
                     trackID: slot.conflictingTrack ? nil : freshDeck?.resolvedTrackID,
-                    startupTransport: freshDeck?.startupTransport
+                    startupTransport: freshDeck?.startupTransport,
+                    transportPlaying: freshDeck?.transportPlaying
                 )
             }
         }

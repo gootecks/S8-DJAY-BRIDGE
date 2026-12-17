@@ -36,6 +36,17 @@ struct HubFrame: Decodable {
             state == .playing || state == .paused
         }
 
+        /// Play state djaykit reports, observed or inferred from position motion. djay 6.0.2 sends
+        /// `playback/playing` only as 0 on load or eject, so a deck that has played is always inferred.
+        var transportPlaying: Bool? {
+            guard playingSource != nil else { return nil }
+            switch state {
+            case .playing: return true
+            case .paused: return false
+            case .unknown, .unloaded, .stale: return nil
+            }
+        }
+
         var observedPlaying: Bool? {
             guard playingSource == .observed else { return nil }
             switch state {
