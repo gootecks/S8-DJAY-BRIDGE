@@ -15,7 +15,7 @@ struct ShowConfirmation: Identifiable {
 
 enum ShowAction {
     case importFile(URL)
-    case promote(ShowDocument, replacing: String?)
+    case promote(ShowDocument, baseRevision: String?)
     case discard(ShowDocument)
     case restore(ShowRevisionReview)
     case mapEquipment(ShowDocument, [String: String])
@@ -192,12 +192,12 @@ struct ShowView: View {
                 equipmentMapping(staged)
                 TextField("Revision note (optional)", text: $note).disabled(locked)
                 HStack {
-                    Button("Promote…") { ask(.promote(staged, replacing: shows.liveRevision)) }
+                    Button("Promote…") { ask(.promote(staged, baseRevision: shows.liveRevision)) }
                         .disabled(locked || !preview.canApply || shows.stagedIsOutdated)
                     Button("Discard…") { ask(.discard(staged)) }.disabled(locked)
                 }
                 if shows.stagedIsOutdated {
-                    Text("This preview predates the live revision. Stage it again before promoting.")
+                    Text("This preview predates the live revision. Import or compose it again before promoting.")
                         .font(.callout)
                 }
             } else {
@@ -224,7 +224,8 @@ struct ShowView: View {
                 .disabled(locked)
             }
             Button("Apply Mapping…") { ask(.mapEquipment(staged, picks)) }
-                .disabled(locked || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
+                .disabled(locked || shows.stagedIsOutdated
+                    || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
         }
     }
 
