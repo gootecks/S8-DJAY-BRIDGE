@@ -73,9 +73,9 @@ extension RigWorkspace {
         if override == nil, let rows = list, let refused = protectedLoads[side]?.refusedLoad {
             let reason = refused.reason
             let status = switch reason {
-            case .restartUnknown: "\(refused.affected) unknown since restart; load/eject empty decks off-air"
-            case .unconfirmed: reason.rawValue
-            default: "load refused — \(reason.rawValue)"
+            case .restartUnknown, .unconfirmed: reason.message
+            case .peer: "refused — \(reason.message)"
+            default: "load refused — \(reason.message)"
             }
             list = RigList(
                 source: rows.source, rows: rows.rows, selection: rows.selection,

@@ -3,6 +3,8 @@ import Foundation
 /// Track untargeted decks by load generation and exact resolved ID, not display titles.
 @MainActor
 struct ProofPeers {
+    typealias Refusal = RigProtectedLoad.Refusal
+
     struct Witness: Equatable {
         let generation: UInt64
         let track: String?
@@ -30,7 +32,8 @@ struct ProofPeers {
 
     init(deck: Int, readout: @escaping RigProtectedLoad.Readout) throws {
         let initial = readout()
-        guard Self.unknownDecks(initial).isEmpty else { throw RigProtectedLoad.Refusal.restartUnknown }
+        let unknown = Self.unknownDecks(initial)
+        guard unknown.isEmpty else { throw Refusal.restartUnknown(unknown) }
         guard let snapshot = initial, let session = snapshot.source?.sessionId,
               let target = snapshot.freshReading(deck), !target.loadUnknown
         else { throw RigProtectedLoad.Refusal.deckStale }
@@ -38,25 +41,31 @@ struct ProofPeers {
             throw RigProtectedLoad.Refusal.playing
         }
         guard !target.hasLoadedTrack else { throw RigProtectedLoad.Refusal.occupied }
-        guard let peers = Self.witnesses(snapshot, excluding: deck) else { throw RigProtectedLoad.Refusal.deckStale }
+        baseline = try Self.witnesses(snapshot, excluding: deck)
         self.deck = deck
         self.readout = readout
         self.session = session
         generation = target.loadGeneration
-        baseline = peers
     }
 
-    static func witnesses(_ snapshot: RigReadout, excluding deck: Int) -> [Int: Witness]? {
+    static func witnesses(_ snapshot: RigReadout, excluding deck: Int) throws(Refusal) -> [Int: Witness] {
         var result: [Int: Witness] = [:]
         for number in 1 ... 4 where number != deck {
-            guard let reading = snapshot.freshReading(number), !reading.loadUnknown else { return nil }
+            guard let reading = snapshot.freshReading(number) else { throw .peer(number, .stale) }
+            guard !reading.loadUnknown else { throw .restartUnknown(deckLetter(number)) }
             if reading.hasLoadedTrack {
-                guard let track = snapshot.resolvedLoad(for: number)?.track, let playing = reading.observedPlaying,
-                      let position = snapshot.decks[number]?.elapsed, position.isFinite else { return nil }
+                // Repeated reads can be the same frame. Stationary time cannot prove pause.
+                guard let playing = reading.observedPlaying else { throw .peer(number, .playUnobserved) }
+                guard let track = snapshot.resolvedLoad(for: number)?.track else {
+                    throw .peer(number, .identityUnknown)
+                }
+                guard let position = snapshot.decks[number]?.elapsed, position.isFinite else {
+                    throw .peer(number, .positionUnknown)
+                }
                 result[number] = Witness(generation: reading.loadGeneration, track: track, playing: playing,
                                          pausedPosition: playing ? nil : position)
             } else {
-                guard reading.observedPlaying != true else { return nil }
+                guard reading.observedPlaying != true else { throw .peer(number, .changed) }
                 result[number] = Witness(generation: reading.loadGeneration, track: nil, playing: nil,
                                          pausedPosition: nil)
             }
@@ -64,16 +73,26 @@ struct ProofPeers {
         return result
     }
 
-    private func current(_ snapshot: RigReadout) -> RigDeckReading? {
-        guard snapshot.source?.sessionId == session, Self.witnesses(snapshot, excluding: deck) == baseline,
-              let target = snapshot.freshReading(deck), !target.loadUnknown else { return nil }
+    private func current(_ snapshot: RigReadout) throws(Refusal) -> RigDeckReading {
+        let unknown = Self.unknownDecks(snapshot)
+        guard unknown.isEmpty else { throw .restartUnknown(unknown) }
+        guard snapshot.source?.sessionId == session, let target = snapshot.freshReading(deck),
+              !target.loadUnknown else { throw .deckStale }
+        let peers = try Self.witnesses(snapshot, excluding: deck)
+        for number in 1 ... 4 where peers[number] != baseline[number] {
+            throw .peer(number, .changed)
+        }
         return target
     }
 
-    func refusal() -> RigProtectedLoad.Refusal? {
+    func refusal() -> Refusal? {
         guard let snapshot = readout() else { return .deckStale }
-        guard Self.unknownDecks(snapshot).isEmpty else { return .restartUnknown }
-        guard let target = current(snapshot) else { return .deckStale }
+        let target: RigDeckReading
+        do {
+            target = try current(snapshot)
+        } catch {
+            return error
+        }
         if target.observedPlaying == true || snapshot.decks[deck]?.playing == true {
             return .playing
         }
@@ -86,7 +105,7 @@ struct ProofPeers {
     enum Receipt { case pending, confirmed, conflict }
 
     func receipt(for track: BrowserTrack) -> Receipt {
-        guard let snapshot = readout(), let target = current(snapshot), generation < UInt64.max,
+        guard let snapshot = readout(), let target = try? current(snapshot), generation < UInt64.max,
               target.observedPlaying != true, snapshot.decks[deck]?.playing != true else { return .conflict }
         guard target.hasLoadedTrack else {
             return target.loadGeneration == generation ? .pending : .conflict

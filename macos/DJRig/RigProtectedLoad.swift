@@ -32,30 +32,48 @@ struct RigProtectedLoad {
         let fileStamp: ProofFileStamp
     }
 
-    enum Refusal: String, Error {
-        case changed = "list or target changed"
-        case noSelection = "no displayed selection"
-        case sourceUnverified = "source is browse only"
-        case sourceStale = "library is not current"
-        case identityUnverified = "local file identity unverified"
-        case targetUnverified = "target hidden or unverified"
-        case restartUnknown = "unknown since restart"
-        case selectionMismatch = "check selected djay row"
-        case bridgeUnavailable = "use default r9 with DJ Rig Browse"
-        case deckStale = "no fresh deck evidence"
-        case playing = "target is playing"
-        case occupied = "target is occupied"
-        case focusChanged = "djay focus unverified or changed"
-        case controlNotAllowed = "allow DJ Rig to control djay"
-        case busy = "another load is in progress"
-        case timedOut = "timed out before send"
-        case unconfirmed = "load unconfirmed — check djay before pressing again"
+    enum PeerProblem: String {
+        case stale
+        case playUnobserved = "play state not observed; play/pause off-air"
+        case identityUnknown = "track unknown"
+        case positionUnknown = "position unknown"
+        case changed = "load or playback changed"
+    }
+
+    enum Refusal: Error, Equatable {
+        case changed, noSelection, sourceUnverified, sourceStale, identityUnverified, targetUnverified
+        case restartUnknown(String)
+        case peer(Int, PeerProblem)
+        case selectionMismatch, bridgeUnavailable, deckStale, playing, occupied
+        case focusChanged, controlNotAllowed, busy, timedOut, unconfirmed
+
+        var message: String {
+            switch self {
+            case .changed: "list or target changed"
+            case .noSelection: "no displayed selection"
+            case .sourceUnverified: "source is browse only"
+            case .sourceStale: "library is not current"
+            case .identityUnverified: "local file identity unverified"
+            case .targetUnverified: "target hidden or unverified"
+            case let .restartUnknown(decks): "\(decks) unknown since restart; load/eject empty decks off-air"
+            case let .peer(deck, problem): "Deck \(deckLetter(deck)): \(problem.rawValue)"
+            case .selectionMismatch: "check selected djay row"
+            case .bridgeUnavailable: "use default r9 with DJ Rig Browse"
+            case .deckStale: "no fresh deck evidence"
+            case .playing: "target is playing"
+            case .occupied: "target is occupied"
+            case .focusChanged: "djay focus unverified or changed"
+            case .controlNotAllowed: "allow DJ Rig to control djay"
+            case .busy: "another load is in progress"
+            case .timedOut: "timed out before send"
+            case .unconfirmed: "load unconfirmed — check djay before pressing again"
+            }
+        }
     }
 
     struct RefusedLoad: Equatable {
         let deck: Int
         let reason: Refusal
-        var affected = ""
     }
 
     typealias Readout = @MainActor () -> RigReadout?
@@ -193,10 +211,7 @@ extension RigWorkspace {
     }
 
     private func setLoadRefusal(_ refusal: RigProtectedLoad.Refusal?, deck: Int, on side: PanelSide) {
-        let refusedLoad = refusal.map { reason in
-            let affected = reason == .restartUnknown ? ProofPeers.unknownDecks(browseReadout?()) : ""
-            return RigProtectedLoad.RefusedLoad(deck: deck, reason: reason, affected: affected)
-        }
+        let refusedLoad = refusal.map { RigProtectedLoad.RefusedLoad(deck: deck, reason: $0) }
         guard protectedLoads[side]?.refusedLoad != refusedLoad else { return }
         objectWillChange.send()
         protectedLoads[side, default: RigProtectedLoad()].refusedLoad = refusedLoad
@@ -224,8 +239,9 @@ extension RigWorkspace {
             return .targetUnverified
         }
         let snapshot = browseReadout?()
-        if !ProofPeers.unknownDecks(snapshot).isEmpty {
-            return .restartUnknown
+        let unknown = ProofPeers.unknownDecks(snapshot)
+        if !unknown.isEmpty {
+            return .restartUnknown(unknown)
         }
         guard let readout = snapshot, let reading = readout.freshReading(deck), !reading.loadUnknown else {
             return .deckStale
