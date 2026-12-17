@@ -67,7 +67,8 @@ final class ProofBrowseTests: XCTestCase {
             }
             await pressBrowse(workspace, on: side)
             XCTAssertTrue(requests.isEmpty)
-            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("source is browse only") == true)
+            let message = workspace.input(side, decks: [:]).list?.message
+            XCTAssertTrue(message?.contains("Switch to BROWSE → Library.") == true)
 
             browser.toggleAnnouncementCrate()
             browser.select(.playlist("same-name"))
@@ -79,7 +80,8 @@ final class ProofBrowseTests: XCTestCase {
             workspace.show(.browser, on: side)
             await pressBrowse(workspace, on: side)
             XCTAssertTrue(requests.isEmpty)
-            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("source is browse only") == true)
+            let programDeckMessage = workspace.input(side, decks: [:]).list?.message
+            XCTAssertTrue(programDeckMessage?.contains("Switch to BROWSE → Library.") == true)
 
             workspace.physical(deck, on: side)
             workspace.show(.browser, on: side)
@@ -115,13 +117,22 @@ final class ProofBrowseTests: XCTestCase {
     func testBrowseNamesBlockingPeerAndGivesOffAirRecovery() async throws {
         let workspace = try await readyWorkspace(.right, deck: 2)
         let cases: [(RigProtectedLoad.Refusal, String)] = [
-            (.peer(4, .stale), "Deck D: stale; restore feed off-air"),
-            (.peer(3, .playUnobserved), "Deck C: play state unknown; eject and reload off-air")
+            (.peer(4, .stale), "Deck D: Live data missing. Restore the djay feed off-air."),
+            (.peer(3, .playUnobserved), "Deck C: Play state unknown. Eject and reload off-air."),
+            (.peer(4, .emptyPlaying), "Deck D: Play status conflicts. Check the deck in djay off-air."),
+            (.peer(4, .identityUnknown), "Deck D: Track unknown. Reload it off-air."),
+            (.peer(3, .positionUnknown), "Deck C: Track position unknown. Restore the djay feed off-air."),
+            (.peer(3, .changed), "Deck C: Load or playback changed. Wait for the deck to settle.")
         ]
+        var logged: [String] = []
+        workspace.browseRefusalLog = { logged.append($0.logLine) }
         for (refusal, reason) in cases {
             workspace.browseLoader = { _, _, _ in refusal }
             await pressBrowse(workspace, on: .right)
-            XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — \(reason)")
+            let expected = "Deck B blocked by \(reason)"
+            XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, expected)
+            XCTAssertEqual(logged.popLast(), "Load refused: \(expected)")
+            XCTAssertTrue(logged.isEmpty)
         }
     }
 
@@ -148,7 +159,7 @@ final class ProofBrowseTests: XCTestCase {
                 if case .restartUnknown = reason {
                     let message = try XCTUnwrap(workspace.input(side, decks: [:]).list?.message)
                     XCTAssertTrue(message.contains("A/B/C/D unknown since restart"))
-                    XCTAssertTrue(message.contains("load/eject"))
+                    XCTAssertTrue(message.contains("load and eject a test track on each empty deck"))
                 }
             }
         }
@@ -203,7 +214,7 @@ extension ProofBrowseTests {
         await pressBrowse(workspace, on: .right)
         XCTAssertEqual(workspace.page(.right), .browser)
         let message = workspace.input(.right, decks: [:]).list?.message
-        XCTAssertEqual(message, "Deck D: load refused — list or target changed")
+        XCTAssertEqual(message, "Deck D: List or deck changed. Turn Browse to reselect the track.")
     }
 
     private func pressBrowse(_ workspace: RigWorkspace, on side: PanelSide) async {
@@ -213,15 +224,54 @@ extension ProofBrowseTests {
         await workspace.browseLoad?.value
     }
 
-    func testRefusalAndUnconfirmedOutcomeKeepTheSelectedRowAndNeverRetry() async throws {
-        let side = PanelSide.right
-        let refusals: [RigProtectedLoad.Refusal] = [
-            .focusChanged, .controlNotAllowed, .selectionMismatch, .bridgeUnavailable,
-            .identityUnverified, .timedOut, .targetUnverified, .unconfirmed
+    private typealias Refusal = RigProtectedLoad.Refusal
+
+    private var refusalMessages: [(Refusal, String)] {
+        [
+            (.changed, "Deck D: List or deck changed. Turn Browse to reselect the track."),
+            (.noSelection, "Deck D: No track selected. Turn Browse to choose a track."),
+            (.sourceUnverified, "Deck D: Browse-only list. Switch to BROWSE → Library."),
+            (.sourceStale, "Deck D: Library is out of date. Choose Reload library."),
+            (.identityUnverified, "Deck D: Can't verify this file. Choose a different local track."),
+            (.targetUnverified, "Deck D isn't visible to DJ Rig. Show Four Decks in djay."),
+            (.targetNotPinned, "Deck D isn't set for this panel. Pin an empty deck on this side."),
+            (.targetNotEmpty, "Deck D isn't confirmed empty. Check the deck in djay before retrying."),
+            (.libraryExpanded, "Deck D: djay's library is expanded and hides the decks. " +
+                "Press Enter (or the collapse button) in djay, then load again."),
+            (.panelExpanded, "Deck D: Close DJ Rig's expanded Browse panel before loading."),
+            (.restartUnknown("B/C"), "Deck D: B/C unknown since restart. " +
+                "Off-air, load and eject a test track on each empty deck."),
+            (.selectionMismatch(expected: "Green", actual: "Blue"),
+             "Deck D: djay has “Blue” selected. Click “Green” in djay."),
+            (.selectionMismatch(expected: "Green", actual: nil),
+             "Deck D: No selected djay track verified. Click “Green” in djay."),
+            (.selectionAmbiguous("Green"), "Deck D: Multiple djay rows match “Green”. Choose a different local track."),
+            (.bridgeUnavailable, "Deck D: Browse load unavailable. Start S8 with r9 and DJ Rig Browse."),
+            (.deckStale, "Deck D: Live data missing. Restore the djay feed."),
+            (.playing, "Deck D is playing. Pin an empty deck."),
+            (.occupied, "Deck D already has a track. Eject it in djay or pin another deck."),
+            (.focusChanged, "Deck D: Main library focus not verified. Click the track in djay's main list."),
+            (.focusElsewhere(.search), "Deck D: djay Search has focus. Click the track in djay's main list."),
+            (.focusElsewhere(.otherList), "Deck D: another djay list has focus. Click the track in djay's main list."),
+            (.focusElsewhere(.otherWindow),
+             "Deck D: the djay main window lost focus. Click the track in djay's main list."),
+            (.focusElsewhere(.otherApp), "Deck D: djay is not in front. Click the track in djay's main list."),
+            (.focusElsewhere(.otherControl),
+             "Deck D: another djay control has focus. Click the track in djay's main list."),
+            (.controlNotAllowed, "Deck D: Allow DJ Rig to control djay in Privacy & Security."),
+            (.busy, "Deck D: Another load is in progress. Wait for it to finish."),
+            (.timedOut, "Deck D: Load check timed out before sending. Press Browse again."),
+            (.unconfirmed, "Deck D load unconfirmed. Check the deck in djay before pressing again.")
         ]
-        for refusal in refusals {
+    }
+
+    func testRefusalReportsDeckAndRecoveryOnceWithoutChangingTheRowsOrRetrying() async throws {
+        let side = PanelSide.right
+        for (refusal, expected) in refusalMessages {
             let workspace = try await readyWorkspace(side, deck: 4)
             var attempts = 0
+            var logged: [String] = []
+            workspace.browseRefusalLog = { logged.append($0.logLine) }
             workspace.browseLoader = { _, _, _ in
                 attempts += 1
                 return refusal
@@ -241,8 +291,14 @@ extension ProofBrowseTests {
             let after = try XCTUnwrap(workspace.input(side, decks: [:]).list)
             XCTAssertEqual(after.selection, original.selection)
             XCTAssertEqual(after.rows, original.rows)
-            XCTAssertTrue(after.message?.hasPrefix("Deck D:") == true)
-            XCTAssertTrue(after.message?.contains(refusal.message) == true)
+            XCTAssertEqual(after.message, expected)
+            let logMessage = switch refusal {
+            case .selectionMismatch(_, nil): "Deck D: No selected djay track verified."
+            case .selectionMismatch: "Deck D: Selected djay row does not match."
+            case .selectionAmbiguous: "Deck D: Multiple djay rows match."
+            default: expected
+            }
+            XCTAssertEqual(logged, ["\(refusal == .unconfirmed ? "Load unconfirmed" : "Load refused"): \(logMessage)"])
             XCTAssertEqual(workspace.input(.left, decks: [:]), other)
         }
     }
@@ -260,7 +316,7 @@ extension ProofBrowseTests {
         await workspace.browseLoad?.value
         XCTAssertEqual(workspace.page(.left), .browser)
         let message = workspace.input(.left, decks: [:]).list?.message
-        XCTAssertEqual(message, "Deck C: load refused — list or target changed")
+        XCTAssertEqual(message, "Deck C: List or deck changed. Turn Browse to reselect the track.")
     }
 
     func testRetargetedPanelStillNamesTheDeckWithAnUnconfirmedAttempt() async throws {
@@ -276,7 +332,8 @@ extension ProofBrowseTests {
         await workspace.browseLoad?.value
         XCTAssertEqual(workspace.deck(.left), 1)
         XCTAssertEqual(workspace.page(.left), .browser)
-        XCTAssertTrue(workspace.input(.left, decks: [:]).list?.message?.hasPrefix("Deck C: load unconfirmed") == true)
+        XCTAssertEqual(workspace.input(.left, decks: [:]).list?.message,
+                       "Deck C load unconfirmed. Check the deck in djay before pressing again.")
     }
 
     func testSecondaryTargetNeedsFourDecksAndExactlyOneVisibleWaveform() {

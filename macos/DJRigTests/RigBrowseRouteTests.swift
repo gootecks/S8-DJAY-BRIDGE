@@ -52,7 +52,7 @@ final class RigBrowseRouteTests: XCTestCase {
             workspace.handle("S8_RIG press \(side.workspaceName) down")
             XCTAssertTrue(workspace.isPressed(side))
             XCTAssertEqual(workspace.page(side), .browser)
-            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("load refused") == true)
+            XCTAssertTrue(workspace.input(side, decks: [:]).list?.message?.contains("No track selected") == true)
             workspace.handle("S8_RIG press \(side.workspaceName) up")
             XCTAssertFalse(workspace.isPressed(side))
             workspace.close(side)
@@ -97,8 +97,8 @@ final class RigBrowseRouteTests: XCTestCase {
 
         workspace.handle("S8_RIG press left down")
         XCTAssertTrue(workspace.expanded)
-        XCTAssertTrue(workspace.input(.left, decks: [:]).list?.message?.contains("load refused") == true)
-        XCTAssertFalse(workspace.input(.right, decks: [:]).list?.message?.contains("load refused") == true)
+        XCTAssertTrue(workspace.input(.left, decks: [:]).list?.message?.contains("No track selected") == true)
+        XCTAssertFalse(workspace.input(.right, decks: [:]).list?.message?.contains("No track selected") == true)
 
         workspace.close(.left)
         XCTAssertFalse(workspace.expanded)
@@ -106,7 +106,7 @@ final class RigBrowseRouteTests: XCTestCase {
         XCTAssertEqual(workspace.overlayPage(.right), .requests)
         workspace.close(.left)
         XCTAssertEqual(workspace.page(.left), .browser)
-        XCTAssertFalse(workspace.input(.left, decks: [:]).list?.message?.contains("load refused") == true)
+        XCTAssertFalse(workspace.input(.left, decks: [:]).list?.message?.contains("No track selected") == true)
     }
 
     func testOwnedBrowsePressLeavesPinnedBrowseAndOtherPinsIntact() {

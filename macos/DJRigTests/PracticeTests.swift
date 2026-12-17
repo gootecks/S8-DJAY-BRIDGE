@@ -162,7 +162,7 @@ final class PracticeTests: XCTestCase {
         workspace.show(.browser, on: .left)
         workspace.requestProtectedLoad(on: .left)
         let warning = workspace.input(.left, decks: live.decks)
-        XCTAssertTrue(warning.list?.message?.contains("load refused") == true)
+        XCTAssertTrue(warning.list?.message?.contains("No track selected") == true)
         workspace.showPractice(card, on: .left, at: 1)
         XCTAssertEqual(workspace.input(.left, decks: live.decks), warning)
     }

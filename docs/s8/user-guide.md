@@ -1,7 +1,7 @@
 ---
 summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223]
+issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300]
 ---
 
 # Kontrol S8 user guide
@@ -317,20 +317,10 @@ It counts unreadable files and skips conflicting paths. **Favorites · playlists
 playlists named Favorites or Favourites, not shortcuts or service favorites. Unavailable
 sources explain why. Use djay for Apple Music, SoundCloud and live search.
 
-In **Privacy & Security → System & App Protection Override → DJ Rig → Choose Apps**,
-add **djay** and select **At Any Time** to avoid an **Ask First** alert. Before macOS 27.3,
-use **Accessibility**. Protected loads need only control of djay.
-
 Choose **Linked · djay → Follow → djay sidebar** or **djay main list**, then click a
 track in djay. For Queue or Match, open it in djay and follow the sidebar. DJ Rig checks on
 selection changes and periodically. No copying during **stale cache, checking djay**.
 Moving selects without playing. Match restores its read-only highlight if results agree.
-
-See [Browse load setup](exact-load-validation.md#protected-local-loading) or [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
-A verified paused load shows **DECK**; if unconfirmed, check the named deck in djay.
-
-Check **Four Decks** on refusals; on **play state unknown**, eject and reload that deck off-air.
-For **stale** or **unknown**, follow the recovery steps in Browse load setup.
 
 ### Queue tracks locally
 
@@ -364,15 +354,19 @@ With the S8 stopped and unlocked, open **Assignments… → Browse knobs**. Keep
 knobs in djay (the default) or route just the left or right knob to DJ Rig for the next
 **Start S8**. Turning and pressing stay together, including with Shift.
 
-Use default **r9**, **Pause** on load and **Protect active deck**. Close Settings,
-show the empty deck (Four Decks for C/D) and click a djay library track.
+See [Browse load setup](exact-load-validation.md#protected-local-loading) for permissions,
+djay settings and how to [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
+Turn **BROWSE → Library** and check that djay's highlight follows. Press once.
+Only a confirmed paused load returns to **DECK**. A refusal names the target deck.
 
-Turn **BROWSE → Library** and check djay follows. Press once for a unique local
-title, artist and duration match. Only a confirmed paused load returns to **DECK**.
-Otherwise check djay before pressing again. DJ Rig never retries or sends Play.
+| Refusal                  | Fix                                        |
+| ------------------------ | ------------------------------------------ |
+| Library expanded in djay | Press Enter or click **Collapse Library**. |
+| Deck already has a track | Eject it in djay or pin another deck.      |
+| Wrong djay row selected  | Click the track named in the message.      |
+| Search or other focus    | Click the track in djay's main list.       |
 
-**Unknown since restart**: off-air, check each named deck in Four Decks. Load and
-eject a test track only on empty decks. For stale data, check the feed instead.
+See [other Browse load refusals and fixes](exact-load-validation.md#browse-load-refusals).
 
 On a linked panel or linked djay list, the default press only navigates: close a
 temporary view, undo an expansion or leave unpinned **BROWSE** for **DECK**.

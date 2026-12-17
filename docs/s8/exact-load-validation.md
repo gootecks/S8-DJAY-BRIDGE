@@ -1,7 +1,7 @@
 ---
 summary: "What binds a djay row to a recording, which deck loads remain unproven, and where to block Browse before MIDI."
 type: validation
-issues: [160]
+issues: [160, 300]
 ---
 
 # Exact recording load: validation
@@ -19,6 +19,7 @@ one attended route, not physical Browse or loading from djay library rows.
 - [One local file drop on visible B](#one-local-file-drop-on-visible-b)
 - [Timed Browse on the Mac](#timed-browse-on-the-mac)
 - [Protected local loading](#protected-local-loading)
+  - [Browse load refusals](#browse-load-refusals)
   - [Stage an announcement](#stage-an-announcement)
 - [Offline proof check](#offline-proof-check)
 - [Existing native Browse routing](#existing-native-browse-routing)
@@ -237,6 +238,36 @@ show Four Decks and eject and reload the named deck.
 DJ Rig never retries, so check that the target is still empty before pressing again.
 
 See [the hidden C/D replay](hidden-cd-capability.md).
+
+### Browse load refusals
+
+DJ Rig names the target deck. If another deck blocks the load, it names that deck too.
+
+| Refusal                      | Fix                                          |
+| ---------------------------- | -------------------------------------------- |
+| List or deck changed         | Turn Browse to reselect the track.           |
+| No track selected            | Turn Browse to choose a track.               |
+| Browse-only list             | Switch to **BROWSE → Library**.              |
+| Library out of date          | Choose **Reload library**.                   |
+| Can't verify this file       | Choose a different local track.              |
+| Library expanded in djay     | Press Enter or click **Collapse Library**.   |
+| Expanded DJ Rig Browse panel | Close the expanded DJ Rig panel.             |
+| Deck isn't visible           | Show **Four Decks** in djay.                 |
+| Deck isn't set for the panel | Pin an empty deck on that side.              |
+| Deck isn't confirmed empty   | Check the deck in djay before retrying.      |
+| Deck is playing              | Pin an empty deck.                           |
+| Deck already has a track     | Eject it in djay or pin another deck.        |
+| Wrong djay row selected      | Click the track named in the message.        |
+| Multiple djay rows match     | Choose a different local track.              |
+| Main library lost focus      | Click the track in djay's main list.         |
+| Allow DJ Rig to control djay | Grant control in **Privacy & Security**.     |
+| Browse load unavailable      | Start S8 with r9 and DJ Rig Browse.          |
+| Live deck data missing       | Restore the djay feed.                       |
+| Decks unknown since restart  | Load and eject on named empty decks off-air. |
+| Other deck blocked the load  | Follow the named deck's off-air recovery.    |
+| Another load is in progress  | Wait for it to finish.                       |
+| Check timed out before send  | Press Browse again.                          |
+| Load unconfirmed             | Check the named deck before pressing again.  |
 
 ### Stage an announcement
 

@@ -99,7 +99,8 @@ extension RigWorkspaceTests {
         workspace.right.move(-1, on: .browser)
         workspace.handle("S8_RIG press right down")
         XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — list or target changed"
+            workspace.input(.right, decks: [:]).list?.message,
+            "Deck B: List or deck changed. Turn Browse to reselect the track."
         )
 
         workspace.right.move(1, on: .browser)
@@ -110,7 +111,7 @@ extension RigWorkspaceTests {
 
         workspace.handle("S8_RIG press right down")
         XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — no fresh deck evidence"
+            workspace.input(.right, decks: [:]).list?.message, "Deck B: Live data missing. Restore the djay feed."
         )
     }
 
@@ -121,14 +122,15 @@ extension RigWorkspaceTests {
         workspace.show(.browser, on: .right)
         workspace.handle("S8_RIG press right down")
         XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — list or target changed"
+            workspace.input(.right, decks: [:]).list?.message,
+            "Deck D: List or deck changed. Turn Browse to reselect the track."
         )
         workspace.handle("S8_RIG press right up")
 
         workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
         workspace.handle("S8_RIG press right down")
         XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck D: load refused — no fresh deck evidence"
+            workspace.input(.right, decks: [:]).list?.message, "Deck D: Live data missing. Restore the djay feed."
         )
         XCTAssertEqual(workspace.deck(.right), 4)
     }
@@ -147,14 +149,22 @@ extension RigWorkspaceTests {
         workspace.show(.browser, on: .right)
         let source = RigSourceReading(sessionId: "test", state: .receiving, observationAgeMilliseconds: 0)
         let cases = [
-            ProtectedTargetCase(loaded: true, playing: true, reason: "target is playing"),
-            ProtectedTargetCase(loaded: true, playing: false, reason: "target is occupied"),
-            ProtectedTargetCase(loaded: false, playing: nil, unknown: true,
-                                reason: "D unknown since restart; load/eject empty decks off-air"),
+            ProtectedTargetCase(loaded: true, playing: true, reason: "Deck D is playing. Pin an empty deck."),
             ProtectedTargetCase(
-                loaded: false, playing: nil, age: RigFeedState.maxObservationAge, reason: "no fresh deck evidence"
+                loaded: true, playing: false,
+                reason: "Deck D already has a track. Eject it in djay or pin another deck."
+            ),
+            ProtectedTargetCase(
+                loaded: false, playing: nil, unknown: true,
+                reason: "Deck D: D unknown since restart. Off-air, load and eject a test track on each empty deck."
+            ),
+            ProtectedTargetCase(
+                loaded: false, playing: nil, age: RigFeedState.maxObservationAge,
+                reason: "Deck D: Live data missing. Restore the djay feed."
             )
         ]
+        var logged: [String] = []
+        workspace.browseRefusalLog = { logged.append($0.logLine) }
         for target in cases {
             let reading = RigDeckReading(
                 loadGeneration: 1, observationAgeMilliseconds: target.age, hasLoadedTrack: target.loaded,
@@ -164,13 +174,14 @@ extension RigWorkspaceTests {
                 RigReadout(health: "Live", decks: [:], source: source, deckReadings: [4: reading])
             }
             workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
-            workspace.handle("S8_RIG press right down")
-            XCTAssertEqual(workspace.page(.right), .browser)
-            XCTAssertEqual(
-                workspace.input(.right, decks: [:]).list?.message,
-                "Deck D: load refused — \(target.reason)"
-            )
-            workspace.handle("S8_RIG press right up")
+            for _ in 0 ..< 2 {
+                workspace.handle("S8_RIG press right down")
+                XCTAssertEqual(workspace.page(.right), .browser)
+                XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, target.reason)
+                workspace.handle("S8_RIG press right up")
+            }
+            XCTAssertEqual(logged, Array(repeating: "Load refused: \(target.reason)", count: 2))
+            logged.removeAll()
         }
     }
 
@@ -180,14 +191,16 @@ extension RigWorkspaceTests {
         browser.submitLoadContext(browser.input(.right, decks: [:]), on: .right)
         browser.handle("S8_RIG press right down")
         XCTAssertEqual(
-            browser.input(.right, decks: [:]).list?.message, "Deck B: load refused — library is not current"
+            browser.input(.right, decks: [:]).list?.message, "Deck B: Library is out of date. Choose Reload library."
         )
         await reload.value
 
         let queue = queuedWorkspace(items: 2)
         queue.submitLoadContext(queue.input(.left, decks: [:]), on: .left)
         queue.handle("S8_RIG press left down")
-        XCTAssertEqual(queue.input(.left, decks: [:]).list?.message, "Deck A: load refused — source is browse only")
+        XCTAssertEqual(
+            queue.input(.left, decks: [:]).list?.message, "Deck A: Browse-only list. Switch to BROWSE → Library."
+        )
         XCTAssertEqual(queue.page(.left), .upNext)
     }
 

@@ -88,6 +88,12 @@ public final class DjayMainList {
         return index
     }
 
+    /// Best-effort title for refusal messages, not evidence for selecting or loading.
+    public func selectedTitle() -> String? {
+        guard case let .some(.focused(table)) = resolve(), let selected = table.selectedRow() else { return nil }
+        return table.track(selected, selected: true)?.title
+    }
+
     /// Move only from the last full reading, never by adopting a replacement table,
     /// selection or destination that happens to be under focus when the turn arrives.
     @discardableResult

@@ -37,6 +37,10 @@ their detailed notes stay in `docs/release-*.md`.
   now says "Start S8 did not start the bridge" with the reason, and the bridge status reads
   "Not started" ([#289](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/289)). Not yet
   on the S8.
+- A refused Browse load now names the deck and the one thing to fix, for example "Deck C
+  already has a track. Eject it in djay or pin another deck." With djay's library
+  expanded, it says so instead of "target hidden". Every refusal is logged
+  ([#300](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/300)). Not yet on the S8.
 
 ## [0.8.1] - 2026-12-17
 

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import S8Views
 
 /// Binds a native Browse press to the list snapshot last submitted for this panel.
@@ -33,48 +34,107 @@ struct RigProtectedLoad {
     }
 
     enum PeerProblem: String {
-        case stale = "stale; restore feed off-air"
-        case emptyPlaying = "empty but reports playing"
-        case playUnobserved = "play state unknown; eject and reload off-air"
-        case identityUnknown = "track unknown; reload off-air"
-        case positionUnknown = "position unknown"
-        case changed = "load or playback changed"
+        case stale = "Live data missing. Restore the djay feed off-air."
+        case emptyPlaying = "Play status conflicts. Check the deck in djay off-air."
+        case playUnobserved = "Play state unknown. Eject and reload off-air."
+        case identityUnknown = "Track unknown. Reload it off-air."
+        case positionUnknown = "Track position unknown. Restore the djay feed off-air."
+        case changed = "Load or playback changed. Wait for the deck to settle."
+    }
+
+    enum FocusField: String {
+        case search = "djay Search has focus"
+        case otherList = "another djay list has focus"
+        case otherWindow = "the djay main window lost focus"
+        case otherApp = "djay is not in front"
+        case otherControl = "another djay control has focus"
     }
 
     enum Refusal: Error, Equatable {
-        case changed, noSelection, sourceUnverified, sourceStale, identityUnverified, targetUnverified
+        case changed, noSelection, sourceUnverified, sourceStale, identityUnverified
+        case targetUnverified, targetNotPinned, targetNotEmpty, libraryExpanded, panelExpanded
         case restartUnknown(String)
         case peer(Int, PeerProblem)
-        case selectionMismatch, bridgeUnavailable, deckStale, playing, occupied
-        case focusChanged, controlNotAllowed, busy, timedOut, unconfirmed
-
-        var message: String {
-            switch self {
-            case .changed: "list or target changed"
-            case .noSelection: "no displayed selection"
-            case .sourceUnverified: "source is browse only"
-            case .sourceStale: "library is not current"
-            case .identityUnverified: "local file identity unverified"
-            case .targetUnverified: "target hidden or unverified"
-            case let .restartUnknown(decks): "\(decks) unknown since restart; load/eject empty decks off-air"
-            case let .peer(deck, problem): "Deck \(deckLetter(deck)): \(problem.rawValue)"
-            case .selectionMismatch: "check selected djay row"
-            case .bridgeUnavailable: "use default r9 with DJ Rig Browse"
-            case .deckStale: "no fresh deck evidence"
-            case .playing: "target is playing"
-            case .occupied: "target is occupied"
-            case .focusChanged: "djay focus unverified or changed"
-            case .controlNotAllowed: "allow DJ Rig to control djay"
-            case .busy: "another load is in progress"
-            case .timedOut: "timed out before send"
-            case .unconfirmed: "load unconfirmed — check djay before pressing again"
-            }
-        }
+        case selectionMismatch(expected: String, actual: String?)
+        case selectionAmbiguous(String)
+        case bridgeUnavailable, deckStale, playing, occupied
+        case focusChanged, focusElsewhere(FocusField), controlNotAllowed, busy, timedOut, unconfirmed
     }
 
     struct RefusedLoad: Equatable {
+        private static let logger = Logger(subsystem: "com.gootecks.dj-rig", category: "ProtectedLoad")
+
         let deck: Int
         let reason: Refusal
+
+        private var target: String {
+            "Deck \(deckLetter(deck))"
+        }
+
+        var message: String {
+            switch reason {
+            case .changed: return "\(target): List or deck changed. Turn Browse to reselect the track."
+            case .noSelection: return "\(target): No track selected. Turn Browse to choose a track."
+            case .sourceUnverified: return "\(target): Browse-only list. Switch to BROWSE → Library."
+            case .sourceStale: return "\(target): Library is out of date. Choose Reload library."
+            case .identityUnverified: return "\(target): Can't verify this file. Choose a different local track."
+            case .targetUnverified: return "\(target) isn't visible to DJ Rig. Show Four Decks in djay."
+            case .targetNotPinned: return "\(target) isn't set for this panel. Pin an empty deck on this side."
+            case .targetNotEmpty: return "\(target) isn't confirmed empty. Check the deck in djay before retrying."
+            case .libraryExpanded:
+                return "\(target): djay's library is expanded and hides the decks. " +
+                    "Press Enter (or the collapse button) in djay, then load again."
+            case .panelExpanded: return "\(target): Close DJ Rig's expanded Browse panel before loading."
+            case let .restartUnknown(decks):
+                return "\(target): \(decks) unknown since restart. " +
+                    "Off-air, load and eject a test track on each empty deck."
+            case let .peer(peer, problem): return "\(target) blocked by Deck \(deckLetter(peer)): \(problem.rawValue)"
+            case let .selectionMismatch(expected, actual):
+                let selected = actual.map { "djay has \(Self.quotedTitle($0)) selected." }
+                    ?? "No selected djay track verified."
+                return "\(target): \(selected) Click \(Self.quotedTitle(expected)) in djay."
+            case let .selectionAmbiguous(expected):
+                return "\(target): Multiple djay rows match \(Self.quotedTitle(expected)). " +
+                    "Choose a different local track."
+            case .bridgeUnavailable: return "\(target): Browse load unavailable. Start S8 with r9 and DJ Rig Browse."
+            case .deckStale: return "\(target): Live data missing. Restore the djay feed."
+            case .playing: return "\(target) is playing. Pin an empty deck."
+            case .occupied: return "\(target) already has a track. Eject it in djay or pin another deck."
+            case .focusChanged:
+                return "\(target): Main library focus not verified. Click the track in djay's main list."
+            case let .focusElsewhere(field):
+                return "\(target): \(field.rawValue). Click the track in djay's main list."
+            case .controlNotAllowed: return "\(target): Allow DJ Rig to control djay in Privacy & Security."
+            case .busy: return "\(target): Another load is in progress. Wait for it to finish."
+            case .timedOut: return "\(target): Load check timed out before sending. Press Browse again."
+            case .unconfirmed: return "\(target) load unconfirmed. Check the deck in djay before pressing again."
+            }
+        }
+
+        private static func quotedTitle(_ title: String) -> String {
+            let words = title.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let prefix = words.prefix(40)
+            return "“\(prefix)\(prefix.endIndex == words.endIndex ? "" : "…")”"
+        }
+
+        var logLine: String {
+            // Track titles belong on the private panel, not in persistent unified logs.
+            let detail = switch reason {
+            case .selectionMismatch(_, nil): "\(target): No selected djay track verified."
+            case .selectionMismatch: "\(target): Selected djay row does not match."
+            case .selectionAmbiguous: "\(target): Multiple djay rows match."
+            default: message
+            }
+            // An unconfirmed load may already be in djay, so it is not reported as refused.
+            if case .unconfirmed = reason {
+                return "Load unconfirmed: \(detail)"
+            }
+            return "Load refused: \(detail)"
+        }
+
+        static func log(_ refusal: Self) {
+            logger.error("\(refusal.logLine, privacy: .public)")
+        }
     }
 
     typealias Readout = @MainActor () -> RigReadout?
@@ -213,6 +273,9 @@ extension RigWorkspace {
 
     private func setLoadRefusal(_ refusal: RigProtectedLoad.Refusal?, deck: Int, on side: PanelSide) {
         let refusedLoad = refusal.map { RigProtectedLoad.RefusedLoad(deck: deck, reason: $0) }
+        if let refusedLoad {
+            browseRefusalLog(refusedLoad)
+        }
         guard protectedLoads[side]?.refusedLoad != refusedLoad else { return }
         objectWillChange.send()
         protectedLoads[side, default: RigProtectedLoad()].refusedLoad = refusedLoad
@@ -231,13 +294,16 @@ extension RigWorkspace {
     }
 
     private func sourceRefusal(_ browser: RigBrowser, page: RigPage, deck: Int) -> RigProtectedLoad.Refusal? {
-        guard page == .browser, !expanded, browser.allowsProtectedSource(on: deck) else { return .sourceUnverified }
+        if expanded {
+            return .panelExpanded
+        }
+        guard page == .browser, browser.allowsProtectedSource(on: deck) else { return .sourceUnverified }
         return browser.loadState == .ready ? nil : .sourceStale
     }
 
     private func targetRefusal(_ deck: Int, on side: PanelSide) -> RigProtectedLoad.Refusal? {
         guard side.workspaceDecks.contains(deck), pinnedDeck(side) != nil || isFollowing(side) else {
-            return .targetUnverified
+            return .targetNotPinned
         }
         let snapshot = browseReadout?()
         let unknown = ProofPeers.unknownDecks(snapshot)
