@@ -71,28 +71,40 @@ struct ShowArchiveStore {
     private struct StagedRecord: Codable {
         let package: Data
         let unresolved: [String]
+        let baseRevision: String?
     }
 
     private var legacyUnresolved: URL {
         directory.appendingPathComponent("staged-unresolved.json")
     }
 
-    func loadStaged() throws -> (document: ShowDocument, unresolved: [String])? {
+    struct StagedShow {
+        let document: ShowDocument
+        let unresolved: [String]
+        let baseRevision: String?
+    }
+
+    func loadStaged() throws -> StagedShow? {
         guard FileManager.default.fileExists(atPath: staged.path) else { return nil }
         // Allow the base64 envelope and its slot list, but keep the package's own byte bound.
         let data = try ShowArchive.read(staged, limit: ShowLimits.packageBytes * 2, label: "The staged show")
         let decoder = JSONDecoder()
         if let record = try? decoder.decode(StagedRecord.self, from: data) {
-            return try (ShowArchive.decode(record.package), record.unresolved)
+            return try StagedShow(
+                document: ShowArchive.decode(record.package), unresolved: record.unresolved,
+                baseRevision: record.baseRevision
+            )
         }
         let legacy = try? ShowArchive.read(legacyUnresolved)
         let slots = legacy.flatMap { try? decoder.decode([String].self, from: $0) } ?? []
-        return try (ShowArchive.decode(data), slots)
+        return try StagedShow(document: ShowArchive.decode(data), unresolved: slots, baseRevision: nil)
     }
 
     /// Keep unresolved metadata and its document together across crashes and failed writes.
-    func saveStaged(_ document: ShowDocument, unresolved: [String]) throws {
-        let record = try StagedRecord(package: ShowArchive.encode(document), unresolved: unresolved)
+    func saveStaged(_ document: ShowDocument, unresolved: [String], baseRevision: String?) throws {
+        let record = try StagedRecord(
+            package: ShowArchive.encode(document), unresolved: unresolved, baseRevision: baseRevision
+        )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         try write(encoder.encode(record), to: staged)
@@ -127,6 +139,10 @@ struct ShowArchiveStore {
         let names = try FileManager.default.contentsOfDirectory(atPath: revisionsDirectory.path)
         return names.lazy.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
             .filter(Self.fileID).sorted(by: >)
+    }
+
+    var latestRevisionID: String? {
+        try? revisionIDs().first
     }
 
     /// Readable headers, newest first. A readable header does not establish that restore is safe.
