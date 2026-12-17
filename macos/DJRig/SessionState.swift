@@ -36,6 +36,7 @@ struct SessionState {
         let snapshot: DeckSnapshot
         let observedPlaying: Bool?
         var trackID: String?
+        var transportPlaying: Bool?
     }
 
     struct Track {

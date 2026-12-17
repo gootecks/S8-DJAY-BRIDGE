@@ -4,7 +4,8 @@ import XCTest
 
 @MainActor
 final class ProofPeersTests: XCTestCase {
-    func testRestartFeedRefusesInferredPeersBeforeLoadingEmptyA() throws {
+    /// djay 6 sends `playback/playing` only on load or eject (#301): a peer that has played is inferred.
+    func testInferredPeersWitnessLoadAndStartingOneStillRefuses() throws {
         for playing in [false, true] {
             var state = RigFeedState(phase: .open)
             let decoder = HubFrame.makeDecoder()
@@ -12,22 +13,65 @@ final class ProofPeersTests: XCTestCase {
                 let bytes = try JSONSerialization.data(withJSONObject: fields)
                 try state.receive(decoder.decode(HubFrame.self, from: bytes), at: 5000)
             }
+            func peerB(_ sequence: UInt64, moving: Bool) throws {
+                try receive(rigDeck(sequence, at: 5000, deck: 2, with: [
+                    "state": moving ? "playing" : "paused", "playing": moving, "playing_source": "inferred",
+                    "title": "Duro", "identity": "resolved", "track_id": "track-2"
+                ]))
+            }
             try receive(rigSource(1, at: 5000))
             try receive(rigDeck(2, at: 5000, deck: 1, with: [
                 "state": "unloaded", "loaded": false, "playing": NSNull(), "playing_source": NSNull()
             ]))
-            for (deck, title) in [(2, "Duro"), (3, "Thistle"), (4, "La Noche 2")] {
-                let moving = deck == 2 && playing
+            try peerB(3, moving: playing)
+            for (deck, title) in [(3, "Thistle"), (4, "La Noche 2")] {
                 try receive(rigDeck(UInt64(deck + 1), at: 5000, deck: deck, with: [
-                    "state": moving ? "playing" : "paused", "playing": moving,
+                    "state": "paused", "playing": false,
                     "playing_source": deck == 4 ? "observed" : "inferred",
                     "title": title, "identity": "resolved", "track_id": "track-\(deck)"
                 ]))
             }
-            let snapshot = state.snapshot(at: 5000)
-            XCTAssertThrowsError(try ProofPeers(deck: 1) { snapshot }) { error in
-                XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(2, .playUnobserved))
-            }
+            var snapshot = state.snapshot(at: 5000)
+            let peers = try ProofPeers(deck: 1) { snapshot }
+            XCTAssertEqual(peers.baseline[2]?.playing, playing)
+            XCTAssertEqual(peers.baseline[3]?.playing, false)
+            XCTAssertNil(peers.refusal())
+            try peerB(6, moving: !playing)
+            snapshot = state.snapshot(at: 5000)
+            XCTAssertEqual(peers.refusal(), .peer(2, .changed))
+        }
+    }
+
+    func testInferredPausedPeerThatMovesOrHasNoPlayReportRefuses() throws {
+        var state = RigFeedState(phase: .open)
+        let decoder = HubFrame.makeDecoder()
+        func receive(_ fields: [String: Any]) throws {
+            let bytes = try JSONSerialization.data(withJSONObject: fields)
+            try state.receive(decoder.decode(HubFrame.self, from: bytes), at: 5000)
+        }
+        func peer(_ sequence: UInt64, deck: Int, elapsed: Double = 7, source: Any = "inferred") throws {
+            try receive(rigDeck(sequence, at: 5000, deck: deck, elapsed: elapsed, with: [
+                "state": "paused", "playing": false, "playing_source": source,
+                "identity": "resolved", "track_id": "track-\(deck)"
+            ]))
+        }
+        try receive(rigSource(1, at: 5000))
+        try receive(rigDeck(2, at: 5000, deck: 1, with: [
+            "state": "unloaded", "loaded": false, "playing": NSNull(), "playing_source": NSNull()
+        ]))
+        for deck in 2 ... 4 {
+            try peer(UInt64(deck + 1), deck: deck)
+        }
+        var snapshot = state.snapshot(at: 5000)
+        let peers = try ProofPeers(deck: 1) { snapshot }
+        try peer(6, deck: 3, elapsed: 9)
+        snapshot = state.snapshot(at: 5000)
+        XCTAssertEqual(peers.refusal(), .peer(3, .changed))
+
+        try peer(7, deck: 4, source: NSNull())
+        snapshot = state.snapshot(at: 5000)
+        XCTAssertThrowsError(try ProofPeers(deck: 1) { snapshot }) { error in
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(4, .playUnobserved))
         }
     }
 

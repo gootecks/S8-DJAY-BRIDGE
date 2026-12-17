@@ -35,7 +35,7 @@ struct RigProtectedLoad {
     enum PeerProblem: String {
         case stale = "stale; restore feed off-air"
         case emptyPlaying = "empty but reports playing"
-        case playUnobserved = "play state not observed; play/pause off-air"
+        case playUnobserved = "play state unknown; eject and reload off-air"
         case identityUnknown = "track unknown; reload off-air"
         case positionUnknown = "position unknown"
         case changed = "load or playback changed"

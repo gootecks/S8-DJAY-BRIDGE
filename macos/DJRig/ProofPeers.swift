@@ -56,8 +56,11 @@ struct ProofPeers {
                 throw reading.hasLoadedTrack ? .peer(number, .identityUnknown) : .restartUnknown(deckLetter(number))
             }
             if reading.hasLoadedTrack {
-                // Repeated reads can be the same frame. Stationary time cannot prove pause.
-                guard let playing = reading.observedPlaying else { throw .peer(number, .playUnobserved) }
+                // djay reports play state only on load or eject, so a peer that has played is known
+                // only from djaykit's motion inference. The witness still catches any later change.
+                guard let playing = reading.observedPlaying ?? reading.transportPlaying else {
+                    throw .peer(number, .playUnobserved)
+                }
                 guard let track = snapshot.resolvedLoad(for: number)?.track else {
                     throw .peer(number, .identityUnknown)
                 }

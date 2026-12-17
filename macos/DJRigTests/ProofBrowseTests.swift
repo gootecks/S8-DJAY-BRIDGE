@@ -116,7 +116,7 @@ final class ProofBrowseTests: XCTestCase {
         let workspace = try await readyWorkspace(.right, deck: 2)
         let cases: [(RigProtectedLoad.Refusal, String)] = [
             (.peer(4, .stale), "Deck D: stale; restore feed off-air"),
-            (.peer(3, .playUnobserved), "Deck C: play state not observed; play/pause off-air")
+            (.peer(3, .playUnobserved), "Deck C: play state unknown; eject and reload off-air")
         ]
         for (refusal, reason) in cases {
             workspace.browseLoader = { _, _, _ in refusal }

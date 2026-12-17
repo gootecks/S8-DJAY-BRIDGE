@@ -118,7 +118,8 @@ final class RigSession {
                     display.cues = savedCues.points(for: deck, duration: snapshot.duration)
                 }
                 evidence = SessionState.TrackEvidence(
-                    snapshot: display, observedPlaying: reading.observedPlaying, trackID: reading.trackID
+                    snapshot: display, observedPlaying: reading.observedPlaying, trackID: reading.trackID,
+                    transportPlaying: reading.transportPlaying
                 )
             }
             let input = SessionState.DeckInput(
@@ -182,7 +183,8 @@ private extension SessionState {
                     loadGeneration: reading.generation, observationAgeMilliseconds: reading.ageMilliseconds,
                     hasLoadedTrack: live.track != nil, observedPlaying: live.track?.evidence.observedPlaying,
                     loadUnknown: reading.loadUnknown, trackID: live.track?.evidence.trackID,
-                    startupTransport: reading.startupTransport
+                    startupTransport: reading.startupTransport,
+                    transportPlaying: live.track?.evidence.transportPlaying
                 )
             }
         }

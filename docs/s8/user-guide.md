@@ -327,9 +327,9 @@ selection changes and periodically. No copying during **stale cache, checking dj
 Moving selects without playing. Match restores its read-only highlight if results agree.
 
 See [Browse load setup](exact-load-validation.md#protected-local-loading) or [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
-A verified paused load shows **DECK**. If unconfirmed, check the named deck in djay.
-For refusals, check **Four Decks**. If **play state not observed** names a deck after a
-djaykit restart or with C/D hidden, play then pause it off-air or reload its stopped track.
+A verified paused load shows **DECK**; if unconfirmed, check the named deck in djay.
+
+Check **Four Decks** on refusals; on **play state unknown**, eject and reload that deck off-air.
 For **stale** or **unknown**, follow the recovery steps in Browse load setup.
 
 ### Queue tracks locally

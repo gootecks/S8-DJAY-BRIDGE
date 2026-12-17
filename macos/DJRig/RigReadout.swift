@@ -143,6 +143,8 @@ struct RigDeckReading: Equatable {
     var loadUnknown = false
     var trackID: String?
     var startupTransport: StartupTransport?
+    /// Observed or motion-inferred play state; see `HubFrame.Deck.transportPlaying`.
+    var transportPlaying: Bool?
 }
 
 extension HubFrame.Deck {

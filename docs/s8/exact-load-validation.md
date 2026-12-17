@@ -229,11 +229,11 @@ For each empty deck, load and eject a test track in djay. Never replace a playin
 track. For stale data, restore the feed and wait for fresh evidence on all four
 decks.
 
-**Play state not observed** names a loaded deck, not necessarily the target.
-After a djaykit restart or with C/D hidden, djaykit may estimate playback from
-movement. A fixed position does not prove pause. DJ Rig needs a reported play
-or pause for each loaded deck, even when the recording is known. Off-air,
-show Four Decks and play then pause the named deck, or reload its stopped track.
+**Play state unknown** names a loaded deck, not necessarily the target. djay
+reports play or pause only on load or eject, so for the other decks DJ Rig
+accepts djaykit's estimate from movement and refuses if it changes during the
+load. The refusal means djaykit has no play state for that deck at all. Off-air,
+show Four Decks and eject and reload the named deck.
 DJ Rig never retries, so check that the target is still empty before pressing again.
 
 See [the hidden C/D replay](hidden-cd-capability.md).
