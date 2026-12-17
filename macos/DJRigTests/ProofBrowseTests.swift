@@ -298,7 +298,7 @@ extension ProofBrowseTests {
             case .selectionAmbiguous: "Deck D: Multiple djay rows match."
             default: expected
             }
-            XCTAssertEqual(logged, ["Load refused: \(logMessage)"])
+            XCTAssertEqual(logged, ["\(refusal == .unconfirmed ? "Load unconfirmed" : "Load refused"): \(logMessage)"])
             XCTAssertEqual(workspace.input(.left, decks: [:]), other)
         }
     }

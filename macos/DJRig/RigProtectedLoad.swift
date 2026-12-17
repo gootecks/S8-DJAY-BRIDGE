@@ -125,6 +125,10 @@ struct RigProtectedLoad {
             case .selectionAmbiguous: "\(target): Multiple djay rows match."
             default: message
             }
+            // An unconfirmed load may already be in djay, so it is not reported as refused.
+            if case .unconfirmed = reason {
+                return "Load unconfirmed: \(detail)"
+            }
             return "Load refused: \(detail)"
         }
 

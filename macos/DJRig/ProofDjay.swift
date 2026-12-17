@@ -48,7 +48,8 @@ actor ProofTable {
         selectedIndex = nil
         switch list.read(limit: Int.max) {
         case .notFound: return .focusChanged
-        case .notFocused: return .focusElsewhere(.otherList)
+        // djay's main list cannot be told apart from another focused table here.
+        case .notFocused: return .focusChanged
         case let .snapshot(snapshot):
             if let index = identity.index(in: snapshot.rows) {
                 if snapshot.rows[index].selected {
