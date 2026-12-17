@@ -10,6 +10,12 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- In DJ Rig, confirm **Promote** or **Restore** once to save one revision. An older
+  staged preview cannot replace a restored show without being staged again
+  ([#280](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/280)). Not yet on the S8.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added
