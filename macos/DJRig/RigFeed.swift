@@ -181,6 +181,7 @@ struct RigFeedState {
         var observation: Double?
         var resolvedTrackID: String?
         var conflictingTrack = false
+        var lastPausedTitle: String?
 
         mutating func recordIdentity(_ trackID: String?) {
             guard let trackID else { return }
@@ -271,8 +272,13 @@ struct RigFeedState {
         if let previous, previous.generation == next.generation {
             next.resolvedTrackID = previous.resolvedTrackID
             next.conflictingTrack = previous.conflictingTrack
+            next.lastPausedTitle = previous.lastPausedTitle
         }
         next.recordIdentity(deck.resolvedTrackID)
+        next.lastPausedTitle = deck.lastKnownPausedTitle(
+            previous: next.lastPausedTitle, fresh: isFresh(next.observation, at: now),
+            invalidated: next.ejected || next.conflictingTrack
+        )
         slots[deck.deck] = next
     }
 
@@ -309,12 +315,14 @@ struct RigFeedState {
         }
         var decks: [Int: DeckSnapshot] = [:]
         var readings: [Int: RigDeckReading] = [:]
+        var lastPausedTitles: [Int: String] = [:]
         for number in 1 ... 4 {
             let slot = slots[number]
             decks[number] = deckSnapshot(number, slot: slot, active: active, health: health, at: now)
             if let slot {
                 let slotAge = age(slot.observation, at: now)
                 let freshDeck = active && slotAge.map { $0 < Self.maxObservationAge } == true ? slot.reading : nil
+                lastPausedTitles[number] = freshDeck?.hasLoadedTrack == true ? nil : slot.lastPausedTitle
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
                     hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying,
@@ -325,7 +333,10 @@ struct RigFeedState {
                 )
             }
         }
-        return RigReadout(health: health, decks: decks, source: sourceReading, deckReadings: readings)
+        return RigReadout(
+            health: health, decks: decks, source: sourceReading, deckReadings: readings,
+            lastPausedTitles: lastPausedTitles
+        )
     }
 
     private func deckSnapshot(_ deck: Int, slot: Slot?, active: Bool, health: String, at now: Double) -> DeckSnapshot {

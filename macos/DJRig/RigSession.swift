@@ -104,7 +104,7 @@ final class RigSession {
             interface: SessionState.Interface(capabilities: capabilities, selection: [selection.left, selection.right])
         )
         coachEvidence.observe(state, pair: coachPair, running: running, now: now())
-        return state.readout(coachEvidence: coachEvidence)
+        return state.readout(coachEvidence: coachEvidence, lastPausedTitles: readout.lastPausedTitles)
     }
 
     private func liveDecks(from readout: RigReadout, source: SessionState.Source?) -> [Int: SessionState.Deck] {
@@ -174,7 +174,7 @@ private extension SessionState.DeckReading {
 }
 
 private extension SessionState {
-    func readout(coachEvidence: RigCoachEvidence) -> RigReadout {
+    func readout(coachEvidence: RigCoachEvidence, lastPausedTitles: [Int: String] = [:]) -> RigReadout {
         var snapshots: [Int: DeckSnapshot] = [:]
         var readings: [Int: RigDeckReading] = [:]
         snapshots.reserveCapacity(decks.count)
@@ -190,7 +190,10 @@ private extension SessionState {
                 )
             }
         }
-        return RigReadout(health: health, decks: snapshots, source: source?.readout, deckReadings: readings)
+        return RigReadout(
+            health: health, decks: snapshots, source: source?.readout, deckReadings: readings,
+            lastPausedTitles: lastPausedTitles
+        )
     }
 
     func panelDeck(_ number: Int, bassClash: Bool) -> DeckSnapshot {
