@@ -10,6 +10,8 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-17
+
 ### Changed
 
 - The [DJ Rig 0.8.0 S8 batch](docs/s8/captures/batch-270/README-tier3.md) ran on build 163.
@@ -669,7 +671,8 @@ See [docs/release-0.1.1-beta.2.md](docs/release-0.1.1-beta.2.md).
 
 First published beta of the S4 MK3 Bridge app.
 
-[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.8.1...main
+[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.8.2...main
+[0.8.2]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.2
 [0.8.1]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.1
 [0.8.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.0
 [0.7.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.7.0
