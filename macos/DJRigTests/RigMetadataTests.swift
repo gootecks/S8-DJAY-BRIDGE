@@ -245,7 +245,7 @@ extension RigFeedTests {
     }
 
     @MainActor
-    func testEachPausedDeckKeepsOnlyDisplayHistoryThroughIdleAndRecoversFromNewSnapshots() throws {
+    func testEachPausedDeckUsesOnlyProducerDisplayHistoryAndRecoversFromNewSnapshots() throws {
         for deck in 1 ... 4 {
             try exercisePausedDeckLoss(deck)
         }
@@ -262,9 +262,7 @@ extension RigFeedTests {
             "loaded": NSNull(), "title": NSNull(), "artist": NSNull(), "identity": "missing"
         ]
         let unknown = missing.merging(["state": "unknown", "playing": false, "playing_source": "inferred"]) { $1 }
-        let stale = missing.merging([
-            "state": "stale", "playing": NSNull(), "time": NSNull(), "observation_age_ms": 1000
-        ]) { $1 }
+        let stale = staleDeck(title: title, trackID: trackID)
         let feed = FakeRigFeed()
         let session = RigSession(feed: feed)
         session.start()
@@ -279,19 +277,19 @@ extension RigFeedTests {
         let initial = sample(5010)
         XCTAssertEqual(initial.resolvedLoad(for: deck)?.track, trackID)
         XCTAssertEqual(initial.deckReadings[deck]?.observedPlaying, false)
-        XCTAssertNil(initial.lastPausedTitles[deck])
+        XCTAssertNil(initial.lastKnownTitles[deck])
 
         let peer = deck % 4 + 1
         try deliver(rigDeck(3, at: 6010, deck: peer), to: &state)
         let idle = sample(6010)
         XCTAssertEqual(idle.health, "Live")
-        assertStalePausedDeck(idle, deck: deck, title: title)
+        XCTAssertNil(idle.lastKnownTitles[deck], "Local expiry alone cannot supply a historical title")
         XCTAssertEqual(idle.deckReadings[peer]?.observedPlaying, true)
 
         try deliver(rigDeck(4, at: 6011, deck: deck, elapsed: 2.918, with: unknown), to: &state)
         let resumedWithoutLoad = sample(6011)
         XCTAssertEqual(resumedWithoutLoad.decks[deck]?.notice, "Deck state unknown")
-        XCTAssertEqual(resumedWithoutLoad.lastPausedTitles, [deck: title])
+        XCTAssertNil(resumedWithoutLoad.lastKnownTitles[deck])
         XCTAssertNil(resumedWithoutLoad.resolvedLoad(for: deck))
         XCTAssertNil(resumedWithoutLoad.deckReadings[deck]?.transportPlaying)
 
@@ -300,13 +298,18 @@ extension RigFeedTests {
         assertStalePausedDeck(expiredAgain, deck: deck, title: title)
         XCTAssertNil(expiredAgain.stoppedStartupEvidence)
 
+        try deliver(rigSource(6, at: 7020, state: "stale"), to: &state)
+        assertStalePausedDeck(sample(7020), deck: deck, title: title)
+        try deliver(rigDeck(7, at: 7030, deck: deck, with: stale), to: &state)
+        assertStalePausedDeck(sample(7030), deck: deck, title: title)
+
         session.stop()
         session.start()
         try exerciseColdPausedDeck(deck, title: title, trackID: trackID, session: session, feed: feed)
     }
 
     private func assertStalePausedDeck(_ readout: RigReadout, deck: Int, title: String) {
-        XCTAssertEqual(readout.lastPausedTitles, [deck: title])
+        XCTAssertEqual(readout.lastKnownTitles, [deck: title])
         XCTAssertEqual(readout.decks[deck]?.notice, "Deck telemetry stale")
         XCTAssertNil(readout.decks[deck]?.title)
         XCTAssertNil(readout.decks[deck]?.elapsed)
@@ -324,44 +327,42 @@ extension RigFeedTests {
             feed.readout = state.snapshot(at: now)
             return session.sample(running: false, selection: RigSelection())
         }
-        try deliver(rigSource(1, at: 7110, session: otherRigSession), to: &state)
-        let coldStale: [String: Any] = [
-            "session_id": otherRigSession, "load_generation": 0, "state": "stale",
-            "loaded": NSNull(), "playing": NSNull(), "title": NSNull(), "observation_age_ms": 1000
-        ]
+        try deliver(rigSource(1, at: 7110, state: "stale", session: otherRigSession), to: &state)
+        let coldStale = staleDeck(title: title, trackID: trackID).merging(["session_id": otherRigSession]) { $1 }
         try deliver(rigDeck(2, at: 7110, deck: deck, with: coldStale), to: &state)
-        let cold = sample(7110)
-        XCTAssertNil(cold.lastPausedTitles[deck])
-        XCTAssertNil(cold.resolvedLoad(for: deck))
+        assertStalePausedDeck(sample(7110), deck: deck, title: title)
+
+        try deliver(rigSource(3, at: 7140, session: otherRigSession), to: &state)
 
         // Fresh sender metadata re-establishes identity; motion-driven transport remains inferred.
         let replacement: [String: Any] = [
             "session_id": otherRigSession, "state": "paused", "playing": false, "playing_source": "inferred",
             "title": title, "identity": "resolved", "track_id": trackID
         ]
-        try deliver(rigDeck(3, at: 7150, deck: deck, with: replacement), to: &state)
+        try deliver(rigDeck(4, at: 7150, deck: deck, with: replacement), to: &state)
         let loaded = sample(7150)
         XCTAssertEqual(loaded.decks[deck]?.title, title)
+        XCTAssertNil(loaded.lastKnownTitles[deck])
         XCTAssertEqual(loaded.resolvedLoad(for: deck)?.session, otherRigSession)
         XCTAssertEqual(loaded.resolvedLoad(for: deck)?.track, trackID)
 
         let playing = replacement.merging(["state": "playing", "playing": true]) { $1 }
-        try deliver(rigDeck(4, at: 7200, deck: deck, with: playing), to: &state)
+        try deliver(rigDeck(5, at: 7200, deck: deck, with: playing), to: &state)
         let inferredPlay = sample(7200)
         XCTAssertEqual(inferredPlay.deckReadings[deck]?.transportPlaying, true)
         XCTAssertNil(inferredPlay.deckReadings[deck]?.observedPlaying)
-        try deliver(rigDeck(5, at: 7250, deck: deck, with: replacement), to: &state)
+        try deliver(rigDeck(6, at: 7250, deck: deck, with: replacement), to: &state)
         let inferredPause = sample(7250)
         XCTAssertEqual(inferredPause.deckReadings[deck]?.transportPlaying, false)
         XCTAssertNil(inferredPause.deckReadings[deck]?.observedPlaying)
         XCTAssertEqual(inferredPause.decks[deck]?.playbackInferred, true)
         let observedPause = replacement.merging(["playing_source": "observed"]) { $1 }
-        try deliver(rigDeck(6, at: 7300, deck: deck, with: observedPause), to: &state)
+        try deliver(rigDeck(7, at: 7300, deck: deck, with: observedPause), to: &state)
         XCTAssertEqual(sample(7300).deckReadings[deck]?.observedPlaying, false)
     }
 
-    func testPausedTitleHistoryIsClearedByEjectOrNewLoad() throws {
-        let paused: [String: Any] = ["state": "paused", "playing": false, "title": "Previous Title"]
+    func testLastKnownTitleClearsOnEjectOrNewLoad() throws {
+        let stale = staleDeck(title: "Previous Title", trackID: "last-id")
         let unknown: [String: Any] = ["state": "unknown", "loaded": NSNull(), "title": NSNull()]
         for change in [
             unknown.merging(["load_generation": 2]) { $1 },
@@ -369,11 +370,12 @@ extension RigFeedTests {
         ] {
             var state = RigFeedState(phase: .open)
             try deliver(rigSource(1, at: 5000), to: &state)
-            try deliver(rigDeck(2, at: 5010, with: paused), to: &state)
-            XCTAssertEqual(state.snapshot(at: 6010).lastPausedTitles[3], "Previous Title")
+            try deliver(rigDeck(2, at: 6010, with: stale), to: &state)
+            XCTAssertEqual(state.snapshot(at: 6010).lastKnownTitles[3], "Previous Title")
             try deliver(rigDeck(3, at: 6020, with: change), to: &state)
-            try deliver(rigDeck(4, at: 6030, with: unknown), to: &state)
-            XCTAssertNil(state.snapshot(at: 6030).lastPausedTitles[3])
+            XCTAssertNil(state.snapshot(at: 6020).lastKnownTitles[3])
+            try deliver(rigDeck(4, at: 6030, with: stale), to: &state)
+            XCTAssertNil(state.snapshot(at: 6030).lastKnownTitles[3], "Old generation cannot restore its title")
         }
     }
 

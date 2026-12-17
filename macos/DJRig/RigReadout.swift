@@ -11,21 +11,21 @@ struct RigReadout: Equatable {
     let decks: [Int: DeckSnapshot]
     let source: RigSourceReading?
     let deckReadings: [Int: RigDeckReading]
-    /// Display-only historical titles. These do not establish load, identity, or transport.
-    let lastPausedTitles: [Int: String]
+    /// Display-only titles reported by djaykit. These do not establish load, identity, or transport.
+    let lastKnownTitles: [Int: String]
 
     init(
         health: String,
         decks: [Int: DeckSnapshot],
         source: RigSourceReading? = nil,
         deckReadings: [Int: RigDeckReading] = [:],
-        lastPausedTitles: [Int: String] = [:]
+        lastKnownTitles: [Int: String] = [:]
     ) {
         self.health = health
         self.decks = decks
         self.source = source
         self.deckReadings = deckReadings
-        self.lastPausedTitles = lastPausedTitles
+        self.lastKnownTitles = lastKnownTitles
     }
 
     /// Why a deck that is freshly loaded has no title, and what to do about it. Nil when the deck is not

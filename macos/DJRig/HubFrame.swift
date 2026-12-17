@@ -6,6 +6,14 @@ struct HubFrame: Decodable {
     enum DeckState: String, Decodable { case unknown, unloaded, paused, playing, stale }
     enum PlayingSource: String, Decodable { case observed, inferred }
 
+    struct LastSong: Decodable {
+        let title: String?
+        let artist: String?
+        let duration: Double?
+        let trackId: String?
+        let ageMs: Double
+    }
+
     struct Deck: Decodable {
         let deck: Int
         let state: DeckState
@@ -20,6 +28,7 @@ struct HubFrame: Decodable {
         let loopActive: Bool?
         var resolvedTrackID: String?
         var coach: DeckCoach?
+        var lastSong: LastSong?
 
         var valid: Bool {
             guard (1 ... 4).contains(deck) else { return false }
@@ -58,6 +67,11 @@ struct HubFrame: Decodable {
 
         var displayTitle: String? {
             title.map(Self.displayText).flatMap(Self.visible)
+        }
+
+        /// Historical display text only, never a substitute for the current frame's evidence.
+        var lastKnownTitle: String? {
+            lastSong?.title.map(Self.displayText).flatMap(Self.visible)
         }
 
         func snapshot() -> DeckSnapshot {
@@ -143,7 +157,7 @@ struct HubFrame: Decodable {
 
     private enum Keys: String, CodingKey {
         case schema, type, sessionId, sequence, publishedMonotonicMs, publishedAt, observationAgeMs, state
-        case identity, trackId, requestId, tagId, coach
+        case identity, trackId, requestId, tagId, coach, lastSong
         case taggedAt = "at"
     }
 
@@ -179,9 +193,8 @@ struct HubFrame: Decodable {
                 deck.resolvedTrackID = track.allSatisfy(\.isWhitespace) ? nil : track
             }
             // An absent or incompatible extension must not drop the base deck frame.
-            if deck.hasLoadedTrack {
-                deck.coach = try? fields.decode(DeckCoach.self, forKey: .coach)
-            }
+            deck.coach = deck.hasLoadedTrack ? try? fields.decode(DeckCoach.self, forKey: .coach) : nil
+            deck.lastSong = deck.state == .stale ? try? fields.decode(LastSong.self, forKey: .lastSong) : nil
             payload = try .deck(deck, Self.decodeTiming(fields))
         case "tag_ack":
             let requestID = try fields.decode(String.self, forKey: .requestId)
