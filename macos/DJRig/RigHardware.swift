@@ -40,6 +40,12 @@ final class RigHardware: ObservableObject {
         phase == .running
     }
 
+    /// The bridge's screen worker starts before the MIDI endpoint, so pages can be sent
+    /// as soon as the endpoint is up, before the first HID input arrives.
+    var panelsReady: Bool {
+        phase == .waitingForInput || phase == .running
+    }
+
     private let preflight: RigPreflight
     private let agent: AgentControlling
     private let driver: RigDriving
@@ -158,7 +164,7 @@ final class RigHardware: ObservableObject {
     }
 
     func present(left: RigPageInput, right: RigPageInput) {
-        guard isRunning, panelFailure == nil else { return }
+        guard panelsReady, panelFailure == nil else { return }
         driver.present(left: left, right: right)
     }
 
