@@ -19,6 +19,8 @@ their detailed notes stay in `docs/release-*.md`.
 - With all decks paused, DJ Rig no longer refuses an unchanged Browse row as
   “list or target changed”. A changed list or target still blocks the load
   ([#282](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/282)). Not yet on the S8.
+- DJ Rig [Browse](docs/s8/user-guide.md#browsing) now names the other deck blocking
+  a load and explains when djay has not reported play or pause. Not yet on the S8.
 
 ## [0.8.0] - 2026-12-16
 

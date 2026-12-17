@@ -141,7 +141,7 @@ final class HiddenDeckReplayTests: XCTestCase {
         let stale = try XCTUnwrap(dropped.last)
         for deck in [3, 4] {
             assertRefusal(.occupied, deck: deck, snapshot: warm)
-            assertRefusal(.restartUnknown, deck: deck, snapshot: cold)
+            assertRefusal(.restartUnknown("A/B/C/D"), deck: deck, snapshot: cold)
             assertRefusal(.playing, deck: deck, snapshot: moving)
         }
         assertRefusal(.deckStale, deck: 4, snapshot: stale)

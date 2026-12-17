@@ -44,7 +44,7 @@ final class ProofBrowse {
             return nil
         } catch {
             let reason = error as? Refusal ?? .unconfirmed
-            logger.error("Deck \(deck) load refused: \(reason.rawValue, privacy: .public)")
+            logger.error("Deck \(deck) load refused: \(reason.message, privacy: .public)")
             return reason
         }
     }

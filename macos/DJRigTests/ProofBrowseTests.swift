@@ -112,6 +112,19 @@ final class ProofBrowseTests: XCTestCase {
         return workspace
     }
 
+    func testBrowseNamesBlockingPeerAndGivesOffAirRecovery() async throws {
+        let workspace = try await readyWorkspace(.right, deck: 2)
+        let cases: [(RigProtectedLoad.Refusal, String)] = [
+            (.peer(4, .stale), "Deck D: stale; restore feed off-air"),
+            (.peer(3, .playUnobserved), "Deck C: play state not observed; play/pause off-air")
+        ]
+        for (refusal, reason) in cases {
+            workspace.browseLoader = { _, _, _ in refusal }
+            await pressBrowse(workspace, on: .right)
+            XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — \(reason)")
+        }
+    }
+
     func testSecondCratePressRefusesStoppedAndUnknownVoiceDecks() async throws {
         let loaded = try XCTUnwrap(replayHiddenDecks("hidden").last)
         let unknown = try XCTUnwrap(replayHiddenDecks("restart").last)
@@ -119,7 +132,8 @@ final class ProofBrowseTests: XCTestCase {
             XCTAssertEqual(loaded.freshReading(deck)?.observedPlaying, false)
             XCTAssertEqual(loaded.freshReading(deck)?.hasLoadedTrack, true)
             XCTAssertEqual(unknown.freshReading(deck)?.loadUnknown, true)
-            for (snapshot, reason) in [(loaded, RigProtectedLoad.Refusal.occupied), (unknown, .restartUnknown)] {
+            let cases = [(loaded, RigProtectedLoad.Refusal.occupied), (unknown, .restartUnknown("A/B/C/D"))]
+            for (snapshot, reason) in cases {
                 let workspace = try await stagedClip(side, deck: deck)
                 workspace.browseReadout = { snapshot }
                 workspace.browseLoader = { _, _, _ in
@@ -131,7 +145,7 @@ final class ProofBrowseTests: XCTestCase {
                 await pressBrowse(workspace, on: side)
                 XCTAssertEqual(workspace.page(side), .browser)
                 XCTAssertEqual(workspace.protectedLoads[side]?.refusedLoad?.reason, reason)
-                if reason == .restartUnknown {
+                if case .restartUnknown = reason {
                     let message = try XCTUnwrap(workspace.input(side, decks: [:]).list?.message)
                     XCTAssertTrue(message.contains("A/B/C/D unknown since restart"))
                     XCTAssertTrue(message.contains("load/eject"))
@@ -228,7 +242,7 @@ extension ProofBrowseTests {
             XCTAssertEqual(after.selection, original.selection)
             XCTAssertEqual(after.rows, original.rows)
             XCTAssertTrue(after.message?.hasPrefix("Deck D:") == true)
-            XCTAssertTrue(after.message?.contains(refusal.rawValue) == true)
+            XCTAssertTrue(after.message?.contains(refusal.message) == true)
             XCTAssertEqual(workspace.input(.left, decks: [:]), other)
         }
     }

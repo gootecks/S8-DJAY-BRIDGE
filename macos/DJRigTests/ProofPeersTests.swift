@@ -4,12 +4,70 @@ import XCTest
 
 @MainActor
 final class ProofPeersTests: XCTestCase {
-    func testUnresolvedInferredPlayingOrStalePeerInvalidatesWitness() {
-        XCTAssertNil(ProofPeers.witnesses(readout(track: nil), excluding: 2))
-        XCTAssertNil(ProofPeers.witnesses(readout(playing: nil), excluding: 2))
-        XCTAssertNil(ProofPeers.witnesses(readout(age: RigFeedState.maxObservationAge), excluding: 2))
-        XCTAssertEqual(ProofPeers.witnesses(readout(playing: true), excluding: 2),
-                       ProofPeers.witnesses(readout(playing: true, position: 2), excluding: 2))
+    func testRestartFeedRefusesInferredPeersBeforeLoadingEmptyA() throws {
+        for playing in [false, true] {
+            var state = RigFeedState(phase: .open)
+            let decoder = HubFrame.makeDecoder()
+            func receive(_ fields: [String: Any]) throws {
+                let bytes = try JSONSerialization.data(withJSONObject: fields)
+                try state.receive(decoder.decode(HubFrame.self, from: bytes), at: 5000)
+            }
+            try receive(rigSource(1, at: 5000))
+            try receive(rigDeck(2, at: 5000, deck: 1, with: [
+                "state": "unloaded", "loaded": false, "playing": NSNull(), "playing_source": NSNull()
+            ]))
+            for (deck, title) in [(2, "Duro"), (3, "Thistle"), (4, "La Noche 2")] {
+                let moving = deck == 2 && playing
+                try receive(rigDeck(UInt64(deck + 1), at: 5000, deck: deck, with: [
+                    "state": moving ? "playing" : "paused", "playing": moving,
+                    "playing_source": deck == 4 ? "observed" : "inferred",
+                    "title": title, "identity": "resolved", "track_id": "track-\(deck)"
+                ]))
+            }
+            let snapshot = state.snapshot(at: 5000)
+            XCTAssertThrowsError(try ProofPeers(deck: 1) { snapshot }) { error in
+                XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(2, .playUnobserved))
+            }
+        }
+    }
+
+    func testContradictoryPeerEvidenceIsNotReportedAsAChangeOrEmptyDeck() throws {
+        let initial = readout()
+        for loaded in [true, false] {
+            var readings = initial.deckReadings
+            readings[3] = RigDeckReading(loadGeneration: 1, observationAgeMilliseconds: 0,
+                                         hasLoadedTrack: loaded, observedPlaying: !loaded, loadUnknown: loaded)
+            let snapshot = RigReadout(health: "Live", decks: initial.decks, source: initial.source,
+                                      deckReadings: readings)
+            XCTAssertThrowsError(try ProofPeers(deck: 2) { snapshot }) { error in
+                XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(3, loaded ? .identityUnknown : .emptyPlaying))
+            }
+        }
+    }
+
+    func testPeerRefusalIdentifiesDeckAtPressAndBeforeSend() throws {
+        var snapshot = readout()
+        let peers = try ProofPeers(deck: 2) { snapshot }
+        let cases: [(RigReadout, RigProtectedLoad.PeerProblem)] = [
+            (readout(track: nil), .identityUnknown),
+            (readout(playing: nil), .playUnobserved),
+            (readout(age: RigFeedState.maxObservationAge), .stale)
+        ]
+        for (invalid, problem) in cases {
+            snapshot = invalid
+            XCTAssertThrowsError(try ProofPeers(deck: 2) { invalid }) { error in
+                XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(3, problem))
+            }
+            XCTAssertEqual(peers.refusal(), .peer(3, problem))
+            XCTAssertEqual(peers.receipt(for: BrowserTrack(id: "one", title: "Song")), .conflict)
+        }
+    }
+
+    func testObservedPlayingPeerMayAdvanceWithoutChangingItsWitness() throws {
+        var snapshot = readout(playing: true)
+        let peers = try ProofPeers(deck: 2) { snapshot }
+        snapshot = readout(playing: true, position: 2)
+        XCTAssertNil(peers.refusal())
     }
 
     func testUnknownPeerWithoutAnObservationIsNotAnEmptyOrExpiredDeck() throws {
@@ -22,11 +80,11 @@ final class ProofPeersTests: XCTestCase {
         let cold = RigReadout(health: "Live", decks: decks, source: initial.source, deckReadings: readings)
         XCTAssertEqual(ProofPeers.unknownDecks(cold), "C")
         XCTAssertThrowsError(try ProofPeers(deck: 2) { cold }) { error in
-            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .restartUnknown)
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .restartUnknown("C"))
         }
         let expired = readout(age: RigFeedState.maxObservationAge)
         XCTAssertThrowsError(try ProofPeers(deck: 2) { expired }) { error in
-            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .deckStale)
+            XCTAssertEqual(error as? RigProtectedLoad.Refusal, .peer(3, .stale))
         }
     }
 
@@ -101,9 +159,10 @@ final class ProofPeersTests: XCTestCase {
             return (number, reading)
         })
         let decks = Dictionary(uniqueKeysWithValues: readings.keys.map { number in
-            (number, DeckSnapshot(deck: number, elapsed: number == 3 ? position : 1, playing: false))
+            (number, DeckSnapshot(deck: number, elapsed: number == 3 ? position : 1,
+                                  playing: number == 3 && playing == true))
         })
-        let source = RigSourceReading(sessionId: session, state: .receiving, observationAgeMilliseconds: age)
+        let source = RigSourceReading(sessionId: session, state: .receiving, observationAgeMilliseconds: 0)
         return RigReadout(health: "Live", decks: decks, source: source, deckReadings: readings)
     }
 }

@@ -227,7 +227,16 @@ eject. Silence does not prove a deck empty. Off-air, check those decks in Four D
 
 For each empty deck, load and eject a test track in djay. Never replace a playing
 track. For stale data, restore the feed and wait for fresh evidence on all four
-decks. See [the hidden C/D replay](hidden-cd-capability.md).
+decks.
+
+**Play state not observed** names a loaded deck, not necessarily the target.
+After a djaykit restart or with C/D hidden, djaykit may estimate playback from
+movement. A fixed position does not prove pause. DJ Rig needs a reported play
+or pause for each loaded deck, even when the recording is known. Off-air,
+show Four Decks and play then pause the named deck, or reload its stopped track.
+DJ Rig never retries, so check that the target is still empty before pressing again.
+
+See [the hidden C/D replay](hidden-cd-capability.md).
 
 ### Stage an announcement
 
