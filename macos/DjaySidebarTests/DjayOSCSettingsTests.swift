@@ -3,59 +3,39 @@ import XCTest
 
 @MainActor
 final class DjayOSCSettingsTests: XCTestCase {
-    private let toggle = FakeNode("AXCheckBox", strings: ["AXValue": "1", "AXEnabled": "1"])
-
-    private func sender(host: String = "127.0.0.1", port: String = "10000") -> FakeNode {
-        FakeNode("AXGroup", children: [
-            FakeNode("AXStaticText", strings: ["AXValue": "Enable OSC"]), toggle,
-            FakeNode("AXTextField", strings: ["AXValue": host]),
-            FakeNode("AXTextField", strings: ["AXValue": port]),
-            FakeNode("AXStaticText", strings: ["AXValue": "Sending to 127.0.0.1:10000 at 1200 messages/second."])
-        ])
+    func testRestartsSenderWithoutTogglingEnableOSC() async throws {
+        let sender = SenderFixture()
+        try await DjayOSCSettings.restart(in: sender.group) { true }
+        XCTAssertEqual(sender.actions, ["Stop", "Start"])
+        XCTAssertEqual(sender.status.text, SenderFixture.sending)
     }
 
     func testRestoresSenderEvenIfCancelledAfterFirstPress() async throws {
-        var transitions: [String] = []
-        toggle.onPress = { [toggle] in
-            let value = toggle.text == "1" ? "0" : "1"
-            toggle.strings["AXValue"] = value
-            transitions.append(value)
-            if value == "0" {
-                withUnsafeCurrentTask { $0?.cancel() }
-            }
-            return false // An AX timeout need not mean the press was lost.
-        }
-        let group = sender()
+        let sender = SenderFixture()
+        sender.onStop = { withUnsafeCurrentTask { $0?.cancel() } }
         try await Task { @MainActor in
-            try await DjayOSCSettings.restart(in: group) { transitions.isEmpty }
+            try await DjayOSCSettings.restart(in: sender.group) { sender.actions.isEmpty }
         }.value
-        XCTAssertEqual(transitions, ["0", "1"])
+        XCTAssertEqual(sender.actions, ["Stop", "Start"])
     }
 
-    func testDoesNotReenableSenderIfDestinationChangesAfterTurningOff() async {
-        let group = sender()
-        let host = group.children[2] as? FakeNode
-        var presses = 0
-        toggle.onPress = { [toggle] in
-            presses += 1
-            toggle.strings["AXValue"] = "0"
-            host?.strings["AXValue"] = "192.168.0.1"
-            return true
-        }
+    func testDoesNotRestartSenderIfDestinationChangesAfterTurningOff() async {
+        let sender = SenderFixture()
+        sender.onStop = { [host = sender.host] in host.strings["AXValue"] = "192.168.0.1" }
         do {
-            try await DjayOSCSettings.restart(in: group) { true }
-            XCTFail("Should have refused to enable OSC on a different destination")
+            try await DjayOSCSettings.restart(in: sender.group) { true }
+            XCTFail("Should have refused to start on a different destination")
         } catch {
             XCTAssertEqual(error as? DjayOSCSettings.Failure, .restore)
         }
-        XCTAssertEqual(presses, 1)
+        XCTAssertEqual(sender.actions, ["Stop"])
     }
 
     func testDoesNotTurnOffSenderIfSafetyChangesWhileReadingSettings() async {
+        let sender = SenderFixture()
         var checks = 0
-        toggle.onPress = { XCTFail("must leave the sender alone"); return false }
         do {
-            try await DjayOSCSettings.restart(in: sender()) {
+            try await DjayOSCSettings.restart(in: sender.group) {
                 checks += 1
                 return checks == 1
             }
@@ -63,22 +43,68 @@ final class DjayOSCSettingsTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? DjayOSCSettings.Failure, .interrupted)
         }
+        XCTAssertTrue(sender.actions.isEmpty)
     }
 
-    func testRefusesChangedDestinationDisabledSenderAndLatePlaybackBeforePress() async {
-        toggle.onPress = { XCTFail("must leave the sender alone"); return false }
-        func refuse(_ group: FakeNode, allowed: Bool = true, failure: DjayOSCSettings.Failure = .destination) async {
+    func testRefusesStoppedSenderAndOtherDestinationsOrControls() async {
+        func refuse(_ configure: (SenderFixture) -> Void) async {
+            let sender = SenderFixture()
+            configure(sender)
             do {
-                try await DjayOSCSettings.restart(in: group) { allowed }
+                try await DjayOSCSettings.restart(in: sender.group) { true }
                 XCTFail("Should have refused the restart")
             } catch {
-                XCTAssertEqual(error as? DjayOSCSettings.Failure, failure)
+                XCTAssertEqual(error as? DjayOSCSettings.Failure, .destination)
             }
+            XCTAssertTrue(sender.actions.isEmpty)
         }
-        await refuse(sender(host: "192.168.0.1"))
-        await refuse(sender(port: "10001"))
-        await refuse(sender(), allowed: false, failure: .interrupted)
-        toggle.strings["AXValue"] = "0"
-        await refuse(sender())
+        await refuse { $0.host.strings["AXValue"] = "192.168.0.1" }
+        await refuse { $0.status.strings["AXValue"] = "Sending to 192.168.0.1:10000 at 100 messages/second." }
+        await refuse { $0.status.strings["AXValue"] = "Not sending" }
+        await refuse { $0.toggle.strings["AXValue"] = "0" }
+        await refuse { $0.stop.strings["AXDescription"] = "Restart" }
+        await refuse { $0.group.children.append(FakeNode("AXButton")) }
+    }
+}
+
+@MainActor
+private final class SenderFixture {
+    static let sending = "Sending to 127.0.0.1:10000 at 1200 messages/second."
+    let toggle = FakeNode("AXCheckBox", strings: ["AXValue": "1", "AXEnabled": "1"])
+    let host = FakeNode("AXTextField", strings: ["AXValue": "127.0.0.1"])
+    let status = FakeNode("AXStaticText", strings: ["AXValue": sending])
+    let stop = FakeNode("AXButton", strings: ["AXDescription": "Stop", "AXEnabled": "1"])
+    let group: FakeNode
+    var onStop: () -> Void = {}
+    private(set) var actions: [String] = []
+
+    init() {
+        group = FakeNode("AXGroup", children: [
+            FakeNode("AXStaticText", strings: ["AXValue": "Enable OSC"]), toggle,
+            FakeNode("AXStaticText", strings: ["AXValue": "IP address"]), host,
+            FakeNode("AXStaticText", strings: ["AXValue": "Port"]),
+            FakeNode("AXTextField", strings: ["AXValue": "10000"]),
+            FakeNode("AXStaticText", strings: ["AXValue": "Status"]), status, stop
+        ])
+        toggle.onPress = {
+            XCTFail("Enable OSC is a preference, not the sender command")
+            return false
+        }
+        stop.onPress = { [weak self] in
+            guard let self else { return false }
+            actions.append("Stop")
+            status.strings["AXValue"] = "Not sending"
+            let start = FakeNode("AXButton", strings: ["AXDescription": "Start", "AXEnabled": "1"])
+            start.onPress = { [weak self] in
+                guard let self else { return false }
+                actions.append("Start")
+                status.strings["AXValue"] = Self.sending
+                group.children[group.children.count - 1] = stop
+                return true
+            }
+            group.children[group.children.count - 1] = start
+            onStop()
+            return false // An AX timeout need not mean the press was lost.
+        }
     }
 }

@@ -87,7 +87,8 @@ struct RigReadout: Equatable {
                 + "after the set, stop the S8 and use Refresh titles."
         }
         return missing + "Check all four decks first. Outside a set, with playback stopped, open djay → Settings "
-            + "→ Advanced. Turn Enable OSC off, then back on (127.0.0.1:10000). Wait for fresh titles below. "
+            + "→ Advanced → Enable OSC. Check 127.0.0.1:10000, then click Stop and Start under Status. "
+            + "Wait for fresh titles below. "
             + "Don't reload a playing deck."
     }
 

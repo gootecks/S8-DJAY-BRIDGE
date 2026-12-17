@@ -8,10 +8,10 @@ public enum DjayOSCSettings {
     public enum Failure: String, Error {
         case access = "Open djay Pro and allow DJ Rig to control it in macOS Privacy & Security."
         case settings = "Close any open djay dialogs. If needed, use Settings → Advanced in djay manually."
-        case destination = "Check that Enable OSC is on and sending to 127.0.0.1:10000 in djay."
+        case destination = "Could not verify djay's OSC Stop control. Check that OSC is sending to 127.0.0.1:10000."
         case notFrontmost = "Bring djay or DJ Rig to the front before refreshing titles."
         case interrupted = "Refresh cancelled because the rig or deck state changed."
-        case restore = "Check djay now: make sure Enable OSC is back on and sending to 127.0.0.1:10000."
+        case restore = "Check djay now: make sure OSC is sending to 127.0.0.1:10000."
     }
 
     private static func isDjay(_ app: NSRunningApplication) -> Bool {
@@ -117,40 +117,54 @@ public enum DjayOSCSettings {
 
     private static let destinationFields = ["127.0.0.1", "10000"]
 
-    private static func destination(in group: AXNode) -> [String] {
-        group.children.filter { $0.role == "AXTextField" }.map(\.text)
+    private static func sender(in group: AXNode) -> (status: String, button: AXNode)? {
+        let controls = group.children
+        let switches = controls.filter { $0.role == "AXCheckBox" }
+        let buttons = controls.filter { $0.role == "AXButton" }
+        guard controls.contains(where: { $0.role == "AXStaticText" && $0.text == "Enable OSC" }),
+              controls.filter({ $0.role == "AXTextField" }).map(\.text) == destinationFields,
+              switches.count == 1, switches.first?.text == "1",
+              let label = controls.firstIndex(where: { $0.role == "AXStaticText" && $0.text == "Status" }),
+              controls.indices.contains(label + 2), controls[label + 1].role == "AXStaticText",
+              buttons.count == 1, let button = buttons.first, button.isSameNode(as: controls[label + 2]),
+              button.string("AXEnabled") == "1"
+        else { return nil }
+        return (controls[label + 1].text, button)
+    }
+
+    private static func stopButton(in group: AXNode) -> AXNode? {
+        guard let sender = sender(in: group),
+              sender.status.hasPrefix("Sending to 127.0.0.1:10000 "),
+              sender.button.summary == "Stop" || sender.button.title == "Stop"
+        else { return nil }
+        return sender.button
+    }
+
+    private static func startButton(in group: AXNode) -> AXNode? {
+        guard let sender = sender(in: group), !sender.status.isEmpty, !sender.status.hasPrefix("Sending to "),
+              sender.button.summary == "Start" || sender.button.title == "Start"
+        else { return nil }
+        return sender.button
     }
 
     static func restart(in group: AXNode, allowed: () -> Bool) async throws {
         guard !Task.isCancelled, allowed() else { throw Failure.interrupted }
-        let controls = group.children
-        let switches = controls.filter { $0.role == "AXCheckBox" }
-        guard controls.contains(where: { $0.role == "AXStaticText" && $0.text == "Enable OSC" }),
-              controls.filter({ $0.role == "AXTextField" }).map(\.text) == destinationFields,
-              controls.contains(where: {
-                  $0.role == "AXStaticText" && $0.text.hasPrefix("Sending to 127.0.0.1:10000 ")
-              }),
-              switches.count == 1, let toggle = switches.first, toggle.text == "1", toggle.string("AXEnabled") == "1"
-        else { throw Failure.destination }
+        guard stopButton(in: group) != nil else { throw Failure.destination }
         guard !Task.isCancelled, allowed() else { throw Failure.interrupted }
-        guard destination(in: group) == destinationFields, toggle.text == "1" else { throw Failure.destination }
-        // A timed-out AXPress can still take effect. Read back before pressing again. Once off,
-        // restoring this exact sender takes precedence over cancellation, quitting or a new lock.
-        _ = toggle.press()
+        guard let stop = stopButton(in: group) else { throw Failure.destination }
+        // Restart the sender, not its Enable OSC preference. A timed-out AXPress can still take effect,
+        // so read back the change. Once stopped, restore the same sender even if the task is cancelled.
+        _ = stop.press()
         try await Task { @MainActor in
-            try await restore(toggle, in: group)
+            try await restore(in: group)
         }.value
     }
 
-    private static func restore(_ toggle: AXNode, in group: AXNode) async throws {
-        guard await waitFor({ toggle.text == "0" ? true : nil }) != nil else { throw Failure.restore }
-        let fields = destination(in: group)
-        guard fields.isEmpty || fields == destinationFields else { throw Failure.restore }
-        if toggle.text == "0" {
-            _ = toggle.press()
-        }
-        guard await waitFor({ toggle.text == "1" && destination(in: group) == destinationFields ? true : nil }) != nil
+    private static func restore(in group: AXNode) async throws {
+        guard await waitFor({ startButton(in: group) }) != nil, let start = startButton(in: group)
         else { throw Failure.restore }
+        _ = start.press()
+        guard await waitFor({ stopButton(in: group) != nil ? true : nil }) != nil else { throw Failure.restore }
     }
 
     private static func waitFor<T>(_ read: () -> T?) async -> T? {
