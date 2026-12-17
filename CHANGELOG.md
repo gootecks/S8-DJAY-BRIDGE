@@ -12,7 +12,6 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
-
 - In DJ Rig, confirm **Promote** or **Restore** once to save one revision. An older
   staged preview cannot replace a restored show. If you have saved revisions, you
   must restage pre-upgrade edits by importing or composing the show again
