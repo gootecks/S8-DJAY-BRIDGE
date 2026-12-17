@@ -115,13 +115,13 @@ final class ProofBrowseTests: XCTestCase {
     func testBrowseNamesBlockingPeerAndGivesOffAirRecovery() async throws {
         let workspace = try await readyWorkspace(.right, deck: 2)
         let cases: [(RigProtectedLoad.Refusal, String)] = [
-            (.peer(4, .stale), "Deck D: stale"),
+            (.peer(4, .stale), "Deck D: stale; restore feed off-air"),
             (.peer(3, .playUnobserved), "Deck C: play state not observed; play/pause off-air")
         ]
         for (refusal, reason) in cases {
             workspace.browseLoader = { _, _, _ in refusal }
             await pressBrowse(workspace, on: .right)
-            XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, "Deck B: refused — \(reason)")
+            XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, "Deck B: load refused — \(reason)")
         }
     }
 

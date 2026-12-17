@@ -22,7 +22,7 @@ struct ProofPeers {
     static func unknownDecks(_ snapshot: RigReadout?) -> String {
         guard let snapshot, snapshot.source?.state != .stale else { return "" }
         return (1 ... 4).compactMap { deck -> String? in
-            guard snapshot.deckReadings[deck]?.loadUnknown == true,
+            guard let reading = snapshot.deckReadings[deck], reading.loadUnknown, !reading.hasLoadedTrack,
                   snapshot.decks[deck]?.notice != "Deck telemetry stale",
                   snapshot.freshReading(deck) != nil || snapshot.decks[deck]?.notice == "Deck state unknown"
             else { return nil }
@@ -52,7 +52,9 @@ struct ProofPeers {
         var result: [Int: Witness] = [:]
         for number in 1 ... 4 where number != deck {
             guard let reading = snapshot.freshReading(number) else { throw .peer(number, .stale) }
-            guard !reading.loadUnknown else { throw .restartUnknown(deckLetter(number)) }
+            if reading.loadUnknown {
+                throw reading.hasLoadedTrack ? .peer(number, .identityUnknown) : .restartUnknown(deckLetter(number))
+            }
             if reading.hasLoadedTrack {
                 // Repeated reads can be the same frame. Stationary time cannot prove pause.
                 guard let playing = reading.observedPlaying else { throw .peer(number, .playUnobserved) }
@@ -65,7 +67,7 @@ struct ProofPeers {
                 result[number] = Witness(generation: reading.loadGeneration, track: track, playing: playing,
                                          pausedPosition: playing ? nil : position)
             } else {
-                guard reading.observedPlaying != true else { throw .peer(number, .changed) }
+                guard reading.observedPlaying != true else { throw .peer(number, .emptyPlaying) }
                 result[number] = Witness(generation: reading.loadGeneration, track: nil, playing: nil,
                                          pausedPosition: nil)
             }

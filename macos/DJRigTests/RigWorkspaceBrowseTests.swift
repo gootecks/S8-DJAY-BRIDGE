@@ -168,7 +168,7 @@ extension RigWorkspaceTests {
             XCTAssertEqual(workspace.page(.right), .browser)
             XCTAssertEqual(
                 workspace.input(.right, decks: [:]).list?.message,
-                target.unknown ? "Deck D: \(target.reason)" : "Deck D: load refused — \(target.reason)"
+                "Deck D: load refused — \(target.reason)"
             )
             workspace.handle("S8_RIG press right up")
         }
