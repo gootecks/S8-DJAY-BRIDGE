@@ -71,6 +71,10 @@ struct RigProtectedLoad {
 
     private(set) var revision: UInt64 = 0
     private var submitted: Submission?
+    var hasCurrentSubmission: Bool {
+        submitted?.revision == revision
+    }
+
     var refusedLoad: RefusedLoad?
 
     mutating func invalidate() {
@@ -85,7 +89,7 @@ struct RigProtectedLoad {
 
     @discardableResult
     mutating func submit(_ selection: Selection?, track: BrowserTrack? = nil) -> Bool {
-        guard submitted?.revision != revision || submitted?.selection != selection || submitted?.track != track else {
+        guard !hasCurrentSubmission || submitted?.selection != selection || submitted?.track != track else {
             return false
         }
         submitted = Submission(revision: revision, selection: selection, track: track,
@@ -123,14 +127,15 @@ extension RigWorkspace {
     }
 
     /// Records the inputs handed to the panel output path; desktop previews never call this.
-    func submitLoadContext(_ input: RigPageInput, on side: PanelSide) {
+    func submitLoadContext(_ input: RigPageInput, on side: PanelSide, frameChanged: Bool = true) {
         guard browseRoute.owns(side), input.page.showsList else {
-            if protectedLoads[side] != nil {
+            if frameChanged, protectedLoads[side] != nil {
                 browseSelection?(nil, side)
                 protectedLoads[side]?.forgetSubmission()
             }
             return
         }
+        guard frameChanged || protectedLoads[side]?.hasCurrentSubmission != true else { return }
         let browser = browser(side)
         let selection = RigProtectedLoad.Selection(page: input.page, source: browser.source, list: input.list,
                                                    deck: input.deck.deck)

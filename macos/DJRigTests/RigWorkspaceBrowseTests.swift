@@ -72,6 +72,24 @@ extension RigWorkspaceTests {
         XCTAssertEqual(selection(short), 2)
     }
 
+    func testUnchangedBrowseFrameRefreshesLoadRevisionWithoutRedrawing() async {
+        let workspace = await protectedBrowser()
+        var output = RigPageOutput()
+        var frames = 0
+        output.render(workspace, decks: [:]) { _, _ in frames += 1 }
+
+        workspace.right.objectWillChange.send()
+        output.render(workspace, decks: [:]) { _, _ in frames += 1 }
+        XCTAssertEqual(frames, 1)
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(workspace.protectedLoads[.right]?.refusedLoad?.reason, .deckStale)
+        workspace.handle("S8_RIG press right up")
+
+        workspace.right.move(1, on: .browser)
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(workspace.protectedLoads[.right]?.refusedLoad?.reason, .changed)
+    }
+
     func testProtectedBrowseRevalidatesSelectionAndIgnoresRepeatedDownUntilRelease() async {
         let workspace = await protectedBrowser()
         workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
