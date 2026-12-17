@@ -11,17 +11,21 @@ struct RigReadout: Equatable {
     let decks: [Int: DeckSnapshot]
     let source: RigSourceReading?
     let deckReadings: [Int: RigDeckReading]
+    /// Display-only historical titles. These do not establish load, identity, or transport.
+    let lastPausedTitles: [Int: String]
 
     init(
         health: String,
         decks: [Int: DeckSnapshot],
         source: RigSourceReading? = nil,
-        deckReadings: [Int: RigDeckReading] = [:]
+        deckReadings: [Int: RigDeckReading] = [:],
+        lastPausedTitles: [Int: String] = [:]
     ) {
         self.health = health
         self.decks = decks
         self.source = source
         self.deckReadings = deckReadings
+        self.lastPausedTitles = lastPausedTitles
     }
 
     /// Why a deck that is freshly loaded has no title, and what to do about it. Nil when the deck is not
@@ -83,7 +87,8 @@ struct RigReadout: Equatable {
                 + "after the set, stop the S8 and use Refresh titles."
         }
         return missing + "Check all four decks first. Outside a set, with playback stopped, open djay → Settings "
-            + "→ Advanced. Turn Enable OSC off, then back on (127.0.0.1:10000). Wait for fresh titles below. "
+            + "→ Advanced → Enable OSC. Check 127.0.0.1:10000, then click Stop and Start under Status. "
+            + "Wait for fresh titles below. "
             + "Don't reload a playing deck."
     }
 

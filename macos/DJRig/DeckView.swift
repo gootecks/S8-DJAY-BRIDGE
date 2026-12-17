@@ -217,6 +217,10 @@ private struct WorkspaceDeck: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text("Source: \(source) · Age: \(age)")
                 .monospacedDigit()
+            if let title = readout.lastPausedTitles[deck] {
+                Text("Last known title (unverified): \(title)")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let guidance = readout.metadataGuidance(for: deck) {
                 Text(guidance)
                     .fixedSize(horizontal: false, vertical: true)

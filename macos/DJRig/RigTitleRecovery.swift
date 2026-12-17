@@ -1,6 +1,7 @@
 import Darwin
 import DjaySidebar
 import Foundation
+import OSLog
 import S8Agent
 
 /// A bounded, single-use window. Every deck must remain stationary throughout the attempt.
@@ -16,6 +17,7 @@ struct RigTitleRecovery {
     }
 
     static let waitingMessage = "Waiting for djay or DJ Rig to be frontmost to refresh titles."
+    static let logger = Logger(subsystem: "com.gootecks.dj-rig", category: "TitleRefresh")
     private static let startupWindow: TimeInterval = 30
     private static let stableInterval: TimeInterval = 1
     private static let maximumPollGap: TimeInterval = 0.75
@@ -32,6 +34,20 @@ struct RigTitleRecovery {
 
     var waitingForFocus: Bool {
         deferred != nil && started == nil
+    }
+
+    @MainActor
+    static func requireSafeApplications(_ probe: any RigProbing, forwarding: Bool) throws {
+        guard RigBridgeOwnership.allowsRefresh(owners: probe.competingOwners(), forwarding: forwarding) else {
+            throw RigHardwareError("Title refresh stopped because another controller bridge is running.")
+        }
+        if probe.isControllerEditorRunning() {
+            throw RigHardwareError("Controller Editor is open. Save your changes and quit it to refresh titles.")
+        }
+        let blockers = probe.blockingApplications()
+        if !blockers.isEmpty {
+            throw RigHardwareError("Close \(blockers.joined(separator: ", ")) before refreshing titles.")
+        }
     }
 
     mutating func begin(at now: TimeInterval) {
@@ -236,8 +252,20 @@ extension RigModel {
         canChangeLayout && !hardware.needsRecovery && !retryingService && !showingExample
     }
 
-    var refreshAllowed: Bool {
-        idleForRefresh && panels.readout.needsSenderRefresh && !panels.readout.playbackDetected
+    var manualTitleRefreshRefusal: String? {
+        if !idleForRefresh {
+            return "Title refresh needs DJ Rig unlocked, the S8 stopped and live mode active."
+        }
+        if panels.readout.playbackDetected {
+            return "Title refresh stopped because deck playback was detected."
+        }
+        if !panels.readout.isServiceConnected {
+            return "Title refresh needs a connection to DJ Rig's djaykit receiver."
+        }
+        if !panels.readout.needsSenderRefresh {
+            return "The receiver no longer reports missing titles."
+        }
+        return nil
     }
 
     var forwardingEligible: Bool {
@@ -245,28 +273,55 @@ extension RigModel {
             && hardware.failure == nil
     }
 
-    func refreshSender(forwarding: Bool, allowed: () -> Bool) async -> String? {
-        guard let receiver = await service.verifiedReceiver() else {
-            return "DJ Rig could not verify that its receiver owns both ports. OSC was not changed."
+    func checkTitleRefreshState(forwarding: Bool, forwardingVerified: Bool, startupVerified: Bool) throws {
+        if forwarding {
+            guard forwardingEligible, forwardingVerified else {
+                throw RigHardwareError("Title refresh stopped because live deck evidence changed while forwarding.")
+            }
+        } else {
+            if let refusal = manualTitleRefreshRefusal {
+                throw RigHardwareError(refusal)
+            }
+            if !startupVerified {
+                throw RigHardwareError("Automatic title refresh can no longer verify all four decks stopped or empty.")
+            }
         }
+    }
+
+    func refreshSender(forwarding: Bool, checkState: () throws -> Void) async -> String? {
+        let logger = RigTitleRecovery.logger
         do {
+            logger.notice("Title refresh: verifying receiver owns both local ports")
+            guard let receiver = await service.verifiedReceiver() else {
+                throw RigHardwareError(
+                    "DJ Rig could not verify that its receiver owns both ports. OSC was not changed."
+                )
+            }
+            logger.notice("Title refresh: receiver owns both local ports")
             try await DjayOSCSettings.refresh {
-                guard !Task.isCancelled, phase == .ready else { return false }
-                let probe = RigLiveProbe()
-                guard RigBridgeOwnership.allowsRefresh(owners: probe.competingOwners(), forwarding: forwarding),
-                      probe.blockingApplications().isEmpty,
-                      !probe.isControllerEditorRunning() else { return false }
+                try Task.checkCancellation()
+                guard phase == .ready else { throw RigHardwareError("DJ Rig is no longer ready to refresh titles.") }
+                try RigTitleRecovery.requireSafeApplications(RigLiveProbe(), forwarding: forwarding)
                 poll()
-                return service.stillUsesReceiver(receiver) && allowed()
+                guard service.stillUsesReceiver(receiver) else {
+                    throw RigHardwareError("Title refresh stopped because DJ Rig's receiver changed or disconnected.")
+                }
+                try checkState()
             }
             return nil
-        } catch let failure as DjayOSCSettings.Failure {
-            if failure == .notFrontmost, deferReceiverRefresh(forwarding: forwarding) {
-                return RigTitleRecovery.waitingMessage
-            }
-            return failure.rawValue
         } catch {
-            return error.localizedDescription
+            let message: String = switch error {
+            case DjayOSCSettings.Failure.notFrontmost where deferReceiverRefresh(forwarding: forwarding):
+                RigTitleRecovery.waitingMessage
+            case let failure as DjayOSCSettings.Failure:
+                failure.rawValue
+            case is CancellationError:
+                DjayOSCSettings.Failure.interrupted.rawValue
+            default:
+                error.localizedDescription
+            }
+            logger.notice("Title refresh: \(message, privacy: .public)")
+            return message
         }
     }
 }

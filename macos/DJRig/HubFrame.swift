@@ -56,6 +56,10 @@ struct HubFrame: Decodable {
             }
         }
 
+        var displayTitle: String? {
+            title.map(Self.displayText).flatMap(Self.visible)
+        }
+
         func snapshot() -> DeckSnapshot {
             switch state {
             case .stale: return blank("Deck telemetry stale")
@@ -68,7 +72,7 @@ struct HubFrame: Decodable {
                 safeDuration.map { time <= $0 } == false ? nil : time
             }
             // Only this frame's own fields are shown; a missing field is never filled from an earlier frame.
-            let shownTitle = title.map(Self.displayText).flatMap(Self.visible)
+            let shownTitle = displayTitle
             let shownArtist = artist.map(Self.displayText).flatMap(Self.visible)
             let notice: String? = switch (shownTitle, shownArtist) {
             case (nil, nil): "Track metadata unavailable"

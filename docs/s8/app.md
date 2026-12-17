@@ -229,8 +229,8 @@ stopped or empty readings for A–D. Playback cancels these checks.
 
 If unsure, check **Recover track titles**. Outside a set, verify all four decks
 are stopped in djay, stop the S8, unlock and confirm **djaykit service → Refresh
-titles…**. This briefly restarts **Enable OSC** for all decks without changing
-the destination or loading a track. DJ Rig leaves external receivers alone.
+titles…**. This clicks **Stop** then **Start** under OSC **Status** for all decks
+without changing the destination or loading a track. DJ Rig leaves external receivers alone.
 
 [Allow DJ Rig to control djay](exact-load-validation.md#protected-local-loading).
 On macOS 27.3+, choose **At Any Time** instead of **Ask First**. Close djay dialogs.
