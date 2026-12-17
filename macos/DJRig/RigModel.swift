@@ -239,7 +239,7 @@ final class RigModel: ObservableObject {
 
 extension RigModel {
     var canRefreshTitles: Bool {
-        titleRefresh == nil && refreshAllowed
+        titleRefresh == nil && manualTitleRefreshRefusal == nil
     }
 
     func setAutomaticTitleRefresh(_ enabled: Bool) {
@@ -253,7 +253,17 @@ extension RigModel {
     }
 
     func refreshTitlesConfirmed() {
-        guard canRefreshTitles else { return }
+        let logger = RigTitleRecovery.logger
+        logger.notice("Title refresh: operator confirmed all four decks stopped")
+        guard titleRefresh == nil else {
+            logger.notice("Title refresh: another refresh is already in progress")
+            return
+        }
+        if let refusal = manualTitleRefreshRefusal {
+            logger.notice("Title refresh: \(refusal, privacy: .public)")
+            refreshFailure = refusal
+            return
+        }
         startupTitleRecovery.consume()
         refreshTitles(automatically: false)
     }
@@ -278,6 +288,8 @@ extension RigModel {
     }
 
     private func refreshTitles(automatically: Bool, forwarding: Bool = false) {
+        let mode = forwarding ? "forwarding" : automatically ? "automatic" : "manual"
+        RigTitleRecovery.logger.notice("Title refresh: starting \(mode, privacy: .public) request")
         refreshFailure = nil
         titleRefresh = Task { [self] in
             defer {
@@ -286,10 +298,10 @@ extension RigModel {
                 titleRefresh = nil
             }
             refreshFailure = await refreshSender(forwarding: forwarding) {
-                if forwarding {
-                    return forwardingEligible && forwardingRecovery.permitted
-                }
-                return refreshAllowed && (!automatically || startupTitleRecovery.startupAttempt != nil)
+                try checkTitleRefreshState(
+                    forwarding: forwarding, forwardingVerified: forwardingRecovery.permitted,
+                    startupVerified: !automatically || startupTitleRecovery.startupAttempt != nil
+                )
             }
         }
     }

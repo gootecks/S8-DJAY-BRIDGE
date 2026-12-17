@@ -217,6 +217,38 @@ final class PerformanceFaultTests: XCTestCase {
         XCTAssertTrue(model.isLocked)
     }
 
+    func testConfirmedTitleRefreshWithColdReceiverReachesOwnershipCheck() async throws {
+        let rig = try makeRig()
+        let model = rig.model
+        rig.feed.readout = provider(state: .unknown, age: nil)
+        await ready(rig) { model.launch() }
+
+        for deck in 1 ... 4 {
+            XCTAssertEqual(model.panels.readout.recoveryStatus(for: deck), "Waiting for deck data")
+        }
+        XCTAssertNil(model.panels.readout.stoppedStartupEvidence)
+        XCTAssertTrue(model.canRefreshTitles)
+        model.refreshTitlesConfirmed()
+        let refresh = try XCTUnwrap(model.titleRefresh)
+        await refresh.value
+
+        XCTAssertEqual(
+            model.refreshFailure,
+            "DJ Rig could not verify that its receiver owns both ports. OSC was not changed."
+        )
+    }
+
+    func testTitleRefreshNamesControllerEditorRefusal() {
+        let probe = HardwareProbe()
+        probe.editorRunning = true
+        XCTAssertThrowsError(try RigTitleRecovery.requireSafeApplications(probe, forwarding: false)) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                "Controller Editor is open. Save your changes and quit it to refresh titles."
+            )
+        }
+    }
+
     func makeRig(installed: Bool = true) throws -> FaultRig {
         let rig = try FaultRig(installed: installed)
         addTeardownBlock { await rig.teardown() }

@@ -5,7 +5,7 @@ import XCTest
 final class DjayOSCSettingsTests: XCTestCase {
     func testRestartsSenderWithoutTogglingEnableOSC() async throws {
         let sender = SenderFixture()
-        try await DjayOSCSettings.restart(in: sender.group) { true }
+        try await DjayOSCSettings.restart(in: sender.group) {}
         XCTAssertEqual(sender.actions, ["Stop", "Start"])
         XCTAssertEqual(sender.status.text, SenderFixture.sending)
     }
@@ -14,7 +14,11 @@ final class DjayOSCSettingsTests: XCTestCase {
         let sender = SenderFixture()
         sender.onStop = { withUnsafeCurrentTask { $0?.cancel() } }
         try await Task { @MainActor in
-            try await DjayOSCSettings.restart(in: sender.group) { sender.actions.isEmpty }
+            try await DjayOSCSettings.restart(in: sender.group) {
+                if !sender.actions.isEmpty {
+                    throw DjayOSCSettings.Failure.interrupted
+                }
+            }
         }.value
         XCTAssertEqual(sender.actions, ["Stop", "Start"])
     }
@@ -23,7 +27,7 @@ final class DjayOSCSettingsTests: XCTestCase {
         let sender = SenderFixture()
         sender.onStop = { [host = sender.host] in host.strings["AXValue"] = "192.168.0.1" }
         do {
-            try await DjayOSCSettings.restart(in: sender.group) { true }
+            try await DjayOSCSettings.restart(in: sender.group) {}
             XCTFail("Should have refused to start on a different destination")
         } catch {
             XCTAssertEqual(error as? DjayOSCSettings.Failure, .restore)
@@ -37,7 +41,9 @@ final class DjayOSCSettingsTests: XCTestCase {
         do {
             try await DjayOSCSettings.restart(in: sender.group) {
                 checks += 1
-                return checks == 1
+                if checks != 1 {
+                    throw DjayOSCSettings.Failure.interrupted
+                }
             }
             XCTFail("Should have refused to interrupt the sender")
         } catch {
@@ -51,7 +57,7 @@ final class DjayOSCSettingsTests: XCTestCase {
             let sender = SenderFixture()
             configure(sender)
             do {
-                try await DjayOSCSettings.restart(in: sender.group) { true }
+                try await DjayOSCSettings.restart(in: sender.group) {}
                 XCTFail("Should have refused the restart")
             } catch {
                 XCTAssertEqual(error as? DjayOSCSettings.Failure, .destination)
