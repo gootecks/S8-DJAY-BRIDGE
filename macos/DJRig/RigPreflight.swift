@@ -52,7 +52,7 @@ struct RigPreflight {
         guard !djay.isEmpty else { throw RigHardwareError("Open djay Pro first.") }
         guard !probe.isControllerEditorRunning() else {
             throw RigHardwareError(
-                "Confirm the normal S8 labels in Controller Editor, save your changes, "
+                "Controller Editor is open. Confirm the normal S8 labels in it, save your changes, "
                     + "and quit Controller Editor normally before starting."
             )
         }

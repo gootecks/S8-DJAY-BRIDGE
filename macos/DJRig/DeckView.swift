@@ -109,6 +109,9 @@ struct DeckView: View {
     }
 
     private var hardwareStatus: String {
+        if preflightFailure != nil {
+            return "Not started. See the message by Start S8."
+        }
         if hardware.failure != nil {
             return "See the message by Start S8."
         }
@@ -143,7 +146,7 @@ struct DeckView: View {
             preflightFailure = nil
             confirmsStart = true
         } catch {
-            preflightFailure = error.localizedDescription
+            preflightFailure = "Start S8 did not start the bridge. \(error.localizedDescription)"
         }
     }
 }
