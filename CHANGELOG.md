@@ -18,6 +18,13 @@ their detailed notes stay in `docs/release-*.md`.
   ([#288](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/288)) and one Start needed
   two clicks ([#289](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/289)).
 
+### Fixed
+
+- Browse loads no longer refuse a deck that has played with "play state not observed".
+  djay reports play only on load, so DJ Rig now trusts djaykit's inferred play state and
+  still refuses if that deck changes during the load
+  ([#301](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/301)). Not yet on the S8.
+
 ## [0.8.1] - 2026-12-17
 
 ### Fixed
