@@ -105,7 +105,7 @@ group	id	action	question	picture-path
 5	#253-146-R5AK	Press left display button 5 into Coach on A	Does Left A show 8A → 9A (+1)?	253-A.png
 5	#253-146-R5AT	Read that same frame	Is the rounded difference B −0.0 BPM vs A?	253-A.png
 5	#253-146-R5AS	Read that same frame	Is A VOX empty?	253-A.png
-6a	#217-AF	Photograph right Coach, turn left list one click down	Is Pente Rala selected?	217-A-turn.png
+6a	#217-AF	Photograph right Coach, then turn the first smooth encoder under the left screen one click down	Is Pente Rala selected?	217-A-turn.png
 6a	#217-AC	Compare the right panel to your pre-turn G6 Coach photo, not the list above	Does the right panel still show Coach B?	
 6a	#217-AH	Under the left preview: page menu → Browse → sliders icon → Source → My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS	Is Pente Rala selected again?	217-A-return.png
 6a	#217-AS	Check that same return	Is Noche Without You still first?	217-A-return.png
@@ -113,7 +113,7 @@ group	id	action	question	picture-path
 6a	#217-FAV-A-S	Check that same return	Is Diwali first?	217-FAV-A.png
 6a	#217-FR	Press left Browse on Duro	Does Favorites refuse the load?	217-FAV-A.png
 6a	#217-FD	Check that same press	Are all four deck states unchanged?	217-FAV-A.png
-6a	#217-BF	Photograph left Coach, turn right list one click down	Is La Noche 2 selected?	217-B-turn.png
+6a	#217-BF	Photograph left Coach, then turn the first smooth encoder under the right screen one click down	Is La Noche 2 selected?	217-B-turn.png
 6a	#217-BC	Compare the left panel to your pre-turn G6 Coach photo, not the list above	Does the left panel still show Coach A?	
 6a	#217-BH	Under the right preview: page menu → Browse → sliders icon → Source → My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS	Is La Noche 2 selected again?	217-B-return.png
 6a	#217-BS	Check that same return	Is Cheeni still first?	217-B-return.png

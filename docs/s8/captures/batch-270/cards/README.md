@@ -6,10 +6,9 @@ issues: [270]
 
 # Morning S8 cards · DJ Rig 0.8.0
 
-Physical answers remain open; see [batch scope][batch] and [card data](cards.tsv). Treat each
-bullet as one swipe. **One gesture per event.** Capture it once, then answer its other cards
-from that recording. The Mac operator checks logs and peers while the player watches the S8.
-Skip missing prerequisites; a Mac preview never passes a physical card.
+[Batch scope][batch] · [Card data](cards.tsv). One swipe per bullet, **one gesture per event**.
+Record once for all related cards. The Mac operator checks logs and peers; the player watches
+the S8. Skip missing prerequisites. A Mac preview never passes a physical card.
 
 [batch]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/270
 
@@ -55,19 +54,21 @@ are examples. For blank pictures check the named screen, setting or log directly
 ## Controls on build 163
 
 Under each DJ Rig preview: deck pin (`Follow A`), page menu (`DECK ▾`), expand icon. Choose
-Browse first: only list pages show the sliders icon (Browser options) at far right. For Coach
-use display button 5 from Deck or page menu → Coach. The first smooth encoder under that
-screen moves the panel highlight one row per click, not the Browse knob.
+the BROWSE page: only list pages show the sliders icon (Browser options) at far right. For
+Coach use display button 5 from Deck or page menu → Coach. The first smooth encoder under
+that screen moves the panel highlight one row per click, not the Browse knob.
 
-Stop fully before changing DJ Rig → Setup… → Assignments → Browse knobs. Left only reads
-`Panel buttons → DJ Rig: Left Browse → DJ Rig · Right Browse → djay`. Check attachment on Start.
+Stop fully before changing DJ Rig → Setup… → Assignments → Browse knobs. Choose
+`Left Browse → DJ Rig · Right Browse → djay`, `Left Browse → djay · Right Browse → DJ Rig`
+or `Both Browse knobs → djay`. Check attachment on Start.
 
 **Every protected Browse press** (#282): click the row in djay’s list with djay frontmost.
 Turn the panel list encoder one click down and one up to redraw. Check the highlight, then
 press Browse once without touching the Mac. Only MOVE and FOCUS break focus or selection.
 
-In Two Decks an inferred loaded hidden deck can block all loads: “no fresh deck evidence”
-(#281). Always eject C and D in Four Decks first.
+Before Two Decks use djay’s deck eject on C and D in Four Decks. Confirm both read empty
+in DJ Rig’s Four Decks view. A loaded hidden deck with inferred playback can block all loads:
+“no fresh deck evidence” (#281).
 
 ## 1: Release recheck, Four Decks, 6 min
 
@@ -93,9 +94,11 @@ Save both panel pictures, show name and routes. Partner is the other deck’s bo
 compare style, not unloaded vs unknown. **Click Confirm once and wait**: it may not apply
 (#280). Have the Mac operator check the revision before another click.
 
-1. Shows → Import… → [Evening.djrig](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/267)
-   → Confirm. In Workspace modules check `warm` and `detail`: Left on, Right off.
-2. L/BG/FT/R: Shows → Staged preview → Promote… → Confirm. Note the original in Revisions.
+1. Setup… → Shows → Import… →
+   [Evening.djrig](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/267) → Confirm.
+   In Workspace modules check `warm` and `detail`: Left on, Right off.
+2. L/BG/FT/R: Shows → Staged preview → Promote… → Confirm. In Revisions note the newest
+   entry named for the pre-Evening show. A restore also adds an entry.
 3. SW: Shows → Workspace modules → `warm` and `detail`: Left off, Right on for both.
    Staged preview → Promote… → Confirm.
 4. OLDL/OLDR: Shows → Revisions → original from step 2 → Preview → Restore… → Confirm.
@@ -313,13 +316,11 @@ not empty. Restore evidence off-air in djay. For a missing or wrong receipt on a
 empty target, stop and inspect that original event, with no new press or deliberate fault.
 Captions illustrate expected refusals, not observed errors.
 
-The picture assumes only D is unknown. Score the actual unknown letters.
-
 - #252-COLD · Conditional: press Browse with unknown decks — Does it name only the unknown
   decks?
 - #252-HELP · Conditional: check that same press — Does it give off-air recovery guidance?
 - #252-ZERO · Conditional: check that same press — Is the load log silent?
-  COLD picture: synthetic snapshot, not a recorded refusal.
+  Synthetic COLD picture assumes D only. Score the actual unknown letters.
   ![252-COLD reference](252-COLD.png)
 - #252-STALE · Conditional: press Browse with stale data — Is the load log silent until fresh
   evidence?
@@ -337,14 +338,10 @@ The picture assumes only D is unknown. Score the actual unknown letters.
 
 ## 4g: Live recommendations and joins, 12 min
 
-For N1 start right PARKING. Play only Tranki on A at zero line volume with output muted. Pause
-B Duro, C Thistle and D La Noche 2. Require the fresh matching export with Febreze (feat. 2
-Chainz) first and a software check. Press right 8 into NEXT UP, not UP NEXT.
-
-W1 and W2: picture pending live proof. These separate offline examples are not live joins. Use
-Four Decks and Waveform when available, C Thistle and D Duro. Skip until independent audio
-landmarks, current session/load proofs and software joins are verified. Finish with a full
-Stop.
+N1: right PARKING, A Tranki playing muted at zero line volume. Pause B Duro, C Thistle and
+D La Noche 2. Require software proof and a fresh matching export with Febreze first.
+W1/W2: offline pictures only. Use Four Decks and Waveform, C Thistle and D Duro. Skip until
+independent audio landmarks, session/load proofs and software joins are verified. Stop fully.
 
 - #220-N1 · Press right 8 into NEXT UP — Is Febreze (feat. 2 Chainz) first?
   ![220-N1 reference](220-N1.png)
@@ -357,8 +354,8 @@ Stop.
 
 Follow [replay setup and restore](../../../rig-replay.md); keep djay paused. Isolate the
 publisher from the bundle and confirm Coach. Enter `missing`, then `coach`; never load from
-replay. Compare one frame per focus; tempo is a rounded difference. Stop forwarding and
-restore the live feed and titles before Browse.
+replay. Start on DECK with A left and B right. Compare one frame per focus. Stop forwarding
+and restore the live feed and titles before Browse.
 
 - #253-146-R5BK · Press right 5 into Coach — Does Right B show 9A → 8A (−1)?
 - #253-146-R5BT · Read that same frame — Is the rounded difference A +0.0 BPM vs B?
@@ -380,11 +377,13 @@ Under the active preview choose page menu → Browse → sliders icon → Source
 preview choose page menu → Browse → sliders icon → Source →
 `My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS` in source order: Cheeni left or
 É o Bonde right. After each turn, under that preview choose page menu → Browse → sliders
-icon → Source → `Favorites · playlists` before AH or BH. Pictures show only the moving side.
+icon → Source → `Favorites · playlists` before AH or BH. No G6 Coach picture was supplied.
 
-- #217-AF · Photograph right Coach, turn left list one click down — Is Pente Rala selected?
+- #217-AF · Photograph right Coach, then turn the first smooth encoder under the left screen
+  one click down — Is Pente Rala selected?
   ![217-A-turn reference](217-A-turn.png)
-- #217-AC · Compare to your pre-turn Coach photo — Does the right panel still show Coach B?
+- #217-AC · Compare the right panel to your pre-turn G6 Coach photo, not the list above —
+  Does the right panel still show Coach B?
 - #217-AH · Under the left preview: page menu → Browse → sliders icon → Source →
   `My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS` — Is Pente Rala selected again?
 - #217-AS · Check that same return — Is Noche Without You still first?
@@ -395,9 +394,11 @@ icon → Source → `Favorites · playlists` before AH or BH. Pictures show only
 - #217-FR · Press left Browse on Duro — Does Favorites refuse the load?
 - #217-FD · Check that same press — Are all four deck states unchanged?
   ![217-FAV-A reference](217-FAV-A.png)
-- #217-BF · Photograph left Coach, turn right list one click down — Is La Noche 2 selected?
+- #217-BF · Photograph left Coach, then turn the first smooth encoder under the right screen
+  one click down — Is La Noche 2 selected?
   ![217-B-turn reference](217-B-turn.png)
-- #217-BC · Compare to your pre-turn Coach photo — Does the left panel still show Coach A?
+- #217-BC · Compare the left panel to your pre-turn G6 Coach photo, not the list above —
+  Does the left panel still show Coach A?
 - #217-BH · Under the right preview: page menu → Browse → sliders icon → Source →
   `My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS` — Is La Noche 2 selected again?
 - #217-BS · Check that same return — Is Cheeni still first?
@@ -432,12 +433,10 @@ attempting native search or loading.
 
 ## 6c: Partial and Portable folders, 9 min
 
-Leave Missing parked; for Portable, first mount the test image and add 270 Portable to a
-temporary djay playlist so All Music includes it. Under the left preview choose page menu →
-Browse → sliders icon → Reload library, then Source → `My Files · Portable`, not the playlist.
-Detach only the test image with no track loaded. Reload and wait for unavailable
-in the menu before OFF; reattach before RE. Remove the temporary playlist and added collection
-entry only, not the file. Restore the detached state.
+Leave Missing parked. Mount the test image and add 270 Portable to All Music via a temporary
+djay playlist. Under the left preview: page menu → Browse → sliders icon → Reload library.
+With no track loaded detach only the test image; reload and wait for unavailable before OFF.
+Reattach for RE, remove only the temporary playlist and collection entry, then detach again.
 
 - #217-MISS · Under the left preview: page menu → Browse → sliders icon → Source →
   `My Files · Partial` — Is 270 Anchor listed?
