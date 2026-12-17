@@ -374,13 +374,7 @@ extension RigModel {
             workspace.clearLoadSubmissions()
             return
         }
-        let decks = panels.readout.decks
-        guard let pair = output.next(
-            left: workspace.input(.left, decks: decks), right: workspace.input(.right, decks: decks)
-        ) else { return }
-        hardware.present(left: pair.left, right: pair.right)
-        workspace.submitLoadContext(pair.left, on: .left)
-        workspace.submitLoadContext(pair.right, on: .right)
+        output.render(workspace, decks: panels.readout.decks, present: hardware.present)
     }
 
     private func publishAudience(now: TimeInterval) {

@@ -16,6 +16,9 @@ their detailed notes stay in `docs/release-*.md`.
   staged preview cannot replace a restored show. If you have saved revisions, you
   must restage pre-upgrade edits by importing or composing the show again
   ([#280](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/280)). Not yet on the S8.
+- With all decks paused, DJ Rig no longer refuses an unchanged Browse row as
+  “list or target changed”. A changed list or target still blocks the load
+  ([#282](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/282)). Not yet on the S8.
 
 ## [0.8.0] - 2026-12-16
 

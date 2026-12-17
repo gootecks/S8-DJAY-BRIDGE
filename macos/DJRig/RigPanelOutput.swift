@@ -18,6 +18,21 @@ struct RigPanelOutput {
 struct RigPageOutput {
     private var last: (left: RigPageInput, right: RigPageInput)?
 
+    @MainActor
+    mutating func render(
+        _ workspace: RigWorkspace, decks: [Int: DeckSnapshot], present: (RigPageInput, RigPageInput) -> Void
+    ) {
+        let left = workspace.input(.left, decks: decks)
+        let right = workspace.input(.right, decks: decks)
+        let changed = next(left: left, right: right) != nil
+        if changed {
+            present(left, right)
+        }
+        // A browser notification can invalidate the load revision without changing either frame.
+        workspace.submitLoadContext(left, on: .left, frameChanged: changed)
+        workspace.submitLoadContext(right, on: .right, frameChanged: changed)
+    }
+
     mutating func next(left: RigPageInput, right: RigPageInput) -> (left: RigPageInput, right: RigPageInput)? {
         if let last, last.left == left, last.right == right {
             return nil

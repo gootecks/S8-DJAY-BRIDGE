@@ -32,6 +32,28 @@ final class ProofBrowseTests: XCTestCase {
         }
     }
 
+    func testPausedBrowseSwitchesIdenticalPlaylistRowsWithoutKeepingTheOldSource() async throws {
+        let workspace = try await readyWorkspace(.right, deck: 4)
+        let browser = workspace.right
+        let decks = Dictionary(uniqueKeysWithValues: (1 ... 4).map {
+            ($0, DeckSnapshot(deck: $0, title: "", playing: false))
+        })
+        var output = RigPageOutput()
+        var frames = 0
+        browser.select(.playlist("same-name"))
+        XCTAssertEqual(browser.source, .playlist("same-name"))
+        output.render(workspace, decks: decks) { _, _ in frames += 1 }
+        let first = workspace.input(.right, decks: decks)
+        browser.select(.playlist("announcements"))
+        XCTAssertEqual(browser.source, .playlist("announcements"))
+        XCTAssertEqual(workspace.input(.right, decks: decks), first)
+        output.render(workspace, decks: decks) { _, _ in frames += 1 }
+        XCTAssertEqual(frames, 1)
+        workspace.handle("S8_RIG press right down")
+        XCTAssertEqual(workspace.protectedLoads[.right]?.refusedLoad?.reason, .sourceUnverified)
+        workspace.handle("S8_RIG press right up")
+    }
+
     func testOnlyDesignatedAnnouncementCrateCanStageItsExactRowOnSecondaryDeck() async throws {
         for (side, deck) in [(PanelSide.left, 3), (.right, 4)] {
             let workspace = try await readyWorkspace(side, deck: deck)
