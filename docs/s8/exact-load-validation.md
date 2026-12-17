@@ -234,7 +234,7 @@ After a djaykit restart or with C/D hidden, djaykit may estimate playback from
 movement. A fixed position does not prove pause. DJ Rig needs a reported play
 or pause for each loaded deck, even when the recording is known. Off-air,
 show Four Decks and play then pause the named deck, or reload its stopped track.
-Check that the target is still empty before trying again.
+DJ Rig never retries, so check that the target is still empty before pressing again.
 
 See [the hidden C/D replay](hidden-cd-capability.md).
 
