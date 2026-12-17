@@ -10,6 +10,14 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The [DJ Rig 0.8.0 S8 batch](docs/s8/captures/batch-270/README-tier3.md) ran on build 163.
+  Acceptance remains open: some cards lack answers or prerequisites, and NI control
+  returned on the panels only after opening Controller Editor. Deck A lost telemetry
+  ([#288](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/288)) and one Start needed
+  two clicks ([#289](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/289)).
+
 ## [0.8.1] - 2026-12-17
 
 ### Fixed
