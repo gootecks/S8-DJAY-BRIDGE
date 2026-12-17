@@ -24,11 +24,12 @@ Record ID, side, yes/no or skip, UTC, elapsed stream time, layout, visible Space
 latency, errors and proof link. Estimates assume ready fixtures. Stop even if interrupted.
 
 133 cards, including a reusable Stop pair. Up to 27 may be skipped: 14 in 3b, ten in 4f and
-three in 4g. Log every Stop separately. Refusal messages illustrate the expected result. A
-blank picture field means check the named screen, setting or log directly.
+three in 4g. Repeat [group 7](#7-every-stop-and-final-restore-4-min) at every Stop. Refusals
+are examples. For blank pictures check the named screen, setting or log directly.
 
 <?toc?>
 
+- [Controls on build 163](#controls-on-build-163)
 - [1: Release recheck, Four Decks, 6 min](#1-release-recheck-four-decks-6-min)
 - [2: Two Decks, staged show, 7 min](#2-two-decks-staged-show-7-min)
 - [3a: Four Decks, selectors and controls, 7 min](#3a-four-decks-selectors-and-controls-7-min)
@@ -51,6 +52,23 @@ blank picture field means check the named screen, setting or log directly.
 
 <?/toc?>
 
+## Controls on build 163
+
+Under each DJ Rig preview: deck pin (`Follow A`), page menu (`DECK ▾`), expand icon. Choose
+Browse first: only list pages show the sliders icon (Browser options) at far right. For Coach
+use display button 5 from Deck or page menu → Coach. The first smooth encoder under that
+screen moves the panel highlight one row per click, not the Browse knob.
+
+Stop fully before changing DJ Rig → Setup… → Assignments → Browse knobs. Left only reads
+`Panel buttons → DJ Rig: Left Browse → DJ Rig · Right Browse → djay`. Check attachment on Start.
+
+**Every protected Browse press** (#282): click the row in djay’s list with djay frontmost.
+Turn the panel list encoder one click down and one up to redraw. Check the highlight, then
+press Browse once without touching the Mac. Only MOVE and FOCUS break focus or selection.
+
+In Two Decks an inferred loaded hidden deck can block all loads: “no fresh deck evidence”
+(#281). Always eject C and D in Four Decks first.
+
 ## 1: Release recheck, Four Decks, 6 min
 
 Release build only; build 161 passed, but the batch requests a release recheck. Start with
@@ -58,8 +76,6 @@ routes off and wait 30 s for startup refresh. Pause A Tranki, B Duro, C Diwali a
 2 at zero; select C/B on DECK. With separate consent only, interrupt the verified bundled
 child once. Keep DJ Rig or djay frontmost and allow 30 s without manual refresh. Pictures show
 the target titles, not a captured recovery.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 - #254-R7S · Watch the replacement reconnect — Does DECK show C’s exact current title?
   ![222-C reference](222-C.png)
@@ -72,13 +88,19 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 ## 2: Two Decks, staged show, 7 min
 
-Pause A Tranki and B Duro at zero with C/D empty. Save both panels, show and routes. Stage
-only the [Evening example](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/267). Before SW
-move both warm and detail to the right in preview. Before OLDL disable both modules and stage
-the original show. Match the saved style even if an empty partner now reads unloaded instead
-of unknown.
+Eject C/D in Four Decks, then switch to Two Decks. Pause A Tranki and B Duro at zero.
+Save both panel pictures, show name and routes. Partner is the other deck’s bottom strip;
+compare style, not unloaded vs unknown. **Click Confirm once and wait**: it may not apply
+(#280). Have the Mac operator check the revision before another click.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+1. Shows → Import… → [Evening.djrig](https://github.com/gootecks/S8-DJAY-BRIDGE/pull/267)
+   → Confirm. In Workspace modules check `warm` and `detail`: Left on, Right off.
+2. L/BG/FT/R: Shows → Staged preview → Promote… → Confirm. Note the original in Revisions.
+3. SW: Shows → Workspace modules → `warm` and `detail`: Left off, Right on for both.
+   Staged preview → Promote… → Confirm.
+4. OLDL/OLDR: Shows → Revisions → original from step 2 → Preview → Restore… → Confirm.
+   Verify the live name. Disabling both modules in Evening does not restore the original.
+5. ROUTE: Setup… → Assignments → Browse knobs. Compare with the saved routes.
 
 ![Left baseline](222-left-plain.png)
 
@@ -98,12 +120,10 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 ## 3a: Four Decks, selectors and controls, 7 min
 
-On the restored show use the paused group 1 titles and no C/D analysis; compare title, artist,
-time and cues. Build 161 has BPM and key dashes on all four decks. Use default buttons. Before
-each turn open local Browse on that side, sorted by BPM ascending with Diwali selected. Turn
-one step to Soma; button 5 goes back from Browse to DECK. Do not press Browse.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+Reload paused group 1 titles on the restored show, no C/D analysis. Compare title, artist,
+time and cues (build 161 shows BPM and key dashes). Use default buttons. Under each preview
+choose page menu → Browse → sliders icon → Source → Library. Sort by BPM ascending and
+select Diwali. Turn the first smooth encoder under that screen, not the Browse knob.
 
 - #222-C · Select C — Does C show its own ordinary deck data?
   ![222-C reference](222-C.png)
@@ -113,11 +133,13 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
   ![222-D reference](222-D.png)
 - #222-B · Select B — Does B show its own ordinary deck data?
   ![222-B reference](222-B.png)
-- #222-BR0 · Turn the left Browse control — Does only the left highlight move to Soma?
+- #222-BR0 · Turn the first smooth encoder under the left screen one click down — Does only
+  the left highlight move to Soma?
   ![222-BR0 reference](222-BR0.png)
 - #222-PG0 · Press left display button 5 — Does only the left side return to DECK?
   ![222-A reference](222-A.png)
-- #222-BR1 · Turn the right Browse control — Does only the right highlight move to Soma?
+- #222-BR1 · Turn the first smooth encoder under the right screen one click down — Does only
+  the right highlight move to Soma?
   ![222-BR1 reference](222-BR1.png)
 - #222-PG1 · Press right display button 5 — Does only the right side return to DECK?
   ![222-B reference](222-B.png)
@@ -130,8 +152,6 @@ Pause and Protect on, Tranki selected. TR0: left then right within about 3 s bef
 TR1: reset, then space the presses apart. Recheck both decks after each pair. The pictures
 show separate loads. PAUSE and LIVE require actual title loss; count refreshes from OSC/v2
 logs, never provoke a loss.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 - #254-TR0A0 · Press left Browse once — Does djay show Tranki on A?
 - #254-TR0A1 · Check that same press — Does DJ Rig show Tranki on A?
@@ -157,17 +177,17 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 ## 4a: Left Browse to A, 12 min
 
-For every protected load use Pause, Protect active deck, visible target Info and fresh A–D
-evidence; record titles and positions and monitor r9 load notes. In Rig sort Local Library by
-BPM ascending. Focus djay All Music without search; begin on Diwali. N/1/P/D share one Soma
-press. Keep Soma loaded, then select Diwali for the occupied 2/0 press; jump to 4f for a bad
-receipt. Stop fully before each route change and recheck attachment after Start.
+For protected loads use Pause, Protect active deck, visible target Info and fresh A–D
+evidence. Log titles, positions and r9 notes. [Click and redraw](#controls-on-build-163)
+before each press. Jump to 4f for a bad receipt.
 
-Stop fully and route only left Browse to DJ Rig. Two Decks. Start A–D paused at zero or empty:
-empty / Duro / Thistle / La Noche 2. Start on Diwali. For MR use My Files, Skrillex album,
-first row Soma. Leave djay on Diwali.
+4a–4d: under the target preview choose page menu → Browse → sliders icon → Source → Library.
+Sort by BPM ascending. In djay All Music without search turn Browse from Diwali toward Soma.
+N/1/P/D share one Soma press. Reopen Browse on Diwali for occupied 2/0 with Soma loaded.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+Stop fully and route only left Browse to DJ Rig. Eject C/D in Four Decks, then switch to Two
+Decks: A empty, B Duro paused at zero. For MR click Diwali in djay and redraw on panel Soma.
+Look for “source is browse only”, not the previous occupied message.
 
 - #252-AT · Turn left Browse one detent — Does djay highlight Soma?
   ![252-AT reference](252-AT.png)
@@ -181,21 +201,21 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 - #252-A2 · Press Browse for occupied A — Does the row show a named A occupied refusal?
 - #252-A0 · Check that same press — Is the MIDI load log silent?
   ![252-A-occupied reference](252-A-occupied.png)
-- #217-MR · Press Browse on My Files — Does My Files refuse the load?
+- #217-MR · Under the left preview: page menu → Browse → sliders icon → Source →
+  `My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS`. Press Browse on Soma —
+  Does My Files refuse the load?
 - #217-MD · Check that same press — Are all decks unchanged?
   ![217-refusal reference](217-refusal.png)
 
 ## 4b: Left Browse to C, 12 min
 
 Keep only the left route. In Four Decks start A–D paused or empty: Tranki / Duro / empty / La
-Noche 2. Start on Diwali. After the occupied refusal, verify the paused Soma on C before
-ejecting it in djay. Confirm fresh empty C in Four Decks. Switch to Two Decks, still targeting
-C on Diwali, and recheck the empty evidence before C3.
+Noche 2. Use the 4a Library setup. After the occupied refusal verify paused Soma on C.
+Eject C and D in Four Decks, then switch to Two Decks. Keep C selected on Diwali and verify
+both empty before C3.
 
 For PLAY return to Four Decks and restore paused Soma on C. Use approved muted C playback at
 zero channel volume. Pause and restore volume afterward.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 - #252-CT · Turn left Browse one detent — Does djay highlight Soma?
   ![252-CT reference](252-CT.png)
@@ -220,12 +240,12 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 ## 4c: Right Browse to B, 12 min
 
-Stop fully and route only right Browse to DJ Rig. Two Decks. Start A–D paused at zero or
-empty: Tranki / empty / Thistle / La Noche 2. Start on Diwali. For MOVE rebuild the empty B
-proof on Soma, then change only djay to Diwali. For FOCUS rebuild again, then focus Search in
-Playlist without typing.
+Stop fully and route only right Browse to DJ Rig. Eject C and D in Four Decks, then switch
+to Two Decks: A Tranki paused at zero, B empty. Use the 4a Library setup on the right.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+After B2/B0 eject B. Before MOVE and FOCUS verify empty B, click Soma and redraw. For MOVE
+change only djay to Diwali, then press. For FOCUS click Search in Playlist without typing,
+then press.
 
 - #252-BT · Turn right Browse one detent — Does djay highlight Soma?
   ![252-BT reference](252-BT.png)
@@ -247,11 +267,9 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 ## 4d: Right Browse to D, 12 min
 
 Keep only the right route. In Four Decks start A–D paused or empty: Tranki / Duro / Thistle /
-empty. Start on Diwali. After the occupied refusal, verify the paused Soma on D before
-ejecting it in djay. Confirm fresh empty D in Four Decks. Switch to Two Decks, still targeting
-D on Diwali, and recheck the empty evidence before D3.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+empty. Start on Diwali. After the occupied refusal verify paused Soma on D. Eject C and D
+in Four Decks. Verify both empty, then switch to Two Decks. Keep D selected on Diwali and
+recheck the empty evidence before D3.
 
 - #252-DT · Turn right Browse one detent — Does djay highlight Soma?
   ![252-DT reference](252-DT.png)
@@ -274,17 +292,16 @@ At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 ## 4e: Four Decks, identity on D, 6 min
 
-Keep only the right route; reset to Tranki, Duro, Thistle and verified empty D. Choose 270
-Identity in djay and search `270` in Rig Local Library in source order. For COPY select row 2;
-both 32 s paths share one database identity, so this cannot prove a collision between
-independent IDs. Stop on any send. For EDIT select row 3, not the 48 s row 1.
+Four Decks, right route only: Tranki, Duro, Thistle and verified empty D. Open `270 Identity`
+in djay. Under the right preview choose page menu → Browse → sliders icon → Source → Library.
+**Do not search Rig Library**: any query makes it browse-only on 0.8.0. Scroll in source
+order and match title and duration after redraw. COPY (djay row 2) shares one ID across
+paths, so cannot test independent IDs; stop on any send. EDIT is djay row 3, not the 0:48.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
-
-- #252-COPY · Press Browse on 270 Copy — Is 270 Copy refused?
+- #252-COPY · Scroll without search to 270 Copy (0:32) and press Browse — Is 270 Copy refused?
 - #252-COPY-N · Check that same press — Is the load log silent?
   ![252-COPY reference](252-COPY.png)
-- #252-EDIT · Press Browse on the short edit — Does D receive the 24 s edit?
+- #252-EDIT · Press Browse on 270 Edit (0:24) without search — Does D receive the 24 s edit?
 - #252-EDIT-P · Check that same press — Is D paused on receipt?
   ![252-EDIT reference](252-EDIT.png)
 
@@ -297,8 +314,6 @@ empty target, stop and inspect that original event, with no new press or deliber
 Captions illustrate expected refusals, not observed errors.
 
 The picture assumes only D is unknown. Score the actual unknown letters.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
 
 - #252-COLD · Conditional: press Browse with unknown decks — Does it name only the unknown
   decks?
@@ -331,8 +346,6 @@ Four Decks and Waveform when available, C Thistle and D Duro. Skip until indepen
 landmarks, current session/load proofs and software joins are verified. Finish with a full
 Stop.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
-
 - #220-N1 · Press right 8 into NEXT UP — Is Febreze (feat. 2 Chainz) first?
   ![220-N1 reference](220-N1.png)
 - #220-W1 · Play C across its join — Does the left waveform scroll without a blank gap?
@@ -347,87 +360,91 @@ publisher from the bundle and confirm Coach. Enter `missing`, then `coach`; neve
 replay. Compare one frame per focus; tempo is a rounded difference. Stop forwarding and
 restore the live feed and titles before Browse.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
-
 - #253-146-R5BK · Press right 5 into Coach — Does Right B show 9A → 8A (−1)?
 - #253-146-R5BT · Read that same frame — Is the rounded difference A +0.0 BPM vs B?
 - #253-146-R5BS · Read that same frame — Are all B stems up?
   ![253-B reference](253-B.png)
-- #253-146-R5AK · Select A focus in Coach — Does Left A show 8A → 9A (+1)?
+- #253-146-R5AK · Press left display button 5 into Coach on A — Does Left A show 8A → 9A (+1)?
 - #253-146-R5AT · Read that same frame — Is the rounded difference B −0.0 BPM vs A?
 - #253-146-R5AS · Read that same frame — Is A VOX empty?
   ![253-A reference](253-A.png)
 
 ## 6a: My Files and Favorites, 12 min
 
-Use Four Decks: Tranki, Duro, Thistle and La Noche 2 paused at zero. After a full Stop route
-only left Browse for FR/FD and verify attachment; keep the opposite panel on Coach. In My Files
-use the Skrillex album in source order, starting left on Cheeni and right on É o Bonde. After
-each turn visit Favorites before returning to the album, then return to Favorites. Preselect
-Duro on the left and La Noche 2 on the right in Favorites; only the first scroll position fits
-this fixture. For FR press once on left Duro; restore local Browse after a full Stop.
+Four Decks: Tranki, Duro, Thistle and La Noche 2 paused at zero. Stop fully and route only
+left Browse for FR/FD. For FR click Duro in djay and redraw. Stop fully after FD and restore
+local Browse. Keep the opposite side on Coach B then Coach A (page menu → Coach).
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+Under the active preview choose page menu → Browse → sliders icon → Source →
+`Favorites · playlists`: Duro left or La Noche 2 right, first scroll position. Under that
+preview choose page menu → Browse → sliders icon → Source →
+`My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS` in source order: Cheeni left or
+É o Bonde right. After each turn, under that preview choose page menu → Browse → sliders
+icon → Source → `Favorites · playlists` before AH or BH. Pictures show only the moving side.
 
-Before each turn, photograph the opposite Coach panel for AC/BC. No G6 Coach picture was
-supplied. The list pictures show only the moving side.
-
-- #217-AF · Turn the left list encoder — Is Pente Rala selected?
+- #217-AF · Photograph right Coach, turn left list one click down — Is Pente Rala selected?
   ![217-A-turn reference](217-A-turn.png)
-- #217-AC · Compare the right panel to your pre-turn G6 Coach photo, not the list above.
-  Does the right panel still show Coach B?
-- #217-AH · Return left to My Files — Is Pente Rala selected again?
+- #217-AC · Compare to your pre-turn Coach photo — Does the right panel still show Coach B?
+- #217-AH · Under the left preview: page menu → Browse → sliders icon → Source →
+  `My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS` — Is Pente Rala selected again?
 - #217-AS · Check that same return — Is Noche Without You still first?
   ![217-A-return reference](217-A-return.png)
-- #217-FAV-A · Return left to Favorites — Is Duro selected?
+- #217-FAV-A · Under the left preview: page menu → Browse → sliders icon → Source →
+  `Favorites · playlists` — Is Duro selected?
 - #217-FAV-A-S · Check that same return — Is Diwali first?
 - #217-FR · Press left Browse on Duro — Does Favorites refuse the load?
 - #217-FD · Check that same press — Are all four deck states unchanged?
   ![217-FAV-A reference](217-FAV-A.png)
-- #217-BF · Turn the right list encoder — Is La Noche 2 selected?
+- #217-BF · Photograph left Coach, turn right list one click down — Is La Noche 2 selected?
   ![217-B-turn reference](217-B-turn.png)
-- #217-BC · Compare the left panel to your pre-turn G6 Coach photo, not the list above.
-  Does the left panel still show Coach A?
-- #217-BH · Return right to My Files — Is La Noche 2 selected again?
+- #217-BC · Compare to your pre-turn Coach photo — Does the left panel still show Coach A?
+- #217-BH · Under the right preview: page menu → Browse → sliders icon → Source →
+  `My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS` — Is La Noche 2 selected again?
 - #217-BS · Check that same return — Is Cheeni still first?
   ![217-B-return reference](217-B-return.png)
-- #217-FAV-B · Return right to Favorites — Is La Noche 2 selected?
+- #217-FAV-B · Under the right preview: page menu → Browse → sliders icon → Source →
+  `Favorites · playlists` — Is La Noche 2 selected?
 - #217-FAV-B-S · Check that same return — Is Diwali first?
   ![217-FAV-B reference](217-FAV-B.png)
 
 ## 6b: Search and unsupported sources, 5 min
 
-On the left sort the album by Title ascending, no BPM limits, any key and genre. Select
-Thistle below Soma and Apply. Type Duro without Return, switch to Favorites in source order
-and cancel once. Read the unsupported notices without attempting native search or loading.
-
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
+Under the left preview choose page menu → Browse → sliders icon → Source →
+`My Files · Skrillex-SOMA-24BIT-WEBFLAC-2026-GARLICKNOTS`. Sort by Title ascending with no
+BPM limits, any key and genre. Select Thistle below Soma and Apply. Type Duro without Return.
+Under the left preview choose page menu → Browse → sliders icon → Source →
+`Favorites · playlists` in source order and cancel once. Read the unsupported notices without
+attempting native search or loading.
 
 - #217-CS · Cancel the search — Is the original source restored?
 - #217-CO · Check that same cancel — Are the original options restored?
 - #217-CH · Check that same cancel — Is Thistle highlighted again?
   ![217-cancel reference](217-cancel.png)
-- #217-U0 · Select Apple Music — Does it direct you to djay instead of DJ Rig?
+- #217-U0 · Under the left preview: page menu → Browse → sliders icon → Source → Apple Music —
+  Does it direct you to djay instead of DJ Rig?
   ![217-U0 reference](217-U0.png)
-- #217-U1 · Select SoundCloud — Does it direct you to djay instead of DJ Rig?
+- #217-U1 · Under the left preview: page menu → Browse → sliders icon → Source → SoundCloud —
+  Does it direct you to djay instead of DJ Rig?
   ![217-U1 reference](217-U1.png)
-- #217-U2 · Select Live search — Does it direct you to djay instead of DJ Rig?
+- #217-U2 · Under the left preview: page menu → Browse → sliders icon → Source → Live search —
+  Does it direct you to djay instead of DJ Rig?
   ![217-U2 reference](217-U2.png)
 
 ## 6c: Partial and Portable folders, 9 min
 
 Leave Missing parked; for Portable, first mount the test image and add 270 Portable to a
-temporary djay playlist so All Music includes it. Reload Rig and use My Files → Portable, not
-the playlist. Detach only the test image with no track loaded. Reload and wait for unavailable
+temporary djay playlist so All Music includes it. Under the left preview choose page menu →
+Browse → sliders icon → Reload library, then Source → `My Files · Portable`, not the playlist.
+Detach only the test image with no track loaded. Reload and wait for unavailable
 in the menu before OFF; reattach before RE. Remove the temporary playlist and added collection
 entry only, not the file. Restore the detached state.
 
-At any Stop, repeat [group 7](#7-every-stop-and-final-restore-4-min).
-
-- #217-MISS · Open Partial — Is 270 Anchor listed?
+- #217-MISS · Under the left preview: page menu → Browse → sliders icon → Source →
+  `My Files · Partial` — Is 270 Anchor listed?
 - #217-MISS-N · Read that same list — Is one file unreadable?
   ![217-MISS reference](217-MISS.png)
-- #217-OFF · Open detached Portable — Is Portable marked unavailable?
+- #217-OFF · Under the left preview: page menu → Browse → sliders icon → Source →
+  `My Files · Portable` after detach — Is Portable marked unavailable?
 - #217-OFF-N · Read that same list — Are there zero rows?
   ![217-OFF reference](217-OFF.png)
 - #217-RE · Reload Portable after reattaching — Does 270 Portable return at 0:35?
@@ -455,9 +472,8 @@ At the final Stop restore the saved show, settings, routes, receiver and NI owne
 
 ## Building the expected pictures
 
-Build S8Preview once from the repo root. On this Mac the executable sources are in
-`macos/S8Preview`. Its `--rig-page-fixture` emits only a picture, not a record. The script
-uses the same S8Views build and needs `pngquant`. It never starts the bridge or reads djay.
+From the repo root with `pngquant`, build S8Preview once. The script uses the same S8Views
+without starting the bridge or reading djay. `--rig-page-fixture` alone emits no record.
 
 ```sh
 swift build --package-path macos --product S8Preview
@@ -465,20 +481,15 @@ cards=docs/s8/captures/batch-270/cards
 bash "$cards/render.sh" "$TMPDIR/cards" "$cards"/snapshots/*.json
 ```
 
-For a separate scratch build, set `S8_BIN` to its `debug` directory. Each input yields one
-`.s8fr` and one `.png` with the input stem. As in [panel views](../../../panel-views.md),
-the picture comes from the record, not a second drawing. The script wraps the record’s RGB565
-payload in the [literal frame](../../../screen-transport.md) and decodes it before palette
-compression. The PNG is lossy; keep the record outside Git for exact bytes. Neither is an S8
-readback.
+Set `S8_BIN` to a scratch build’s `debug` folder if needed. Each input yields a same-stem
+`.s8fr` and `.png`. As in [panel views](../../../panel-views.md), the script decodes the
+record’s RGB565 [literal frame](../../../screen-transport.md) before lossy PNG compression.
+Keep exact records outside Git. Neither file is an S8 readback.
 
-The [57 snapshots](snapshots/) cover 53 supplied setups plus BR0/BR1 and PAUSE/LIVE.
-Hidden C/D now start empty, and COLD shows only D unknown. Compare regenerated records
-with [the manifest](records.sha256) on the same Mac using `shasum -a 256 -c records.sha256`
-from the output folder after copying the manifest there. Compression follows record decoding.
-
-The three additional [220 references][proofs] have no supplied S8FR. N1 is the live export
-comparison. W1/W2 are separate offline center frames, not evidence of smooth live joins.
+[57 snapshots](snapshots/): 53 setups plus BR0/BR1 and PAUSE/LIVE. Hidden C/D start empty;
+COLD assumes only D unknown. Copy [records.sha256](records.sha256) to the output folder
+and run `shasum -a 256 -c records.sha256` there on the same Mac. The [220 references][proofs]
+lack S8FR: N1 compares live export; W1/W2 are offline frames, not proof of smooth joins.
 
 [proofs]: https://github.com/gootecks/S8-DJAY-BRIDGE/commit/39e5f0b
 
