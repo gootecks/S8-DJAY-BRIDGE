@@ -51,10 +51,10 @@ struct ServiceView: View {
                     Text("Playback detected. Wait until the set is over.").font(.callout)
                 } else if !service.isUsingBundled, model.titleRefresh == nil {
                     Text("DJ Rig won’t interrupt another receiver. See the manual instructions below.").font(.callout)
-                } else if model.titleRefresh == nil, let refusal = model.manualTitleRefreshRefusal,
-                          refusal != model.refreshFailure
-                {
-                    Text(refusal).font(.callout)
+                } else if model.titleRefresh == nil, let refusal = model.manualTitleRefreshRefusal {
+                    if refusal != model.refreshFailure {
+                        Text(refusal).font(.callout)
+                    }
                 }
             }
             if let failure = model.refreshFailure {

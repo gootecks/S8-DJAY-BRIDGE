@@ -493,5 +493,83 @@
     "loop_active": null,
     "loop_in": null,
     "loop_out": null
+  },
+  {
+    "schema": "deck-state/2",
+    "type": "deck",
+    "session_id": "00000000000000000000000000000002",
+    "sequence": 9,
+    "published_monotonic_ms": 2760,
+    "published_at": 1700000002.76,
+    "deck": 2,
+    "transition": "motion",
+    "state": "playing",
+    "load_generation": 1,
+    "observation_age_ms": 0,
+    "change_age_ms": 160,
+    "loaded": true,
+    "time": 11.15625,
+    "phase": 0.3125,
+    "playing": true,
+    "playing_source": "observed",
+    "title": "Incoming",
+    "artist": "Fixture Artist",
+    "duration": 120,
+    "identity": "resolved",
+    "track_id": "Incoming",
+    "loop_active": false,
+    "loop_in": null,
+    "loop_out": null,
+    "phrase_lock": [
+      {
+        "reference_deck": 1,
+        "incoming_deck": 2,
+        "reference_load_generation": 1,
+        "incoming_load_generation": 1,
+        "locked": true,
+        "offset_beats": 0,
+        "tolerance_beats": 0.125,
+        "age_ms": 93.75
+      }
+    ]
+  },
+  {
+    "schema": "deck-state/2",
+    "type": "deck",
+    "session_id": "00000000000000000000000000000002",
+    "sequence": 16,
+    "published_monotonic_ms": 2970,
+    "published_at": 1700000002.97,
+    "deck": 2,
+    "transition": "motion",
+    "state": "playing",
+    "load_generation": 1,
+    "observation_age_ms": 0,
+    "change_age_ms": 125,
+    "loaded": true,
+    "time": 11.125,
+    "phase": 0.25,
+    "playing": true,
+    "playing_source": "observed",
+    "title": "Incoming",
+    "artist": "Fixture Artist",
+    "duration": 120,
+    "identity": "resolved",
+    "track_id": "Incoming",
+    "loop_active": false,
+    "loop_in": null,
+    "loop_out": null,
+    "phrase_lock": [
+      {
+        "reference_deck": 1,
+        "incoming_deck": 2,
+        "reference_load_generation": 1,
+        "incoming_load_generation": 1,
+        "locked": false,
+        "offset_beats": 0.5,
+        "tolerance_beats": 0.125,
+        "age_ms": 62.5
+      }
+    ]
   }
 ]

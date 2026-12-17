@@ -44,6 +44,11 @@ public struct RigList: Equatable {
     }
 }
 
+package enum RigPhraseLock: Equatable {
+    case locked
+    case offset(Double)
+}
+
 public struct RigPageInput: Equatable {
     public let page: RigPage
     public let deck: DeckSnapshot
@@ -52,6 +57,8 @@ public struct RigPageInput: Equatable {
     public let layout: RigPageLayout
     /// Coach's same-side S8 partner, separate from the explicit mix pair.
     package var physicalPartner: DeckSnapshot?
+    /// Coach timing evidence for `deck` as incoming and `partner` as reference.
+    package var phraseLock: RigPhraseLock?
     package var waveform: RigWaveformPresentation?
     package var practice: PracticeCard?
     package var replaySpeed: Int?

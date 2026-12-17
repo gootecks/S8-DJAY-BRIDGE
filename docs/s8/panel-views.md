@@ -159,6 +159,21 @@ Decision for #27: **a clean stop leaves both panels black.**
 - Buttons 1 and 4 stay with NI and do nothing while the agent is stopped.
 - There is no LED feedback (#21).
 
+The phrase-lock chip is on the [DJ Rig Coach page](user-guide.md#coach-and-waveforms),
+not in `S8Host`. It compares the focused deck's next section with the nearest downbeat
+on the opposite side of the chosen mix pair, not with the same-side S8 partner.
+Within ⅛ beat it reads **PHRASE LOCKED**; otherwise it shows a signed offset in reference
+beats, such as **PHRASE +0.5** when the incoming section is half a beat late.
+
+The chip appears only when djaykit can estimate the next known section at the current
+tempos, within about one bar. Both decks must be playing with fresh timing and no load
+change since the estimate. The chip is guidance only and cannot authorize a load.
+Not yet checked on the S8.
+
+DJ Rig preview snapshots: [locked](captures/146-phrase-lock/locked.png),
+[late](captures/146-phrase-lock/positive.png), [early](captures/146-phrase-lock/negative.png),
+and [no estimate](captures/146-phrase-lock/absent.png).
+
 ## Expected pictures
 
 `mise run s8:panel-views-images` regenerates the pictures;

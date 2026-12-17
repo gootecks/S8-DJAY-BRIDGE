@@ -375,19 +375,21 @@ the knob routing. A press on a knob still routed to djay **can load a track**.
 
 ### Coach and waveforms
 
-**COACH** shows **MIX PAIR A + B** in the main area, even when the panels follow C
-and D. **FOCUS** and **REFERENCE** belong to that pair. The **S8 PARTNER** footer
-shows the other deck on that physical side (A/C or B/D), not the mix reference.
-Changing a deck pin or selector does not change the mix pair.
+**COACH** defaults to **MIX PAIR A + B**, even when the panels follow C and D.
+**FOCUS** and **REFERENCE** belong to that pair. The **S8 PARTNER** footer shows
+the other deck on that physical side (A/C or B/D). Pins and selectors don't change the pair.
 
-A compatible djaykit feed must agree to send Coach data. With no live Coach data,
-the pair uses **Track tags only** when available. Live tempo and key comparisons
-need current evidence of audible playback on both mix decks. **BASS OVERLAP** needs
-sustained, confirmed bass from both; no warning does not mean there is no overlap.
+Without live Coach data, the pair uses **Track tags only** when available. Live tempo and
+key need both decks currently audible. **BASS OVERLAP** needs sustained bass from both;
+no warning does not rule it out.
 
-Coach shows the section bar, known section length, next section and countdown, and
-a repeating 16-bar strip. **No deck-state** means current deck data is missing.
-Section bars do not establish alignment between decks. Use your ears.
+Coach shows section bars in a repeating 16-bar strip, with the next section and
+countdown when known. **No deck-state** means current data is missing.
+
+The chip compares the focus deck's next section with a downbeat on the reference deck.
+**PHRASE LOCKED** means it lines up within ⅛ beat. **PHRASE +0.5** means half a beat late;
+a minus sign means early. No chip means no fresh prediction. Check by ear; the chip
+doesn't confirm audibility or allow a load.
 
 **DECK** shows saved cue points when djaykit can identify the track in your library.
 The bundled service recognises accented titles and artists. Small differences in track

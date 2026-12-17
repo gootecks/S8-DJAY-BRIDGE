@@ -28,6 +28,14 @@ struct RigPanels {
 }
 
 extension RigModel {
+    /// A visible chip expires on its own deadline, not the slower deck polling cadence.
+    var monitorDelayNanoseconds: UInt64 {
+        guard replay == nil, !showingExample, workspace.page(.left) == .coach || workspace.page(.right) == .coach,
+              let deadline = panels.readout.phraseLocks.lazy.map(\.expiresAt).min()
+        else { return 250_000_000 }
+        return UInt64(min(250, max(1, deadline - RigMonotonicClock.now())) * 1_000_000)
+    }
+
     func select(_ deck: Int, on side: RigSelection.Side) {
         guard replay == nil, !showingExample, side.decks.contains(deck) else { return }
         workspace.select(deck, on: side.panel)

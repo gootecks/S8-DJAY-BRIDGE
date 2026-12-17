@@ -73,10 +73,15 @@ extension RigPageContent {
         return bpm
     }
 
-    static func drawCoach(_ canvas: Canvas, _ deck: DeckSnapshot, _ reference: DeckSnapshot?, in rect: CGRect) {
+    static func drawCoach(_ canvas: Canvas, _ input: RigPageInput, in rect: CGRect) {
+        let deck = input.deck
+        let reference = input.partner
         let left = rect.minX + 8
         let width = rect.width - 16
-        let header = TextStyle(size: 12, bold: true, color: Palette.amber, maxWidth: width)
+        let reserved = input.phraseLock.map {
+            drawLockChip(canvas, $0, right: rect.maxX - 8, top: rect.minY + 3) + 8
+        } ?? 0
+        let header = TextStyle(size: 12, bold: true, color: Palette.amber, maxWidth: width - reserved)
         canvas.text(scopeLine(deck, reference), at: CGPoint(x: left, y: rect.minY + 16), header)
 
         let lines = pairLines(deck, reference)
@@ -104,6 +109,25 @@ extension RigPageContent {
             let style = TextStyle(size: 11, bold: warning, color: color, maxWidth: width)
             canvas.text(status, at: CGPoint(x: left, y: rect.maxY - 7), style)
         }
+    }
+
+    private static func drawLockChip(_ canvas: Canvas, _ lock: RigPhraseLock, right: CGFloat, top: CGFloat) -> CGFloat {
+        let text: String
+        let color: RGB
+        switch lock {
+        case .locked:
+            text = "PHRASE LOCKED"
+            color = Palette.key
+        case let .offset(beats):
+            text = String(format: "PHRASE %+.1f", beats)
+            color = Palette.amber
+        }
+        let style = TextStyle(size: 10, bold: true, color: color)
+        let width = ceil(canvas.measure(text, style)) + 12
+        let left = right - width
+        canvas.fill(CGRect(x: left, y: top, width: width, height: 16), Palette.surface, radius: 3)
+        canvas.text(text, at: CGPoint(x: left + 6, y: top + 12), style)
+        return width
     }
 
     /// A configured mix pair is independent of whichever same-side deck is visible in the footer.

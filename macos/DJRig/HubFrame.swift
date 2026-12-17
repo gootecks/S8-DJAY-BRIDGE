@@ -29,6 +29,8 @@ struct HubFrame: Decodable {
         var resolvedTrackID: String?
         var coach: DeckCoach?
         var lastSong: LastSong?
+        var transition: Transition?
+        var phraseLock: [PhrasePair]?
 
         var valid: Bool {
             guard (1 ... 4).contains(deck) else { return false }
@@ -157,7 +159,7 @@ struct HubFrame: Decodable {
 
     private enum Keys: String, CodingKey {
         case schema, type, sessionId, sequence, publishedMonotonicMs, publishedAt, observationAgeMs, state
-        case identity, trackId, requestId, tagId, coach, lastSong
+        case identity, trackId, requestId, tagId, coach, lastSong, transition, phraseLock
         case taggedAt = "at"
     }
 
@@ -195,6 +197,10 @@ struct HubFrame: Decodable {
             // An absent or incompatible extension must not drop the base deck frame.
             deck.coach = deck.hasLoadedTrack ? try? fields.decode(DeckCoach.self, forKey: .coach) : nil
             deck.lastSong = deck.state == .stale ? try? fields.decode(LastSong.self, forKey: .lastSong) : nil
+            deck.transition = try? fields.decode(Deck.Transition.self, forKey: .transition)
+            if deck.state == .playing, let pairs = try? fields.decode([PhrasePair].self, forKey: .phraseLock) {
+                deck.phraseLock = PhrasePair.usable(pairs)
+            }
             payload = try .deck(deck, Self.decodeTiming(fields))
         case "tag_ack":
             let requestID = try fields.decode(String.self, forKey: .requestId)

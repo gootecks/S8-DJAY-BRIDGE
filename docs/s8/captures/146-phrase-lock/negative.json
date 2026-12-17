@@ -1,0 +1,70 @@
+{
+  "page": "coach",
+  "deck": {
+    "schema": 1,
+    "deck": 1,
+    "title": "Glass Horizon",
+    "artist": "Replay",
+    "elapsed": 239.6,
+    "duration": 300,
+    "remaining": 60.4,
+    "playing": true,
+    "cues": [],
+    "coach": {
+      "schema": "coach/1",
+      "bar": 88,
+      "beat": 1,
+      "section": "Groove",
+      "next": "Breakdown",
+      "key": "8A",
+      "bpm": 120.2,
+      "audible": true,
+      "drums": 1,
+      "harmonic": 1,
+      "bass": 1,
+      "vocals": 0,
+      "barIn": 20,
+      "barsToNext": 1,
+      "lineFader": 1.0
+    }
+  },
+  "partner": {
+    "schema": 1,
+    "deck": 2,
+    "title": "Paper Comet",
+    "artist": "Replay",
+    "elapsed": 176.53426,
+    "duration": 300,
+    "remaining": 123.46574000000001,
+    "playing": true,
+    "cues": [],
+    "coach": {
+      "schema": "coach/1",
+      "bar": 67,
+      "beat": 1,
+      "section": "Chorus",
+      "next": "Trim",
+      "key": "9A",
+      "bpm": 120.1,
+      "audible": true,
+      "drums": 0.992126,
+      "harmonic": 0.992126,
+      "bass": 0.992126,
+      "vocals": 0.992126,
+      "barIn": 1,
+      "barsToNext": 16,
+      "lineFader": 1.0
+    }
+  },
+  "physicalPartner": {
+    "schema": 1,
+    "deck": 3,
+    "title": "Night Pattern",
+    "playing": false,
+    "cues": []
+  },
+  "phraseLock": {
+    "locked": false,
+    "offsetBeats": -0.5
+  }
+}

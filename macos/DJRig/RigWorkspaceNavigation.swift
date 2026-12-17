@@ -78,6 +78,9 @@ extension RigWorkspace {
         var input = RigPageInput(page: page, deck: current, partner: partner, list: list, layout: layout)
         if isCoach {
             input.physicalPartner = physicalPartner
+            input.phraseLock = observedReadout?.phraseLock(
+                incoming: number, reference: coachDeck(side.workspaceOpposite), at: RigMonotonicClock.now()
+            )
         }
         let canShowCard = override == nil && page == .deck && protectedLoads[side]?.refusedLoad == nil
         if canShowCard, let practice, practice.side == side, practice.deck == number {
