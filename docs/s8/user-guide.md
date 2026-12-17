@@ -301,9 +301,8 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
 
 ### Browsing
 
-1. Open **BROWSE** → **Browser options** (sliders) → **Source**. Choose **Library**,
-   **History**, a playlist or either read-only view below. Use **Reload library** after
-   changes or reconnecting a drive.
+1. In **BROWSE → Browser options** (sliders) **→ Source**, pick **Library**, **History**,
+   a playlist or a view below. **Reload library** after edits or reconnecting a drive.
 2. **Search** previews title, artist, album or genre. In **Browser options**, use
    **Sort**, BPM range, **Key**, **Genre** or **Clear filters**. Return or **Apply**
    keeps changes. Esc in Search or **Cancel** restores the source, options, highlight
@@ -313,24 +312,25 @@ automatic page is **DECK**. A temporary view still takes priority until you clos
    routing. Each side remembers its place per source, even with identical titles.
    If a row disappears on reload, move the highlight to select a replacement.
 
-**My Files** groups library tracks with one readable file by folder. It counts
-unreadable files, skips conflicting paths and never scans your disks.
-**Favorites · playlists** combines regular playlists named Favorites or Favourites,
-not djay shortcuts or service favorites. Neither view can load a deck yet.
-Unavailable sources explain why. Use djay for Apple Music, SoundCloud and live search.
+Browse only: **My Files** groups tracks with one readable file by folder. No disk scan.
+It counts unreadable files and skips conflicting paths. **Favorites · playlists** combines
+playlists named Favorites or Favourites, not shortcuts or service favorites. Unavailable
+sources explain why. Use djay for Apple Music, SoundCloud and live search.
 
 In **Privacy & Security → System & App Protection Override → DJ Rig → Choose Apps**,
 add **djay** and select **At Any Time** to avoid an **Ask First** alert. Before macOS 27.3,
 use **Accessibility**. Protected loads need only control of djay.
 
-Choose **Linked · djay** → **Follow** → **djay sidebar** or **djay main list**.
-Click a track in djay. For Queue or Match, open it in djay and follow the sidebar.
-DJ Rig refreshes on selection changes and checks periodically, and you cannot copy
-during **stale cache, checking djay**. Linked movement changes selection, not playback.
-Match restores its read-only highlight only if results still agree.
+Choose **Linked · djay → Follow → djay sidebar** or **djay main list**, then click a
+track in djay. For Queue or Match, open it in djay and follow the sidebar. DJ Rig checks on
+selection changes and periodically. No copying during **stale cache, checking djay**.
+Moving selects without playing. Match restores its read-only highlight if results agree.
 
 See [Browse load setup](exact-load-validation.md#protected-local-loading) or [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
 A verified paused load shows **DECK**. If unconfirmed, check the named deck in djay.
+For refusals, check **Four Decks**. If **play state not observed** names a deck after a
+djaykit restart or with C/D hidden, play then pause it off-air or reload its stopped track.
+For **stale** or **unknown**, follow the recovery steps in Browse load setup.
 
 ### Queue tracks locally
 
