@@ -1,5 +1,4 @@
 import Foundation
-import os
 import S8Views
 
 @MainActor
@@ -9,7 +8,6 @@ final class ProofBrowse {
     private var sync: Task<Void, Never>?
     private var syncSide: PanelSide?
     private let send: (Int) -> Bool
-    private let logger = Logger(subsystem: "com.gootecks.dj-rig", category: "ProtectedLoad")
 
     init(send: @escaping (Int) -> Bool) {
         self.send = send
@@ -35,17 +33,18 @@ final class ProofBrowse {
             let peers = try ProofPeers(deck: deck, readout: readout)
             guard let identity = ProofIdentity(request.track) else { throw Refusal.identityUnverified }
             let djay = try ProofDjay.prepare(deck: deck)
-            guard djay.emptyTarget() else { throw Refusal.targetUnverified }
-            guard await table.selected(identity) else { throw Refusal.selectionMismatch }
-            guard djay.emptyTarget() else { throw Refusal.targetUnverified }
-            guard await table.stillSelected(), djay.focused() else { throw Refusal.focusChanged }
+            try djay.requireEmptyTarget()
+            if let refusal = await table.selectionRefusal(identity) {
+                try djay.requireFocus(selectionRefusal: refusal)
+            }
+            try djay.requireEmptyTarget()
+            let refusal = await table.recheckSelection(identity)
+            try djay.requireFocus(selectionRefusal: refusal)
             guard DispatchTime.now() < deadline else { throw Refusal.timedOut }
             try await dispatch(request, peers: peers, context: context)
             return nil
         } catch {
-            let reason = error as? Refusal ?? .unconfirmed
-            logger.error("Deck \(deck) load refused: \(reason.message, privacy: .public)")
-            return reason
+            return error as? Refusal ?? .unconfirmed
         }
     }
 

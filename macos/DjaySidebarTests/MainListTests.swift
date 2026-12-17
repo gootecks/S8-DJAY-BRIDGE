@@ -163,6 +163,21 @@ final class MainListTests: XCTestCase {
         XCTAssertNil(reader.readSelection())
     }
 
+    func testRefusalTitleReadsOnlyTheSingleSelectedTrackInTheFocusedMainList() {
+        let built = build(selected: 0)
+        let reader = built.reader
+        XCTAssertEqual(reader.selectedTitle(), "Alpha")
+        built.main.elementLists["AXSelectedRows"] = [built.rows[3]]
+        XCTAssertEqual(reader.selectedTitle(), "Gamma")
+        built.main.elementLists["AXSelectedRows"] = [built.placeholder]
+        XCTAssertNil(reader.selectedTitle())
+        built.main.elementLists["AXSelectedRows"] = [built.rows[0], built.rows[3]]
+        XCTAssertNil(reader.selectedTitle())
+        built.root.focus = built.sidebar
+        built.main.elementLists["AXSelectedRows"] = [built.rows[0]]
+        XCTAssertNil(reader.selectedTitle())
+    }
+
     func testMovesByBulkRowHandleAcrossPlaceholderAndDuplicateTitle() {
         let built = build(selected: 1)
         let reader = built.reader

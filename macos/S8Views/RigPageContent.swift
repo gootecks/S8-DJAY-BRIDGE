@@ -330,8 +330,11 @@ extension RigPageContent {
         var bottom = rect.maxY
         if let message = list.message, !message.isEmpty, !list.rows.isEmpty {
             let style = TextStyle(size: 11, bold: true, color: Palette.amber, maxWidth: width)
-            canvas.text(message, at: CGPoint(x: left, y: rect.maxY - 6), style)
-            bottom -= 18
+            let lines = canvas.wrap(message, style, maxWidth: width, maxLines: 4)
+            bottom -= 18 + CGFloat(max(0, lines.count - 1)) * 14
+            for (index, line) in lines.enumerated() {
+                canvas.text(line, at: CGPoint(x: left, y: bottom + 12 + CGFloat(index) * 14), style)
+            }
         }
         let top = rect.minY + 22
         guard !list.rows.isEmpty else {

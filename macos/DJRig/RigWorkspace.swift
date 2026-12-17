@@ -66,6 +66,7 @@ final class RigWorkspace: ObservableObject {
     var browseLoader: RigProtectedLoad.Loader?
     var browseSelection: ((BrowserTrack?, PanelSide) -> Void)?
     var browseReadout: RigProtectedLoad.Readout?
+    var browseRefusalLog: (RigProtectedLoad.RefusedLoad) -> Void = RigProtectedLoad.RefusedLoad.log
     var browseLoad: Task<Void, Never>?
     let nextUp: RigNextUp
     private var nextUpLoaded: Set<String> = []

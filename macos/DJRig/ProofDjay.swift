@@ -44,17 +44,29 @@ actor ProofTable {
         }
     }
 
-    func selected(_ identity: ProofIdentity) -> Bool {
+    func selectionRefusal(_ identity: ProofIdentity) -> RigProtectedLoad.Refusal? {
         selectedIndex = nil
-        guard case let .snapshot(snapshot) = list.read(limit: Int.max),
-              let index = identity.index(in: snapshot.rows), snapshot.rows[index].selected else { return false }
-        selectedIndex = index
-        return true
+        switch list.read(limit: Int.max) {
+        case .notFound: return .focusChanged
+        case .notFocused: return .focusElsewhere(.otherList)
+        case let .snapshot(snapshot):
+            if let index = identity.index(in: snapshot.rows) {
+                if snapshot.rows[index].selected {
+                    selectedIndex = index
+                    return nil
+                }
+            } else if snapshot.rows.contains(where: identity.matches) {
+                return .selectionAmbiguous(identity.title)
+            }
+            return .selectionMismatch(expected: identity.title, actual: snapshot.rows.first(where: \.selected)?.title)
+        }
     }
 
-    func stillSelected() -> Bool {
-        guard let selectedIndex else { return false }
-        return list.readSelection() == selectedIndex
+    func recheckSelection(_ identity: ProofIdentity) -> RigProtectedLoad.Refusal? {
+        if let selectedIndex, list.readSelection() == selectedIndex {
+            return nil
+        }
+        return .selectionMismatch(expected: identity.title, actual: list.selectedTitle())
     }
 }
 
@@ -65,6 +77,7 @@ private final class FocusEpoch {
 @MainActor
 final class ProofDjay {
     private typealias AXRead = ProofAX
+    private typealias Refusal = RigProtectedLoad.Refusal
     nonisolated static let testedBundle = "com.algoriddim.djay-iphone-free"
     let pid: pid_t
     let window: AXUIElement
@@ -95,7 +108,7 @@ final class ProofDjay {
     static func prepare(deck: Int) throws -> ProofDjay {
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.bundleIdentifier == testedBundle, front.localizedName == "djay Pro"
-        else { throw RigProtectedLoad.Refusal.focusChanged }
+        else { throw Refusal.focusElsewhere(.otherApp) }
         let app = AXUIElementCreateApplication(front.processIdentifier)
         AXUIElementSetMessagingTimeout(app, 0.25)
         var role: CFTypeRef?
@@ -106,13 +119,33 @@ final class ProofDjay {
             throw refusal
         }
         guard let window: AXUIElement = AXRead.get(app, "AXFocusedWindow"),
-              let focused: AXUIElement = AXRead.get(app, "AXFocusedUIElement"), mainTable(window, focused)
-        else { throw RigProtectedLoad.Refusal.focusChanged }
+              AXRead.string(window, "AXTitle") == "djay Pro" else { throw Refusal.focusElsewhere(.otherWindow) }
+        if libraryExpanded(in: window, frame: AXRead.frame(window)) {
+            throw Refusal.libraryExpanded
+        }
+        guard let focused: AXUIElement = AXRead.get(app, "AXFocusedUIElement") else { throw Refusal.focusChanged }
+        guard AXRead.string(focused, "AXRole") == "AXTable" else { throw focusRefusal(focused) }
         return try ProofDjay(app: app, pid: front.processIdentifier, window: window, focus: focused, deck: deck)
     }
 
-    private static func mainTable(_ window: AXUIElement, _ focused: AXUIElement) -> Bool {
-        AXRead.string(window, "AXTitle") == "djay Pro" && AXRead.string(focused, "AXRole") == "AXTable"
+    private static func focusRefusal(_ element: AXUIElement) -> Refusal {
+        let role = AXRead.string(element, "AXRole")
+        let label = AXRead.string(element, "AXDescription")
+        let subrole = AXRead.string(element, "AXSubrole")
+        if role == "AXTextField", subrole == "AXSearchField" || label.hasPrefix("Search") {
+            return .focusElsewhere(.search)
+        }
+        return .focusElsewhere(role == "AXTable" ? .otherList : .otherControl)
+    }
+
+    /// The expanded AX window exposes this top-level button (see djay-sidebar-access.md).
+    private static func libraryExpanded(in window: AXUIElement, frame: CGRect) -> Bool {
+        AXRead.children(window).contains { child in
+            let description = AXRead.string(child, "AXDescription")
+            guard description == "Collapse Library", AXRead.string(child, "AXRole") == "AXButton" else { return false }
+            let button = AXRead.frame(child)
+            return !button.isEmpty && frame.contains(button)
+        }
     }
 
     private init(app: AXUIElement, pid: pid_t, window: AXUIElement, focus: AXUIElement, deck: Int) throws {
@@ -146,12 +179,25 @@ final class ProofDjay {
         CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
-    func focused() -> Bool {
-        guard !token.invalid, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-              let current: AXUIElement = AXRead.get(app, "AXFocusedWindow"), CFEqual(current, window),
-              let focus: AXUIElement = AXRead.get(app, "AXFocusedUIElement"), CFEqual(focus, initialFocus),
-              AXRead.frame(window) == frame else { return false }
-        return true
+    func requireFocus(selectionRefusal: RigProtectedLoad.Refusal? = nil) throws {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+            throw Refusal.focusElsewhere(.otherApp)
+        }
+        guard let current: AXUIElement = AXRead.get(app, "AXFocusedWindow"), CFEqual(current, window) else {
+            throw Refusal.focusElsewhere(.otherWindow)
+        }
+        let currentFrame = AXRead.frame(current)
+        if Self.libraryExpanded(in: current, frame: currentFrame) {
+            throw Refusal.libraryExpanded
+        }
+        guard let focus: AXUIElement = AXRead.get(app, "AXFocusedUIElement") else { throw Refusal.focusChanged }
+        guard CFEqual(focus, initialFocus) else { throw Self.focusRefusal(focus) }
+        // AXSelectedRowsChanged also invalidates the epoch. Prefer the row diagnosis when
+        // the same table still has focus, without allowing either failure to reach dispatch.
+        if let selectionRefusal {
+            throw selectionRefusal
+        }
+        guard !token.invalid, currentFrame == frame else { throw Refusal.focusChanged }
     }
 
     private func items(_ name: String) -> [AXUIElement] {
@@ -187,16 +233,18 @@ final class ProofDjay {
         return Self.canTarget(deck, markedLayouts: markedLayouts, visibleWaveCount: waves.count) ? waves[0] : nil
     }
 
-    func emptyTarget() -> Bool {
-        guard focused(), wave() != nil else { return false }
+    func requireEmptyTarget() throws {
+        try requireFocus()
+        guard wave() != nil else { throw Refusal.targetUnverified }
         // The on-screen Play button reports disabled even for a loaded, paused deck.
         // Use the deck-specific menu and the independent live load/transport reading.
         let menu = items(deckName)
         let eject = menu.filter { AXRead.string($0, "AXTitle") == "Eject" }
         let titles = controls("Title"), durations = controls("Duration")
-        return menu.first.map { AXRead.string($0, "AXTitle") } == "Play" && eject.count == 1 &&
-            AXRead.get(eject[0], "AXEnabled") == false &&
-            !titles.isEmpty && titles.allSatisfy { AXRead.get($0, "AXValue") == "" } &&
-            !durations.isEmpty && durations.allSatisfy { AXRead.get($0, "AXValue") == "00:00" }
+        guard menu.first.map({ AXRead.string($0, "AXTitle") }) == "Play", eject.count == 1,
+              AXRead.get(eject[0], "AXEnabled") == false,
+              !titles.isEmpty, titles.allSatisfy({ AXRead.get($0, "AXValue") == "" }),
+              !durations.isEmpty, durations.allSatisfy({ AXRead.get($0, "AXValue") == "00:00" })
+        else { throw Refusal.targetNotEmpty }
     }
 }

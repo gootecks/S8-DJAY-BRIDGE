@@ -85,6 +85,15 @@ final class RigPageTests: XCTestCase {
         XCTAssertEqual(Set(frames.map(\.rgba)).count, frames.count)
     }
 
+    func testLongListNoticeRendersRecoveryBeyondFirstLine() {
+        let rows = [RigListRow(id: "a", title: "Alpha", subtitle: "One")]
+        let warning = "Deck D: djay's library is expanded and hides the decks. " +
+            "Press Enter (or the collapse button) in djay"
+        let retry = RigList(source: "Local", rows: rows, selection: 0, message: warning + ", then load again.")
+        let wait = RigList(source: "Local", rows: rows, selection: 0, message: warning + " and wait.")
+        XCTAssertNotEqual(render(.browser, playing, list: retry), render(.browser, playing, list: wait))
+    }
+
     /// Production literal frames; set `RIG_PAGE_PNG_DIR` to also write the decoded frames as PNGs.
     func testLiteralFrameDecodeEvidence() throws {
         let rows = (1 ... 6).map { RigListRow(id: "\($0)", title: "Track \($0)", subtitle: "Artist \($0)") }
