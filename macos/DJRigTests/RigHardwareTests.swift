@@ -209,7 +209,7 @@ final class RigHardwareTests: XCTestCase {
 // MARK: - Running bridge feedback
 
 extension RigHardwareTests {
-    func testRunningSendsFramesOnlyAfterReadyAndKeepsMappingVisibleOnLEDFailure() async throws {
+    func testFramesStartAtEndpointBeforeInputAndKeepMappingVisibleOnLEDFailure() async throws {
         let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
         let (left, right) = (fixture.left, fixture.right)
@@ -221,7 +221,7 @@ extension RigHardwareTests {
         XCTAssertFalse(hardware.isRunning)
         fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
         hardware.present(left: left, right: right)
-        XCTAssertTrue(fixture.driver.frames.isEmpty)
+        XCTAssertEqual(fixture.driver.frames, [[left, right]])
         XCTAssertFalse(hardware.isRunning)
         XCTAssertTrue(hardware.status.contains("Move a control"))
         fixture.driver.line?("S8_BRIDGE_STATUS input")
@@ -232,10 +232,24 @@ extension RigHardwareTests {
         XCTAssertTrue(hardware.status.contains("Deck LEDs are off"))
         XCTAssertTrue(hardware.status.contains("select Kontrol S8 Bridge r9"))
         hardware.present(left: left, right: right)
-        XCTAssertEqual(fixture.driver.frames, [[left, right]])
+        XCTAssertEqual(fixture.driver.frames, [[left, right], [left, right]])
         await hardware.stop()
         hardware.present(left: left, right: right)
+        XCTAssertEqual(fixture.driver.frames, [[left, right], [left, right]])
+    }
+
+    func testReadFailureStopsFramesSentBeforeInput() async throws {
+        let fixture = try makeFixture()
+        let hardware = fixture.makeHardware()
+        let (left, right) = (fixture.left, fixture.right)
+        await hardware.start(layout: "default")
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        hardware.present(left: left, right: right)
+        fixture.driver.line?("S8_BRIDGE_STATUS read_failed IOHID 0xe00002c0")
+        hardware.present(left: left, right: right)
+        XCTAssertFalse(hardware.panelsReady)
         XCTAssertEqual(fixture.driver.frames, [[left, right]])
+        await hardware.stop()
     }
 
     func testTerminalScreenFailureKeepsMIDIAliveAndRequiresRestartToResumeFrames() async throws {

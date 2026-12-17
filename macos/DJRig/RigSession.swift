@@ -81,7 +81,7 @@ final class RigSession {
     }
 
     func sample(
-        running: Bool, selection: RigSelection, feedbackAvailable: Bool = true,
+        running: Bool, selection: RigSelection, feedbackAvailable: Bool = true, panelsReady: Bool = false,
         coachPair: (left: Int, right: Int) = (1, 2)
     ) -> RigReadout {
         guard started else { return state.readout(coachEvidence: coachEvidence) }
@@ -93,6 +93,8 @@ final class RigSession {
             if feedbackAvailable {
                 capabilities.insert(.nativeFeedback)
             }
+        } else if panelsReady {
+            capabilities = [.panels]
         }
         let source = readout.source.map(SessionState.Source.init)
         state = SessionState(

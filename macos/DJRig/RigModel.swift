@@ -328,6 +328,7 @@ extension RigModel {
         }
         let readout = session.sample(
             running: running, selection: panels.selection, feedbackAvailable: hardware.feedbackAvailable,
+            panelsReady: phase == .ready && hardware.panelsReady,
             coachPair: workspace.coachPair
         )
         readoutUptime = now

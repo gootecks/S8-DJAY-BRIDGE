@@ -24,6 +24,9 @@ their detailed notes stay in `docs/release-*.md`.
   djay reports play only on load, so DJ Rig now trusts djaykit's inferred play state and
   still refuses if that deck changes during the load
   ([#301](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/301)). Not yet on the S8.
+- The S8 panels draw as soon as the bridge is up after Start. In 0.8.1 they stayed black
+  until the first button press
+  ([#299](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/299)). Not yet on the S8.
 
 ## [0.8.1] - 2026-12-17
 
