@@ -27,6 +27,10 @@ their detailed notes stay in `docs/release-*.md`.
 - The S8 panels draw as soon as the bridge is up after Start. In 0.8.1 they stayed black
   until the first button press
   ([#299](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/299)). Not yet on the S8.
+- When Start S8 is refused, for example because Controller Editor is still open, DJ Rig
+  now says "Start S8 did not start the bridge" with the reason, and the bridge status reads
+  "Not started" ([#289](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/289)). Not yet
+  on the S8.
 
 ## [0.8.1] - 2026-12-17
 
