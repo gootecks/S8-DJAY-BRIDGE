@@ -11,6 +11,7 @@ public enum DjayOSCSettings {
     public enum Failure: String, Error {
         case access = "DJ Rig needs Accessibility permission. Allow it in System Settings → Privacy & Security."
         case application = "Title refresh needs exactly one running copy of djay Pro."
+        case menuBar = "Could not read djay's menu bar. Wait for djay to respond and retry."
         case settings = "Could not verify djay's Settings window. Close djay dialogs and retry."
         case advanced = "Could not verify OSC in djay's Advanced settings. Use Stop and Start there manually."
         case destination = "Could not verify djay's OSC Stop control. Check that OSC is sending to 127.0.0.1:10000."
@@ -82,7 +83,7 @@ public enum DjayOSCSettings {
     }
 
     private static func openSettings(_ app: AXUIElement, checkSafety: () throws -> Void) async throws -> LiveNode? {
-        guard let bar = element(app, "AXMenuBar") else { throw Failure.access }
+        guard let bar = element(app, "AXMenuBar") else { throw Failure.menuBar }
         guard element(app, "AXFocusedWindow")?.string("AXSubrole") == "AXStandardWindow",
               let windows = LiveNode(element: app).nodes("AXWindows", limit: nil),
               windows.allSatisfy({ $0.string("AXSubrole") != "AXDialog" }),
