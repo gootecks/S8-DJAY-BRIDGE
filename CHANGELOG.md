@@ -27,6 +27,12 @@ their detailed notes stay in `docs/release-*.md`.
 - The S8 panels draw as soon as the bridge is up after Start. In 0.8.1 they stayed black
   until the first button press
   ([#299](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/299)). Not yet on the S8.
+- Refresh titles works again on a cold start with paused decks. It now presses Stop and
+  Start for djay's OSC sender instead of the Enable OSC switch, so djay sends every title
+  again without a reload. When something blocks it, such as Controller Editor being open,
+  DJ Rig names the cause instead of "the rig or deck state changed". A paused deck that
+  loses its data shows its last known title, marked unverified
+  ([#288](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/288)). Not yet on the S8.
 - When Start S8 is refused, for example because Controller Editor is still open, DJ Rig
   now says "Start S8 did not start the bridge" with the reason, and the bridge status reads
   "Not started" ([#289](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/289)). Not yet
