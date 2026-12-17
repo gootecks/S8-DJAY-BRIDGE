@@ -1,0 +1,18 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-17 03:32:10.520 Title refresh: starting automatic request
+2026-12-17 03:32:10.548 Title refresh: verifying receiver owns both local ports
+2026-12-17 03:32:10.572 Title refresh: receiver owns both local ports
+2026-12-17 03:32:10.629 OSC refresh: rig safety checks passed; checking djay and Accessibility access
+2026-12-17 03:32:10.633 Title refresh: Bring djay or DJ Rig to the front before refreshing titles.
+2026-12-17 03:32:50.158 Title refresh: operator confirmed all four decks stopped
+2026-12-17 03:32:50.158 Title refresh: starting manual request
+2026-12-17 03:32:50.460 Title refresh: verifying receiver owns both local ports
+2026-12-17 03:32:50.486 Title refresh: receiver owns both local ports
+2026-12-17 03:32:50.507 OSC refresh: rig safety checks passed; checking djay and Accessibility access
+2026-12-17 03:32:50.507 OSC refresh: focus and Accessibility verified; locating djay Settings
+2026-12-17 03:32:50.541 OSC refresh: pressing djay's Settings menu item
+2026-12-17 03:32:50.561 OSC refresh: djay Settings opened; locating Advanced → OSC
+2026-12-17 03:32:50.599 OSC refresh: located Advanced → OSC; verifying destination and controls
+2026-12-17 03:32:50.631 OSC refresh: pressing Stop for verified local OSC sender
+2026-12-17 03:32:50.702 OSC refresh: sender stopped; pressing Start for unchanged destination
+2026-12-17 03:32:50.719 OSC refresh: confirmed sender resumed to 127.0.0.1:10000
