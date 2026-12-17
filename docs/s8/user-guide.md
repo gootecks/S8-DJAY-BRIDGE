@@ -466,7 +466,8 @@ In **Setup… → Shows**, import a `.djrig` package, compose a show from saved 
 your staged edits. Check effective assignments and conflicts, map missing equipment roles,
 then choose **Promote…** and confirm. Live counts include inherited controls and macros,
 counting overrides once. To go back, choose **Preview** beside a saved revision, review it,
-then **Restore…** and confirm. **Export…** saves the live show, even while locked.
+then **Restore…** and confirm once. Stage older previews again before promoting.
+**Export…** saves the live show, even while locked.
 
 Once the rig works, choose **Lock performance**. Controls keep working, while Stop,
 setup changes and recovery retries are paused. To make changes or stop, choose

@@ -35,6 +35,105 @@ final class ShowRollbackTests: XCTestCase {
         }
     }
 
+    func testConfirmConsumesOnlyItsOwnRequestBeforeWritingOnce() throws {
+        let original = ShowDocument(name: "Show")
+        let fixture = try makeFixture(live: original)
+        let shows = fixture.open()
+        let next = ShowDocument(name: "Evening")
+        try shows.stageComposition(next)
+        let promote = ShowConfirmation(action: .promote(next, baseRevision: shows.liveRevision))
+        var pending: ShowConfirmation? = promote
+        shows.onPromote = { _ in XCTAssertNil(pending) }
+        _ = try promote.take(from: &pending)?.apply(to: shows, note: "")
+        XCTAssertEqual(try fixture.store.loadLive(), next)
+        XCTAssertEqual(fixture.store.revisions().map(\.id), ["000001"])
+        XCTAssertNil(promote.take(from: &pending))
+
+        let revision = try XCTUnwrap(shows.revisions.first)
+        let review = ShowRevisionReview(
+            revision: revision, preview: ShowPreview(document: original, shows: shows),
+            liveRevision: shows.liveRevision
+        )
+        let restore = ShowConfirmation(action: .restore(review))
+        pending = restore
+        XCTAssertNil(promote.take(from: &pending))
+        _ = try restore.take(from: &pending)?.apply(to: shows, note: "")
+        XCTAssertNil(restore.take(from: &pending))
+        XCTAssertEqual(try fixture.store.loadLive(), original)
+        XCTAssertEqual(fixture.store.revisions().map(\.id), ["000002", "000001"])
+
+        try shows.stageComposition(next)
+        pending = ShowConfirmation(action: .promote(next, baseRevision: shows.liveRevision))
+        XCTAssertNil(promote.take(from: &pending))
+        XCTAssertNotNil(pending)
+        XCTAssertEqual(fixture.store.revisions().map(\.id), ["000002", "000001"])
+    }
+
+    func testOlderSessionCannotPromoteOverNewerRestore() throws {
+        let fixture = try makeFixture(live: ShowDocument(name: "Afternoon"))
+        let original = ShowDocument(name: "Show")
+        let revision = try fixture.store.saveRevision(original, note: "", date: fixture.date)
+        let older = fixture.open()
+        try older.stageComposition(ShowDocument(name: "Evening"))
+        try fixture.open().restore(revision: revision.id)
+
+        XCTAssertThrowsError(try older.promote())
+        XCTAssertEqual(try fixture.store.loadLive(), original)
+        XCTAssertEqual(fixture.store.revisions().map(\.id), ["000002", "000001"])
+    }
+
+    func testRestoreInvalidatesStagingEvenWhenLiveContentsMatchAcrossRestart() throws {
+        let original = ShowDocument(name: "Show")
+        let fixture = try makeFixture(live: original)
+        let revision = try fixture.store.saveRevision(original, note: "", date: fixture.date)
+        let shows = fixture.open()
+        let next = ShowDocument(name: "Evening")
+        try shows.stageComposition(next)
+        let request = ShowConfirmation(action: .promote(next, baseRevision: shows.liveRevision))
+        var pending: ShowConfirmation? = request
+        try shows.restore(revision: revision.id)
+
+        XCTAssertThrowsError(try request.take(from: &pending)?.apply(to: shows, note: ""))
+        XCTAssertThrowsError(try shows.promote())
+        let reopened = fixture.open()
+        XCTAssertThrowsError(try reopened.promote())
+        XCTAssertEqual(try fixture.store.loadLive(), original)
+        XCTAssertEqual(fixture.store.revisions().map(\.id), ["000002", "000001"])
+
+        try reopened.stageComposition(next)
+        try reopened.promote()
+        XCTAssertEqual(try fixture.store.loadLive(), next)
+    }
+
+    func testEditingStalePreviewKeepsItsBaseAfterRestore() throws {
+        let original = ShowDocument(name: "Show")
+        let fixture = try makeFixture(live: original)
+        let revision = try fixture.store.saveRevision(original, note: "", date: fixture.date)
+        let shows = fixture.open()
+        let evening = ShowDocument(
+            name: "Evening", equipment: [ShowEquipment(id: "pad", kind: "pads", label: "Guest")]
+        )
+        _ = try shows.importPackage(data: ShowArchive.encode(evening))
+        try shows.restore(revision: revision.id)
+
+        try shows.resolveEquipment(["pad": "launchpad"])
+        XCTAssertTrue(shows.unresolvedEquipment.isEmpty)
+        XCTAssertTrue(shows.stagedIsOutdated)
+        XCTAssertThrowsError(try shows.promote())
+        try shows.stage(bindings: [], macros: [], layout: nil)
+        XCTAssertTrue(shows.stagedIsOutdated)
+        XCTAssertThrowsError(try shows.promote())
+        var draft = try XCTUnwrap(shows.staged)
+        draft.modules.append(ShowModule(id: "warm", deckMode: nil, footer: .status, theme: nil))
+        try shows.stageComposition(draft, editingPreview: true)
+        let reopened = fixture.open()
+        XCTAssertEqual(reopened.staged, draft)
+        XCTAssertTrue(reopened.stagedIsOutdated)
+        XCTAssertThrowsError(try reopened.promote())
+        XCTAssertEqual(try fixture.store.loadLive(), original)
+        XCTAssertEqual(fixture.store.revisions().map(\.id), ["000002", "000001"])
+    }
+
     func testFailedLiveWriteKeepsFullHistoryAndStagingAcrossRestart() throws {
         let files = FileManager.default
         let original = ShowDocument(name: "Original")

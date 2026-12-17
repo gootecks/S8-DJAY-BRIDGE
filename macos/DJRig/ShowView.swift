@@ -1,22 +1,24 @@
 import SwiftUI
 
 /// Every change to the show asks for confirmation first and is re-checked against the lock.
-private enum ShowAction: Identifiable {
+struct ShowConfirmation: Identifiable {
+    let id = UUID()
+    let action: ShowAction
+
+    /// Consume before invoking the write, even if it synchronously publishes more changes.
+    func take(from pending: inout ShowConfirmation?) -> ShowAction? {
+        guard pending?.id == id else { return nil }
+        pending = nil
+        return action
+    }
+}
+
+enum ShowAction {
     case importFile(URL)
-    case promote(ShowDocument, replacing: ShowDocument)
+    case promote(ShowDocument, baseRevision: String?)
     case discard(ShowDocument)
     case restore(ShowRevisionReview)
     case mapEquipment(ShowDocument, [String: String])
-
-    var id: String {
-        switch self {
-        case let .importFile(url): "import:\(url.path)"
-        case .promote: "promote"
-        case .discard: "discard"
-        case let .restore(review): "restore:\(review.revision.id)"
-        case .mapEquipment: "map"
-        }
-    }
 
     var title: String {
         switch self {
@@ -44,10 +46,48 @@ private enum ShowAction: Identifiable {
     }
 }
 
-private struct ShowRevisionReview {
+@MainActor
+extension ShowAction {
+    func apply(to shows: RigShows, note: String) throws -> [String] {
+        switch self {
+        case let .importFile(url):
+            let report = try shows.importPackage(from: url)
+            return ["Package staged. Review conflicts and map equipment, then promote."] + report.warnings
+        case let .promote(staged, live):
+            guard shows.liveRevision == live, shows.staged == staged else {
+                throw ShowError.ioFailure("The live or staged show changed. Review the preview before promoting.")
+            }
+            try shows.promote(note: note)
+            return ["Promoted. The previous show is saved as a revision."]
+        case let .discard(staged):
+            try checkStaged(staged, in: shows)
+            try shows.discardStaged()
+            return ["Staged preview discarded."]
+        case let .restore(review):
+            let current = try shows.revisionDocument(review.revision.id)
+            guard current == review.preview.document, shows.liveRevision == review.liveRevision else {
+                throw ShowError.ioFailure("The revision or live show changed. Preview it again before restoring.")
+            }
+            try shows.restore(revision: review.revision.id)
+            return ["Restored \"\(review.revision.name)\"."]
+        case let .mapEquipment(staged, choices):
+            try checkStaged(staged, in: shows)
+            try shows.resolveEquipment(choices)
+            return ["Equipment mapped."]
+        }
+    }
+
+    private func checkStaged(_ staged: ShowDocument, in shows: RigShows) throws {
+        guard shows.staged == staged else {
+            throw ShowError.ioFailure("The staged show changed. Review it again before continuing.")
+        }
+    }
+}
+
+struct ShowRevisionReview {
     let revision: ShowRevision
     let preview: ShowPreview
-    let live: ShowDocument
+    let liveRevision: String?
 }
 
 @MainActor
@@ -56,7 +96,7 @@ struct ShowView: View {
     @ObservedObject var preflight: RigPreflightMonitor
     @ObservedObject var workspace: RigWorkspace
 
-    @State private var pending: ShowAction?
+    @State private var pending: ShowConfirmation?
     @State private var message = ""
     @State private var note = ""
     @State private var picks: [String: String] = [:]
@@ -91,7 +131,7 @@ struct ShowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.showLocalLayout, workspace.layoutDocument)
-        .onChange(of: shows.active) { _ in
+        .onChange(of: shows.liveRevision) { _ in
             revisionReview = nil
             pending = nil
         }
@@ -104,14 +144,29 @@ struct ShowView: View {
                 pending = nil
             }
         }
-        .alert(item: $pending) { action in
-            Alert(
-                title: Text(action.title),
-                message: Text(action.detail),
-                primaryButton: .default(Text("Confirm")) { perform(action) },
-                secondaryButton: .cancel()
-            )
+        .sheet(item: $pending) { request in
+            VStack(alignment: .leading, spacing: 12) {
+                Text(request.action.title).font(.headline)
+                Text(request.action.detail).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    Button("Cancel") { _ = request.take(from: &pending) }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Confirm") {
+                        if let action = request.take(from: &pending) {
+                            perform(action)
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(20)
+            .frame(width: 380)
         }
+    }
+
+    private func ask(_ action: ShowAction) {
+        pending = ShowConfirmation(action: action)
     }
 
     private var header: some View {
@@ -137,9 +192,13 @@ struct ShowView: View {
                 equipmentMapping(staged)
                 TextField("Revision note (optional)", text: $note).disabled(locked)
                 HStack {
-                    Button("Promote…") { pending = .promote(staged, replacing: shows.active) }
-                        .disabled(locked || !preview.canApply)
-                    Button("Discard…") { pending = .discard(staged) }.disabled(locked)
+                    Button("Promote…") { ask(.promote(staged, baseRevision: shows.liveRevision)) }
+                        .disabled(locked || !preview.canApply || shows.stagedIsOutdated)
+                    Button("Discard…") { ask(.discard(staged)) }.disabled(locked)
+                }
+                if shows.stagedIsOutdated {
+                    Text("This preview predates the live revision. Import or compose it again before promoting.")
+                        .font(.callout)
                 }
             } else {
                 Text("Nothing staged. Compose a show, import a package or stage edits before promoting.")
@@ -164,8 +223,9 @@ struct ShowView: View {
                 }
                 .disabled(locked)
             }
-            Button("Apply Mapping…") { pending = .mapEquipment(staged, picks) }
-                .disabled(locked || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
+            Button("Apply Mapping…") { ask(.mapEquipment(staged, picks)) }
+                .disabled(locked || shows.stagedIsOutdated
+                    || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
         }
     }
 
@@ -189,7 +249,7 @@ struct ShowView: View {
                 }
                 if let review = revisionReview, review.revision.id == revision.id {
                     ShowPreviewDetails(preview: review.preview, expanded: true)
-                    Button("Restore…") { pending = .restore(review) }.disabled(locked || !review.preview.canApply)
+                    Button("Restore…") { ask(.restore(review)) }.disabled(locked || !review.preview.canApply)
                 }
             }
         }
@@ -200,7 +260,7 @@ struct ShowView: View {
         do {
             let document = try shows.revisionDocument(revision.id)
             let preview = ShowPreview(document: document, shows: shows)
-            revisionReview = ShowRevisionReview(revision: revision, preview: preview, live: shows.active)
+            revisionReview = ShowRevisionReview(revision: revision, preview: preview, liveRevision: shows.liveRevision)
             message = ""
         } catch {
             message = "Could not preview the revision: \(error.localizedDescription)"
@@ -213,14 +273,16 @@ struct ShowView: View {
 
     private func chooseImport() {
         guard !locked, let url = ShowFiles.chooseImport() else { return }
-        pending = .importFile(url)
+        ask(.importFile(url))
     }
 
     private func export() {
         guard let url = ShowFiles.chooseExport(suggestedName: shows.active.name) else { return }
-        run("Exported to \(url.lastPathComponent).") {
+        do {
             try shows.exportPackage(to: url)
-            return []
+            message = "Exported to \(url.lastPathComponent)."
+        } catch {
+            message = "Export failed: \(error.localizedDescription)"
         }
     }
 
@@ -229,64 +291,18 @@ struct ShowView: View {
             message = "Locked: nothing was changed."
             return
         }
-        switch action {
-        case let .importFile(url):
-            run("Package staged. Review conflicts and map equipment, then promote.") {
-                let report = try shows.importPackage(from: url)
-                picks = [:]
-                return report.warnings
-            }
-        case let .promote(staged, live):
-            guard shows.active == live, stagedIsCurrent(staged) else {
-                message = "The live or staged show changed. Review the staged preview before promoting."
-                return
-            }
-            run("Promoted. The previous show is saved as a revision.") {
-                try shows.promote(note: note)
-                note = ""
-                return []
-            }
-        case let .discard(staged):
-            guard stagedIsCurrent(staged) else { return }
-            run("Staged preview discarded.") {
-                try shows.discardStaged()
-                return []
-            }
-        case let .restore(review):
-            restore(review)
-        case let .mapEquipment(staged, choices):
-            guard stagedIsCurrent(staged) else { return }
-            run("Equipment mapped.") {
-                try shows.resolveEquipment(choices)
-                return []
-            }
-        }
-    }
-
-    private func stagedIsCurrent(_ staged: ShowDocument) -> Bool {
-        guard shows.staged == staged else {
-            message = "The staged show changed. Review it again before continuing."
-            return false
-        }
-        return true
-    }
-
-    private func restore(_ review: ShowRevisionReview) {
-        run("Restored \"\(review.revision.name)\".") {
-            let current = try shows.revisionDocument(review.revision.id)
-            guard current == review.preview.document, shows.active == review.live else {
-                revisionReview = nil
-                throw ShowError.ioFailure("The revision or live show changed. Preview it again before restoring.")
-            }
-            try shows.restore(revision: review.revision.id)
-            return []
-        }
-    }
-
-    private func run(_ success: String, _ work: () throws -> [String]) {
         do {
-            message = try ([success] + work()).joined(separator: "\n")
+            message = try action.apply(to: shows, note: note).joined(separator: "\n")
+            if case .promote = action {
+                note = ""
+            }
+            if case .importFile = action {
+                picks = [:]
+            }
         } catch {
+            if case .restore = action {
+                revisionReview = nil
+            }
             message = "Failed, nothing changed: \(error.localizedDescription)"
         }
     }

@@ -18,6 +18,13 @@ final class RigShows: ObservableObject {
     }
 
     @Published private(set) var staged: ShowDocument?
+    private var stagedBase: String?
+    @Published private(set) var liveRevision: String?
+
+    var stagedIsOutdated: Bool {
+        staged != nil && stagedBase != liveRevision
+    }
+
     @Published private(set) var unresolvedEquipment: [String] = []
     @Published private(set) var revisions: [ShowRevision] = []
     @Published private(set) var loadIssues: [String] = []
@@ -35,6 +42,7 @@ final class RigShows: ObservableObject {
     init(store: ShowArchiveStore = .standard, now: @escaping () -> Date = Date.init) {
         self.store = store
         self.now = now
+        liveRevision = store.latestRevisionID
         var issues: [String] = []
         var live = ShowDocument()
         do {
@@ -49,6 +57,7 @@ final class RigShows: ObservableObject {
         do {
             if let pending = try store.loadStaged() {
                 staged = pending.document
+                stagedBase = pending.baseRevision
                 let open = Set(pending.unresolved)
                     .union(ShowArchive.openSlots(pending.document, known: knownEquipment))
                 unresolvedEquipment = open.sorted()
@@ -97,11 +106,11 @@ final class RigShows: ObservableObject {
         try layers.compose(choices, name: name)
     }
 
-    func stageComposition(_ document: ShowDocument) throws {
+    func stageComposition(_ document: ShowDocument, editingPreview: Bool = false) throws {
         try guardUnlocked()
         let result = try ShowArchive.resolve(document, equipment: [:], known: knownEquipment)
         guard result.unresolved.isEmpty else { throw ShowError.unresolvedEquipment(result.unresolved) }
-        try put(result.document, unresolved: [])
+        try put(result.document, unresolved: [], base: editingPreview ? editBase : liveRevision)
     }
 
     // MARK: Staging
@@ -112,8 +121,14 @@ final class RigShows: ObservableObject {
         }
     }
 
-    private func put(_ document: ShowDocument, unresolved: [String]) throws {
-        try store.saveStaged(document, unresolved: unresolved)
+    /// A draft made before the first revision has a meaningful nil base.
+    private var editBase: String? {
+        staged == nil ? liveRevision : stagedBase
+    }
+
+    private func put(_ document: ShowDocument, unresolved: [String], base: String?) throws {
+        try store.saveStaged(document, unresolved: unresolved, baseRevision: base)
+        stagedBase = base
         staged = document
         unresolvedEquipment = unresolved
     }
@@ -124,7 +139,7 @@ final class RigShows: ObservableObject {
         next.bindings = bindings
         next.macros = macros
         next.layout = layout
-        try put(next, unresolved: staged == nil ? [] : unresolvedEquipment)
+        try put(next, unresolved: staged == nil ? [] : unresolvedEquipment, base: editBase)
     }
 
     func discardStaged() throws {
@@ -138,7 +153,7 @@ final class RigShows: ObservableObject {
         try guardUnlocked()
         guard let staged else { throw ShowError.noStaged }
         let result = try ShowArchive.resolve(staged, equipment: map, known: knownEquipment)
-        try put(result.document, unresolved: result.unresolved)
+        try put(result.document, unresolved: result.unresolved, base: stagedBase)
     }
 
     // MARK: Promotion and revisions
@@ -147,6 +162,9 @@ final class RigShows: ObservableObject {
     func promote(note: String = "") throws {
         try guardUnlocked()
         guard let next = staged else { throw ShowError.noStaged }
+        guard !stagedIsOutdated else {
+            throw ShowError.ioFailure("The live show changed. Stage the preview again before promoting.")
+        }
         let revisionNote = note.isEmpty ? "Before promoting \(next.name)" : note
         try install(next, before: revisionNote, unresolved: unresolvedEquipment)
         do {
@@ -173,6 +191,9 @@ final class RigShows: ObservableObject {
         guard found.isEmpty else { throw ShowError.invalid(found) }
         let open = Set(unresolved).union(ShowArchive.openSlots(document, known: knownEquipment)).sorted()
         guard open.isEmpty else { throw ShowError.unresolvedEquipment(open) }
+        guard store.latestRevisionID == liveRevision else {
+            throw ShowError.ioFailure("The live show changed on disk. Reopen DJ Rig before continuing.")
+        }
         let saved = try store.saveRevision(active, note: note, date: now())
         do {
             try store.saveLive(document)
@@ -181,6 +202,7 @@ final class RigShows: ObservableObject {
             throw error
         }
         store.pruneRevisions()
+        liveRevision = saved.id
         active = document
         revisions = store.revisions()
         onPromote?(resolved)
@@ -216,7 +238,7 @@ final class RigShows: ObservableObject {
         if !result.unresolved.isEmpty {
             warnings.append("Equipment not yet mapped: \(result.unresolved.joined(separator: ", ")).")
         }
-        try put(result.document, unresolved: result.unresolved)
+        try put(result.document, unresolved: result.unresolved, base: liveRevision)
         return ShowImportReport(
             document: result.document, unresolvedEquipment: result.unresolved, warnings: warnings
         )

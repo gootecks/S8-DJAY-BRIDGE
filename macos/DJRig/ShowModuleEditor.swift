@@ -83,7 +83,7 @@ struct ShowModuleEditor: View {
 
     private func stage(_ draft: ShowDocument) -> Bool {
         do {
-            try shows.stageComposition(draft)
+            try shows.stageComposition(draft, editingPreview: true)
             report("Workspace modules staged. Review the panels before promoting.")
             return true
         } catch {
