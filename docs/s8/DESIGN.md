@@ -92,8 +92,9 @@ ENDED near the end, and "Time unknown" when timing is absent.
 
 Deck and Browse use the selected surface deck. Their partner is the other deck on that
 side when track metadata is available. Coach instead shows an explicit left/right mix pair,
-A/B by default, independent of selector and pin. It compares available BPM and Camelot tags,
-not audibility or phrase alignment.
+A/B by default, independent of selector and pin. Tags alone do not establish audibility or
+alignment. A chip in the comparison header shows fresh timing for the focused deck's next
+section against the reference deck: **PHRASE LOCKED** or a signed offset in beats.
 
 Browse names its source and target deck and says "Browse only". List selection is relative
 to the visible rows, not an instruction to djay. Up Next, Requests and Parking are separate

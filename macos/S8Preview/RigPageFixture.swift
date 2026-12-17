@@ -16,10 +16,16 @@ struct RigPageFixture: Decodable {
         let message: String?
     }
 
+    private struct PhraseLock: Decodable {
+        let locked: Bool
+        let offsetBeats: Double
+    }
+
     private let page: RigPage
     private let deck: DeckSnapshot
     private let partner: DeckSnapshot?
     private let physicalPartner: DeckSnapshot?
+    private let phraseLock: PhraseLock?
     private let list: List?
 
     static func write(input: String, output: String) throws {
@@ -31,6 +37,7 @@ struct RigPageFixture: Decodable {
         }
         var page = RigPageInput(page: fixture.page, deck: fixture.deck, partner: fixture.partner, list: list)
         page.physicalPartner = fixture.physicalPartner
+        page.phraseLock = fixture.phraseLock.map { $0.locked ? .locked : .offset($0.offsetBeats) }
         try write(page, output: output)
     }
 

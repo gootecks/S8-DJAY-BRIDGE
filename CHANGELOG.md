@@ -10,6 +10,14 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Added
+
+- DJ Rig's Coach shows whether the focused deck's next section is predicted to
+  land on a downbeat of the reference deck. The chip says **PHRASE LOCKED** or
+  shows a signed offset in beats ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
+  The bundled djaykit keeps deck tempo across a djay OSC restart, which phrase lock needs.
+  Not yet on the S8.
+
 ### Fixed
 
 - DJ Rig shows the last known title from djaykit when a deck goes stale, even if

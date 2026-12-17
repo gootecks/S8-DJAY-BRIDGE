@@ -24,7 +24,7 @@ public enum RigPageRenderer {
         clipped(canvas, main) {
             switch input.page {
             case .deck: drawDeck(canvas, input, in: main, accent: accent)
-            case .coach: RigPageContent.drawCoach(canvas, input.deck, input.partner, in: main)
+            case .coach: RigPageContent.drawCoach(canvas, input, in: main)
             case .browser: RigPageContent.drawList(canvas, labeledBrowser(input), in: main, accent: accent)
             case .upNext, .requests, .parkingLot, .nextUp:
                 RigPageContent.drawList(canvas, input.list, in: main, accent: accent)

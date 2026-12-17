@@ -1,19 +1,5 @@
-import Darwin
 import Foundation
 import S8Views
-
-/// The producer's CPython time.monotonic() uses mach_absolute_time() on Darwin.
-enum RigMonotonicClock {
-    private static let millisecondsPerTick: Double = {
-        var timebase = mach_timebase_info_data_t()
-        mach_timebase_info(&timebase)
-        return Double(timebase.numer) / Double(timebase.denom) / 1_000_000
-    }()
-
-    static func now() -> Double {
-        Double(mach_absolute_time()) * millisecondsPerTick
-    }
-}
 
 /// The loopback subscription also carries manually requested mix tags. Its serial queue owns all mutations.
 final class RigFeed: @unchecked Sendable {
@@ -173,7 +159,7 @@ struct RigFeedState {
     private static let maxTransportLag = 250.0
     private static let futureTolerance = 1.0
 
-    private struct Slot {
+    struct Slot {
         let timing: HubFrame.Timing
         let generation: UInt64
         let ejected: Bool
@@ -181,6 +167,7 @@ struct RigFeedState {
         var observation: Double?
         var resolvedTrackID: String?
         var conflictingTrack = false
+        var phraseBarrier: UInt64?
 
         mutating func recordIdentity(_ trackID: String?) {
             guard let trackID else { return }
@@ -279,6 +266,7 @@ struct RigFeedState {
             next.conflictingTrack = previous.conflictingTrack
         }
         next.recordIdentity(deck.resolvedTrackID)
+        next.phraseBarrier = next.phraseBreak(after: previous) ? timing.sequence : previous?.phraseBarrier
         slots[deck.deck] = next
     }
 
@@ -337,7 +325,7 @@ struct RigFeedState {
         }
         return RigReadout(
             health: health, decks: decks, source: sourceReading, deckReadings: readings,
-            lastKnownTitles: lastKnownTitles
+            lastKnownTitles: lastKnownTitles, phraseLocks: active ? Self.phraseLocks(slots, at: now) : []
         )
     }
 

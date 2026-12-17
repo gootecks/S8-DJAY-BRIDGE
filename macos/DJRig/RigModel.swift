@@ -94,7 +94,7 @@ final class RigModel: ObservableObject {
         monitor = Task { [weak self] in
             while !Task.isCancelled {
                 self?.poll()
-                try? await Task.sleep(nanoseconds: 250_000_000)
+                try? await Task.sleep(nanoseconds: self?.monitorDelayNanoseconds ?? 250_000_000)
             }
         }
         perform(.recovering) { [weak self] hardware in
