@@ -405,7 +405,11 @@ another page. A new track starts at eight seconds.
 
 Peaks must match the current resolved load on that deck. Without
 [verified analysis](app.md#dj-rig-panels-177) the magnifiers are disabled.
-You still get the available time, progress and saved cues. Stale data clears the view.
+You still get the available time, progress and saved cues. Stale data clears the deck page.
+
+If djaykit reports a previous title, the DJ Rig window marks it **Last known title
+(unverified)**. This doesn't tell you whether the track is still loaded or playing.
+A new load or an eject clears the old title.
 
 While unlocked, **Open practice…** shows private drill, post-mix and set-plan cards on
 **DECK**, never on the audience feed. See [private practice](rig-replay.md#private-practice).

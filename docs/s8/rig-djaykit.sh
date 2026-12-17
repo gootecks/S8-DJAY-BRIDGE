@@ -18,7 +18,7 @@ esac
 [ "$(uname -sm)" = 'Darwin arm64' ] || fail 'build on an Apple Silicon Mac'
 command -v uv > /dev/null || fail 'install uv to build the bundled Python executable'
 source="${DJAYKIT_SOURCE:-}"
-[ -n "$source" ] || fail 'set DJAYKIT_SOURCE to the pinned local djaykit snapshot (77d517c9ae77aa5e6d38f9ff0fcd494532b7b8fb)'
+[ -n "$source" ] || fail 'set DJAYKIT_SOURCE to the pinned local djaykit snapshot (ff53ab017a25dd6f085a06edc4f8a91f4559acd6)'
 script_dir="$(cd "$(dirname "$0")" && pwd -P)"
 producer="$app/Contents/MacOS/djaykit"
 notices="$app/Contents/Resources/DjayKitNotices"

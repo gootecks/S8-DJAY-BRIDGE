@@ -10,6 +10,13 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- DJ Rig shows the last known title from djaykit when a deck goes stale, even if
+  DJ Rig didn't see the track load. The title stays unverified and can't authorize a
+  Browse load ([#309](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/309)).
+  Not yet on the S8.
+
 ## [0.8.2] - 2026-12-17
 
 ### Changed

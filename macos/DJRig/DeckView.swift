@@ -217,7 +217,7 @@ private struct WorkspaceDeck: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text("Source: \(source) · Age: \(age)")
                 .monospacedDigit()
-            if let title = readout.lastPausedTitles[deck] {
+            if let title = readout.lastKnownTitles[deck] {
                 Text("Last known title (unverified): \(title)")
                     .fixedSize(horizontal: false, vertical: true)
             }

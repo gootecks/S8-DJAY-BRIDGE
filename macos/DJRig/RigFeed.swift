@@ -181,7 +181,6 @@ struct RigFeedState {
         var observation: Double?
         var resolvedTrackID: String?
         var conflictingTrack = false
-        var lastPausedTitle: String?
 
         mutating func recordIdentity(_ trackID: String?) {
             guard let trackID else { return }
@@ -245,14 +244,19 @@ struct RigFeedState {
         // A new source baseline supersedes all earlier deck values, but not generation/eject fences.
         for number in 1 ... 4 {
             guard let slot = slots[number], state != .receiving || precedes(slot.timing, timing) else { continue }
-            slots[number]?.reading = nil
+            // Keep producer-supplied display history across source transitions, never its observation.
+            if slot.reading?.state != .stale {
+                slots[number]?.reading = nil
+            }
             slots[number]?.observation = nil
         }
     }
 
     private mutating func receiveDeck(_ deck: HubFrame.Deck, timing: HubFrame.Timing, at now: Double) {
         // Ordering is per deck plus the source barrier: the producer may coalesce motion per deck.
-        guard source == .receiving, let sourceTiming, sourceTiming.sessionId == timing.sessionId,
+        // The producer can announce source expiry before publishing stale deck frames.
+        guard source == .receiving || (source == .stale && deck.state == .stale),
+              let sourceTiming, sourceTiming.sessionId == timing.sessionId,
               precedes(sourceTiming, timing), timing.published >= requestedAt,
               now - timing.published >= -Self.futureTolerance
         else { return }
@@ -267,18 +271,14 @@ struct RigFeedState {
         // Delayed frames can revoke evidence (especially an eject/new load), but never establish it.
         var next = Slot(
             timing: timing, generation: deck.loadGeneration, ejected: alreadyEjected || deck.state == .unloaded,
-            reading: timely ? deck : nil, observation: timely ? timing.observation(at: now) : nil
+            reading: timely ? deck : nil,
+            observation: timely && source == .receiving ? timing.observation(at: now) : nil
         )
         if let previous, previous.generation == next.generation {
             next.resolvedTrackID = previous.resolvedTrackID
             next.conflictingTrack = previous.conflictingTrack
-            next.lastPausedTitle = previous.lastPausedTitle
         }
         next.recordIdentity(deck.resolvedTrackID)
-        next.lastPausedTitle = deck.lastKnownPausedTitle(
-            previous: next.lastPausedTitle, fresh: isFresh(next.observation, at: now),
-            invalidated: next.ejected || next.conflictingTrack
-        )
         slots[deck.deck] = next
     }
 
@@ -315,14 +315,16 @@ struct RigFeedState {
         }
         var decks: [Int: DeckSnapshot] = [:]
         var readings: [Int: RigDeckReading] = [:]
-        var lastPausedTitles: [Int: String] = [:]
+        var lastKnownTitles: [Int: String] = [:]
         for number in 1 ... 4 {
             let slot = slots[number]
             decks[number] = deckSnapshot(number, slot: slot, active: active, health: health, at: now)
             if let slot {
                 let slotAge = age(slot.observation, at: now)
                 let freshDeck = active && slotAge.map { $0 < Self.maxObservationAge } == true ? slot.reading : nil
-                lastPausedTitles[number] = freshDeck?.hasLoadedTrack == true ? nil : slot.lastPausedTitle
+                if !slot.ejected, let title = slot.reading?.lastKnownTitle {
+                    lastKnownTitles[number] = title
+                }
                 readings[number] = RigDeckReading(
                     loadGeneration: slot.generation, observationAgeMilliseconds: slotAge,
                     hasLoadedTrack: freshDeck?.hasLoadedTrack == true, observedPlaying: freshDeck?.observedPlaying,
@@ -335,7 +337,7 @@ struct RigFeedState {
         }
         return RigReadout(
             health: health, decks: decks, source: sourceReading, deckReadings: readings,
-            lastPausedTitles: lastPausedTitles
+            lastKnownTitles: lastKnownTitles
         )
     }
 

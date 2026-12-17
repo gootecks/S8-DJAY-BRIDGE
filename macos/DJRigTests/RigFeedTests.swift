@@ -258,6 +258,37 @@ final class RigFeedTests: XCTestCase {
 }
 
 extension RigFeedTests {
+    @MainActor
+    func testStaleTitleCannotProveLoadTargetOrPeerWitness() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 5000), to: &state)
+        for deck in [1, 2, 4] {
+            try deliver(rigDeck(UInt64(deck + 1), at: 5010, deck: deck, with: [
+                "state": "unloaded", "loaded": false, "playing": false
+            ]), to: &state)
+        }
+        try deliver(rigDeck(6, at: 5010, with: staleDeck(title: "Previous Title", trackID: "last-id")), to: &state)
+        let snapshot = state.snapshot(at: 5010)
+        XCTAssertEqual(snapshot.lastKnownTitles[3], "Previous Title")
+        XCTAssertNil(snapshot.decks[3]?.title)
+        XCTAssertNil(snapshot.deckReadings[3]?.trackID)
+        XCTAssertThrowsError(try ProofPeers(deck: 3) { snapshot }) {
+            XCTAssertEqual($0 as? RigProtectedLoad.Refusal, .deckStale)
+        }
+        XCTAssertThrowsError(try ProofPeers(deck: 2) { snapshot }) {
+            XCTAssertEqual($0 as? RigProtectedLoad.Refusal, .peer(3, .stale))
+        }
+    }
+
+    func staleDeck(title: String, trackID: String) -> [String: Any] {
+        [
+            "state": "stale", "loaded": NSNull(), "playing": NSNull(), "playing_source": NSNull(),
+            "title": NSNull(), "artist": NSNull(), "duration": NSNull(), "time": NSNull(),
+            "identity": "missing", "track_id": NSNull(), "observation_age_ms": 1000,
+            "last_song": ["title": title, "artist": "Artist", "duration": 300, "track_id": trackID, "age_ms": 1000]
+        ]
+    }
+
     func testReplacementDisplaysEscapedLatin1WithoutChangingUnicodeOrUnknownEscapes() throws {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000), to: &state)
@@ -292,9 +323,10 @@ extension RigFeedTests {
             XCTAssertEqual(deck?.playing, true)
             XCTAssertEqual(deck?.playbackInferred, true)
             XCTAssertNil(readout.deckReadings[4]?.observedPlaying)
-        case 13:
+        case 13, 18:
             XCTAssertEqual(readout.decks[3]?.playing, true)
             XCTAssertEqual(deck?.notice, "Deck telemetry stale")
+            XCTAssertEqual(readout.lastKnownTitles[4], "Écho – 雪")
         case 19, 26:
             XCTAssertEqual(deck?.notice, "Deck state unknown")
             XCTAssertNil(deck?.elapsed)
