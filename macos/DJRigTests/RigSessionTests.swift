@@ -31,6 +31,8 @@ final class RigSessionTests: XCTestCase {
         _ = session.sample(running: false, selection: selection, panelsReady: true)
         XCTAssertTrue(session.allowsPanels)
         XCTAssertFalse(session.allowsManualMIDI)
+        XCTAssertFalse(session.allowsNativeFeedback)
+        XCTAssertFalse(session.allowsManualMIDIAndFeedback)
         _ = session.sample(running: false, selection: selection)
         XCTAssertFalse(session.allowsPanels)
         XCTAssertFalse(session.allowsManualMIDI)

@@ -238,6 +238,20 @@ extension RigHardwareTests {
         XCTAssertEqual(fixture.driver.frames, [[left, right], [left, right]])
     }
 
+    func testReadFailureStopsFramesSentBeforeInput() async throws {
+        let fixture = try makeFixture()
+        let hardware = fixture.makeHardware()
+        let (left, right) = (fixture.left, fixture.right)
+        await hardware.start(layout: "default")
+        fixture.driver.line?("S8_BRIDGE_STATUS endpoint")
+        hardware.present(left: left, right: right)
+        fixture.driver.line?("S8_BRIDGE_STATUS read_failed IOHID 0xe00002c0")
+        hardware.present(left: left, right: right)
+        XCTAssertFalse(hardware.panelsReady)
+        XCTAssertEqual(fixture.driver.frames, [[left, right]])
+        await hardware.stop()
+    }
+
     func testTerminalScreenFailureKeepsMIDIAliveAndRequiresRestartToResumeFrames() async throws {
         let fixture = try makeFixture()
         let hardware = fixture.makeHardware()
