@@ -10,6 +10,8 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
 ### Added
 
 - DJ Rig's Coach shows whether the focused deck's next section is predicted to
@@ -686,7 +688,8 @@ See [docs/release-0.1.1-beta.2.md](docs/release-0.1.1-beta.2.md).
 
 First published beta of the S4 MK3 Bridge app.
 
-[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.8.2...main
+[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.9.0...main
+[0.9.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.0
 [0.8.2]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.2
 [0.8.1]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.1
 [0.8.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.0
