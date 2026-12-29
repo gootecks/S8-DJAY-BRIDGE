@@ -87,7 +87,7 @@ func transportState(_ text: String) -> String? {
     let state = label.hasSuffix(suffix) ? String(label.dropLast(suffix.count)) : label
     for (name, icons) in [
         ("PLAYING", ["▶", "►", "▷", "▸", "▻", "▹", "⏵", ">"]),
-        ("PAUSED", ["⏸", "Ⅱ", "II", "I I", "LL", "L L", "||", "| |", "‖", "❚❚", "❚ ❚"])
+        ("PAUSED", ["⏸", "Ⅱ", "II", "I I", "11", "1 1", "LL", "L L", "||", "| |", "‖", "❚❚", "❚ ❚"])
     ] {
         // Require the whole state label. Vision may join the SF Symbol to the word.
         if state == name || icons.contains(where: { state == $0 + name || state == $0 + " " + name }) {
