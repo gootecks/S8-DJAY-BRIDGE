@@ -25,16 +25,28 @@ struct DeckView: View {
         let hasLiveData = readout.hasLiveDeckData
         let deckStatus = readout.health == "Live" && !hasLiveData ? "Waiting for deck state" : readout.health
         return ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
                 if let error = model.exampleError {
                     Label(error, systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
-                healthRow(deckStatus: deckStatus, hasLiveData: hasLiveData)
-                ServiceView(service: model.service, model: model)
-                PerformanceServiceRetry(model: model)
+                HStack(alignment: .top, spacing: 12) {
+                    deckTile(status: deckStatus, hasLiveData: hasLiveData)
+                        .frame(width: 220)
+                    ServiceView(service: model.service, model: model)
+                        .frame(width: 220)
+                    hardwareTile
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                TitleRefreshView(service: model.service, model: model)
+                PerformanceControls(
+                    model: model, hardware: hardware, preflight: preflight,
+                    failure: preflightFailure ?? hardware.failure,
+                    requestStart: requestStart, openSetup: openSetup
+                )
+                Divider()
                 if model.showingExample {
                     exampleBanner
                 } else {
@@ -44,21 +56,9 @@ struct DeckView: View {
                     deck(on: .left, title: "Left deck")
                     deck(on: .right, title: "Right deck")
                 }
-                Divider()
-                PerformanceControls(
-                    model: model, hardware: hardware, preflight: preflight,
-                    failure: preflightFailure ?? hardware.failure,
-                    requestStart: requestStart, openSetup: openSetup
-                )
-                if !hardware.isIdle {
-                    Text("Keep Controller Editor closed until NIHardwareAgent is restored. "
-                        + "If the S8 is dark or unresponsive, stop DJ Rig. Do not change modes.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
                 SessionDetails(store: model.sessionDetails)
             }
-            .padding(24)
+            .padding(20)
             .frame(maxWidth: 1180)
             .frame(maxWidth: .infinity)
         }
@@ -79,13 +79,11 @@ struct DeckView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("DJ Rig")
-                    .font(.largeTitle.weight(.bold))
-                Text("Kontrol S8 · Two-deck monitor")
-                    .foregroundStyle(.secondary)
-            }
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("DJ Rig")
+                .font(.title2.weight(.bold))
+            Text("Kontrol S8 · Two-deck monitor")
+                .foregroundStyle(.secondary)
             Spacer()
             if model.showingExample {
                 Button("Back to live", action: model.showLive)
@@ -97,29 +95,49 @@ struct DeckView: View {
         }
     }
 
-    private func healthRow(deckStatus: String, hasLiveData: Bool) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            RigHealth(title: "Deck data", status: deckStatus, active: hasLiveData)
-            RigHealth(
-                title: "Kontrol S8 bridge",
-                status: hardwareStatus,
-                active: hardware.isRunning
-            )
-        }
+    private func deckTile(status: String, hasLiveData: Bool) -> some View {
+        let connected = model.panels.readout.isServiceConnected
+        let waiting = connected && !hasLiveData
+        return StatusTile(
+            title: "Deck data",
+            status: status,
+            details: waiting ? ["No fresh deck data. Check djay’s OSC destination: 127.0.0.1:10000."] : [],
+            tone: hasLiveData ? .good : waiting ? .attention : .idle
+        )
     }
 
-    private var hardwareStatus: String {
+    private var hardwareTile: some View {
+        let title = "Kontrol S8"
+        let handover = hardware.isIdle ? [] : [
+            "Keep Controller Editor closed until NIHardwareAgent is restored. "
+                + "If the S8 is dark or unresponsive, stop DJ Rig. Do not change modes."
+        ]
         if preflightFailure != nil {
-            return "Not started. See the message by Start S8."
+            return StatusTile(
+                title: title, status: "Not started", details: ["See the message by Start S8."] + handover,
+                tone: .attention
+            )
         }
         if hardware.failure != nil {
-            return "See the message by Start S8."
+            return StatusTile(
+                title: title, status: "Needs attention", details: ["See the message by Start S8."] + handover,
+                tone: .attention
+            )
         }
         if hardware.isIdle, !hardware.needsRecovery {
-            return "With NIHardwareAgent running, confirm the normal S8 labels in Controller Editor, "
-                + "save your changes, and quit Controller Editor before choosing Start S8."
+            return StatusTile(
+                title: title, status: "Off",
+                details: ["With NIHardwareAgent running, confirm the normal S8 labels in Controller Editor, "
+                    + "save your changes, and quit Controller Editor before choosing Start S8."],
+                tone: .idle
+            )
         }
-        return hardware.status
+        return StatusTile(
+            title: title,
+            status: hardware.isRunning ? "Running" : hardware.needsRecovery ? "Needs recovery" : "Working…",
+            details: [hardware.status] + handover,
+            tone: hardware.isRunning ? .good : hardware.needsRecovery ? .attention : .idle
+        )
     }
 
     private var exampleBanner: some View {
@@ -127,7 +145,7 @@ struct DeckView: View {
             .font(.callout.weight(.semibold))
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func deck(on side: RigSelection.Side, title: String) -> some View {
@@ -160,14 +178,14 @@ private struct WorkspaceDeck: View {
     let title: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             header
             if model.showingExample {
                 // The bundled example is a Mac-only snapshot, never routed through the workspace pages.
                 DeckPicture(snapshot: model.panels.laptopDeck(on: side))
                     .equatable()
             } else {
-                reading(workspace.deck(side.panel))
+                notes(workspace.deck(side.panel))
                 PagePicture(input: workspace.input(side.panel, decks: model.panels.readout.decks))
                     .equatable()
                 WorkspaceBar(workspace: workspace, side: side.panel)
@@ -177,15 +195,17 @@ private struct WorkspaceDeck: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title).font(.headline)
-            Spacer()
             if model.showingExample {
+                Spacer()
                 if let snapshot = model.panels.laptopDeck(on: side) {
                     Text("Deck \(deckLetter(snapshot.deck)) · Example")
                         .foregroundStyle(.secondary)
                 }
             } else {
+                source(workspace.deck(side.panel))
+                Spacer()
                 picker
             }
         }
@@ -207,27 +227,40 @@ private struct WorkspaceDeck: View {
         .accessibilityLabel("\(title) deck")
     }
 
-    private func reading(_ deck: Int) -> some View {
+    private func source(_ deck: Int) -> some View {
         let readout = model.panels.readout
         let reading = readout.deckReadings[deck]
         let source = readout.source != nil && reading != nil ? "djaykit" : "Unavailable"
         let age = reading?.observationAgeMilliseconds.map {
             "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
         } ?? "Unavailable"
-        return VStack(alignment: .leading, spacing: 2) {
-            Text("Source: \(source) · Age: \(age)")
-                .monospacedDigit()
-            if let title = readout.lastKnownTitles[deck] {
-                Text("Last known title (unverified): \(title)")
-                    .fixedSize(horizontal: false, vertical: true)
+        return Text("Source: \(source) · Age: \(age)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .lineLimit(1)
+    }
+
+    /// Title and metadata caveats for the selected deck; nothing when there are none.
+    @ViewBuilder
+    private func notes(_ deck: Int) -> some View {
+        let readout = model.panels.readout
+        let lastTitle = readout.lastKnownTitles[deck]
+        let guidance = readout.metadataGuidance(for: deck)
+        if lastTitle != nil || guidance != nil {
+            VStack(alignment: .leading, spacing: 2) {
+                if let lastTitle {
+                    Text("Last known title (unverified): \(lastTitle)")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let guidance {
+                    Text(guidance)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            if let guidance = readout.metadataGuidance(for: deck) {
-                Text(guidance)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
     }
 }
 
@@ -260,28 +293,6 @@ struct PagePicture: View, Equatable {
         let mode = input.replaySpeed.map { "REPLAY \($0)×" } ?? input.page.title
         let card = input.practice.map { " · \($0.title): \($0.lines.joined(separator: ", "))" } ?? ""
         return "\(mode) page, deck \(deckLetter(deck.deck)), \(detail)\(card)"
-    }
-}
-
-private struct RigHealth: View {
-    let title: String
-    let status: String
-    let active: Bool
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: active ? "checkmark.circle.fill" : "circle.dotted")
-                .foregroundStyle(active ? Color.green : Color.secondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(status).font(.callout).foregroundStyle(.secondary)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
     }
 }
 

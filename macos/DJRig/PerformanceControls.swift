@@ -27,10 +27,6 @@ struct PerformanceControls: View {
                 .help("Changes the MIDI sent by the S8 bridge. Select the matching mapping separately in djay.")
                 Button("djay Mapping…") { openSetup(.mapping) }
                 Spacer()
-                Button("Setup…") { openSetup(.devices) }
-                    .help("Check devices, assign controls and manage shows")
-                LayoutStudioButton(model: model)
-                AudienceButton(manager: model.audience)
                 if model.canRetryRecovery {
                     Button("Retry recovery", action: model.retryRecovery)
                 }
@@ -41,7 +37,14 @@ struct PerformanceControls: View {
                     .disabled(!model.canStart)
             }
             PerformanceLockBar(model: model, preflight: preflight, openSetup: openSetup)
-            PanelRoutingSummary(workspace: model.workspace) { openSetup(.assignments) }
+            HStack {
+                PanelRoutingSummary(workspace: model.workspace) { openSetup(.assignments) }
+                Spacer()
+                Button("Setup…") { openSetup(.devices) }
+                    .help("Check devices, assign controls and manage shows")
+                LayoutStudioButton(model: model)
+                AudienceButton(manager: model.audience)
+            }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold))
@@ -89,7 +92,7 @@ private struct PerformanceLockBar: View {
             }
         }
         .padding(12)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -100,7 +103,7 @@ struct PerformanceServiceRetry: View {
 
     var body: some View {
         if !model.panels.readout.isServiceConnected {
-            HStack {
+            VStack(alignment: .leading, spacing: 4) {
                 Button(model.retryingService ? "Retrying…" : "Retry djaykit service", action: model.retryService)
                     .disabled(!model.canRetryService)
                 if let guidance = model.lockedGuidance {
@@ -155,14 +158,11 @@ private struct PanelRoutingSummary: View {
     let edit: () -> Void
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Panel buttons → DJ Rig").fontWeight(.medium)
-                Text(workspace.browseRoute.summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
+        HStack(spacing: 10) {
+            Text("Panel buttons → DJ Rig · \(workspace.browseRoute.summary)")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("Assignments…", action: edit)
                 .help("Configure the panel buttons and choose which app gets each Browse knob")
         }
@@ -173,8 +173,8 @@ extension RigBrowseRoute {
     var summary: String {
         switch self {
         case .none: "Both Browse knobs → djay"
-        case .left: "Left Browse → DJ Rig    ·    Right Browse → djay"
-        case .right: "Left Browse → djay    ·    Right Browse → DJ Rig"
+        case .left: "Left Browse → DJ Rig · Right Browse → djay"
+        case .right: "Left Browse → djay · Right Browse → DJ Rig"
         }
     }
 }
