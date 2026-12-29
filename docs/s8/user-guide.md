@@ -194,10 +194,10 @@ Open Run Log in the menu shows what happened in the current run.
 
 ## Trying DJ Rig 0.1.0
 
-DJ Rig is a source preview with no published download. Keep V1 for sets and rollback.
-Build 123 on a second Mac passed Stop, both PLAY LEDs and panels, and a Force Quit,
-but not in a clean, toolchain-free setup. See [setup and transfer](app.md#dj-rig-010-v2).
-Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
+Keep V1 for rollback. See [setup and transfer](app.md#dj-rig-010-v2).
+Open `~/Applications/DJ Rig.app` and verify the build. Switch from the monitor to
+**S8 Panels** for controller pages or use compact mode beside djay. Expand for the
+sidebar with setup, practice and session details. Resizing never unlocks the rig.
 
 - **Show example** runs on the Mac only. Opening DJ Rig or the example does not
   install mappings, stop NI or send anything to the S8.
@@ -206,7 +206,7 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   feed does not disable MIDI controls or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`.
-- In **djaykit service**, **Automatically refresh missing titles at startup** is a
+- In **Track Titles**, **Automatically refresh missing titles at startup** is a
   saved preference, off by default. Turn it on only for stopped setup. On launch, DJ
   Rig can restart the enabled local OSC sender once, within the first 30 seconds.
   It needs fresh, stable evidence that A–D are stopped, its own bundled receiver,

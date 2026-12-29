@@ -23,7 +23,8 @@ func capture(_ app: NSRunningApplication, title: String, file: URL) throws -> CG
           let window = windows.first(where: {
               $0[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier &&
                   $0[kCGWindowName as String] as? String == title && $0[kCGWindowLayer as String] as? Int == 0
-          }), let number = window[kCGWindowNumber as String] as? Int else {
+          }), let number = window[kCGWindowNumber as String] as? Int
+    else {
         fail("Show the \(title) window. Check Screen Recording permission and the build title.")
     }
     let command = Process()
@@ -32,7 +33,8 @@ func capture(_ app: NSRunningApplication, title: String, file: URL) throws -> CG
     try command.run()
     command.waitUntilExit()
     guard command.terminationStatus == 0,
-          let image = NSBitmapImageRep(data: try Data(contentsOf: file))?.cgImage else {
+          let image = try NSBitmapImageRep(data: Data(contentsOf: file))?.cgImage
+    else {
         fail("Cannot capture \(title).")
     }
     return image
@@ -69,16 +71,20 @@ let djay = application(["com.algoriddim.djay-iphone-free", "com.algoriddim.djay-
 let output = URL(fileURLWithPath: args[2], isDirectory: true)
 guard rig.bundleURL?.path == args[1], let bundle = Bundle(path: args[1]),
       let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-      let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String else {
+      let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+else {
     fail("Launch ~/Applications/DJ Rig.app, not a worktree copy.")
 }
+
 let title = "DJ Rig \(version) (\(build))"
 let axApp = AXUIElementCreateApplication(rig.processIdentifier)
 guard let menu: AXUIElement = attribute(axApp, kAXMenuBarAttribute),
       let items: [AXUIElement] = attribute(menu, kAXChildrenAttribute),
-      items.contains(where: { attribute($0, kAXTitleAttribute) == title }) else {
+      items.contains(where: { attribute($0, kAXTitleAttribute) == title })
+else {
     fail("Expected \(title) in the app menu. Check Accessibility permission.")
 }
+
 let window: CGImage
 let source: CGImage
 do {
@@ -87,16 +93,20 @@ do {
 } catch {
     fail("Screen capture failed: \(error). Check Screen Recording permission.")
 }
+
 let labels = readText(window)
 let needsSetup = labels.contains {
     $0.contains("Choose service") || $0.contains("not configured") || $0.contains("Back to live")
 }
+
 guard labels.contains("Live"), labels.contains(where: { $0.contains("Using bundled djaykit") }), !needsSetup else {
     fail("Expected live deck data from bundled djaykit without setup prompts. Read: \(labels)")
 }
-for (side, track) in args[3...4].enumerated() {
+
+for (side, track) in args[3 ... 4].enumerated() {
     let left = Double(side) / 2
-    let deck = readText(window, region: CGRect(x: left, y: 0.36, width: 0.5, height: 0.56))
+    // The monitor places transport above the track, immediately below the toolbar.
+    let deck = readText(window, region: CGRect(x: left, y: 0.08, width: 0.5, height: 0.82))
     // With enlarged waveforms, djay moves the track headers below the overview.
     let original = readText(source, region: CGRect(x: left, y: 0, width: 0.5, height: 0.34))
     guard deck.contains(track), original.contains(track) else {
@@ -104,10 +114,14 @@ for (side, track) in args[3...4].enumerated() {
     }
     if args.count == 8 {
         let expected = args[6 + side]
-        guard deck.contains(where: { $0 == expected || $0.hasPrefix(expected + " (") }) else {
+        guard deck.contains(where: {
+            let state = $0.uppercased()
+            return state == expected || state.hasPrefix(expected + " (")
+        }) else {
             fail("\(args[5]): expected \(expected) on side \(side + 1). DJ Rig: \(deck)")
         }
         print("\(args[5]): \(track) \(expected)")
     }
 }
+
 print("\(title): left \(args[3]), right \(args[4]); inspect screenshots before signing off.")

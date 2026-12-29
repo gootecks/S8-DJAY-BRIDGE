@@ -192,9 +192,9 @@ previous build and prints its backup path.
 **Session details** shows all four decks: source age, generation and transport
 evidence. A gap there is a sampling gap between observations, not display latency.
 
-The live window shows A or C on the left and B or D on the right, with separate source
-and age. When data goes missing or stale, that deck goes neutral in the window and on
-the S8. **Back to live** and **Start S8** don't make old data fresh.
+The monitor shows source and age for A/C on the left and B/D on the right.
+Choose **S8 Panels** to see the controller pages. Missing or stale data clears the
+affected deck on both displays. **Back to live** and **Start S8** don't refresh it.
 
 ### Connect live deck data
 
@@ -248,8 +248,8 @@ remain available separately.
 
 Install the review commit, stop the S8 and quit external receivers. Open
 `~/Applications/DJ Rig.app` and check the menu and window versions. Grant Accessibility
-and Screen Recording. Keep both windows visible with A/B in DJ Rig and two distinct,
-short titles in djay.
+and Screen Recording. Keep both windows visible. Use the full monitor with its sidebar
+closed, A/B selected and two distinct, short titles in djay.
 
 Use `mise run rig:smoke "Left title" "Right title"` to check
 the build, bundled service and visible titles. Inspect `docs/s8/captures/rig-live-<commit>/`

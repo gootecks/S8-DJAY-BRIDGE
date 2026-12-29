@@ -12,6 +12,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig opens on a two-deck monitor. Switch to the S8 panel mirrors, open the sidebar
+  for setup or use a compact window beside djay
+  ([#315](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/315)). Not yet on the S8.
+
 - DJ Rig's Coach shows whether the focused deck's next section is predicted to
   land on a downbeat of the reference deck. The chip says **PHRASE LOCKED** or
   shows a signed offset in beats ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
