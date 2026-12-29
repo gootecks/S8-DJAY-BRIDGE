@@ -29,6 +29,7 @@ enum RigApp {
 private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let model = RigModel()
     private let chrome = RigAppChrome(bundle: .main)
+    private let windowSizing = RigWindowSizing()
     private var window: NSWindow?
     private var quitting = false
     private var quitTimeout: Timer?
@@ -38,14 +39,19 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         NSApp.mainMenu = menus.main
         NSApp.windowsMenu = menus.window
 
-        let window = chrome.makeWindow(
-            contentViewController: NSHostingController(
-                rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
-            )
+        let controller = NSHostingController(
+            rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
+                .environment(\.rigWindowSizing, windowSizing)
         )
+        // AppKit, not the hosted content's ideal size, owns the main window geometry.
+        if #available(macOS 13.0, *) {
+            controller.sizingOptions = []
+        }
+        let window = chrome.makeWindow(contentViewController: controller)
         window.delegate = self
         window.center()
         self.window = window
+        windowSizing.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         model.launch()
@@ -61,6 +67,10 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     func windowShouldClose(_: NSWindow) -> Bool {
         confirmQuit()
         return false
+    }
+
+    func windowDidExitFullScreen(_: Notification) {
+        windowSizing.applyRequestedMode()
     }
 
     /// Quit from the menu or window: a locked performance asks first. Signals use `requestQuit` directly.
@@ -133,7 +143,7 @@ struct RigAppChrome {
     }
 
     func makeWindow(contentViewController: NSViewController) -> NSWindow {
-        let initialSize = NSSize(width: 980, height: 748)
+        let initialSize = RigWindowSizing.fullDefault
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -142,7 +152,7 @@ struct RigAppChrome {
         )
         window.title = title
         window.contentViewController = contentViewController
-        window.contentMinSize = NSSize(width: 940, height: 560)
+        window.contentMinSize = RigWindowSizing.fullMinimum
         window.setContentSize(initialSize)
         return window
     }

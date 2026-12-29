@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Layout, start/stop, recovery and setup controls. Everything that changes the rig honours the lock.
+/// Pinned outside the monitor's scrolling content; faults remain visible without opening diagnostics.
 @MainActor
 struct PerformanceControls: View {
     @ObservedObject var model: RigModel
@@ -9,87 +9,173 @@ struct PerformanceControls: View {
     let failure: String?
     let requestStart: () -> Void
     let openSetup: (PerformanceTab) -> Void
+    let compact: Bool
+    @State private var showsDetails = false
 
     var body: some View {
-        let layout = Binding(
-            get: { model.layout },
-            set: { model.chooseLayout($0) }
+        let warnings = hardware.runWarnings
+        let failure = failure ?? hardware.failure
+        let state = RigHardwareIndicator(
+            phase: hardware.phase, operation: model.phase,
+            needsRecovery: hardware.needsRecovery, hasWarning: failure != nil || !warnings.isEmpty
         )
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Picker("Bridge preset", selection: layout) {
-                    ForEach(RigLayout.allCases, id: \.self) { layout in
-                        Text(layout.name).tag(layout)
+        VStack(spacing: 0) {
+            Divider()
+            faultStrip(failure: failure, warnings: warnings, recoveryRequired: state == .recoveryRequired)
+            HStack(spacing: compact ? 10 : 16) {
+                footerLabel(state.title, symbol: state.symbol, tint: state.tint)
+                PerformanceFeedStatus(model: model, service: model.service, compact: compact)
+                Spacer(minLength: 0)
+                if !compact {
+                    if hardware.isIdle, model.canStart, failure == nil {
+                        Text("Quit Controller Editor before starting.")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    } else if state == .waitingForInput {
+                        Text("Move an S8 control to verify input.")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    } else if state == .running {
+                        FooterAudienceStatus(manager: model.audience)
                     }
                 }
-                .fixedSize()
-                .disabled(!model.canChangeLayout)
-                .help("Changes the MIDI sent by the S8 bridge. Select the matching mapping separately in djay.")
-                Button("djay Mapping…") { openSetup(.mapping) }
-                Spacer()
-                Button("Setup…") { openSetup(.devices) }
-                    .help("Check devices, assign controls and manage shows")
-                LayoutStudioButton(model: model)
-                AudienceButton(manager: model.audience)
-                if model.canRetryRecovery {
-                    Button("Retry recovery", action: model.retryRecovery)
-                }
-                Button("Stop", action: model.stop)
-                    .disabled(!model.canStop)
-                Button("Start S8", action: requestStart)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!model.canStart)
+                detailsButton
+                hardwareAction(state)
             }
-            PerformanceLockBar(model: model, preflight: preflight, openSetup: openSetup)
-            PanelRoutingSummary(workspace: model.workspace) { openSetup(.assignments) }
-            if let failure {
-                Label(failure, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-                if preflight.locked, hardware.needsRecovery {
+            .padding(.horizontal, compact ? 16 : 24)
+            .frame(minHeight: compact ? 51 : 53)
+        }
+        .font(.callout)
+        .background(.bar)
+    }
+
+    @ViewBuilder
+    private func faultStrip(failure: String?, warnings: [String], recoveryRequired: Bool) -> some View {
+        if failure != nil || recoveryRequired || !warnings.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                if let failure {
+                    fault(failure)
+                } else if recoveryRequired {
+                    fault("NIHardwareAgent recovery is pending. Keep Controller Editor closed.")
+                }
+                ForEach(warnings, id: \.self) { warning in
+                    fault(warning)
+                }
+                if recoveryRequired, preflight.locked {
                     Text("Recovery is paused while locked. Unlock in Setup to retry it.")
-                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if !warnings.isEmpty, preflight.locked {
+                    Text("To stop and troubleshoot, unlock in Setup first.")
                         .foregroundStyle(.secondary)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, compact ? 16 : 24)
+            .padding(.vertical, 8)
+            .background(Color.orange.opacity(0.10))
+        }
+    }
+
+    private func fault(_ message: String) -> some View {
+        footerLabel(message, symbol: "exclamationmark.triangle.fill", tint: .orange)
+            .font(.callout.weight(.semibold))
+    }
+
+    private var detailsButton: some View {
+        Button {
+            showsDetails.toggle()
+        } label: {
+            if compact {
+                Label("Session Details", systemImage: "info.circle").labelStyle(.iconOnly)
+            } else {
+                Label("Session Details", systemImage: "info.circle")
+            }
+        }
+        .help("Hardware, djaykit, and deck diagnostics")
+        .popover(isPresented: $showsDetails, arrowEdge: .top) {
+            PerformanceDiagnostics(model: model, hardware: hardware) { tab in
+                showsDetails = false
+                openSetup(tab)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func hardwareAction(_ state: RigHardwareIndicator) -> some View {
+        if state == .recoveryRequired {
+            if preflight.locked {
+                Button("Unlock…") { openSetup(.devices) }
+                    .help("Open Devices to confirm unlocking performance, then retry recovery")
+            } else {
+                Button(compact ? "Retry" : "Retry recovery", action: model.retryRecovery)
+                    .accessibilityLabel("Retry NIHardwareAgent recovery")
+                    .disabled(!model.canRetryRecovery)
+            }
+        } else if hardware.isIdle, state == .off || state == .attention {
+            Button(action: requestStart) {
+                Label("Start S8", systemImage: "play.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canStart)
+        } else if model.canStop, state != .stopping, state != .checkingRecovery, state != .restoring {
+            Button("Stop", action: model.stop)
+                .accessibilityLabel("Stop Kontrol S8")
         }
     }
 }
 
-/// Shows the lock and offers the safe direction (lock) directly. Unlocking always goes through setup,
-/// where the operator confirms it explicitly.
+private func footerLabel(_ title: String, symbol: String, tint: Color) -> some View {
+    Label {
+        Text(title)
+    } icon: {
+        Image(systemName: symbol).foregroundStyle(tint)
+    }
+}
+
 @MainActor
-private struct PerformanceLockBar: View {
+private struct PerformanceFeedStatus: View {
     @ObservedObject var model: RigModel
-    @ObservedObject var preflight: RigPreflightMonitor
-    let openSetup: (PerformanceTab) -> Void
+    @ObservedObject var service: RigService
+    let compact: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: preflight.locked ? "lock.fill" : "lock.open")
-                .foregroundStyle(preflight.locked ? Color.orange : Color.secondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(preflight.locked ? "Performance locked" : "Setup mode")
-                    .font(.subheadline.weight(.semibold))
-                Text(preflight.locked
-                    ? "Controls keep working. Stop, preset, routing, show and mapping changes are paused."
-                    : "Lock once the rig works, so a stray click cannot change it mid-show.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            if preflight.locked {
-                Button("Unlock…") { openSetup(.devices) }
-            } else {
-                Button("Lock performance") { preflight.lock() }
-                    .disabled(model.phase == .quitting)
+        let readout = model.panels.readout
+        let connected = readout.isServiceConnected
+        HStack(spacing: 8) {
+            footerLabel(
+                connected ? "djaykit connected" : "djaykit offline",
+                symbol: connected ? "checkmark.circle.fill" : "exclamationmark.circle.fill",
+                tint: connected ? .green : .orange
+            )
+            .help(service.status)
+            if !compact {
+                if readout.health == "Live", readout.hasLiveDeckData {
+                    Text("Live")
+                        .foregroundStyle(.secondary)
+                }
+                if connected, service.isUsingBundled {
+                    Text("Using bundled djaykit")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
-        .padding(12)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        .lineLimit(1)
+    }
+}
+
+@MainActor
+private struct FooterAudienceStatus: View {
+    @ObservedObject var manager: AudienceManager
+
+    var body: some View {
+        Label(
+            manager.armed ? (manager.isPreview ? "Audience preview" : "Audience armed") : "Audience off",
+            systemImage: "tv"
+        )
+        .foregroundStyle(.secondary)
+        .help(manager.outputLabel)
+        .lineLimit(1)
     }
 }
 
@@ -147,25 +233,6 @@ struct LayoutStudioButton: View {
             .sheet(isPresented: $showing) {
                 LayoutStudio(model: model, workspace: model.workspace)
             }
-    }
-}
-
-private struct PanelRoutingSummary: View {
-    @ObservedObject var workspace: RigWorkspace
-    let edit: () -> Void
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Panel buttons → DJ Rig").fontWeight(.medium)
-                Text(workspace.browseRoute.summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("Assignments…", action: edit)
-                .help("Configure the panel buttons and choose which app gets each Browse knob")
-        }
     }
 }
 

@@ -155,22 +155,22 @@ final class OperatorCaptureTests: XCTestCase {
         let rig = try OperatorRig()
         defer { rig.teardown() }
         var opened: [PerformanceTab] = []
-        let controls = PerformanceControls(
-            model: rig.model, hardware: rig.model.hardware, preflight: rig.model.preflight, failure: nil,
-            requestStart: {}, openSetup: { opened.append($0) }
+        let controls = RigLockButton(
+            model: rig.model, preflight: rig.model.preflight, compact: false, openSetup: { opened.append($0) }
         )
-        let host = OperatorHost(controls, size: CGSize(width: 900, height: 200))
+        .frame(width: 200, height: 60)
+        let host = OperatorHost(controls, size: CGSize(width: 200, height: 60))
         defer { host.close() }
         let output = OperatorOutput()
         try output.save(host.render(), named: "lock-before")
         XCTAssertFalse(rig.model.isLocked)
 
-        try host.click(820, 63) // Lock performance
+        try host.click(100, 30) // Lock performance
         XCTAssertTrue(rig.model.isLocked, "pressing the real button must lock")
         XCTAssertFalse(rig.model.canChangeLayout)
         try output.save(host.render(), named: "lock-after")
 
-        try host.click(850, 63) // Unlock…
+        try host.click(100, 30) // Unlock…
         XCTAssertEqual(opened, [.devices])
         XCTAssertTrue(rig.model.isLocked, "the lock bar must never unlock by itself")
         try output.finish()

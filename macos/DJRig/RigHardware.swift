@@ -18,11 +18,11 @@ protocol RigDriving: AnyObject {
 
 @MainActor
 final class RigHardware: ObservableObject {
-    private enum Phase {
+    enum Phase {
         case idle, preparing, starting, waitingForInput, running, readFailed, stopping, recovering
     }
 
-    @Published private var phase: Phase = .idle
+    @Published private(set) var phase: Phase = .idle
     @Published private(set) var status = "Hardware off."
     @Published private(set) var failure: String?
     @Published private(set) var needsRecovery = false
@@ -34,6 +34,16 @@ final class RigHardware: ObservableObject {
 
     var isIdle: Bool {
         phase == .idle
+    }
+
+    /// Warnings on the current bridge run. Restoration is expected while DJ Rig owns the hardware.
+    var runWarnings: [String] {
+        switch phase {
+        case .starting, .waitingForInput, .running, .readFailed:
+            [readFailure, panelFailure].compactMap { $0 } + notices
+        default:
+            []
+        }
     }
 
     var isRunning: Bool {

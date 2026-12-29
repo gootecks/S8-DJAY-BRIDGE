@@ -64,6 +64,7 @@ struct PerformanceSetup: View {
         case .assignments:
             VStack(alignment: .leading, spacing: 0) {
                 BrowseRoutingPicker(model: model, workspace: model.workspace)
+                    .padding(.horizontal)
                 AssignmentView(
                     controls: model.controls, shows: model.shows, preflight: preflight, workspace: model.workspace
                 )
@@ -76,7 +77,7 @@ struct PerformanceSetup: View {
     }
 }
 
-private struct BrowseRoutingPicker: View {
+struct BrowseRoutingPicker: View {
     @ObservedObject var model: RigModel
     @ObservedObject var workspace: RigWorkspace
 
@@ -101,6 +102,5 @@ private struct BrowseRoutingPicker: View {
                 Text("Stop the S8 to change Browse routing.").font(.caption)
             }
         }
-        .padding(.horizontal)
     }
 }
