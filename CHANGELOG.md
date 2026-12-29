@@ -12,8 +12,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
-- DJ Rig opens on a two-deck monitor. Switch to the S8 panel mirrors, open the sidebar
-  for setup or use a compact window beside djay
+- DJ Rig opens on a two-deck monitor. Switch to the S8 panel mirrors or use a compact
+  window beside djay. The sidebar opens setup, shows, practice and audience controls.
+  The setup tabs put device readiness and editing actions ahead of troubleshooting
   ([#315](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/315)). Not yet on the S8.
 
 - DJ Rig's Coach shows whether the focused deck's next section is predicted to

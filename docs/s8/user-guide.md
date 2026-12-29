@@ -197,7 +197,7 @@ Open Run Log in the menu shows what happened in the current run.
 Keep V1 for rollback. See [setup and transfer](app.md#dj-rig-010-v2).
 Open `~/Applications/DJ Rig.app` and verify the build. Switch from the monitor to
 **S8 Panels** for controller pages or use compact mode beside djay. Expand for the
-sidebar with setup, practice and session details. Resizing never unlocks the rig.
+sidebar or use **More** to reach the same tools. Resizing never unlocks the rig.
 
 - **Show example** runs on the Mac only. Opening DJ Rig or the example does not
   install mappings, stop NI or send anything to the S8.
@@ -218,12 +218,12 @@ sidebar with setup, practice and session details. Resizing never unlocks the rig
   If the feed is silent or DJ Rig can't reach djay's settings, use the
   [manual OSC steps](app.md#connect-live-deck-data). Check each deck for a fresh
   displayed title; a restart alone doesn't prove recovery. Never reload a playing deck.
-- **Session details** shows age, generation and transport evidence for all four decks.
-  A gap measures sampling, not display latency.
-- **Panels off** means Mac only. For an approved run, open djay, quit V1 and other
+- Open **Session Details** in the sidebar for all four decks or use the bottom
+  button for a quick check. A gap measures sampling, not display latency.
+- **Kontrol S8 off** means Mac only. For an approved run, open djay, quit V1 and other
   S8 owners, then follow the [safe handoff](#safe-s8-handoff). **Start S8** checks
   setup before confirmation. Confirming stops NI and starts MIDI, LEDs and both panels.
-  DJ Rig installs only missing mappings. **Bridge preset** chooses the MIDI messages
+  DJ Rig installs only missing mappings. In **Configuration**, **Bridge preset** chooses what
   the bridge sends. It does not change what djay has selected. In djay, choose
   `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r5.
 - Unlock if needed, then choose **Stop** to finish. After an interruption, reopen
@@ -413,18 +413,12 @@ If djaykit reports a previous title, the DJ Rig window marks it **Last known tit
 (unverified)**. This doesn't tell you whether the track is still loaded or playing.
 A new load or an eject clears the old title.
 
-While unlocked, **Open practice…** shows private drill, post-mix and set-plan cards on
+While unlocked, open **Practice** for drill, post-mix and set-plan cards on
 **DECK**, never on the audience feed. See [private practice](rig-replay.md#private-practice).
 
-For a source-only check of paired C/D peaks, run the focused replay from the repo root:
-
-```sh
-swift test --package-path macos --filter WorkspaceCaptureWaveformTests
-```
-
-It uses synthetic load and peak records and checks the decoded panel output bytes.
-It does not run **Show example**, use live djay, or send anything to the S8. It cannot
-verify a packaged build, alignment with live audio or the physical screens.
+To check C/D panel bytes, run
+`swift test --package-path macos --filter WorkspaceCaptureWaveformTests`.
+It uses test data. It does not check live timing, the built app or the S8.
 
 ### Layouts: edit, preview and share
 
@@ -444,9 +438,9 @@ verify a packaged build, alignment with live audio or the physical screens.
 
 ## DJ Rig controls, shows and Performance Lock
 
-Set up before locking. In **Setup… → Devices**, check that each optional input
-you plan to use responds when you press a pad or turn a knob. In **Assignments…**,
-set up the controls you need and stage the changes.
+Set up before locking. Use **Setup → Devices** to check that each optional input
+responds when you press a pad or turn a knob. Go straight to **Assignments**,
+**djay Mapping** or **Shows** from the sidebar or switch tabs inside Setup.
 
 For a Launchpad, select its input under **Launchpad (optional)**. In **Assignments…**,
 choose **Learn**, then press a spare note pad or move a control sending a nonzero MIDI
@@ -462,7 +456,7 @@ press a spare pad or move a control to confirm the returned input is sending; a
 connected name alone is not proof. If two sources can't be distinguished, unlock
 and choose the intended input in **Devices**.
 
-In **Setup… → Shows**, import a `.djrig` package, compose a show from saved layers or review
+In **Shows**, import a `.djrig` package, compose a show from saved layers or review
 your staged edits. Check effective assignments and conflicts, map missing equipment roles,
 then choose **Promote…** and confirm. Live counts include inherited controls and macros,
 counting overrides once. To go back, choose **Preview** beside a saved revision, review it,
@@ -481,7 +475,7 @@ Private audience control (#178), built from source and not yet on the S8. No dis
 receiver or midnight result is recorded. Keep V1 for sets and never depend on video. See
 the unrun [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-output-178).
 
-Choose **Audience…**. **Done** closes only the controls, not the output. DJ Rig
+Choose **Audience**. **Done** closes only the controls, not the output. DJ Rig
 opens a separate, borderless scene window; it does not send the laptop screen.
 
 - **Display.** Choose an extended TV by name, not a mirror or primary display.
@@ -495,8 +489,8 @@ opens a separate, borderless scene window; it does not send the laptop screen.
   If two feeds have the same name, rename one in the source app. If the feed stalls
   or Metal fails, built-in graphics take over. **Close / Stop** and display loss
   reset the choice, so select the feed again before arming the venue display.
-- **Countdown.** Follows venue wall time to local midnight on 1 January 2027, minus the
-  measured display delay in ms. It gives one celebration, then black; a bad zone is black.
+- **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
+  At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
   **Rehearse 35 min** time-shifts it once from armed, without changing the Mac clock.
 - **Now Playing.** Off until you enable **Show title and artist to the audience**;
   then only a fresh, confirmed playing track shows.

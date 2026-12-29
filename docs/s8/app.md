@@ -157,9 +157,7 @@ The app has the limits of the [kit](kit.md#limits). Also:
 ## DJ Rig 0.1.0 (V2)
 
 [DJ Rig](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175) is a separate Apple Silicon
-app, not an update to the menu-bar app (V1). It is a source-build preview, not a
-performance build. There is no published download. Keep V1 and your gig mapping for
-sets and rollback.
+preview app, not a performance build. Keep V1 and your gig mapping for sets and rollback.
 
 On a second Mac, build 123 passed normal Stop, both PLAY LEDs, both panels and Force Quit.
 That does not cover the source changes below, a clean transfer or the combined S8 check.
@@ -189,8 +187,8 @@ previous build and prints its backup path.
    for an explicitly offline sample on the laptop only. This check needs no S8,
    djay, Controller Editor, or live deck service.
 
-**Session details** shows all four decks: source age, generation and transport
-evidence. A gap there is a sampling gap between observations, not display latency.
+Choose **Session Details** in the sidebar for deck evidence or in the footer for
+quick diagnostics. A gap between observations does not measure display latency.
 
 The monitor shows source and age for A/C on the left and B/D on the right.
 Choose **S8 Panels** to see the controller pages. Missing or stale data clears the
@@ -227,10 +225,9 @@ decks were known. Startup needs the S8 off and **Automatically refresh missing
 titles at startup** enabled. Both require its own receiver and fresh, stable
 stopped or empty readings for A–D. Playback cancels these checks.
 
-If unsure, check **Recover track titles**. Outside a set, verify all four decks
-are stopped in djay, stop the S8, unlock and confirm **djaykit service → Refresh
-titles…**. This clicks **Stop** then **Start** under OSC **Status** for all decks
-without changing the destination or loading a track. DJ Rig leaves external receivers alone.
+Outside a set, stop all four decks and the S8, unlock and confirm **Track Titles →
+Refresh titles…**. This restarts OSC for all decks without changing the destination,
+loading a track or touching an external receiver.
 
 [Allow DJ Rig to control djay](exact-load-validation.md#protected-local-loading).
 On macOS 27.3+, choose **At Any Time** instead of **Ask First**. Close djay dialogs.
@@ -238,18 +235,15 @@ If DJ Rig can't verify the English settings, check the address and restart OSC i
 **Settings → Advanced**. Compare **Recover track titles** with djay. Waiting for
 data does not mean a deck is empty or paused.
 
-The bundled service records playback locally under `~/Library/Application Support/DJ Rig/`.
-DJ Rig does not enable submission or relay. djaykit receives
-OSC; DJ Rig doesn't listen for it or fall back to reading djay's decks through
-Accessibility. V1's [deck poll diagnostics](../../macos/S8Host/README.md#deck-poll-log)
-remain available separately.
+djaykit receives OSC and records playback under `~/Library/Application Support/DJ Rig/`.
+DJ Rig enables neither submission nor relay. It never polls decks via Accessibility.
+V1 has separate [deck poll diagnostics](../../macos/S8Host/README.md#deck-poll-log).
 
 ### Before opening a DJ Rig pull request
 
-Install the review commit, stop the S8 and quit external receivers. Open
-`~/Applications/DJ Rig.app` and check the menu and window versions. Grant Accessibility
-and Screen Recording. Keep both windows visible. Use the full monitor with its sidebar
-closed, A/B selected and two distinct, short titles in djay.
+Stop the S8, quit external receivers and install the review commit. Grant Accessibility
+and Screen Recording. Check both version labels in `~/Applications/DJ Rig.app`.
+Show djay and the full monitor with the sidebar closed and distinct short titles on A/B.
 
 Use `mise run rig:smoke "Left title" "Right title"` to check
 the build, bundled service and visible titles. Inspect `docs/s8/captures/rig-live-<commit>/`
@@ -393,7 +387,7 @@ These source changes include #177 and leave V1 unchanged. No packaged live or at
 S8, djay MIDI or Launchpad result is recorded for them. See the
 [operator guide](user-guide.md#dj-rig-controls-shows-and-performance-lock).
 
-- **Setup…** opens **Devices**, **Assignments**, **djay Mapping** and **Shows**.
+- **Setup** opens **Devices**, **Assignments**, **djay Mapping** and **Shows**.
   Shows store assignments and layouts, not the bridge preset, Browse-knob routing
   or djay's MIDI mapping. Only the bridge reads S8 input; optional Launchpad and DAW
   inputs must use distinct, selected external MIDI sources. DJ Rig refuses reserved
