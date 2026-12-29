@@ -40,17 +40,26 @@ func capture(_ app: NSRunningApplication, title: String, file: URL) throws -> CG
     return image
 }
 
-func readText(_ image: CGImage, region: CGRect? = nil) -> [String] {
+func deckCrop(_ image: CGImage, region: CGRect) -> CGImage {
     // Crop before recognition: Vision's fast path can misread small headers with regionOfInterest.
-    // Regions are fractions of the screenshot measured from the top left.
-    let input: CGImage
-    if let region {
-        let pixels = VNImageRectForNormalizedRect(region, image.width, image.height)
-        guard let crop = image.cropping(to: pixels) else { fail("Cannot crop screenshot for OCR.") }
-        input = crop
-    } else {
-        input = image
-    }
+    let pixels = VNImageRectForNormalizedRect(region, image.width, image.height)
+    guard let crop = image.cropping(to: pixels) else { fail("Cannot crop screenshot for OCR.") }
+    // On 1x displays the deck titles can be too small for Vision to detect at all.
+    guard crop.width < 1024 else { return crop }
+    let width = crop.width * 3
+    let height = crop.height * 3
+    guard let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ) else { fail("Cannot allocate deck image for OCR.") }
+    context.interpolationQuality = .high
+    context.draw(crop, in: CGRect(x: 0, y: 0, width: width, height: height))
+    guard let result = context.makeImage() else { fail("Cannot scale deck image for OCR.") }
+    return result
+}
+
+func readText(_ image: CGImage, region: CGRect) -> [String] {
+    let input = deckCrop(image, region: region)
     let request = VNRecognizeTextRequest()
     // Avoid the accurate model's e5rt initialization failure on macOS 27.
     request.recognitionLevel = .fast
@@ -94,12 +103,33 @@ do {
     fail("Screen capture failed: \(error). Check Screen Recording permission.")
 }
 
-let labels = readText(window)
+/// Vision can merge the entire footer into one line. Require exact status labels
+/// from the captured window, while still reading each track from both screenshots.
+func collectLabels(_ element: AXUIElement, into labels: inout [String]) {
+    for key in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] {
+        if let label: String = attribute(element, key), !label.isEmpty {
+            labels.append(label)
+        }
+    }
+    let children: [AXUIElement] = attribute(element, kAXChildrenAttribute) ?? []
+    for child in children {
+        collectLabels(child, into: &labels)
+    }
+}
+
+guard let windows: [AXUIElement] = attribute(axApp, kAXWindowsAttribute),
+      let monitor = windows.first(where: { attribute($0, kAXTitleAttribute) == title })
+else {
+    fail("Cannot read the \(title) window through Accessibility.")
+}
+
+var labels: [String] = []
+collectLabels(monitor, into: &labels)
 let needsSetup = labels.contains {
     $0.contains("Choose service") || $0.contains("not configured") || $0.contains("Back to live")
 }
 
-guard labels.contains("Live"), labels.contains(where: { $0.contains("Using bundled djaykit") }), !needsSetup else {
+guard labels.contains("Live"), labels.contains("Using bundled djaykit"), !needsSetup else {
     fail("Expected live deck data from bundled djaykit without setup prompts. Read: \(labels)")
 }
 
@@ -115,7 +145,8 @@ for (side, track) in args[3 ... 4].enumerated() {
     if args.count == 8 {
         let expected = args[6 + side]
         guard deck.contains(where: {
-            let state = $0.uppercased()
+            // The pause icon is often recognized as two vertical strokes.
+            let state = $0.uppercased().trimmingCharacters(in: CharacterSet.letters.inverted)
             return state == expected || state.hasPrefix(expected + " (")
         }) else {
             fail("\(args[5]): expected \(expected) on side \(side + 1). DJ Rig: \(deck)")
