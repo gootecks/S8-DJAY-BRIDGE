@@ -18,6 +18,13 @@ their detailed notes stay in `docs/release-*.md`.
   The bundled djaykit keeps deck tempo across a djay OSC restart, which phrase lock needs.
   Not yet on the S8.
 
+### Changed
+
+- The DJ Rig window is tidier. Deck data, djaykit and the S8 now sit side by side as
+  status tiles. **Start S8**, **Stop** and **Lock performance** come before the decks,
+  and title recovery has its own **Track titles** box
+  ([#313](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/313)). Not yet on the S8.
+
 ### Fixed
 
 - DJ Rig shows the last known title from djaykit when a deck goes stale, even if
