@@ -206,7 +206,7 @@ Open `~/Applications/DJ Rig.app` and verify the build in the title bar.
   feed does not disable MIDI controls or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`.
-- In **djaykit service**, **Automatically refresh missing titles at startup** is a
+- In **Track titles**, **Automatically refresh missing titles at startup** is a
   saved preference, off by default. Turn it on only for stopped setup. On launch, DJ
   Rig can restart the enabled local OSC sender once, within the first 30 seconds.
   It needs fresh, stable evidence that A–D are stopped, its own bundled receiver,

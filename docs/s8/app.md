@@ -228,7 +228,7 @@ titles at startup** enabled. Both require its own receiver and fresh, stable
 stopped or empty readings for A–D. Playback cancels these checks.
 
 If unsure, check **Recover track titles**. Outside a set, verify all four decks
-are stopped in djay, stop the S8, unlock and confirm **djaykit service → Refresh
+are stopped in djay, stop the S8, unlock and confirm **Track titles → Refresh
 titles…**. This clicks **Stop** then **Start** under OSC **Status** for all decks
 without changing the destination or loading a track. DJ Rig leaves external receivers alone.
 
