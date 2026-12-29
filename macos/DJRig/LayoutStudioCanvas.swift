@@ -1,10 +1,9 @@
 import S8Views
 import SwiftUI
 
-/// The panel preview scale: one panel pixel is `scale` points.
+/// Dimensions of the renderer in panel pixels, independent of the preview's display size.
 enum LayoutStudioMetrics {
-    static let scale: CGFloat = 1
-    static let size = CGSize(width: 480 * scale, height: 272 * scale)
+    static let size = CGSize(width: 480, height: 272)
     static let handle: CGFloat = 12
     static let coordinateSpace = "LayoutStudioPanel"
 
@@ -25,7 +24,7 @@ struct LayoutStudioPreviewImage: View, Equatable {
             Image(image, scale: 1, label: Text("Panel preview"))
                 .interpolation(.none)
                 .resizable()
-                .frame(width: LayoutStudioMetrics.size.width, height: LayoutStudioMetrics.size.height)
+                .operatorTarget("studio.preview")
         } else {
             Color.black.overlay(Text("Preview unavailable").foregroundColor(.white))
         }
@@ -109,12 +108,12 @@ struct LayoutRegionOverlay: View {
     let region: RigPageLayout.Region
     let frame: CGRect
     let tint: Color
+    let scale: CGFloat
     /// Receives the proposed frame in panel pixels. The owner decides whether it is accepted.
     let propose: (CGRect) -> Void
     @State private var origin: CGRect?
 
     var body: some View {
-        let scale = LayoutStudioMetrics.scale
         let box = CGRect(
             x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale
         )
@@ -161,7 +160,6 @@ struct LayoutRegionOverlay: View {
             .onChanged { value in
                 let start = origin ?? frame
                 origin = start
-                let scale = LayoutStudioMetrics.scale
                 let delta = CGSize(width: value.translation.width / scale, height: value.translation.height / scale)
                 propose(change(start, delta))
             }

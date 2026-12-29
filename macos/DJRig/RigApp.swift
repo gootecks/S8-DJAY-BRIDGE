@@ -32,6 +32,7 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     private let windowSizing = RigWindowSizing()
     private var window: NSWindow?
     private var quitting = false
+    private var draft = ""
     private var quitTimeout: Timer?
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -42,6 +43,9 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         let controller = NSHostingController(
             rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
                 .environment(\.rigWindowSizing, windowSizing)
+                .onPreferenceChange(RigDraftKey.self) { [weak self] value in
+                    self?.draft = value
+                }
         )
         // AppKit, not the hosted content's ideal size, owns the main window geometry.
         if #available(macOS 13.0, *) {
@@ -75,14 +79,19 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
 
     /// Quit from the menu or window: a locked performance asks first. Signals use `requestQuit` directly.
     @objc func confirmQuit() {
-        guard model.isLocked, !quitting else {
+        guard model.isLocked || !draft.isEmpty, !quitting else {
             requestQuit()
             return
         }
         let alert = NSAlert()
-        alert.messageText = "Quit DJ Rig during a locked performance?"
-        alert.informativeText = "Quitting stops the S8 bridge and restores Native Instruments’ agent. "
-            + "Controls will stop working."
+        alert.messageText = model.isLocked ? "Quit DJ Rig during a locked performance?" : "Discard changes and quit?"
+        if model.isLocked {
+            alert.informativeText = "Quitting stops the S8 bridge and restores Native Instruments’ agent. "
+                + "Controls will stop working."
+        }
+        if !draft.isEmpty {
+            alert.informativeText += " Quitting discards your \(draft)."
+        }
         alert.addButton(withTitle: "Keep Running")
         alert.addButton(withTitle: "Quit")
         if alert.runModal() == .alertSecondButtonReturn {

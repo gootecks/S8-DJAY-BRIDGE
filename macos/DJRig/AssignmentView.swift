@@ -9,6 +9,11 @@ struct AssignmentView: View {
     @ObservedObject private var preflight: RigPreflightMonitor
     private let scroll: ScrollViewProxy?
 
+    private enum ScrollTarget: Hashable {
+        case newEditor
+        case binding(String)
+    }
+
     init(
         controls: RigControls,
         shows: RigShows,
@@ -39,6 +44,7 @@ struct AssignmentView: View {
             }
             if formAtTop {
                 AssignmentForm(model: model, controls: controls)
+                    .id(ScrollTarget.newEditor)
             }
             list
             AssignmentPanelView(
@@ -52,10 +58,17 @@ struct AssignmentView: View {
                     .padding(.top, 4)
             }
         }
-        .padding()
+        .preference(key: RigDraftKey.self, value: model.hasUnstagedWork ? "assignment edits" : "")
+        .onChange(of: model.editorRequest) { _ in
+            guard let scroll, let draft = model.draft, draft.fixedControl == nil else { return }
+            let target: ScrollTarget = formAtTop ? .newEditor : draft.id.map(ScrollTarget.binding) ?? .newEditor
+            DispatchQueue.main.async {
+                scroll.scrollTo(target, anchor: .top)
+            }
+        }
         .onReceive(preflight.$locked) { locked in
-            if locked {
-                model.leave()
+            if locked, controls.learning {
+                model.cancelLearn()
             }
         }
         .onDisappear { model.leave() }
@@ -64,19 +77,21 @@ struct AssignmentView: View {
     private var toolbar: some View {
         HStack {
             Button("Add") { model.add() }
-                .disabled(model.draft?.fixedControl != nil)
-                .accessibilityIdentifier("assignment-add")
+                .disabled(model.draft != nil)
+                .operatorTarget("assignment-add")
             if controls.learning {
                 Button("Cancel Learn") { model.cancelLearn() }
-                    .accessibilityIdentifier("assignment-learn")
+                    .operatorTarget("assignment-learn")
             } else {
                 Button("Learn") { model.learn() }
                     .disabled(model.draft?.fixedControl != nil)
-                    .accessibilityIdentifier("assignment-learn")
+                    .operatorTarget("assignment-learn")
             }
             Spacer()
             if model.dirty {
                 RigStatus("Unstaged changes", color: .orange)
+            } else if model.draft != nil {
+                RigStatus("Open draft", color: .orange)
             } else if model.staged {
                 RigStatus("Staged")
             }
@@ -99,24 +114,29 @@ struct AssignmentView: View {
             }
             LazyVStack(alignment: .leading, spacing: 8) {
                 ForEach(model.pending) { binding in
-                    Divider()
-                    Button {
-                        model.edit(binding)
-                    } label: {
-                        AssignmentRow(binding: binding, conflicted: conflicts.contains(binding.id))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Divider()
+                        Button {
+                            model.edit(binding)
+                        } label: {
+                            AssignmentRow(
+                                binding: binding, conflicted: conflicts.contains(binding.id), locked: model.isLocked
+                            )
                             .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.draft != nil && !model.isLocked)
+                        .contextMenu {
+                            Button("Edit") { model.edit(binding) }
+                                .disabled(model.isLocked || model.draft != nil)
+                            Button("Remove", role: .destructive) { model.remove(binding) }
+                                .disabled(model.isLocked || model.draft != nil)
+                        }
+                        if let draft = model.draft, draft.id == binding.id, draft.fixedControl == nil {
+                            AssignmentForm(model: model, controls: controls)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(model.isLocked)
-                    .contextMenu {
-                        Button("Edit") { model.edit(binding) }
-                            .disabled(model.isLocked)
-                        Button("Remove", role: .destructive) { model.remove(binding) }
-                            .disabled(model.isLocked)
-                    }
-                    if let draft = model.draft, draft.id == binding.id, draft.fixedControl == nil {
-                        AssignmentForm(model: model, controls: controls)
-                    }
+                    .id(ScrollTarget.binding(binding.id))
                 }
             }
         }
@@ -126,6 +146,7 @@ struct AssignmentView: View {
 private struct AssignmentRow: View {
     let binding: RigBinding
     let conflicted: Bool
+    let locked: Bool
 
     var body: some View {
         HStack {
@@ -145,10 +166,16 @@ private struct AssignmentRow: View {
                     .foregroundStyle(.red)
                     .help("Another assignment uses this control, scope and match")
             }
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            if locked {
+                Label("Unlock to edit", systemImage: "lock.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
         }
     }
 

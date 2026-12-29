@@ -12,9 +12,11 @@ struct ShowEditor: View {
 
     @State private var bindings: [RigBinding] = []
     @State private var macros: [RigMacro] = []
-    @State private var loaded = false
+    @State private var base: RigShows.DraftBase?
     @State private var confirming = false
     @State private var confirmingLayout = false
+    @State private var reviewedBase: RigShows.DraftBase?
+    @State private var reviewedLayout: RigLayoutDocument?
     @State private var selection = EditorSection.controls
     @State private var bindingID: String?
     @State private var macroID: String?
@@ -24,11 +26,15 @@ struct ShowEditor: View {
     }
 
     private var source: ShowDocument {
-        shows.staged ?? shows.active
+        (base ?? shows.draftBase).document
     }
 
     private var changed: Bool {
-        bindings != source.bindings || macros != source.macros
+        base != nil && (bindings != source.bindings || macros != source.macros)
+    }
+
+    private var stale: Bool {
+        base.map { $0 != shows.draftBase } ?? false
     }
 
     private var layoutDiffers: Bool {
@@ -42,9 +48,12 @@ struct ShowEditor: View {
     var body: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
-                Text(shows.staged == nil ? "Draft from \(source.name) (live)" : "Draft from \(source.name) (staged)")
+                Text(base?.staged == nil ? "Draft from \(source.name) (live)" : "Draft from \(source.name) (staged)")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                if stale {
+                    ShowDraftConflict(reload: load)
+                }
                 Picker("Edit", selection: $selection) {
                     ForEach(EditorSection.allCases, id: \.self) { section in
                         Text(title(for: section)).tag(section)
@@ -55,10 +64,13 @@ struct ShowEditor: View {
                 editor
                 if selection != .layout {
                     HStack {
-                        Button("Reset Draft", action: load).disabled(!changed)
-                        Button("Stage Changes…") { confirming = true }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(locked || !changed)
+                        Button("Reset Draft", action: load).disabled(stale || !changed)
+                        Button("Stage Changes…") {
+                            reviewedBase = base
+                            confirming = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(locked || stale || !changed)
                     }
                 }
                 if locked {
@@ -71,15 +83,18 @@ struct ShowEditor: View {
             Label("Edit controls, macros and layout", systemImage: "slider.horizontal.3")
                 .font(.headline)
         }
+        .preference(key: RigDraftKey.self, value: changed ? "show edits" : "")
         .onAppear {
-            if !loaded {
+            if base == nil {
                 load()
             }
         }
-        .onChange(of: source) { _ in
+        .onChange(of: shows.draftBase) { _ in
             confirming = false
             confirmingLayout = false
-            load()
+            if !changed {
+                load()
+            }
         }
         .alert(layoutConfirmationTitle, isPresented: $confirmingLayout) {
             Button("Stage") { stageLayout() }
@@ -119,10 +134,12 @@ struct ShowEditor: View {
             Text("Workspace layout: \(workspace.layoutDocument.name)")
                 .font(.callout)
             Button(changed ? "Stage Layout and Draft Edits…" : "Stage Current Layout…") {
+                reviewedBase = base
+                reviewedLayout = workspace.layoutDocument
                 confirmingLayout = true
             }
             .buttonStyle(.borderedProminent)
-            .disabled(locked || !layoutDiffers)
+            .disabled(locked || stale || !layoutDiffers)
         }
     }
 
@@ -139,7 +156,7 @@ struct ShowEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Remove Control", role: .destructive) { bindings.removeAll { $0.id == binding.id } }
-                    .disabled(locked)
+                    .disabled(locked || stale)
             }
         } else {
             Text("No controls in this draft.").font(.callout).foregroundStyle(.secondary)
@@ -157,7 +174,7 @@ struct ShowEditor: View {
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button("Remove Macro", role: .destructive) { macros.removeAll { $0.id == macro.id } }
-                    .disabled(locked)
+                    .disabled(locked || stale)
             }
         } else {
             Text("No macros in this draft.").font(.callout).foregroundStyle(.secondary)
@@ -170,9 +187,12 @@ struct ShowEditor: View {
     }
 
     private func load() {
-        bindings = source.bindings
-        macros = source.macros
-        loaded = true
+        let current = shows.draftBase
+        base = current
+        bindings = current.document.bindings
+        macros = current.document.macros
+        bindingID = nil
+        macroID = nil
     }
 
     private func stage() {
@@ -181,19 +201,44 @@ struct ShowEditor: View {
 
     /// Stages the workspace layout along with any pending edits to controls and macros.
     private func stageLayout() {
+        guard let reviewedLayout, reviewedLayout == workspace.layoutDocument else {
+            report("Not staged: the workspace layout changed. Review it before staging.")
+            return
+        }
         submit(
-            layout: workspace.layoutDocument,
+            layout: reviewedLayout,
             success: changed ? "Layout and draft edits staged. Review, then promote."
                 : "Current layout staged. Review, then promote."
         )
     }
 
     private func submit(layout: RigLayoutDocument?, success: String) {
+        guard let base = reviewedBase, base == self.base, !locked else { return }
         do {
-            try shows.stage(bindings: bindings, macros: macros, layout: layout)
+            try shows.stage(bindings: bindings, macros: macros, layout: layout, from: base)
+            load()
             report(success)
         } catch {
             report("Not staged: \(error.localizedDescription)")
+        }
+    }
+}
+
+struct ShowDraftConflict: View {
+    let reload: () -> Void
+    @State private var confirming = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("The show changed. Your draft is kept for reference but cannot be applied.",
+                  systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .foregroundStyle(.orange)
+            Button("Resolve Draft…") { confirming = true }
+        }
+        .alert("Discard this draft and reload?", isPresented: $confirming) {
+            Button("Keep Draft", role: .cancel) {}
+            Button("Discard Draft and Reload", role: .destructive, action: reload)
         }
     }
 }

@@ -11,6 +11,7 @@ struct ShowCompositionView: View {
     @State private var showName = ""
     @State private var layerKind: ShowLayerKind = .rig
     @State private var layerName = ""
+    @State private var layerBase: RigShows.DraftBase?
     @StateObject var session = ReviewSession()
     @State private var confirmStage = false
     @State private var errorMessage = ""
@@ -25,8 +26,7 @@ struct ShowCompositionView: View {
 
     struct Review {
         let preview: ShowPreview
-        let live: ShowDocument
-        let staged: ShowDocument?
+        let base: RigShows.DraftBase
     }
 
     private var isLocked: Bool {
@@ -54,10 +54,26 @@ struct ShowCompositionView: View {
                 reviewSection(review)
             }
         }
-        .onAppear(perform: refreshShelf)
+        .preference(
+            key: RigDraftKey.self,
+            value: !showName.isEmpty || !choices.isEmpty || !layerName.isEmpty ? "show composition or layer draft" : ""
+        )
+        .onAppear {
+            if layerBase == nil {
+                layerBase = shows.draftBase
+            }
+            refreshShelf()
+        }
         .onChange(of: showName) { _ in invalidate() }
-        .onChange(of: shows.active) { _ in invalidate() }
-        .onChange(of: shows.staged) { _ in invalidate() }
+        .onChange(of: shows.draftBase) { next in
+            if layerName.isEmpty {
+                layerBase = next
+            }
+            if session.current != nil {
+                invalidate()
+                errorMessage = "The show changed. Preview the composition again before staging."
+            }
+        }
         .onChange(of: locked) {
             if $0 {
                 confirmStage = false
@@ -123,7 +139,12 @@ struct ShowCompositionView: View {
     }
 
     private var saveForm: some View {
-        DisclosureGroup("Save a reusable layer from the \(shows.staged == nil ? "live show" : "staged show")") {
+        let base = layerBase ?? shows.draftBase
+        let stale = base != shows.draftBase
+        return DisclosureGroup("Save a reusable layer from the \(base.staged == nil ? "live show" : "staged show")") {
+            if stale {
+                ShowDraftConflict(reload: resetLayer)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Picker("Layer kind", selection: $layerKind) {
                     ForEach(ShowLayerKind.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
@@ -134,7 +155,7 @@ struct ShowCompositionView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Save Layer", action: saveLayer).disabled(trimmed(layerName).isEmpty)
             }
-            .disabled(isLocked)
+            .disabled(isLocked || stale)
         }
     }
 
@@ -175,15 +196,23 @@ struct ShowCompositionView: View {
         }
     }
 
+    private func resetLayer() {
+        layerName = ""
+        layerKind = .rig
+        layerBase = shows.draftBase
+    }
+
     private func saveLayer() {
         guard !isLocked else {
             errorMessage = ShowError.locked.localizedDescription
             return
         }
+        guard let layerBase else { return }
         let name = trimmed(layerName)
         do {
+            try shows.checkDraftBase(layerBase)
             try shows.saveLayer(layerKind, name: name)
-            layerName = ""
+            resetLayer()
             errorMessage = ""
             report("Saved \(layerKind.rawValue) layer “\(name)”.")
             refreshShelf()
@@ -197,7 +226,7 @@ struct ShowCompositionView: View {
         do {
             let document = try shows.composition(choices, name: trimmed(showName))
             let preview = ShowPreview(document: document, shows: shows)
-            session.current = Review(preview: preview, live: shows.active, staged: shows.staged)
+            session.current = Review(preview: preview, base: shows.draftBase)
             report("")
         } catch {
             errorMessage = "Could not preview the composition: \(error.localizedDescription)"
@@ -211,13 +240,16 @@ struct ShowCompositionView: View {
         }
         guard let review = session.current, review.preview.canApply else { return }
         do {
+            try shows.checkDraftBase(review.base)
             let current = try shows.composition(choices, name: trimmed(showName))
-            guard current == review.preview.document, shows.active == review.live, shows.staged == review.staged else {
+            guard current == review.preview.document else {
                 invalidate()
                 errorMessage = "The show or selected layers changed. Preview the composition again before staging."
                 return
             }
             try shows.stageComposition(current)
+            showName = ""
+            choices = [:]
             invalidate()
             report("Composition staged. Review the staged show before promoting it.")
         } catch {

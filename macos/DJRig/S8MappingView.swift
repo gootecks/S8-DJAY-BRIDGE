@@ -72,6 +72,7 @@ struct S8MappingView: View {
             }
             mappingDetails
         }
+        .preference(key: RigDraftKey.self, value: replacement == nil ? "" : "djay mapping change")
         .onAppear { reload() }
         .onChange(of: model.layout) { _ in updateRecommendation() }
         .onReceive(workspace.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
@@ -92,7 +93,9 @@ struct S8MappingView: View {
             )
         }
     }
+}
 
+extension S8MappingView {
     private var files: some View {
         RigSection("Installed Mapping", systemImage: "pianokeys") {
             HStack {
@@ -116,10 +119,27 @@ struct S8MappingView: View {
                 }
                 .fixedSize()
             }
-            Text("Active mapping unverified. In djay, check MIDI → Configure \(S8MappingDocument.endpoint).")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Endpoint: \(S8MappingDocument.endpoint)")
+                Text("Recommended for \(model.layout.name): \(recommendation ?? "Unavailable")")
+                Text("Last saved by djay: \(savedByDjay ?? "Unknown")")
+                if savedByDjay == nil, !installed.isEmpty {
+                    Button("Choose djay Preferences…") { readPreference() }
+                        .help("Read djay’s saved selection without modifying its preferences.")
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            Text(
+                """
+                Check the active file in djay under MIDI → Configure \(S8MappingDocument.endpoint). \
+                Then quit djay and stop the S8 to edit. DJ Rig cannot verify which file djay is using.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -256,13 +276,6 @@ private extension S8MappingView {
     var mappingDetails: some View {
         DisclosureGroup("Mapping Details") {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Endpoint: \(S8MappingDocument.endpoint)")
-                Text("Recommended for \(model.layout.name): \(recommendation ?? "Unavailable")")
-                Text("Last saved by djay: \(savedByDjay ?? "Unknown")")
-                if savedByDjay == nil, !installed.isEmpty {
-                    Button("Choose djay Preferences…") { readPreference() }
-                        .help("Read djay’s saved selection without modifying its preferences.")
-                }
                 Text("Location: \(store.mappingDirectory.path)")
                     .textSelection(.enabled)
                 Text("Rows at the same address are edited separately. Replacement actions come from compatible "

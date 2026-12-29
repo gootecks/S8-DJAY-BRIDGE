@@ -141,7 +141,7 @@ struct AssignmentPanelView: View {
                 AssignmentForm(model: model, controls: controls)
                     .id(ScrollTarget.editor)
                     .onAppear { revealEditor() }
-                    .onChange(of: draft.id) { _ in revealEditor() }
+                    .onChange(of: model.editorRequest) { _ in revealEditor() }
             }
             ForEach(overrides) { binding in
                 Divider()
@@ -206,14 +206,19 @@ struct AssignmentPanelView: View {
                 Text("\(state) · \(scopeLabel(binding))").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(local ? "Edit…" : "Customize…") { model.editDisplayButton(slot, on: side, binding: binding) }
-                .disabled(model.draft != nil)
-            if local {
-                Button("Reset") { model.remove(binding) }
+            if model.isLocked {
+                Label("Unlock to edit", systemImage: "lock.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Button(local ? "Edit…" : "Customize…") { model.editDisplayButton(slot, on: side, binding: binding) }
                     .disabled(model.draft != nil)
-                    .help("Remove just this override. Other scopes or the default may still apply.")
+                if local {
+                    Button("Reset") { model.remove(binding) }
+                        .disabled(model.draft != nil)
+                        .help("Remove just this override. Other scopes or the default may still apply.")
+                }
             }
         }
-        .disabled(model.isLocked)
     }
 }

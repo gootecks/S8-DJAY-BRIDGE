@@ -33,6 +33,7 @@ final class AssignmentPanelTests: XCTestCase {
         editor.editDisplayButton(2, on: .right)
         XCTAssertEqual(editor.draft?.match, "requests", "a remembered page is still the current page")
         XCTAssertEqual(editor.draft?.native, "coach", "the original action is the physical default")
+        XCTAssertTrue(editor.hasUnstagedWork, "navigation must protect an open draft before Save")
         editor.draft?.native = "parkingLot"
         editor.saveDraft()
         XCTAssertTrue(editor.dirty)
@@ -40,6 +41,7 @@ final class AssignmentPanelTests: XCTestCase {
         XCTAssertEqual(editor.workspace.page(.right), .coach, "a saved draft does not change live events")
 
         editor.stage()
+        XCTAssertFalse(editor.hasUnstagedWork, "staging keeps edits when the operator leaves Assignments")
         editor.workspace.show(.requests, on: .right)
         press(2, on: .right, editor: editor)
         XCTAssertEqual(editor.workspace.page(.right), .coach, "staging does not affect the live show")

@@ -22,23 +22,31 @@ struct ShowModuleEditor: View {
     @State private var deckMode: RigDeckMode?
     @State private var footer: RigFooterModule?
     @State private var theme: String?
+    @State private var draftBase: RigShows.DraftBase?
 
-    private var source: ShowDocument {
-        shows.staged ?? shows.active
+    private var dirty: Bool {
+        !name.isEmpty || deckMode != nil || footer != nil || theme != nil
     }
 
     var body: some View {
+        let current = shows.draftBase
+        let base = draftBase ?? current
+        let source = base.document
+        let resolved = source.effective
+        let blocked = locked || !current.unresolvedEquipment.isEmpty
+        let stale = base != current
         DisclosureGroup {
-            let resolved = source.effective
-            let blocked = locked || !shows.unresolvedEquipment.isEmpty
             VStack(alignment: .leading, spacing: 8) {
-                Text(shows.staged == nil ? "\(source.name) (live)" : "\(source.name) (staged)")
+                Text(base.staged == nil ? "\(source.name) (live)" : "\(source.name) (staged)")
                     .font(.callout).foregroundStyle(.secondary)
-                placements(resolved, blocked: blocked)
+                if stale {
+                    ShowDraftConflict(reload: reset)
+                }
+                placements(resolved, from: base, blocked: blocked || stale)
                 DisclosureGroup("New module") {
-                    newModule(resolved)
+                    newModule(resolved, from: base)
                         .padding(.top, 6)
-                        .disabled(blocked)
+                        .disabled(blocked || stale)
                 }
                 if blocked {
                     Text(locked ? "Use Unlock… at the top of Setup to stage modules."
@@ -51,10 +59,21 @@ struct ShowModuleEditor: View {
             Label("Workspace modules", systemImage: "rectangle.3.group")
                 .font(.headline)
         }
+        .preference(key: RigDraftKey.self, value: dirty ? "new show module" : "")
+        .onAppear {
+            if draftBase == nil {
+                draftBase = shows.draftBase
+            }
+        }
+        .onChange(of: current) { next in
+            if !dirty {
+                draftBase = next
+            }
+        }
     }
 
     @ViewBuilder
-    private func placements(_ resolved: ShowDocument, blocked: Bool) -> some View {
+    private func placements(_ resolved: ShowDocument, from base: RigShows.DraftBase, blocked: Bool) -> some View {
         if let module = resolved.modules.first(where: { $0.id == moduleID }) ?? resolved.modules.first {
             Picker("Module", selection: Binding(get: { module.id }, set: { moduleID = $0 })) {
                 ForEach(resolved.modules) { Text($0.id).tag($0.id) }
@@ -65,7 +84,7 @@ struct ShowModuleEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 ForEach(ShowPlacement.Side.allCases, id: \.self) { side in
-                    Toggle("\(side.rawValue.capitalized) panel", isOn: selection(module.id, side, resolved))
+                    Toggle("\(side.rawValue.capitalized) panel", isOn: selection(module.id, side, resolved, from: base))
                         .disabled(blocked)
                 }
             }
@@ -76,7 +95,7 @@ struct ShowModuleEditor: View {
         }
     }
 
-    private func newModule(_ resolved: ShowDocument) -> some View {
+    private func newModule(_ resolved: ShowDocument, from base: RigShows.DraftBase) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Module ID", text: $name)
             Text("Use 1–48 letters, digits, dots, underscores or hyphens. Start with a letter or digit.")
@@ -94,11 +113,11 @@ struct ShowModuleEditor: View {
                 ForEach(resolved.themes, id: \.name) { Text($0.name).tag(Optional($0.name)) }
             }
             Button("Stage New Module") {
-                var draft = source
+                var draft = base.document
                 draft.modules.append(ShowModule(id: name, deckMode: deckMode, footer: footer, theme: theme))
-                if stage(draft) {
+                if stage(draft, from: base) {
                     moduleID = name
-                    name = ""
+                    reset()
                 }
             }
             .buttonStyle(.borderedProminent)
@@ -107,18 +126,32 @@ struct ShowModuleEditor: View {
         }
     }
 
-    private func selection(_ id: String, _ side: ShowPlacement.Side, _ resolved: ShowDocument) -> Binding<Bool> {
+    private func selection(
+        _ id: String, _ side: ShowPlacement.Side, _ resolved: ShowDocument, from base: RigShows.DraftBase
+    ) -> Binding<Bool> {
         Binding(get: {
             resolved.placements.contains { $0.module == id && $0.side == side && $0.enabled }
         }, set: { enabled in
-            var draft = source
+            var draft = base.document
             draft.setModule(id, on: side, enabled: enabled)
-            _ = stage(draft)
+            if stage(draft, from: base) {
+                draftBase = shows.draftBase
+            }
         })
     }
 
-    private func stage(_ draft: ShowDocument) -> Bool {
+    private func reset() {
+        name = ""
+        deckMode = nil
+        footer = nil
+        theme = nil
+        draftBase = shows.draftBase
+    }
+
+    private func stage(_ draft: ShowDocument, from base: RigShows.DraftBase) -> Bool {
+        guard !locked else { return false }
         do {
+            try shows.checkDraftBase(base)
             try shows.stageComposition(draft, editingPreview: true)
             report("Workspace modules staged. Review the panels before promoting.")
             return true

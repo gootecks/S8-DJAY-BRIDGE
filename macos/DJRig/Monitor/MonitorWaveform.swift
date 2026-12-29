@@ -19,7 +19,7 @@ struct MonitorWaveform: View {
     private var recordedAnalysis: DeckSnapshot.Analysis? {
         guard deck.readout == nil, let snapshot = deck.snapshot, let analysis = snapshot.analysis,
               snapshot.analysisSource != .staleLegacy, snapshot.analysisSource != .unsupportedV6,
-              let duration = analysis.duration, duration.isFinite, duration > 0
+              !analysis.amplitude.isEmpty, let duration = analysis.duration, duration.isFinite, duration > 0
         else { return nil }
         return analysis
     }

@@ -12,31 +12,42 @@ struct DeckView: View {
     @State private var destination = RigDestination.monitor
     @State private var showsSidebar = false
     @State private var compact = false
-    @State private var sheet: OperatorSheet?
-    @State private var setupTab = PerformanceTab.devices
-
-    private enum OperatorSheet: String, Identifiable {
-        case setup, layoutStudio, audience
-
-        var id: Self {
-            self
-        }
-    }
+    @State private var draft = ""
+    @State private var pending: RigDestination?
+    @State private var replayAudience = false
 
     var body: some View {
         VStack(spacing: 0) {
-            ArmedAudienceBar(manager: model.audience) { navigate(.audience) }
-            if let replay = model.replay, !compact {
-                PracticeReplayView(replay: replay, back: model.endReplay)
+            ArmedAudienceBar(manager: model.audience) { openAudience() }
+            if let replay = model.replay {
+                if replayAudience {
+                    Button("Return to replay") { replayAudience = false }.padding()
+                    AudienceView(manager: model.audience)
+                } else {
+                    PracticeReplayView(replay: replay, back: model.endReplay)
+                }
             } else {
                 live
             }
         }
         .rigWindowMode(compact: compact)
+        .onChange(of: model.replay == nil) { _ in replayAudience = false }
         .onChange(of: hardware.phase) { _ in preflightFailure = nil }
         .onChange(of: hardware.needsRecovery) { _ in preflightFailure = nil }
         .disabled(model.phase == .quitting)
-        .sheet(item: $sheet, content: operatorSheet)
+        .onPreferenceChange(RigDraftKey.self) { draft = $0 }
+        .alert("Discard unsaved changes?", isPresented: Binding(
+            get: { pending != nil }, set: {
+                if !$0 {
+                    pending = nil
+                }
+            }
+        ), presenting: pending) { target in
+            Button("Keep editing", role: .cancel) {}
+            Button("Discard", role: .destructive) { select(target) }
+        } message: { _ in
+            Text("Leaving this page will discard your \(draft).")
+        }
         .alert("Start Kontrol S8?", isPresented: $confirmsStart) {
             Button("Cancel", role: .cancel) {}
             Button("Start S8", role: .destructive) { model.startConfirmed() }
@@ -80,6 +91,7 @@ struct DeckView: View {
                         }
                         destinationContent
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .onExitCommand { navigate(.monitor) }
                     }
                 }
             }
@@ -96,9 +108,7 @@ extension DeckView {
     private var toolbar: some View {
         HStack(spacing: 12) {
             if compact {
-                Button {
-                    compact = false
-                } label: {
+                Button { compact = false } label: {
                     Label("Expand DJ Rig", systemImage: "arrow.up.left.and.arrow.down.right")
                         .labelStyle(.iconOnly)
                 }
@@ -106,9 +116,7 @@ extension DeckView {
                 Text("DJ Rig").font(.headline)
                 Spacer()
             } else {
-                Button {
-                    showsSidebar.toggle()
-                } label: {
+                Button { showsSidebar.toggle() } label: {
                     Label(showsSidebar ? "Hide sidebar" : "Show sidebar", systemImage: "sidebar.left")
                         .labelStyle(.iconOnly)
                 }
@@ -116,7 +124,7 @@ extension DeckView {
                 Text("DJ Rig").font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Picker("View", selection: stageSelection) {
+                Picker("View", selection: Binding(get: { destination }, set: navigate)) {
                     if !destination.isStage {
                         Text(destination.rawValue).tag(destination)
                     }
@@ -128,11 +136,13 @@ extension DeckView {
                 .fixedSize()
                 Spacer()
             }
+            Button(action: openAudience) {
+                Label("Audience", systemImage: "tv").labelStyle(.iconOnly)
+            }
+            .help("Audience output and safety controls")
             RigLockButton(model: model, preflight: preflight, compact: compact, openSetup: openSetup)
             if !compact {
-                Button {
-                    openSetup(.devices)
-                } label: {
+                Button { openSetup(.devices) } label: {
                     Label("Setup", systemImage: "gearshape")
                         .labelStyle(.iconOnly)
                 }
@@ -145,21 +155,17 @@ extension DeckView {
         .background(.bar)
     }
 
-    private var stageSelection: Binding<RigDestination> {
-        Binding(get: { destination }, set: navigate)
-    }
-
     private var moreMenu: some View {
         Menu {
             if model.showingExample {
                 Button("Back to live", action: model.showLive)
             } else {
                 Button("Show example") { showExample() }
-                    .disabled(model.isLocked)
+                    .disabled(model.isLocked || !draft.isEmpty)
             }
             Button("Compact companion") { compact = true }
-                .disabled(model.showingExample)
-                .help("Return to live to use the compact companion")
+                .disabled(model.showingExample || !draft.isEmpty)
+                .help("Finish editing and return to live to use the compact companion")
             Divider()
             ForEach(RigDestination.sessionTools + RigDestination.setupTools) { item in
                 Button(item.rawValue) { navigate(item) }
@@ -213,8 +219,16 @@ extension DeckView {
             utilityPage {
                 SessionDetails(store: model.sessionDetails)
             }
-        case .audience, .setup, .assignments, .mapping, .shows, .layoutStudio:
-            EmptyView()
+        case .audience:
+            VStack(spacing: 0) {
+                RigHeading("Audience", systemImage: destination.symbol)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding()
+                AudienceView(manager: model.audience)
+            }
+        case .setup, .assignments, .mapping, .shows:
+            PerformanceSetup(model: model, preflight: preflight, tab: .constant(setupTab))
+        case .layoutStudio:
+            LayoutStudio(model: model, workspace: model.workspace) { navigate(.monitor) }
         }
     }
 
@@ -243,51 +257,44 @@ extension DeckView {
         }
     }
 
-    private func navigate(_ item: RigDestination) {
-        switch item {
-        case .setup: openSetup(.devices)
-        case .mapping: openSetup(.mapping)
-        case .assignments: openSetup(.assignments)
-        case .shows: openSetup(.shows)
-        case .layoutStudio:
-            if !model.isLocked {
-                sheet = .layoutStudio
-            }
-        case .audience:
-            compact = false
-            sheet = .audience
-        case .monitor, .panels, .practice, .trackTitles, .configuration, .sessionDetails:
-            destination = item
+    private var setupTab: PerformanceTab {
+        switch destination {
+        case .assignments: .assignments
+        case .mapping: .mapping
+        case .shows: .shows
+        default: .devices
         }
     }
 
-    @ViewBuilder
-    private func operatorSheet(_ item: OperatorSheet) -> some View {
-        switch item {
-        case .setup:
-            PerformanceSetup(model: model, preflight: preflight, tab: $setupTab) { sheet = nil }
-        case .layoutStudio:
-            LayoutStudio(model: model, workspace: model.workspace)
-        case .audience:
-            VStack(spacing: 0) {
-                HStack {
-                    RigHeading("Audience", systemImage: RigDestination.audience.symbol)
-                    Spacer()
-                    Button("Done") { sheet = nil }
-                        .keyboardShortcut(.cancelAction)
-                }
-                .padding(18)
-                Divider()
-                AudienceView(manager: model.audience)
-            }
-            .frame(width: 700, height: 496)
+    private func openAudience() {
+        if model.replay != nil {
+            replayAudience = true
+        } else {
+            navigate(.audience)
         }
+    }
+
+    private func navigate(_ item: RigDestination) {
+        if item != destination, !draft.isEmpty {
+            pending = item
+        } else {
+            select(item)
+        }
+    }
+
+    private func select(_ item: RigDestination) {
+        guard item != .layoutStudio || !model.isLocked else { return }
+        compact = false
+        destination = item
     }
 
     private func openSetup(_ tab: PerformanceTab) {
-        compact = false
-        setupTab = tab
-        sheet = .setup
+        switch tab {
+        case .devices: navigate(.setup)
+        case .mapping: navigate(.mapping)
+        case .assignments: navigate(.assignments)
+        case .shows: navigate(.shows)
+        }
     }
 
     private func requestStart() {

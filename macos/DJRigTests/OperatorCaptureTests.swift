@@ -23,7 +23,7 @@ final class OperatorCaptureTests: XCTestCase {
     }
 
     private func setup(_ rig: OperatorRig, _ tab: PerformanceTab) -> some View {
-        PerformanceSetup(model: rig.model, preflight: rig.model.preflight, tab: .constant(tab), close: {})
+        PerformanceSetup(model: rig.model, preflight: rig.model.preflight, tab: .constant(tab))
     }
 
     // MARK: Devices, Assignments, Shows
@@ -183,18 +183,18 @@ final class OperatorCaptureTests: XCTestCase {
             controls: rig.model.controls, shows: rig.model.shows, preflight: rig.model.preflight,
             workspace: rig.model.workspace
         )
-        let host = OperatorHost(view, size: Self.setupSize)
+        let host = OperatorHost(view.environment(\.operatorTargetMarkers, true), size: Self.setupSize)
         defer { host.close() }
         let output = OperatorOutput()
         try output.save(host.render(), named: "assignment-list")
-        try host.click(40, 28) // Add
-        try host.click(100, 28) // Learn
+        try host.clickTarget("assignment-add")
+        try host.clickTarget("assignment-learn")
         XCTAssertTrue(rig.model.controls.learning)
         try output.save(host.render(), named: "assignment-form")
         XCTAssertTrue(rig.model.shows.active.bindings.isEmpty, "adding a draft must not touch the live show")
         XCTAssertNil(rig.model.shows.staged, "adding a draft must not stage anything")
 
-        try host.click(100, 28) // Cancel Learn
+        try host.clickTarget("assignment-learn")
         XCTAssertFalse(rig.model.controls.learning)
         try output.finish()
     }

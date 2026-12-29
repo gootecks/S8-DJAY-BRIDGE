@@ -7,9 +7,20 @@ import UniformTypeIdentifiers
 struct PracticeBar: View {
     @ObservedObject var model: RigModel
     @ObservedObject var workspace: RigWorkspace
+    @ObservedObject private var hardware: RigHardware
+    @ObservedObject private var controls: RigControls
     @Binding var document: PracticeDocument?
     @State private var error: String?
     @State private var replayError: String?
+    @State private var showsReplayStartFailure = false
+
+    init(model: RigModel, workspace: RigWorkspace, document: Binding<PracticeDocument?>) {
+        self.model = model
+        self.workspace = workspace
+        hardware = model.hardware
+        controls = model.controls
+        _document = document
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -28,6 +39,16 @@ struct PracticeBar: View {
                     replayControls(document, duration: duration)
                 }
             }
+        }
+        .onChange(of: replayBlocker) { blocker in
+            if replayError != blocker {
+                replayError = nil
+            }
+        }
+        .alert("Couldn’t start replay", isPresented: $showsReplayStartFailure) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("DJ Rig could not pause control input. Release any held controls, then try again.")
         }
     }
 
@@ -116,15 +137,20 @@ struct PracticeBar: View {
     }
 
     private func startReplay(_ document: PracticeDocument) {
-        replayError = model.beginReplay(document) ? nil : replayFailureGuidance
+        if model.beginReplay(document) {
+            replayError = nil
+        } else {
+            replayError = replayBlocker
+            showsReplayStartFailure = replayError == nil
+        }
     }
 
-    /// Explains a rejected start; only the model decides whether replay can start.
-    private var replayFailureGuidance: String {
+    /// Explains observable blockers; only the model decides whether replay can start.
+    private var replayBlocker: String? {
         if let guidance = model.lockedGuidance {
             return guidance
         }
-        if model.hardware.needsRecovery {
+        if hardware.needsRecovery {
             return "Choose Retry recovery in the status bar, then try again."
         }
         if model.showingExample {
@@ -136,7 +162,7 @@ struct PracticeBar: View {
         if model.phase != .ready {
             return "Wait for DJ Rig to return to Ready."
         }
-        if !model.hardware.isIdle {
+        if !hardware.isIdle {
             return "Stop S8 forwarding, then try again."
         }
         if model.retryingService {
@@ -145,13 +171,13 @@ struct PracticeBar: View {
         if model.workspace.browseLoad != nil {
             return "Wait for the pending Browse load to finish."
         }
-        if model.controls.learning {
+        if controls.learning {
             return "Exit Learn in Assignments, then try again."
         }
-        if model.controls.runner.hasPendingActions {
+        if controls.runner.hasPendingActions {
             return "Wait for running macros to finish."
         }
-        return "DJ Rig could not pause control input. Release any held controls, then try again."
+        return nil
     }
 
     private func canShowCard(on side: PanelSide) -> Bool {

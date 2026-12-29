@@ -55,6 +55,7 @@ struct LayoutStudioLibrary: View {
                     stage(previous, "Restored “\(previous.name)” into the draft. Apply to roll back.")
                 }
             }
+            .operatorTarget("studio.restore")
             .disabled(library.previous == nil)
             .help(library.previous.map { "Restore “\($0.name)” into the draft" } ?? "No previous layout to restore")
         }

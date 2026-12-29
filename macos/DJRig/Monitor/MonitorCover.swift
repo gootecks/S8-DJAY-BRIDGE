@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// A decorative sleeve for each side of the monitor, unrelated to the loaded track.
 struct MonitorCover: View, Equatable {
     let left: Bool
 

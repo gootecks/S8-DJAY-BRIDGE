@@ -9,28 +9,33 @@ enum PerformanceTab: String, CaseIterable, Identifiable {
     var id: String {
         rawValue
     }
+
+    var title: String {
+        self == .devices ? "Performance setup" : rawValue
+    }
+
+    var systemImage: String {
+        switch self {
+        case .devices: "gearshape"
+        case .assignments: "slider.horizontal.3"
+        case .mapping: "pianokeys"
+        case .shows: "list.bullet.rectangle"
+        }
+    }
 }
 
-/// Keeps navigation, performance lock and dismissal outside the scrollable setup content.
+/// Keeps the workspace heading and performance lock outside the scrollable content.
 @MainActor
 struct PerformanceSetup: View {
     @ObservedObject var model: RigModel
     @ObservedObject var preflight: RigPreflightMonitor
     @Binding var tab: PerformanceTab
-    let close: () -> Void
 
     @State private var confirmingUnlock = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            Picker("Setup section", selection: $tab) {
-                ForEach(PerformanceTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             Divider()
             ScrollViewReader { scroll in
                 ScrollView {
@@ -39,14 +44,14 @@ struct PerformanceSetup: View {
                         .padding(.trailing, 4)
                 }
             }
+            .id(tab)
         }
         .padding(20)
-        .frame(minWidth: 640, idealWidth: 860, maxWidth: 900, minHeight: 440, idealHeight: 520, maxHeight: 540)
     }
 
     private var header: some View {
         HStack(spacing: 12) {
-            RigHeading("Performance setup", systemImage: "gearshape")
+            RigHeading(tab.title, systemImage: tab.systemImage)
             Spacer()
             if preflight.locked {
                 Label("Performance locked", systemImage: "lock.fill")
@@ -73,9 +78,6 @@ struct PerformanceSetup: View {
                     Label("Lock for performance", systemImage: "lock")
                 }
             }
-            Button("Done", action: close)
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.cancelAction)
         }
     }
 

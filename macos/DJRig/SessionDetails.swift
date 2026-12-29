@@ -42,8 +42,7 @@ enum SessionDetailsText {
         let last = sampling.lastInterval.map(seconds) ?? "none yet"
         return "This app’s polling: \(sampling.samples) samples · last interval \(last) · "
             + "longest \(seconds(sampling.longestInterval)) · gaps over "
-            + "\(seconds(SessionMonitor.samplingGapThreshold)): \(sampling.gaps). "
-            + "Polling gaps and source age are separate; neither is hardware latency."
+            + "\(seconds(SessionMonitor.samplingGapThreshold)): \(sampling.gaps)."
     }
 
     static func observation(_ stats: SessionMonitor.DeckStats) -> String {
@@ -117,6 +116,7 @@ struct SessionDetails: View {
     @ObservedObject var store: SessionDetailsStore
     var compact = false
     @State private var expanded = false
+    @State private var historyExpanded = true
 
     var body: some View {
         Group {
@@ -147,6 +147,9 @@ struct SessionDetails: View {
                         deckReading(deck, stats: monitor.stats[deck] ?? SessionMonitor.DeckStats())
                     }
                 }
+                Text("Polling gaps and source age are separate; neither measures hardware latency.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 DisclosureGroup("Polling measurements") {
                     Text(SessionDetailsText.sampling(monitor))
                         .fixedSize(horizontal: false, vertical: true)
@@ -193,11 +196,13 @@ struct SessionDetails: View {
 
     @ViewBuilder
     private func events(_ monitor: SessionMonitor) -> some View {
+        Text("\(monitor.events.count) recorded · keeps the latest \(SessionMonitor.eventCapacity)")
+            .foregroundStyle(.secondary)
         if let latest = monitor.events.last {
             Text(SessionDetailsText.event(latest, latest: monitor.lastSampleTime))
                 .fixedSize(horizontal: false, vertical: true)
             if monitor.events.count > 1 {
-                DisclosureGroup("Earlier events (\(monitor.events.count - 1))") {
+                DisclosureGroup("Earlier events (\(monitor.events.count - 1))", isExpanded: $historyExpanded) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(monitor.events.dropLast().reversed(), id: \.sequence) { event in
                             Text(SessionDetailsText.event(event, latest: monitor.lastSampleTime))

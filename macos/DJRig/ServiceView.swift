@@ -119,6 +119,7 @@ struct ServiceView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                     if compact {
+                        Text("Deck titles").font(.headline)
                         deckTitles(readout)
                     }
                 }

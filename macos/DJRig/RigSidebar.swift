@@ -1,5 +1,16 @@
 import SwiftUI
 
+struct RigDraftKey: PreferenceKey {
+    static let defaultValue = ""
+
+    static func reduce(value: inout String, nextValue: () -> String) {
+        let next = nextValue()
+        if !next.isEmpty {
+            value = next
+        }
+    }
+}
+
 enum RigDestination: String, Identifiable {
     case monitor = "Monitor"
     case panels = "S8 Panels"

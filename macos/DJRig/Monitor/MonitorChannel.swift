@@ -101,7 +101,9 @@ struct MonitorChannel: View {
         HStack(spacing: 20) {
             Group {
                 if deck.loaded {
-                    MonitorCover(left: side == .left).equatable()
+                    MonitorCover(left: side == .left)
+                        .equatable()
+                        .help("Decorative sleeve, not track artwork")
                 } else {
                     Color.secondary.opacity(0.11)
                         .overlay { Image(systemName: "music.note").font(.title).foregroundStyle(.secondary) }

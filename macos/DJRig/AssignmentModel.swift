@@ -13,6 +13,7 @@ final class AssignmentModel: ObservableObject {
 
     @Published private(set) var pending: [RigBinding]
     @Published var draft: AssignmentDraft?
+    @Published private(set) var editorRequest = 0
     @Published private(set) var message: String?
     @Published private(set) var staged = false
     private var base: [RigBinding]
@@ -53,6 +54,10 @@ final class AssignmentModel: ObservableObject {
         pending != base
     }
 
+    var hasUnstagedWork: Bool {
+        dirty || draft != nil
+    }
+
     var conflicts: Set<String> {
         AssignmentEdit.conflicts(in: pending)
     }
@@ -74,7 +79,7 @@ final class AssignmentModel: ObservableObject {
     func add() {
         guard guardUnlocked() else { return }
         controls.cancelLearn()
-        draft = AssignmentDraft()
+        openEditor(AssignmentDraft())
         message = nil
     }
 
@@ -85,7 +90,7 @@ final class AssignmentModel: ObservableObject {
             return
         }
         controls.cancelLearn()
-        draft = AssignmentDraft(binding)
+        openEditor(AssignmentDraft(binding))
         message = nil
     }
 
@@ -130,7 +135,7 @@ final class AssignmentModel: ObservableObject {
         if AssignmentCatalog.displayButton(control) != nil {
             next.fixedControl = control
         }
-        draft = next
+        openEditor(next)
     }
 
     func setControl(_ control: String) {
@@ -162,8 +167,13 @@ final class AssignmentModel: ObservableObject {
             next.native = action
         }
         next.fixedControl = control
-        draft = next
+        openEditor(next)
         message = nil
+    }
+
+    private func openEditor(_ next: AssignmentDraft) {
+        draft = next
+        editorRequest += 1
     }
 
     func setScope(_ scope: RigScope) {

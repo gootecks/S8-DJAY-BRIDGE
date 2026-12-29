@@ -104,7 +104,16 @@ struct ShowView: View {
     @State private var revisionMessage = ""
     @State private var note = ""
     @State private var picks: [String: String] = [:]
+    @State private var stagedDraftBase: RigShows.DraftBase?
     @State private var revisionReview: ShowRevisionReview?
+
+    private var dirty: Bool {
+        !note.isEmpty || !picks.isEmpty
+    }
+
+    private var stale: Bool {
+        dirty && stagedDraftBase != shows.draftBase
+    }
 
     private var locked: Bool {
         preflight.locked || shows.isLocked()
@@ -131,9 +140,17 @@ struct ShowView: View {
             revisionReview = nil
             pending = nil
         }
-        .onChange(of: shows.staged) { _ in
-            picks = [:]
+        .preference(key: RigDraftKey.self, value: dirty ? "staged show details" : "")
+        .onChange(of: shows.draftBase) { current in
+            if !dirty {
+                stagedDraftBase = current
+            }
             pending = nil
+        }
+        .onAppear {
+            if stagedDraftBase == nil {
+                stagedDraftBase = shows.draftBase
+            }
         }
         .onChange(of: locked) {
             if $0 {
@@ -164,7 +181,9 @@ struct ShowView: View {
     private func ask(_ action: ShowAction) {
         pending = ShowConfirmation(action: action)
     }
+}
 
+extension ShowView {
     private var liveSection: some View {
         RigSection {
             HStack(spacing: 8) {
@@ -188,6 +207,9 @@ struct ShowView: View {
 
     private var stagedSection: some View {
         RigSection("Staged show", systemImage: "doc.badge.clock") {
+            if stale {
+                ShowDraftConflict(reload: resetStagedDraft)
+            }
             if let staged = shows.staged {
                 let preview = ShowPreview(
                     document: staged, shows: shows, unresolvedEquipment: shows.unresolvedEquipment
@@ -196,13 +218,13 @@ struct ShowView: View {
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 8) {
                     TextField("Revision note (optional)", text: $note)
-                        .disabled(locked)
+                        .disabled(locked || stale)
                     Spacer(minLength: 4)
                     Button("Discard…", role: .destructive) { ask(.discard(staged)) }
                         .disabled(locked)
                     Button("Promote to Live…") { ask(.promote(staged, baseRevision: shows.liveRevision)) }
                         .buttonStyle(.borderedProminent)
-                        .disabled(locked || !preview.canApply || shows.stagedIsOutdated)
+                        .disabled(locked || stale || !preview.canApply || shows.stagedIsOutdated)
                 }
                 if shows.stagedIsOutdated {
                     Label("This preview predates the live revision. Import or compose it again before promoting.",
@@ -259,10 +281,10 @@ struct ShowView: View {
                         Text("Choose…").tag("")
                         ForEach(choices, id: \.self) { Text($0).tag($0) }
                     }
-                    .disabled(locked)
+                    .disabled(locked || stale)
                 }
                 Button("Apply Mapping…") { ask(.mapEquipment(staged, picks)) }
-                    .disabled(locked || shows.stagedIsOutdated
+                    .disabled(locked || stale || shows.stagedIsOutdated
                         || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
             }
         }
@@ -308,7 +330,7 @@ struct ShowView: View {
     }
 
     private func binding(for slot: String) -> Binding<String> {
-        Binding(get: { picks[slot] ?? "" }, set: { picks[slot] = $0 })
+        Binding(get: { picks[slot] ?? "" }, set: { picks[slot] = $0.isEmpty ? nil : $0 })
     }
 
     private func chooseImport() {
@@ -326,23 +348,40 @@ struct ShowView: View {
         }
     }
 
+    private func resetStagedDraft() {
+        note = ""
+        picks = [:]
+        stagedDraftBase = shows.draftBase
+    }
+
     private func perform(_ action: ShowAction) {
         guard !locked else {
             message = "Locked: nothing was changed."
             return
         }
         do {
+            switch action {
+            case .promote, .mapEquipment:
+                if let stagedDraftBase, dirty {
+                    try shows.checkDraftBase(stagedDraftBase)
+                }
+            default:
+                break
+            }
             let result = try action.apply(to: shows, note: note).joined(separator: "\n")
             if case .restore = action {
                 revisionMessage = result
             } else {
                 message = result
             }
-            if case .promote = action {
-                note = ""
-            }
-            if case .importFile = action {
+            switch action {
+            case .promote:
+                resetStagedDraft()
+            case .mapEquipment:
                 picks = [:]
+                stagedDraftBase = shows.draftBase
+            default:
+                break
             }
         } catch {
             let failure = "Failed, nothing changed: \(error.localizedDescription)"

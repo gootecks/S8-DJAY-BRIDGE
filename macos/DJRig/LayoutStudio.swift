@@ -1,14 +1,14 @@
 import S8Views
 import SwiftUI
 
-/// Sheet for editing a rig layout document: the base layout and the optional left and right overrides.
+/// Workspace for editing a rig layout document: the base layout and the optional left and right overrides.
 /// Preview, imports and library operations edit a draft; only Apply changes the performing layout.
 @MainActor
 struct LayoutStudio: View {
     @ObservedObject var model: RigModel
     @ObservedObject var workspace: RigWorkspace
     private let libraryStore: LayoutLibraryStore?
-    @Environment(\.dismiss) private var dismiss
+    var close: () -> Void = {}
     @State private var draft: RigLayoutDocument
     @State private var library = LayoutLibrary()
     @State private var themeName = ""
@@ -43,11 +43,12 @@ struct LayoutStudio: View {
 
     init(
         model: RigModel, workspace: RigWorkspace, libraryStore: LayoutLibraryStore? = nil,
-        initialSimulation: LayoutPreviewSimulation = .none
+        initialSimulation: LayoutPreviewSimulation = .none, close: @escaping () -> Void = {}
     ) {
         self.model = model
         self.workspace = workspace
         self.libraryStore = libraryStore
+        self.close = close
         _draft = State(initialValue: workspace.layoutDocument)
         _simulation = State(initialValue: initialSimulation)
     }
@@ -72,6 +73,10 @@ struct LayoutStudio: View {
         }
     }
 
+    private var dirty: Bool {
+        draft != workspace.layoutDocument
+    }
+
     private var allProblems: [String] {
         draft.problems()
     }
@@ -91,10 +96,9 @@ struct LayoutStudio: View {
                         previewControls
                         messages
                     }
-                    .frame(width: LayoutStudioMetrics.size.width)
+                    .frame(maxWidth: LayoutStudioMetrics.size.width)
                     .frame(maxWidth: .infinity)
                 }
-                .frame(minWidth: LayoutStudioMetrics.size.width)
                 Divider()
                 inspector
                     .frame(minWidth: 276, idealWidth: 310, maxWidth: 310)
@@ -103,8 +107,7 @@ struct LayoutStudio: View {
             footer
         }
         .padding(16)
-        .frame(minWidth: 816, idealWidth: 854, minHeight: 440, idealHeight: 528)
-        .onExitCommand { dismiss() }
+        .preference(key: RigDraftKey.self, value: dirty ? "Layout Studio draft" : "")
         .onAppear(perform: loadLibrary)
     }
 
@@ -141,13 +144,13 @@ struct LayoutStudio: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if draft == workspace.layoutDocument {
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            } else {
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Apply") { apply() }
-                    .keyboardShortcut(.defaultAction)
+            if dirty {
+                Button("Cancel", action: close)
+                    .operatorTarget("studio.cancel")
+                Button("Apply", action: apply)
                     .disabled(model.isLocked || !allProblems.isEmpty)
+            } else {
+                Button("Done", action: close)
             }
         }
     }
@@ -155,10 +158,7 @@ struct LayoutStudio: View {
     private var previewHeader: some View {
         HStack(spacing: 10) {
             Text("Panel Preview").font(.headline).accessibilityAddTraits(.isHeader)
-            if simulation.isSimulated {
-                RigStatus("Simulated data", color: .orange)
-            }
-            Spacer()
+            Spacer(minLength: 0)
             Picker("Preview data", selection: $simulation) {
                 ForEach(LayoutPreviewSimulation.allCases) { Text($0.rawValue).tag($0) }
             }
@@ -189,27 +189,32 @@ struct LayoutStudio: View {
     }
 
     private var preview: some View {
-        ZStack(alignment: .topLeading) {
-            LayoutStudioPreviewImage(input: input).equatable()
-            if section == .regions {
-                ForEach(RigPageLayout.Region.allCases, id: \.self) { region in
-                    if region != .footer || current.footerModule != .hidden {
-                        LayoutRegionOverlay(
-                            region: region, frame: current.frame(region), tint: region == .main ? .green : .pink
-                        ) { propose(region, $0) }
+        GeometryReader { geometry in
+            let scale = geometry.size.width / LayoutStudioMetrics.size.width
+            ZStack(alignment: .topLeading) {
+                LayoutStudioPreviewImage(input: input).equatable()
+                if section == .regions {
+                    ForEach(RigPageLayout.Region.allCases, id: \.self) { region in
+                        if region != .footer || current.footerModule != .hidden {
+                            LayoutRegionOverlay(
+                                region: region, frame: current.frame(region), tint: region == .main ? .green : .pink,
+                                scale: scale
+                            ) { propose(region, $0) }
+                        }
                     }
+                    .allowsHitTesting(!model.isLocked)
                 }
-                .allowsHitTesting(!model.isLocked)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .coordinateSpace(name: LayoutStudioMetrics.coordinateSpace)
+            .clipped()
+            .overlay {
+                if section == .regions {
+                    Rectangle().strokeBorder(Color.gray).allowsHitTesting(false)
+                }
             }
         }
-        .frame(width: LayoutStudioMetrics.size.width, height: LayoutStudioMetrics.size.height)
-        .coordinateSpace(name: LayoutStudioMetrics.coordinateSpace)
-        .clipped()
-        .overlay {
-            if section == .regions {
-                Rectangle().strokeBorder(Color.gray).allowsHitTesting(false)
-            }
-        }
+        .aspectRatio(LayoutStudioMetrics.size, contentMode: .fit)
     }
 
     private var input: RigPageInput {
@@ -221,6 +226,9 @@ struct LayoutStudio: View {
 
     private var messages: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if simulation.isSimulated {
+                RigStatus("Simulated data", color: .orange)
+            }
             ForEach(Array(allProblems.enumerated()), id: \.offset) { _, problem in
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
@@ -275,17 +283,16 @@ extension LayoutStudio {
     }
 
     private func apply() {
-        guard !model.isLocked, allProblems.isEmpty else { return }
-        if draft != workspace.layoutDocument {
-            do {
-                library = try store.remember(workspace.layoutDocument)
-            } catch {
-                report(error, action: "Could not keep the previous layout; nothing was applied")
-                return
-            }
-            model.setLayoutDocument(draft)
+        guard dirty, !model.isLocked, allProblems.isEmpty else { return }
+        do {
+            library = try store.remember(workspace.layoutDocument)
+        } catch {
+            report(error, action: "Could not keep the previous layout; nothing was applied")
+            return
         }
-        dismiss()
+        model.setLayoutDocument(draft)
+        failures = []
+        status = "Applied “\(draft.name)”."
     }
 
     private func stage(_ layout: RigLayoutDocument, message: String) {
