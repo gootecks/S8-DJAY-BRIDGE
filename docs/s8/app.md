@@ -187,12 +187,15 @@ previous build and prints its backup path.
    for an explicitly offline sample on the laptop only. This check needs no S8,
    djay, Controller Editor, or live deck service.
 
-Choose **Session Details** in the sidebar for deck evidence or in the footer for
-quick diagnostics. A gap between observations does not measure display latency.
+**Session Details** shows deck evidence; gaps measure sampling, not display latency.
 
-The monitor shows source and age for A/C on the left and B/D on the right.
-Choose **S8 Panels** to see the controller pages. Missing or stale data clears the
-affected deck on both displays. **Back to live** and **Start S8** don't refresh it.
+The monitor shows source and age for A/C (left) and B/D (right); sleeves are decorative.
+**S8 Panels** shows the controller pages. Missing or stale data clears the deck in both
+views; **Back to live** and **Start S8** don't refresh it.
+
+**Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
+**Audience** replace the monitor in the right pane. Use the sidebar or compact **More**;
+compact mode also has an **Audience** button. Cancel a discard prompt to keep editing.
 
 ### Connect live deck data
 
@@ -331,7 +334,7 @@ These changes are in source only and not yet on the S8. See
   in `~/Library/Application Support/DJRig/waveforms.json`. Match the recording, time
   origin and current load before exporting tiles. Replace the manifest after a new
   load or feed restart. A saved cue or matching title does not verify a waveform.
-- **Browse knobs.** **Setup… → Assignments → Browse knobs** leaves both knobs on djay
+- **Browse knobs.** **Assignments → Browse knobs** leaves both knobs on djay
   MIDI by default. Giving DJ Rig one knob routes that knob's turn and press to the app
   instead, even with Shift held; the other stays on MIDI. Press the DJ Rig knob to
   restore an expanded list, close an overlay, or return from unpinned Browse to Deck.
@@ -346,7 +349,7 @@ These changes are in source only and not yet on the S8. See
   periodically. Linked movement works only in Browse. Missing access does not stop
   local browsing or playback. Small encoders scroll 20 rows per turn without changing
   large knob routing or waveform zoom.
-- **Layout Studio…** edits a draft over a 480 × 272 preview using observed or explicitly
+- **Layout Studio** edits a draft over a 480 × 272 preview using observed or explicitly
   simulated data. Choose **Base**, **Left** or **Right**; **Remove override** reuses Base.
   Drag or resize regions and pick supported widgets. The shelf saves, reuses and restores
   drafts and imports or exports `rig-layout/1` JSON. Import and **Apply** validate the
@@ -362,12 +365,12 @@ not rewrite a file or select anything inside djay. For example, a Browse knob ro
 to DJ Rig sends no Browse MIDI, so changing the djay action cannot redirect that knob.
 Use **Assignments** for panel buttons and for routing the knobs.
 
-1. Open **djay Mapping…**. Compare the preset recommendation with **Last saved by
+1. Open **djay Mapping**. Compare the preset recommendation with **Last saved by
    djay**. This is a saved preference, not a reading of unsaved changes. If it says
    **Unknown**, macOS may have blocked access. Use **Choose djay Preferences…** to
    select djay’s own preferences file, or check **MIDI → Configure Kontrol S8 MIDI Full**
    in djay. DJ Rig reads the chosen file again when you refresh or save a mapping
-   in this inspector session. It never writes to that preferences file.
+   in this workspace. It never writes to that preferences file.
 2. Choose the **Installed Mapping File** under `~/Music/djay/MIDI Mappings/`. The
    editor reads files for `Kontrol S8 MIDI Full`, not the Controller Editor template.
    If you saved changes in djay, quit it and choose **Refresh Installed Files**.
@@ -387,20 +390,16 @@ These source changes include #177 and leave V1 unchanged. No packaged live or at
 S8, djay MIDI or Launchpad result is recorded for them. See the
 [operator guide](user-guide.md#dj-rig-controls-shows-and-performance-lock).
 
-- **Setup** opens **Devices**, **Assignments**, **djay Mapping** and **Shows**.
-  Shows store assignments and layouts, not the bridge preset, Browse-knob routing
-  or djay's MIDI mapping. Only the bridge reads S8 input; optional Launchpad and DAW
-  inputs must use distinct, selected external MIDI sources. DJ Rig refuses reserved
-  bridge, NI and loopback sources. Assignment MIDI goes only to the `DJ Rig Controls`
-  virtual source. DJ Rig installs no mapping for that source.
-- **Devices and recovery (#179).** A selected source is not live until it sends a note
-  or controller message. If a newly connected source sends nothing for 10 seconds,
-  preflight reports that it **is present but sent nothing**. Absent, offline or reserved
-  inputs are disconnected. Skipped roles do not count. **Deck data stopped updating**
-  means the connected feed has gone stale. **Restore last working inputs** reselects
-  sources that sent input before. DJ Rig does not guess between ambiguous matches.
-  Each reconnected source must send fresh input. **Restart MIDI** reconnects the MIDI client,
-  not the S8 bridge. Input settings are in
+- **Setup** is for devices, readiness and recovery. Shows store assignments and layouts,
+  not the bridge preset, Browse-knob routing or djay's MIDI mapping. Only the bridge
+  reads S8 input. Launchpad and DAW inputs need distinct external MIDI sources; DJ Rig
+  refuses reserved bridge, NI and loopback sources. Assignment MIDI goes only to the
+  `DJ Rig Controls` virtual source, for which DJ Rig installs no mapping.
+- **Devices and recovery (#179).** A source needs fresh MIDI to count as live. After 10
+  seconds without input, preflight reports **is present but sent nothing**. Absent,
+  offline or reserved inputs are disconnected; skipped roles don't count.
+  **Restore last working inputs** reselects known sources without guessing.
+  **Restart MIDI** reconnects the MIDI client, not the bridge. Settings are in
   `~/Library/Application Support/DJ Rig/preflight.json`.
 - **Assignments (#182).** Learn captures one press or turn from the S8, Launchpad or DAW;
   a captured press's release is consumed too. New MIDI assignments default to the
@@ -448,7 +447,7 @@ S8, djay MIDI or Launchpad result is recorded for them. See the
   setup edits, Stop, manual recovery and djaykit retries, and MIDI restart. Controls,
   **Back to live**, show preview, export, audience blackout and confirmed Quit still
   work. **Start S8** can restart after a bridge fault with a valid installed mapping;
-  while locked it cannot install or update one. Use **Unlock…** in **Devices** and
+  while locked it cannot install or update one. Use **Unlock…** in **Setup** and
   confirm to change the setup. Relaunch starts unlocked. The separate `hardware.lock`
   lease prevents a second DJ Rig from claiming the S8; `hardware-state.json` tracks
   pending NI recovery.
@@ -460,8 +459,9 @@ AirPlay or midnight result has been recorded. V1 is unchanged. The operator view
 [Audience output](user-guide.md#audience-output) and the unrun
 [rehearsal plan](audience-rehearsal.md) (#187) covers one wireless feed.
 
-- **Surfaces.** Done closes the private Audience sheet. The borderless public window
-  shows no controls or diagnostics. Only Visual accepts an optional source (#223).
+- **Surfaces.** Switching away from **Audience** leaves any running output alone.
+  The separate borderless public window shows no controls or diagnostics. Only
+  Visual accepts an optional source (#223).
 - **Visual.** Metal draws a 1280 × 720 sky. Syphon reads one trusted local feed.
   A separate worker samples up to 12 times per second, one image at a time, 16 to
   4096 pixels per side. Reads over 250 ms, frames older than a second and renderer

@@ -194,10 +194,15 @@ Open Run Log in the menu shows what happened in the current run.
 
 ## Trying DJ Rig 0.1.0
 
-Keep V1 for rollback. See [setup and transfer](app.md#dj-rig-010-v2).
-Open `~/Applications/DJ Rig.app` and verify the build. Switch from the monitor to
-**S8 Panels** for controller pages or use compact mode beside djay. Expand for the
-sidebar or use **More** to reach the same tools. Resizing never unlocks the rig.
+Keep V1 for rollback. Open `~/Applications/DJ Rig.app` and [verify the build](app.md#dj-rig-010-v2).
+The monitor's record sleeves are decorative. Use **S8 Panels** for controller pages.
+
+**Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
+**Audience** replace the monitor in the right pane. Use the sidebar or compact **More**;
+compact mode also has an **Audience** button. Resizing never unlocks the rig.
+
+DJ Rig asks before discarding a draft when you switch views. Cancel to keep editing.
+Discarding does not undo saved, staged or applied changes.
 
 - **Show example** runs on the Mac only. Opening DJ Rig or the example does not
   install mappings, stop NI or send anything to the S8.
@@ -292,7 +297,7 @@ views, including their list sources, highlights and scroll positions. This does 
 undo requests you saved or pause playback. The **×** closes a temporary view; in
 an expansion it restores both.
 
-To switch pages with playback, open **Layout Studio… → Page**, choose **Left** or
+To switch pages with playback, open **Layout Studio → Page**, choose **Left** or
 **Right**, and enable **Automatic Deck / Coach** for that side. Choose a page for
 **When idle** and **When playing**, then **Apply**. In the panel's page menu, turn
 off **Pin page** and choose **Automatic** to clear a manual choice for the current
@@ -350,7 +355,7 @@ rows. Candidates cannot be added to local lists, sent to djay or loaded here.
 
 ### Browse knobs
 
-With the S8 stopped and unlocked, open **Assignments… → Browse knobs**. Keep both
+With the S8 stopped and unlocked, open **Assignments → Browse knobs**. Keep both
 knobs in djay (the default) or route just the left or right knob to DJ Rig for the next
 **Start S8**. Turning and pressing stay together, including with Shift.
 
@@ -399,7 +404,7 @@ A filled flag uses the saved colour. An outline means the colour is unknown,
 even if djay shows a colour for that cue number or song section. Changes can take
 a few seconds to appear after djay saves them. These flags do not control pad lights.
 
-For a waveform, open **Layout Studio… → Page** and set **Deck view** to
+For a waveform, open **Layout Studio → Page** and set **Deck view** to
 **Waveform when available**. Choose **Apply**, then show **DECK** for C or D.
 Use the magnifiers or assign **Current page parameter** to a knob below the screen.
 Half a turn clockwise halves the time shown. Each deck keeps its zoom when you visit
@@ -422,7 +427,7 @@ It uses test data. It does not check live timing, the built app or the S8.
 
 ### Layouts: edit, preview and share
 
-1. Open **Layout Studio…** while unlocked. In **Page**, choose **Base** for both
+1. Open **Layout Studio** while unlocked. In **Page**, choose **Base** for both
    panels, or edit **Left** or **Right** separately. A side follows Base until you edit
    it; **Remove override** returns its layout to Base.
 2. Try a **Preset**, **Theme**, **Footer widget** or **Deck view**. Set the preview
@@ -438,45 +443,40 @@ It uses test data. It does not check live timing, the built app or the S8.
 
 ## DJ Rig controls, shows and Performance Lock
 
-Set up before locking. Use **Setup → Devices** to check that each optional input
-responds when you press a pad or turn a knob. Go straight to **Assignments**,
-**djay Mapping** or **Shows** from the sidebar or switch tabs inside Setup.
+Before locking, check each optional input in **Setup** by pressing a pad or turning a knob.
 
-For a Launchpad, select its input under **Launchpad (optional)**. In **Assignments…**,
-choose **Learn**, then press a spare note pad or move a control sending a nonzero MIDI
-CC value. A CC is a control value, not a note hold; zero does not trigger Learn.
-The new assignment belongs to the selected device role, even when another input sends
-the same note or CC. Finish the draft, choose **Stage**, then check conflicts before
-promotion. A held note releases its original action once, even if you switch decks,
-pin a page or open a temporary list.
+Select **Launchpad (optional)**. In **Assignments → Learn**, press a spare pad or send
+a nonzero CC. CCs aren't note holds. Assignments stay scoped to the selected device
+role, even with the same MIDI message on another input. **Stage** the draft and check
+conflicts before promotion. Held notes still release their original action after a view change.
 
-Unplugging one optional input releases only that input's holds and cancels its pending
-actions. Its assignments are kept and other inputs stay live. Back in **Devices**,
-press a spare pad or move a control to confirm the returned input is sending; a
-connected name alone is not proof. If two sources can't be distinguished, unlock
-and choose the intended input in **Devices**.
+If the live or staged show changes while you edit controls, macros or a new module,
+you can't stage the old draft over the changed show. Choose **Keep Draft** to refer
+to your edits, or **Discard Draft and Reload** to start from the current show.
 
-In **Shows**, import a `.djrig` package, compose a show from saved layers or review
-your staged edits. Check effective assignments and conflicts, map missing equipment roles,
-then choose **Promote…** and confirm. Live counts include inherited controls and macros,
-counting overrides once. To go back, choose **Preview** beside a saved revision, review it,
-then **Restore…** and confirm once. Stage older previews again before promoting.
-**Export…** saves the live show, even while locked.
+Unplugging an optional input releases only its holds and pending actions, not its
+assignments. Other inputs stay live. Check reconnects in **Setup** with a pad or knob;
+a connected name isn't proof. If sources look identical, unlock and choose the source.
+
+In **Shows**, import a `.djrig` package, compose saved layers or review staged edits.
+Check assignments and conflicts, map missing roles, then **Promote…** and confirm.
+Live counts include inherited controls and macros and count overrides once.
+Use **Preview → Restore…** to restore a revision, or stage it again before promoting.
+**Export…** saves the live show even while locked.
 
 Once the rig works, choose **Lock performance**. Controls keep working, while Stop,
 setup changes and recovery retries are paused. To make changes or stop, choose
-**Unlock…**, then **Unlock…** on **Devices**, and confirm. Check the lock again
+**Unlock…**, then **Unlock…** in **Setup**, and confirm. Check the lock again
 after reopening DJ Rig; it starts unlocked. Press **MIC 2** to [tag the current mix](mapping.md#mixer-notes)
 for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
 
 ## Audience output
 
-Private audience control (#178), built from source and not yet on the S8. No display,
-receiver or midnight result is recorded. Keep V1 for sets and never depend on video. See
-the unrun [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-output-178).
+Not yet on the S8. Display, receiver and midnight checks are still pending; don't rely
+on video for a set. See the [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-output-178).
 
-Choose **Audience**. **Done** closes only the controls, not the output. DJ Rig
-opens a separate, borderless scene window; it does not send the laptop screen.
+Open **Audience** in the sidebar or with its compact button. The separate borderless
+output shows only the scene and keeps running when you switch views.
 
 - **Display.** Choose an extended TV by name, not a mirror or primary display.
   **Preview window** shows the scene on this Mac only. **Arm display** starts output.

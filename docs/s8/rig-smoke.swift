@@ -58,7 +58,12 @@ func deckCrop(_ image: CGImage, region: CGRect) -> CGImage {
     return result
 }
 
-func readText(_ image: CGImage, region: CGRect) -> [String] {
+struct OCRLine {
+    let text: String
+    let bounds: CGRect
+}
+
+func readText(_ image: CGImage, region: CGRect) -> [OCRLine] {
     let input = deckCrop(image, region: region)
     let request = VNRecognizeTextRequest()
     // Avoid the accurate model's e5rt initialization failure on macOS 27.
@@ -69,7 +74,27 @@ func readText(_ image: CGImage, region: CGRect) -> [String] {
     } catch {
         fail("Vision OCR failed: \(error). No screenshots saved.")
     }
-    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+    return (request.results ?? []).compactMap { observation in
+        observation.topCandidates(1).first.map {
+            OCRLine(text: $0.string, bounds: observation.boundingBox)
+        }
+    }
+}
+
+func transportState(_ text: String) -> String? {
+    let label = text.uppercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    let suffix = " (ESTIMATED)"
+    let state = label.hasSuffix(suffix) ? String(label.dropLast(suffix.count)) : label
+    for (name, icons) in [
+        ("PLAYING", ["▶", "►", "▷", "▸", "▻", "▹", "⏵", ">"]),
+        ("PAUSED", ["⏸", "Ⅱ", "II", "I I", "LL", "L L", "||", "| |", "‖", "❚❚", "❚ ❚"])
+    ] {
+        // Require the whole state label. Vision may join the SF Symbol to the word.
+        if state == name || icons.contains(where: { state == $0 + name || state == $0 + " " + name }) {
+            return name
+        }
+    }
+    return nil
 }
 
 let args = CommandLine.arguments
@@ -125,31 +150,30 @@ else {
 
 var labels: [String] = []
 collectLabels(monitor, into: &labels)
-let needsSetup = labels.contains {
-    $0.contains("Choose service") || $0.contains("not configured") || $0.contains("Back to live")
+guard !labels.contains("Expand DJ Rig") else {
+    fail("Click Expand DJ Rig in the compact companion, then select Decks and rerun.")
 }
 
-guard labels.contains("Live"), labels.contains("Using bundled djaykit"), !needsSetup else {
-    fail("Expected live deck data from bundled djaykit without setup prompts. Read: \(labels)")
+guard !labels.contains("Back to live"), labels.contains("Live"), labels.contains("Using bundled djaykit") else {
+    fail("Select live Decks with bundled djaykit before rerunning (not an example or replay). Read: \(labels)")
 }
 
 for (side, track) in args[3 ... 4].enumerated() {
     let left = Double(side) / 2
-    // The monitor places transport above the track, immediately below the toolbar.
     let deck = readText(window, region: CGRect(x: left, y: 0.08, width: 0.5, height: 0.82))
     // With enlarged waveforms, djay moves the track headers below the overview.
     let original = readText(source, region: CGRect(x: left, y: 0, width: 0.5, height: 0.34))
-    guard deck.contains(track), original.contains(track) else {
-        fail("Expected \(track) on side \(side + 1) in both apps. DJ Rig: \(deck); djay: \(original)")
+    guard let trackLine = deck.first(where: { $0.text == track }), original.contains(where: { $0.text == track }) else {
+        fail("Expected \(track) on side \(side + 1) in both apps. DJ Rig: \(deck.map(\.text)); djay: \(original.map(\.text))")
     }
     if args.count == 8 {
         let expected = args[6 + side]
-        guard deck.contains(where: {
-            // The pause icon is often recognized as two vertical strokes.
-            let state = $0.uppercased().trimmingCharacters(in: CharacterSet.letters.inverted)
-            return state == expected || state.hasPrefix(expected + " (")
-        }) else {
-            fail("\(args[5]): expected \(expected) on side \(side + 1). DJ Rig: \(deck)")
+        // Vision boxes are bottom-up. The transport badge is at the trailing edge
+        // above the exact track title, not among the title, artist, or deck metrics.
+        let header = deck.filter { $0.bounds.minY >= trackLine.bounds.maxY && $0.bounds.midX > 0.5 }
+        let states = Set(header.compactMap { transportState($0.text) })
+        guard states == [expected] else {
+            fail("\(args[5]): expected \(expected) on side \(side + 1). Header OCR: \(header.map(\.text))")
         }
         print("\(args[5]): \(track) \(expected)")
     }

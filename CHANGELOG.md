@@ -12,9 +12,11 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
-- DJ Rig opens on a two-deck monitor. Switch to the S8 panel mirrors or use a compact
-  window beside djay. The sidebar opens setup, shows, practice and audience controls.
-  The setup tabs put device readiness and editing actions ahead of troubleshooting
+- DJ Rig opens on a two-deck monitor with decorative record sleeves. Switch to the
+  S8 panel mirrors or use a compact window beside djay. Setup, Assignments, Shows,
+  djay Mapping, Layout Studio and Audience open in the right pane from the sidebar
+  or compact **More** menu. Compact mode also has a direct **Audience** button.
+  DJ Rig asks before discarding unsaved edits when switching views
   ([#315](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/315)). Not yet on the S8.
 
 - DJ Rig's Coach shows whether the focused deck's next section is predicted to
