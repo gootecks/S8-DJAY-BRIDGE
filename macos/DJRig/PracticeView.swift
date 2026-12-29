@@ -9,53 +9,165 @@ struct PracticeBar: View {
     @ObservedObject var workspace: RigWorkspace
     @Binding var document: PracticeDocument?
     @State private var error: String?
+    @State private var replayError: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Button("Open practice…", action: openPractice)
-                    .disabled(model.isLocked)
-                if let document {
-                    if !document.cards.isEmpty {
-                        cardMenu(document, on: .left)
-                        cardMenu(document, on: .right)
-                    }
-                    if let practice = workspace.practice {
-                        Button("Dismiss card") { workspace.dismissPractice(on: practice.side) }
-                    }
-                    if !document.frames.isEmpty {
-                        Button("Replay on Mac") {
-                            if model.beginReplay(document) {
-                                error = nil
-                            } else {
-                                error = """
-                                Unlock, stop S8 forwarding, finish recovery and close the example. \
-                                Exit Learn and release controls. Wait for Ready and for service retries, \
-                                title refreshes, loads and macros to finish.
-                                """
-                            }
-                        }
-                        .disabled(model.isLocked)
-                    }
-                }
-                Spacer()
-                Text("Private · No auto-load").foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            fileControls
             if let error {
-                Text(error).foregroundStyle(.orange)
-            } else if let card = workspace.practice?.card {
-                Text(card.lines.joined(separator: " · ")).font(.callout)
-            } else if let document, !document.cards.isEmpty {
-                Text("Choose DECK to show a card on that panel.").font(.caption)
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let document {
+                if !document.cards.isEmpty {
+                    cards(document)
+                }
+                if let duration = document.frames.last?.offset {
+                    replayControls(document, duration: duration)
+                }
             }
         }
+    }
+
+    private var fileControls: some View {
+        RigSection {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(
+                        document == nil ? "No practice file open" : "Practice file open",
+                        systemImage: "doc"
+                    )
+                    .font(.headline)
+                    Text("Private practice files never load tracks.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button("Open practice…", action: openPractice)
+                    .buttonStyle(.borderedProminent)
+                    .fixedSize()
+                    .disabled(model.isLocked)
+            }
+            if let guidance = model.lockedGuidance {
+                Label(guidance, systemImage: "lock")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func cards(_ document: PracticeDocument) -> some View {
+        RigSection("Deck cards", systemImage: "rectangle.on.rectangle") {
+            HStack(spacing: 8) {
+                cardMenu(document, on: .left)
+                cardMenu(document, on: .right)
+                Spacer(minLength: 8)
+                if let practice = workspace.practice {
+                    Button("Dismiss card") { workspace.dismissPractice(on: practice.side) }
+                }
+            }
+            if let practice = workspace.practice {
+                Divider()
+                let side = practice.side == .left ? "Left" : "Right"
+                Text("\(side) panel · Deck \(deckLetter(practice.deck)) · \(practice.card.title)")
+                    .font(.headline)
+                ForEach(practice.card.lines.indices, id: \.self) { index in
+                    Text(practice.card.lines[index])
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if workspace.practice == nil || !canShowCard(on: .left) || !canShowCard(on: .right) {
+                Text("Choose a panel showing DECK. Clear any protected-load refusal first.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func replayControls(_ document: PracticeDocument, duration: TimeInterval) -> some View {
+        RigSection("Recorded replay", systemImage: "play.rectangle") {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(duration, specifier: "%.2f") s of recorded panel snapshots")
+                        .font(.callout)
+                        .monospacedDigit()
+                    Text("Stop S8 forwarding before replay. Replay has no audio.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button("Replay on Mac") { startReplay(document) }
+                    .fixedSize()
+                    .disabled(model.isLocked)
+            }
+            Text(PracticeReplayView.audienceNotice)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            if let replayError {
+                Label("Replay unavailable. \(replayError)", systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func startReplay(_ document: PracticeDocument) {
+        replayError = model.beginReplay(document) ? nil : replayFailureGuidance
+    }
+
+    /// Explains a rejected start; only the model decides whether replay can start.
+    private var replayFailureGuidance: String {
+        if let guidance = model.lockedGuidance {
+            return guidance
+        }
+        if model.hardware.needsRecovery {
+            return "Choose Retry recovery in the status bar, then try again."
+        }
+        if model.showingExample {
+            return "Close the offline example using Back to live."
+        }
+        if model.titleRefresh != nil {
+            return "Wait for the track title refresh to finish."
+        }
+        if model.phase != .ready {
+            return "Wait for DJ Rig to return to Ready."
+        }
+        if !model.hardware.isIdle {
+            return "Stop S8 forwarding, then try again."
+        }
+        if model.retryingService {
+            return "Wait for the djaykit service retry to finish."
+        }
+        if model.workspace.browseLoad != nil {
+            return "Wait for the pending Browse load to finish."
+        }
+        if model.controls.learning {
+            return "Exit Learn in Assignments, then try again."
+        }
+        if model.controls.runner.hasPendingActions {
+            return "Wait for running macros to finish."
+        }
+        return "DJ Rig could not pause control input. Release any held controls, then try again."
+    }
+
+    private func canShowCard(on side: PanelSide) -> Bool {
+        workspace.page(side) == .deck && workspace.protectedLoads[side]?.refusedLoad == nil
     }
 
     private func openPractice() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.message = "Choose a private practice/1 file. No tracks will be loaded."
-        guard panel.runModal() == .OK, let url = panel.url, !model.isLocked else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if let guidance = model.lockedGuidance {
+            error = "Practice file not opened. \(guidance)"
+            return
+        }
+        replayError = nil
         if let practice = workspace.practice {
             workspace.dismissPractice(on: practice.side)
         }
@@ -79,52 +191,6 @@ struct PracticeBar: View {
             }
         }
         .fixedSize()
-        .disabled(model.isLocked || workspace.page(side) != .deck || workspace.protectedLoads[side]?.refusedLoad != nil)
-    }
-}
-
-@MainActor
-struct PracticeReplayView: View {
-    @ObservedObject var replay: PracticeReplay
-    let back: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Text("REPLAY · Private previews only").font(.title.bold())
-                Spacer()
-                Button("Back to live", action: back)
-            }
-            HStack {
-                Picker("Speed", selection: Binding(get: { replay.speed }, set: { replay.changeSpeed($0) })) {
-                    ForEach(PracticeReplay.Speed.allCases, id: \.self) { speed in
-                        Text("\(speed.rawValue)×").tag(speed)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                Button("Restart") { replay.seek(to: 0) }
-                if !replay.transitions.isEmpty {
-                    Menu("Seek transition") {
-                        ForEach(replay.transitions, id: \.self) { index in
-                            Button(replay.transitionLabel(at: index)) { replay.seek(to: index) }
-                        }
-                    }
-                    .fixedSize()
-                }
-                if replay.ended {
-                    Text("End of replay")
-                } else {
-                    Text("Frame at \(replay.frame.offset, specifier: "%.2f") s").monospacedDigit()
-                }
-            }
-            HStack {
-                PagePicture(input: replay.preview(on: .left)).equatable()
-                PagePicture(input: replay.preview(on: .right)).equatable()
-            }
-            Text("Recorded snapshots only. No audio or live controls. Audience output follows live data.")
-                .foregroundStyle(.secondary)
-        }
-        .padding(24)
+        .disabled(model.isLocked || !canShowCard(on: side))
     }
 }

@@ -7,33 +7,50 @@ struct AssignmentView: View {
     @StateObject private var model: AssignmentModel
     @ObservedObject private var controls: RigControls
     @ObservedObject private var preflight: RigPreflightMonitor
+    private let scroll: ScrollViewProxy?
 
-    init(controls: RigControls, shows: RigShows, preflight: RigPreflightMonitor, workspace: RigWorkspace) {
+    init(
+        controls: RigControls,
+        shows: RigShows,
+        preflight: RigPreflightMonitor,
+        workspace: RigWorkspace,
+        scroll: ScrollViewProxy? = nil
+    ) {
         _model = StateObject(wrappedValue: AssignmentModel(
             controls: controls, shows: shows, preflight: preflight, workspace: workspace
         ))
         self.controls = controls
         self.preflight = preflight
+        self.scroll = scroll
     }
 
     var body: some View {
+        let draft = model.draft
+        let formAtTop = draft != nil && draft?.fixedControl == nil && !model.pending.contains { $0.id == draft?.id }
         VStack(alignment: .leading, spacing: 12) {
             toolbar
             if model.isLocked {
                 Label(AssignmentError.locked.errorDescription ?? "", systemImage: "lock.fill")
-                    .foregroundColor(.orange)
+                    .font(.callout)
+                    .foregroundStyle(.orange)
             }
             if let message = model.message {
-                Text(message).font(.callout).foregroundColor(.secondary)
+                Text(message).font(.callout).foregroundStyle(.secondary)
             }
-            if model.draft != nil, model.draft?.fixedControl == nil {
-                AssignmentForm(model: model, controls: controls)
-            }
-            AssignmentPanelView(model: model, controls: controls, shows: model.shows, workspace: model.workspace)
-            if model.draft?.fixedControl != nil {
+            if formAtTop {
                 AssignmentForm(model: model, controls: controls)
             }
             list
+            AssignmentPanelView(
+                model: model, controls: controls, shows: model.shows, workspace: model.workspace, scroll: scroll
+            )
+            DisclosureGroup("Staging and promotion") {
+                Text("Stage changes to preview them. Then review and promote the staged show in Shows to make it live.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
         }
         .padding()
         .onReceive(preflight.$locked) { locked in
@@ -48,35 +65,61 @@ struct AssignmentView: View {
         HStack {
             Button("Add") { model.add() }
                 .disabled(model.draft?.fixedControl != nil)
+                .accessibilityIdentifier("assignment-add")
             if controls.learning {
                 Button("Cancel Learn") { model.cancelLearn() }
+                    .accessibilityIdentifier("assignment-learn")
             } else {
                 Button("Learn") { model.learn() }
                     .disabled(model.draft?.fixedControl != nil)
+                    .accessibilityIdentifier("assignment-learn")
             }
             Spacer()
-            Button("Revert") { model.revert() }.disabled(!model.dirty)
-            Button("Stage") { model.stage() }.disabled(!model.dirty || model.draft != nil || model.isLocked)
+            if model.dirty {
+                RigStatus("Unstaged changes", color: .orange)
+            } else if model.staged {
+                RigStatus("Staged")
+            }
+            Button("Revert") { model.revert() }
+                .disabled(!model.dirty)
+            Button("Stage") { model.stage() }
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.dirty || model.draft != nil || model.isLocked)
         }
         .disabled(model.isLocked && !controls.learning)
     }
 
     private var list: some View {
-        List {
+        let conflicts = model.conflicts
+        return RigSection("Custom Assignments", systemImage: "slider.horizontal.3") {
             if model.pending.isEmpty {
-                Text("No custom assignments. Use the buttons above or press Learn.").foregroundColor(.secondary)
+                Text("No custom assignments yet. Add one or use Learn to pick a control.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-            ForEach(model.pending) { binding in
-                AssignmentRow(binding: binding, conflicted: model.conflicts.contains(binding.id))
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.edit(binding) }
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(model.pending) { binding in
+                    Divider()
+                    Button {
+                        model.edit(binding)
+                    } label: {
+                        AssignmentRow(binding: binding, conflicted: conflicts.contains(binding.id))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isLocked)
                     .contextMenu {
                         Button("Edit") { model.edit(binding) }
-                        Button("Remove") { model.remove(binding) }
+                            .disabled(model.isLocked)
+                        Button("Remove", role: .destructive) { model.remove(binding) }
+                            .disabled(model.isLocked)
                     }
+                    if let draft = model.draft, draft.id == binding.id, draft.fixedControl == nil {
+                        AssignmentForm(model: model, controls: controls)
+                    }
+                }
             }
         }
-        .frame(minHeight: 160)
     }
 }
 
@@ -88,16 +131,24 @@ private struct AssignmentRow: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(AssignmentCatalog.label(binding.control)).fontWeight(.medium)
-                Text(summary).font(.caption).foregroundColor(.secondary)
+                Text(summary).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if binding.protectedOverride {
-                Image(systemName: "exclamationmark.shield").help("Overrides a protected function")
+                Image(systemName: "exclamationmark.shield")
+                    .accessibilityLabel("Overrides a protected function")
+                    .help("Overrides a protected function")
             }
             if conflicted {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.red)
+                Label("Conflict", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
                     .help("Another assignment uses this control, scope and match")
             }
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
     }
 
@@ -108,7 +159,8 @@ private struct AssignmentRow: View {
     }
 }
 
-private struct AssignmentForm: View {
+@MainActor
+struct AssignmentForm: View {
     @ObservedObject var model: AssignmentModel
     @ObservedObject var controls: RigControls
 
@@ -118,39 +170,42 @@ private struct AssignmentForm: View {
 
     var body: some View {
         let current = draft.wrappedValue
-        GroupBox(label: Text(current.id == nil ? "New assignment" : "Edit assignment")) {
-            VStack(alignment: .leading, spacing: 8) {
-                controlRow
-                scopeRow(current)
-                nativeRow(current)
-                midiRow(current)
-                if current.requiresOverride, !AssignmentCatalog.isReservedButton(current.control) {
-                    Toggle("Override protected function", isOn: draft.protectedOverride)
-                    Text("This control is reserved. Assigning it replaces the built-in behavior.")
-                        .font(.caption).foregroundColor(.orange)
-                }
-                if let problem = current.problem {
-                    Text(problem).font(.caption).foregroundColor(.red)
-                }
-                HStack {
-                    Spacer()
-                    Button("Cancel") { model.cancelDraft() }
-                    Button(current.id == nil && current.fixedControl == nil ? "Add" : "Save") { model.saveDraft() }
-                        .disabled(current.problem != nil)
-                }
+        RigSection(current.id == nil ? "New Assignment" : "Edit Assignment") {
+            controlRow
+            scopeRow(current)
+            nativeRow(current)
+            midiRow(current)
+            if current.requiresOverride, !AssignmentCatalog.isReservedButton(current.control) {
+                Toggle("Override protected function", isOn: draft.protectedOverride)
+                Text("This control is reserved. Assigning it replaces the built-in behavior.")
+                    .font(.caption).foregroundStyle(.orange)
             }
-            .padding(6)
+            if let problem = current.problem {
+                Label(problem, systemImage: "exclamationmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { model.cancelDraft() }
+                Button(current.id == nil && current.fixedControl == nil ? "Add" : "Save") { model.saveDraft() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(current.problem != nil)
+            }
         }
         .disabled(model.isLocked)
     }
 
     private var controlRow: some View {
         HStack {
-            Text("Control").frame(width: 70, alignment: .leading)
+            fieldLabel("Control")
             if let fixed = draft.wrappedValue.fixedControl {
                 Text(AssignmentCatalog.label(fixed))
+                    .accessibilityLabel("Control: \(AssignmentCatalog.label(fixed))")
             } else {
-                Picker("", selection: Binding(get: { draft.wrappedValue.control }, set: { model.setControl($0) })) {
+                Picker("Control", selection: Binding(
+                    get: { draft.wrappedValue.control }, set: { model.setControl($0) }
+                )) {
                     if draft.wrappedValue.control.isEmpty {
                         Text("Choose…").tag("")
                     }
@@ -169,13 +224,14 @@ private struct AssignmentForm: View {
 
     private func scopeRow(_ current: AssignmentDraft) -> some View {
         HStack {
-            Text("Scope").frame(width: 70, alignment: .leading)
-            Picker("", selection: Binding(get: { current.scope }, set: { model.setScope($0) })) {
+            fieldLabel("Scope")
+            Picker("Scope", selection: Binding(get: { current.scope }, set: { model.setScope($0) })) {
                 ForEach(RigScope.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }
             .labelsHidden()
+            .frame(width: 125)
             if current.scope == .page {
-                Picker("", selection: draft.match) {
+                Picker("Page", selection: draft.match) {
                     if !RigPage.allCases.map(\.rawValue).contains(current.match) {
                         Text(current.match.isEmpty ? "Choose…" : current.match).tag(current.match)
                     }
@@ -188,6 +244,7 @@ private struct AssignmentForm: View {
                     let equipment = model.shows.knownEquipment.union(model.current.effective.equipment.map(\.id))
                     ForEach(equipment.sorted(), id: \.self) { Text($0).tag($0) }
                 }
+                .labelsHidden()
             } else {
                 TextField(current.scope == .modifier ? "Modifier name" : "Match", text: draft.match)
             }
@@ -196,8 +253,8 @@ private struct AssignmentForm: View {
 
     private func nativeRow(_ current: AssignmentDraft) -> some View {
         HStack {
-            Text("Native").frame(width: 70, alignment: .leading)
-            Picker("", selection: draft.native) {
+            fieldLabel("Native")
+            Picker("Native action", selection: draft.native) {
                 Text("None").tag("")
                 let choices = AssignmentCatalog.nativeChoices(
                     control: current.control, macros: model.current.effective.macros, current: current.native
@@ -211,26 +268,32 @@ private struct AssignmentForm: View {
     private func midiRow(_ current: AssignmentDraft) -> some View {
         let parsed = AssignmentMidi(current.midi)
         return HStack {
-            Text("MIDI out").frame(width: 70, alignment: .leading)
-            Toggle("", isOn: Binding(
+            fieldLabel("MIDI out")
+            Toggle("MIDI output", isOn: Binding(
                 get: { !current.midi.isEmpty },
                 set: { draft.midi.wrappedValue = $0 ? AssignmentMidi().text : "" }
             )).labelsHidden()
             if let value = parsed {
-                Picker("", selection: Binding(get: { value.kind }, set: { setMidi(value, kind: $0) })) {
+                Picker("MIDI message", selection: Binding(get: { value.kind }, set: { setMidi(value, kind: $0) })) {
                     ForEach(AssignmentMidi.Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .labelsHidden().frame(width: 80)
-                Stepper("Ch \(value.channel)", value: Binding(
+                Stepper("Channel \(value.channel)", value: Binding(
                     get: { value.channel }, set: { setMidi(value, channel: $0) }
                 ), in: 1 ... 16)
-                Stepper("No \(value.number)", value: Binding(
+                Stepper("Number \(value.number)", value: Binding(
                     get: { value.number }, set: { setMidi(value, number: $0) }
                 ), in: 0 ... 127)
             } else if !current.midi.isEmpty {
-                Text(current.midi).font(.caption).foregroundColor(.red)
+                Text(current.midi).font(.caption).foregroundStyle(.red)
             }
         }
+    }
+
+    private func fieldLabel(_ label: String) -> some View {
+        Text(label)
+            .frame(width: 70, alignment: .leading)
+            .accessibilityHidden(true)
     }
 
     private func setMidi(

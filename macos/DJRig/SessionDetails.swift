@@ -46,24 +46,21 @@ enum SessionDetailsText {
             + "Polling gaps and source age are separate; neither is hardware latency."
     }
 
-    static func deck(_ deck: Int, _ stats: SessionMonitor.DeckStats) -> String {
-        let name = "Deck \(deckLetter(deck))"
-        guard stats.availability != .missing else { return "\(name): no reading from djaykit" }
-        var parts = [name, availability(stats.availability)]
-        parts.append("generation \(stats.generation.map(String.init) ?? "unknown")")
-        parts.append("observation age \(milliseconds(stats.ageMilliseconds))")
+    static func observation(_ stats: SessionMonitor.DeckStats) -> String {
+        var text = "generation \(stats.generation.map(String.init) ?? "unknown")"
+            + " · observation age \(milliseconds(stats.ageMilliseconds))"
         if let longest = stats.longestAgeMilliseconds {
-            parts.append("oldest \(milliseconds(longest))")
+            text += " · oldest \(milliseconds(longest))"
         }
-        parts.append(evidence(stats.evidence))
+        text += " · \(evidence(stats.evidence))"
         if let position = stats.position {
-            parts.append("position \(seconds(position)) \(motion(stats.motion))")
+            text += " · position \(seconds(position)) \(motion(stats.motion))"
         }
-        parts.append("seeks \(stats.seeks)")
-        parts.append("loads \(stats.loadChanges)")
-        parts.append("sources \(stats.sourceChanges)")
-        parts.append("pauses \(stats.pauses)")
-        return parts.joined(separator: " · ")
+        return text
+    }
+
+    static func counters(_ stats: SessionMonitor.DeckStats) -> String {
+        "seeks \(stats.seeks) · loads \(stats.loadChanges) · sources \(stats.sourceChanges) · pauses \(stats.pauses)"
     }
 
     static func availability(_ value: SessionMonitor.Availability) -> String {
@@ -118,46 +115,100 @@ enum SessionDetailsText {
 
 struct SessionDetails: View {
     @ObservedObject var store: SessionDetailsStore
+    var compact = false
     @State private var expanded = false
 
     var body: some View {
-        let monitor = store.monitor
-        DisclosureGroup("Session details", isExpanded: $expanded) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(SessionDetailsText.source(monitor))
-                Text(SessionDetailsText.sampling(monitor))
-                    .foregroundStyle(.secondary)
-                ForEach(SessionMonitor.decks, id: \.self) { deck in
-                    Text(SessionDetailsText.deck(deck, monitor.stats[deck] ?? SessionMonitor.DeckStats()))
-                        .accessibilityElement(children: .combine)
+        Group {
+            if compact {
+                DisclosureGroup("Session measurements", isExpanded: $expanded) {
+                    if expanded {
+                        measurements(store.monitor)
+                            .padding(.top, 8)
+                    }
                 }
-                events(monitor)
-                HStack {
-                    Spacer()
-                    Button("Reset measurements", action: store.reset)
-                        .accessibilityHint("Clears the event list and counters. Deck state is not changed.")
-                }
+            } else {
+                measurements(store.monitor)
             }
-            .font(.caption)
-            .monospacedDigit()
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 8)
         }
         .accessibilityIdentifier("session-details")
     }
 
-    private func events(_ monitor: SessionMonitor) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Recent events (latest \(SessionMonitor.eventCapacity))")
-                .font(.caption.weight(.semibold))
-            if monitor.events.isEmpty {
-                Text("None since the last reset.").foregroundStyle(.secondary)
+    private func measurements(_ monitor: SessionMonitor) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RigSection("Deck readings") {
+                Text(SessionDetailsText.source(monitor))
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(SessionMonitor.decks, id: \.self) { deck in
+                        if deck != SessionMonitor.decks.first {
+                            Divider()
+                        }
+                        deckReading(deck, stats: monitor.stats[deck] ?? SessionMonitor.DeckStats())
+                    }
+                }
+                DisclosureGroup("Polling measurements") {
+                    Text(SessionDetailsText.sampling(monitor))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 6)
+                }
             }
-            ForEach(monitor.events.reversed(), id: \.sequence) { event in
-                Text(SessionDetailsText.event(event, latest: monitor.lastSampleTime))
+            RigSection("Recent events") {
+                events(monitor)
+                Divider()
+                Button("Reset measurements", action: store.reset)
+                    .accessibilityHint("Clears the event list and counters. Deck state is not changed.")
             }
         }
-        .accessibilityElement(children: .contain)
+        .font(.callout)
+        .monospacedDigit()
+        .textSelection(.enabled)
+    }
+
+    private func deckReading(_ deck: Int, stats: SessionMonitor.DeckStats) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("Deck \(deckLetter(deck))")
+                .fontWeight(.semibold)
+                .fixedSize()
+            VStack(alignment: .leading, spacing: 3) {
+                if stats.availability == .missing {
+                    Text("No reading from djaykit").foregroundStyle(.secondary)
+                } else {
+                    Text(SessionDetailsText.availability(stats.availability).capitalized)
+                        .fontWeight(.medium)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(SessionDetailsText.observation(stats))
+                        Text(SessionDetailsText.counters(stats))
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func events(_ monitor: SessionMonitor) -> some View {
+        if let latest = monitor.events.last {
+            Text(SessionDetailsText.event(latest, latest: monitor.lastSampleTime))
+                .fixedSize(horizontal: false, vertical: true)
+            if monitor.events.count > 1 {
+                DisclosureGroup("Earlier events (\(monitor.events.count - 1))") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(monitor.events.dropLast().reversed(), id: \.sequence) { event in
+                            Text(SessionDetailsText.event(event, latest: monitor.lastSampleTime))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.top, 6)
+                }
+            }
+        } else {
+            Text("None since the last reset.").foregroundStyle(.secondary)
+        }
     }
 }

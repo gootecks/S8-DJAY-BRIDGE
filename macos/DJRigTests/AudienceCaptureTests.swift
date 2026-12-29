@@ -14,15 +14,13 @@ final class AudienceCaptureTests: XCTestCase {
     private static let zone = "America/New_York"
     private static let track = PublicTrack(title: "Midnight Test Anthem", artist: "Approved Fixture Artist")
 
-    // Centres in points from the top-left of AudienceView's fixed layout.
-    private static let left: CGFloat = 122, right: CGFloat = 337
-    private static let armRow: CGFloat = 297, cutRow: CGFloat = 337, stopRow: CGFloat = 377
-    private static let applyRow: CGFloat = 485, shareX: CGFloat = 30, shareY: CGFloat = 260
+    /// The armed scene label adds one line above the pinned output controls.
+    private static let armedRow: CGFloat = 106
 
     private func sheet(_ recorder: AudienceRecorder) -> (AudienceManager, OperatorHost) {
         let manager = AudienceManager(now: { Date(timeIntervalSince1970: 1_700_000_000) },
                                       presenter: recorder.presenter)
-        return (manager, OperatorHost(AudienceView(manager: manager), size: AudienceView.size))
+        return (manager, OperatorHost(AudienceView(manager: manager), size: CGSize(width: 700, height: 710)))
     }
 
     private func isBlack(_ image: OperatorImage) throws -> Bool {
@@ -147,11 +145,11 @@ final class AudienceCaptureTests: XCTestCase {
         XCTAssertTrue(recorder.opens.isEmpty, "showing the sheet must open nothing")
         try output.save(idle, named: "audience-operator")
 
-        try host.click(Self.left, Self.armRow) // Arm on display, none chosen
+        try host.click(490, 180) // Arm display
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty, "no display chosen must not fall back to a window")
 
-        try host.click(Self.right, Self.armRow) // Preview window
+        try host.click(610, 180) // Preview window
         XCTAssertTrue(manager.armed)
         XCTAssertEqual(recorder.opens, [UInt32?.none], "the preview is the nil display, never a real one")
         XCTAssertTrue(manager.outputLabel.hasPrefix("PREVIEW WINDOW"))
@@ -159,19 +157,19 @@ final class AudienceCaptureTests: XCTestCase {
         try output.save(preview, named: "audience-operator-preview")
 
         manager.selectMode(.visual)
-        try host.click(Self.left, Self.cutRow) // Blackout
+        try host.click(68, Self.armedRow) // Blackout
         XCTAssertTrue(manager.cutActive)
         XCTAssertEqual(recorder.scenes.last, .blackout)
         let blackout = try host.render()
         try output.save(blackout, named: "audience-operator-blackout")
 
-        try host.click(Self.right, Self.stopRow) // Resume scene
+        try host.click(290, Self.armedRow) // Resume scene
         XCTAssertFalse(manager.cutActive)
         XCTAssertEqual(recorder.scenes.last, .visual)
         let resumed = try host.render()
         try output.save(resumed, named: "audience-operator-resume")
 
-        try host.click(Self.left, Self.stopRow) // Close / Stop
+        try host.click(405, Self.armedRow) // Close / Stop
         XCTAssertFalse(manager.armed)
         XCTAssertEqual(recorder.closes, 1)
         XCTAssertEqual(manager.scene, .blackout)
@@ -187,12 +185,12 @@ final class AudienceCaptureTests: XCTestCase {
         let recorder = AudienceRecorder()
         let (manager, host) = sheet(recorder)
         defer { host.close(); manager.shutdown() }
-        try host.click(Self.right, Self.armRow)
-        try host.click(Self.right, Self.applyRow)
+        try host.click(610, 180) // Preview window
+        try host.click(610, 382) // Rehearsal
         XCTAssertEqual(recorder.scenes.last, .countdown(2100))
         let output = OperatorOutput()
         try output.save(host.render(), named: "audience-operator-rehearsal")
-        try host.click(Self.right, Self.applyRow)
+        try host.click(610, 382) // Rehearsal
         XCTAssertNil(manager.rehearsalTarget)
         XCTAssertEqual(recorder.scenes.last, .blackout)
         try output.finish()
@@ -204,24 +202,24 @@ final class AudienceCaptureTests: XCTestCase {
         defer { host.close(); manager.shutdown() }
         let output = OperatorOutput()
         XCTAssertFalse(manager.shareTrack, "sharing must default to off")
-        try host.click(Self.right, Self.armRow)
+        try host.click(610, 180) // Preview window
         manager.selectMode(.nowPlaying)
         manager.update(track: Self.track)
         XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "an unshared track must not reach the audience")
         let before = try host.render()
-        try host.click(Self.shareX, Self.shareY)
+        try host.click(38, 298) // Share track
         XCTAssertTrue(manager.shareTrack)
         XCTAssertEqual(recorder.scenes.last, .nowPlaying(Self.track))
         let shared = try host.render()
         try output.save(shared, named: "audience-operator-share")
         XCTAssertNotEqual(before.data, shared.data, "the checkbox must visibly change")
-        try host.click(Self.shareX, Self.shareY)
+        try host.click(38, 298) // Share track
         XCTAssertFalse(manager.shareTrack)
         XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "unchecking must withdraw the track at once")
-        try host.click(Self.shareX, Self.shareY)
-        try host.click(Self.left, Self.stopRow)
+        try host.click(38, 298) // Share track
+        try host.click(405, Self.armedRow) // Close / Stop
         XCTAssertFalse(manager.shareTrack, "stopping revokes sharing")
-        try host.click(Self.right, Self.armRow)
+        try host.click(610, 180) // Preview window
         XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "a new session starts unshared")
         try output.finish()
     }
@@ -230,13 +228,13 @@ final class AudienceCaptureTests: XCTestCase {
         let recorder = AudienceRecorder()
         let (manager, host) = sheet(recorder)
         defer { host.close(); manager.shutdown() }
-        try host.click(Self.right, Self.armRow)
+        try host.click(610, 180) // Preview window
         manager.selectMode(.visual)
-        try host.click(Self.right, Self.cutRow) // Safe / Fallback
+        try host.click(165, Self.armedRow) // Safe / Fallback
         XCTAssertEqual(manager.mode, .blackout)
         XCTAssertEqual(recorder.scenes.last, .blackout)
-        try host.click(Self.left, Self.stopRow)
-        try host.click(Self.left, Self.stopRow)
+        try host.click(405, Self.armedRow) // Close / Stop
+        try host.click(405, 86) // Already stopped
         XCTAssertEqual(recorder.closes, 1, "stopping twice must not close twice")
     }
 
@@ -246,29 +244,31 @@ final class AudienceCaptureTests: XCTestCase {
         defer { host.close(); manager.shutdown() }
         manager.locked = true
         host.settle(until: { true })
-        try host.click(Self.right, Self.armRow)
+        try host.click(610, 180) // Preview window
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty)
         manager.locked = false
         host.settle(until: { true })
-        try host.click(Self.right, Self.armRow)
+        try host.click(610, 180) // Preview window
         XCTAssertTrue(manager.armed)
         manager.locked = true
         host.settle(until: { true })
-        try host.click(Self.left, Self.stopRow)
+        try host.click(405, Self.armedRow) // Close / Stop
         XCTAssertFalse(manager.armed, "stop must work under Performance Lock")
     }
 
     func testBadScheduleEntryKeepsTheLastGoodScheduleAfterApplyClick() throws {
         let (manager, host) = sheet(AudienceRecorder())
         defer { host.close(); manager.shutdown() }
+        try host.click(90, 402) // Schedule settings
         manager.timeZoneText = Self.zone
         manager.latencyText = "250"
-        try host.click(Self.left, Self.applyRow)
+        try OperatorOutput().save(host.render(), named: "audience-schedule")
+        try host.click(90, 491) // Apply schedule
         let good = AudienceSchedule(timeZoneID: Self.zone, latencyMilliseconds: 250)
         XCTAssertEqual(manager.schedule, good)
         manager.timeZoneText = "Nope/Zone"
-        try host.click(Self.left, Self.applyRow)
+        try host.click(90, 491) // Apply schedule
         XCTAssertNotNil(manager.scheduleError)
         XCTAssertEqual(manager.schedule, good)
     }
@@ -279,7 +279,7 @@ final class AudienceCaptureTests: XCTestCase {
         defer { host.close(); manager.shutdown() }
         manager.display = 77
         host.settle(until: { true })
-        try host.click(Self.left, Self.armRow)
+        try host.click(490, 180) // Arm display
         XCTAssertEqual(recorder.opens, [77])
         XCTAssertFalse(manager.isPreview)
         manager.outputLost()

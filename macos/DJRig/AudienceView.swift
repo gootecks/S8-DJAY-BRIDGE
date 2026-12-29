@@ -1,20 +1,12 @@
+import AppKit
 import SwiftUI
-
-/// One operator button: label, accessibility id, disabled state and action.
-private struct AudienceButtonSpec {
-    let title: String
-    let identifier: String
-    let disabled: Bool
-    let action: () -> Void
-}
 
 /// Private operator controls. Host in the DJ Rig sheet only, never on the
 /// audience surface.
 struct AudienceView: View {
-    static let size = CGSize(width: 460, height: 624)
-
     @ObservedObject var manager: AudienceManager
     @ObservedObject private var output: AudienceOutput
+    @State private var showsSchedule = false
 
     init(manager: AudienceManager) {
         self.manager = manager
@@ -22,55 +14,18 @@ struct AudienceView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Audience output (private)")
-                .font(.headline)
-                .frame(width: 420, height: 24, alignment: .leading)
-            Text(manager.outputLabel)
-                .font(.callout.weight(.semibold))
-                .foregroundColor(manager.isPreview ? .orange : (manager.armed ? .green : .secondary))
-                .frame(width: 420, height: 36, alignment: .topLeading)
-                .accessibilityIdentifier("audience.output")
-            Text(manager.status)
-                .font(.callout)
-                .frame(width: 420, height: 36, alignment: .topLeading)
-                .accessibilityIdentifier("audience.status")
-            displayPicker
-            modePicker
-            AudienceVisualPicker(source: $output.visualSource)
-                .disabled(!manager.canArm)
-                .frame(width: 420, height: 24)
-            shareToggle
-            buttonRow(
-                AudienceButtonSpec(
-                    title: "Arm display", identifier: "audience.armDisplay",
-                    disabled: !manager.canArm || manager.display == nil, action: manager.armDisplay
-                ),
-                AudienceButtonSpec(
-                    title: "Preview window", identifier: "audience.preview",
-                    disabled: !manager.canArm, action: manager.armPreview
-                )
-            )
-            buttonRow(
-                AudienceButtonSpec(
-                    title: "Blackout", identifier: "audience.blackout", disabled: false, action: manager.cutToBlack
-                ),
-                AudienceButtonSpec(
-                    title: "Safe / Fallback", identifier: "audience.safe", disabled: false, action: manager.safe
-                )
-            )
-            buttonRow(
-                AudienceButtonSpec(
-                    title: "Close / Stop", identifier: "audience.stop",
-                    disabled: !manager.armed, action: manager.disarm
-                ),
-                AudienceButtonSpec(
-                    title: "Resume scene", identifier: "audience.resume",
-                    disabled: !manager.cutActive, action: manager.resume
-                )
-            )
-            scheduleFields
+        VStack(alignment: .leading, spacing: 0) {
+            outputControls.padding(16)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    sceneSetup
+                    scheduleControls
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear { output.refreshDestinations() }
         .onReceive(screenChanges) { _ in
             output.refreshDestinations()
@@ -78,8 +33,91 @@ struct AudienceView: View {
                 manager.display = nil
             }
         }
-        .padding(20)
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+    }
+
+    private var outputControls: some View {
+        RigSection {
+            VStack(alignment: .leading, spacing: 4) {
+                RigStatus(
+                    manager.outputLabel,
+                    color: manager.isPreview ? .orange : (manager.armed ? .green : .secondary)
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("audience.output")
+                if manager.armed {
+                    Text(sceneDescription)
+                        .font(.headline)
+                }
+                Text(manager.status)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("audience.status")
+            }
+            HStack(spacing: 8) {
+                Button("Blackout", action: manager.cutToBlack)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .help("Cut to black immediately. Resume scene restores the selected scene.")
+                    .accessibilityIdentifier("audience.blackout")
+                Button("Safe / Fallback", action: manager.safe)
+                    .help("End any rehearsal and select Black.")
+                    .accessibilityIdentifier("audience.safe")
+                Button("Resume scene", action: manager.resume)
+                    .disabled(!manager.cutActive)
+                    .accessibilityIdentifier("audience.resume")
+                Button("Close / Stop", action: manager.disarm)
+                    .disabled(!manager.armed)
+                    .help("Close output and revoke track sharing.")
+                    .accessibilityIdentifier("audience.stop")
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private var sceneDescription: String {
+        if manager.cutActive {
+            return "Blackout active"
+        }
+        return switch manager.scene {
+        case .blackout: "Showing black"
+        case .nowPlaying(nil): "Now Playing · artwork only"
+        case .nowPlaying(.some): "Now Playing · title and artist"
+        case .countdown: "Showing countdown"
+        case .celebration: "Showing celebration"
+        case .visual: "Showing Visual scene"
+        }
+    }
+
+    private var sceneSetup: some View {
+        RigSection("Destination and scene", systemImage: "display") {
+            HStack(spacing: 8) {
+                displayPicker
+                Button("Arm display", action: manager.armDisplay)
+                    .disabled(!manager.canArm || manager.display == nil)
+                    .fixedSize()
+                    .accessibilityIdentifier("audience.armDisplay")
+                Button("Preview window", action: manager.armPreview)
+                    .disabled(!manager.canArm)
+                    .fixedSize()
+                    .help("Open a preview on this Mac only.")
+                    .accessibilityIdentifier("audience.preview")
+            }
+            modePicker
+            AudienceVisualPicker(source: $output.visualSource)
+                .disabled(!manager.canArm)
+            Toggle(
+                "Show title and artist to the audience",
+                isOn: Binding(get: { manager.shareTrack }, set: manager.setShareTrack)
+            )
+            .accessibilityIdentifier("audience.shareTrack")
+
+            if manager.locked {
+                Label("Performance Lock is on. Unlock to arm output or edit the schedule.", systemImage: "lock")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var screenChanges: NotificationCenter.Publisher {
@@ -88,94 +126,95 @@ struct AudienceView: View {
 
     private var displayPicker: some View {
         Picker("Display", selection: $manager.display) {
-            Text("No display chosen (preview only)").tag(UInt32?.none)
+            Text("No display selected").tag(UInt32?.none)
             ForEach(output.destinations, id: \.id) { destination in
                 Text(destination.name).tag(UInt32?.some(destination.id))
             }
         }
         .disabled(manager.armed)
-        .frame(width: 420, height: 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("audience.display")
     }
 
     private var modePicker: some View {
-        Picker("Mode", selection: Binding(get: { manager.mode }, set: manager.selectMode)) {
+        Picker("Scene", selection: Binding(get: { manager.mode }, set: manager.selectMode)) {
             ForEach(AudienceMode.allCases, id: \.self) { mode in
                 Text(Self.title(mode)).tag(mode)
             }
         }
         .pickerStyle(.segmented)
-        .frame(width: 420, height: 24)
         .accessibilityIdentifier("audience.mode")
     }
 
-    private var shareToggle: some View {
-        Toggle(
-            "Show title and artist to the audience",
-            isOn: Binding(get: { manager.shareTrack }, set: manager.setShareTrack)
-        )
-        .frame(width: 420, height: 24, alignment: .leading)
-        .accessibilityIdentifier("audience.shareTrack")
-    }
-
-    private var scheduleFields: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            labelledField("Venue time zone", text: $manager.timeZoneText, identifier: "audience.timeZone")
-            labelledField("Display latency (ms)", text: $manager.latencyText, identifier: "audience.latency")
-            HStack(spacing: 10) {
-                Button("Apply schedule", action: manager.applySchedule)
-                    .disabled(!manager.scheduleEditable)
-                    .frame(width: 205, height: 30)
-                    .accessibilityIdentifier("audience.apply")
+    private var scheduleControls: some View {
+        RigSection("Countdown schedule", systemImage: "clock") {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(manager.rehearsalTarget == nil ? "Target: \(manager.targetDescription)" :
+                        "Rehearsal only: \(manager.targetDescription)")
+                        .font(.callout.bold())
+                    if let remaining = manager.remainingSeconds {
+                        Text(manager.armed ? "Wall-clock time left: \(remaining) s" :
+                            "Wall-clock time left at last update: \(remaining) s")
+                            .font(.callout)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .help("The countdown uses the venue clock, independently of djay.")
+                            .accessibilityIdentifier("audience.remaining")
+                    }
+                }
+                Spacer(minLength: 0)
                 Button(manager.rehearsalTarget == nil ? "Rehearse 35 min" : "End rehearsal",
                        action: manager.toggleRehearsal)
                     .disabled(manager.rehearsalTarget == nil &&
                         (!manager.armed || manager.cutActive || manager.locked || manager.scheduleError != nil))
-                    .frame(width: 205, height: 30)
+                    .fixedSize()
                     .accessibilityIdentifier("audience.rehearsal")
             }
-            Text(manager.scheduleError ?? " ")
-                .font(.caption)
-                .foregroundColor(.red)
-                .frame(width: 420, height: 30, alignment: .topLeading)
-            Text(manager.rehearsalTarget == nil ? "Target: \(manager.targetDescription)" :
-                "REHEARSAL ONLY: \(manager.targetDescription)")
-                .font(.caption)
-                .frame(width: 420, height: 20, alignment: .leading)
-            Text(remainingText)
-                .font(.caption)
-                .frame(width: 420, height: 20, alignment: .leading)
-                .accessibilityIdentifier("audience.remaining")
+            Button {
+                showsSchedule.toggle()
+            } label: {
+                Label("Schedule settings", systemImage: showsSchedule ? "chevron.down" : "chevron.right")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityValue(showsSchedule ? "Expanded" : "Collapsed")
+            .accessibilityIdentifier("audience.schedule")
+            if showsSchedule {
+                scheduleFields
+            }
+            if let error = manager.scheduleError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
-    private var remainingText: String {
-        manager.remainingSeconds.map { "Wall-clock time left: \($0) s (independent of djay)" } ?? " "
+    private var scheduleFields: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                scheduleField("Venue time zone", text: $manager.timeZoneText, identifier: "audience.timeZone")
+                scheduleField("Display latency (ms)", text: $manager.latencyText, identifier: "audience.latency")
+            }
+            Button("Apply schedule", action: manager.applySchedule)
+                .disabled(!manager.scheduleEditable)
+                .accessibilityIdentifier("audience.apply")
+        }
+        .padding(.top, 8)
     }
 
-    private func labelledField(_ label: String, text: Binding<String>, identifier: String) -> some View {
-        HStack(spacing: 10) {
+    private func scheduleField(_ label: String, text: Binding<String>, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .frame(width: 150, height: 24, alignment: .leading)
-            TextField("", text: text)
+                .font(.callout)
+                .accessibilityHidden(true)
+            TextField(label, text: text)
+                .labelsHidden()
                 .disabled(!manager.scheduleEditable)
-                .frame(width: 260, height: 24)
+                .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier)
         }
-    }
-
-    private func buttonRow(_ left: AudienceButtonSpec, _ right: AudienceButtonSpec) -> some View {
-        HStack(spacing: 10) {
-            rowButton(left)
-            rowButton(right)
-        }
-    }
-
-    private func rowButton(_ spec: AudienceButtonSpec) -> some View {
-        Button(spec.title, action: spec.action)
-            .disabled(spec.disabled)
-            .frame(width: 205, height: 30)
-            .accessibilityIdentifier(spec.identifier)
     }
 
     private static func title(_ mode: AudienceMode) -> String {

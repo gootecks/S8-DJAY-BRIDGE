@@ -8,13 +8,16 @@ enum RigDestination: String, Identifiable {
     case setup = "Setup"
     case mapping = "djay Mapping"
     case assignments = "Assignments"
+    case shows = "Shows"
     case layoutStudio = "Layout Studio"
     case trackTitles = "Track Titles"
     case configuration = "Configuration"
     case sessionDetails = "Session Details"
 
     static let sessionTools: [Self] = [.practice, .audience, .sessionDetails]
-    static let setupTools: [Self] = [.setup, .mapping, .assignments, .layoutStudio, .trackTitles, .configuration]
+    static let setupTools: [Self] = [
+        .setup, .assignments, .mapping, .shows, .layoutStudio, .trackTitles, .configuration
+    ]
 
     var id: Self {
         self
@@ -33,6 +36,7 @@ enum RigDestination: String, Identifiable {
         case .setup: "gearshape"
         case .mapping: "pianokeys"
         case .assignments: "slider.horizontal.3"
+        case .shows: "music.note.house"
         case .layoutStudio: "rectangle.3.group"
         case .trackTitles: "music.note.list"
         case .configuration: "switch.2"

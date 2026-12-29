@@ -8,31 +8,32 @@ struct AssignmentPanelView: View {
     @ObservedObject var controls: RigControls
     @ObservedObject var shows: RigShows
     @ObservedObject var workspace: RigWorkspace
+    let scroll: ScrollViewProxy?
     @State private var side = PanelSide.left
     @State private var slot = 2
+
+    private enum ScrollTarget: Hashable {
+        case editor
+    }
 
     var body: some View {
         let preview = model.pendingEffective
         let overridden = Set(preview.bindings.map(\.control))
-        return GroupBox("S8 Display Buttons") {
-            VStack(alignment: .leading, spacing: 10) {
-                Picker("Display", selection: $side) {
-                    Text("Left").tag(PanelSide.left)
-                    Text("Right").tag(PanelSide.right)
-                }
-                .pickerStyle(.segmented)
-                .disabled(model.draft?.fixedControl != nil)
-                HStack(spacing: 16) {
-                    edge(1 ... 4, overridden: overridden)
-                    edge(5 ... 8, overridden: overridden)
-                }
-                selection(in: preview)
-                Text("Save the assignment, click Stage, then choose Shows → Promote to make it live.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        return RigSection("S8 Display Buttons", systemImage: "rectangle.split.3x1") {
+            Picker("Display", selection: $side) {
+                Text("Left Display").tag(PanelSide.left)
+                Text("Right Display").tag(PanelSide.right)
             }
-            .padding(6)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(model.draft?.fixedControl != nil)
+            HStack(alignment: .top, spacing: 16) {
+                edge("Left Edge", slots: 1 ... 4, overridden: overridden)
+                edge("Right Edge", slots: 5 ... 8, overridden: overridden)
+            }
+            Divider()
+            selection(in: preview)
         }
         .onChange(of: model.draft?.fixedControl) { value in
             guard let value, let button = AssignmentCatalog.displayButton(value) else { return }
@@ -41,52 +42,69 @@ struct AssignmentPanelView: View {
         }
     }
 
-    private func edge(_ slots: ClosedRange<Int>, overridden: Set<String>) -> some View {
-        VStack(spacing: 4) {
+    private func edge(_ title: String, slots: ClosedRange<Int>, overridden: Set<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
             ForEach(slots, id: \.self) { number in
-                slotTile(number, overridden: overridden.contains("\(side.workspaceName).button.\(number)"))
-                    .frame(height: 24)
+                let overridden = overridden.contains("\(side.workspaceName).button.\(number)")
+                slotTile(number, overridden: overridden)
+                    .frame(minHeight: 24, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var control: String {
         "\(side.workspaceName).button.\(slot)"
     }
 
+    @ViewBuilder
     private func slotTile(_ number: Int, overridden: Bool) -> some View {
-        let prefix = "\(number) · "
-        return Group {
-            if let action = RigControls.displayButtonActions[number] {
-                Button {
-                    slot = number
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(prefix + AssignmentCatalog.actionLabel(action))
-                        if overridden {
-                            Image(systemName: "slider.horizontal.3")
-                                .accessibilityLabel("Has overrides")
-                        }
+        if let action = RigControls.displayButtonActions[number] {
+            Button {
+                slot = number
+            } label: {
+                HStack(spacing: 6) {
+                    slotNumber(number)
+                    Text(AssignmentCatalog.actionLabel(action))
+                    Spacer(minLength: 0)
+                    if overridden {
+                        Image(systemName: "slider.horizontal.3")
+                            .accessibilityLabel("Has overrides")
                     }
-                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .background(
-                    number == slot ? Color.accentColor.opacity(0.25) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 6)
-                )
-                .disabled(model.draft?.fixedControl != nil)
-                .accessibilityAddTraits(number == slot ? .isSelected : [])
-            } else {
-                HStack {
-                    Text(prefix + (number == 1 ? "NI Color" : "NI Template"))
-                    Text("Reserved").font(.caption)
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Button \(number), reserved for Native Instruments")
-                .help(number == 1 ? "Native Instruments color settings" : "Native Instruments template switching")
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.bordered)
+            .background(
+                number == slot ? Color.accentColor.opacity(0.25) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+            .disabled(model.draft?.fixedControl != nil)
+            .accessibilityAddTraits(number == slot ? .isSelected : [])
+        } else {
+            HStack(spacing: 6) {
+                slotNumber(number)
+                Text(number == 1 ? "NI Color" : "NI Template")
+                Spacer(minLength: 0)
+                Text("Reserved").font(.caption)
+            }
+            .padding(.horizontal, 8)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Button \(number), \(number == 1 ? "NI Color" : "NI Template"), reserved")
+            .help(number == 1 ? "Native Instruments color settings" : "Native Instruments template switching")
         }
+    }
+
+    private func slotNumber(_ number: Int) -> some View {
+        Text("\(number)")
+            .monospacedDigit()
+            .frame(width: 16, alignment: .leading)
+            .foregroundStyle(.secondary)
     }
 
     @ViewBuilder
@@ -99,27 +117,56 @@ struct AssignmentPanelView: View {
             let pending = resolved(in: preview, page: page)
             let overrides = preview.bindings.filter { $0.control == control }
             HStack {
-                Text("\(AssignmentCatalog.label(control)) · Default: \(defaults)").fontWeight(.medium)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(AssignmentCatalog.label(control)).font(.headline)
+                    Text("\(page.title.capitalized) page · Default: \(defaults)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button(overrides.isEmpty ? "Change…" : "Add Override…") { model.editDisplayButton(slot, on: side) }
                     .disabled(model.isLocked || model.draft != nil)
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text("When pressed on \(page.title.capitalized):")
-                Text("Live: \(summary(live, defaults: defaults))")
+            VStack(alignment: .leading, spacing: 4) {
+                actionRow("Live", value: summary(live, defaults: defaults))
                 if let staged {
-                    Text("Staged: \(summary(staged, defaults: defaults))")
+                    actionRow("Staged", value: summary(staged, defaults: defaults))
                 }
                 if hasPendingChanges {
-                    Text("Pending: \(summary(pending, defaults: defaults))")
+                    actionRow("Pending", value: summary(pending, defaults: defaults))
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.callout)
+            if let draft = model.draft, draft.fixedControl == control {
+                AssignmentForm(model: model, controls: controls)
+                    .id(ScrollTarget.editor)
+                    .onAppear { revealEditor() }
+                    .onChange(of: draft.id) { _ in revealEditor() }
+            }
             ForEach(overrides) { binding in
+                Divider()
                 overrideRow(binding)
             }
         }
+    }
+
+    private func revealEditor() {
+        guard let scroll else { return }
+        // Wait for the newly inserted form to register its scroll target.
+        DispatchQueue.main.async {
+            scroll.scrollTo(ScrollTarget.editor, anchor: .top)
+        }
+    }
+
+    private func actionRow(_ title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .foregroundStyle(.secondary)
+                .frame(width: 62, alignment: .leading)
+            Text(value)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var hasPendingChanges: Bool {

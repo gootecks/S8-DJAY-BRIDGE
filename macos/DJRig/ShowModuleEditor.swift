@@ -17,6 +17,7 @@ struct ShowModuleEditor: View {
     @ObservedObject var shows: RigShows
     let locked: Bool
     let report: (String) -> Void
+    @State private var moduleID: String?
     @State private var name = ""
     @State private var deckMode: RigDeckMode?
     @State private var footer: RigFooterModule?
@@ -27,47 +28,82 @@ struct ShowModuleEditor: View {
     }
 
     var body: some View {
-        DisclosureGroup("Workspace modules") {
+        DisclosureGroup {
             let resolved = source.effective
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Switches stage changes only. Promote to go live. Later placements win for each setting.")
+            let blocked = locked || !shows.unresolvedEquipment.isEmpty
+            VStack(alignment: .leading, spacing: 8) {
+                Text(shows.staged == nil ? "\(source.name) (live)" : "\(source.name) (staged)")
                     .font(.callout).foregroundStyle(.secondary)
-                ForEach(resolved.modules) { module in
-                    HStack {
-                        Text(module.id).fontWeight(.semibold)
-                        Text(module.summary).foregroundStyle(.secondary)
-                        Spacer()
-                        ForEach(ShowPlacement.Side.allCases, id: \.self) { side in
-                            Toggle(side.rawValue.capitalized, isOn: selection(module.id, side, resolved))
-                        }
-                    }
+                placements(resolved, blocked: blocked)
+                DisclosureGroup("New module") {
+                    newModule(resolved)
+                        .padding(.top, 6)
+                        .disabled(blocked)
                 }
-                TextField("New module ID", text: $name)
-                Picker("Deck", selection: $deckMode) {
-                    Text("Inherit").tag(nil as RigDeckMode?)
-                    ForEach(RigDeckMode.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+                if blocked {
+                    Text(locked ? "Use Unlock… at the top of Setup to stage modules."
+                        : "Map imported equipment to stage modules.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
-                Picker("Footer", selection: $footer) {
-                    Text("Inherit").tag(nil as RigFooterModule?)
-                    ForEach(RigFooterModule.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
-                }
-                Picker("Show theme", selection: $theme) {
-                    Text("Inherit").tag(nil as String?)
-                    ForEach(resolved.themes, id: \.name) { Text($0.name).tag(Optional($0.name)) }
-                }
-                Button("Stage New Module") {
-                    var draft = source
-                    draft.modules.append(ShowModule(id: name, deckMode: deckMode, footer: footer, theme: theme))
-                    if stage(draft) {
-                        name = ""
-                    }
-                }
-                .disabled(!ShowDocument.isSlug(name) || resolved.modules.contains { $0.id == name }
-                    || (deckMode == nil && footer == nil && theme == nil))
-                Text("Use 1–48 letters, digits, dots, underscores or hyphens. Start with a letter or digit.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
-            .disabled(locked || !shows.unresolvedEquipment.isEmpty)
+            .padding(.top, 6)
+        } label: {
+            Label("Workspace modules", systemImage: "rectangle.3.group")
+                .font(.headline)
+        }
+    }
+
+    @ViewBuilder
+    private func placements(_ resolved: ShowDocument, blocked: Bool) -> some View {
+        if let module = resolved.modules.first(where: { $0.id == moduleID }) ?? resolved.modules.first {
+            Picker("Module", selection: Binding(get: { module.id }, set: { moduleID = $0 })) {
+                ForEach(resolved.modules) { Text($0.id).tag($0.id) }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(module.summary)
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                ForEach(ShowPlacement.Side.allCases, id: \.self) { side in
+                    Toggle("\(side.rawValue.capitalized) panel", isOn: selection(module.id, side, resolved))
+                        .disabled(blocked)
+                }
+            }
+            Text("Toggles stage changes. Later placements override earlier settings; promote to go live.")
+                .font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text("No modules in this show.").font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private func newModule(_ resolved: ShowDocument) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("Module ID", text: $name)
+            Text("Use 1–48 letters, digits, dots, underscores or hyphens. Start with a letter or digit.")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("Deck", selection: $deckMode) {
+                Text("Inherit").tag(nil as RigDeckMode?)
+                ForEach(RigDeckMode.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+            }
+            Picker("Footer", selection: $footer) {
+                Text("Inherit").tag(nil as RigFooterModule?)
+                ForEach(RigFooterModule.allCases, id: \.self) { Text($0.rawValue.capitalized).tag(Optional($0)) }
+            }
+            Picker("Show theme", selection: $theme) {
+                Text("Inherit").tag(nil as String?)
+                ForEach(resolved.themes, id: \.name) { Text($0.name).tag(Optional($0.name)) }
+            }
+            Button("Stage New Module") {
+                var draft = source
+                draft.modules.append(ShowModule(id: name, deckMode: deckMode, footer: footer, theme: theme))
+                if stage(draft) {
+                    moduleID = name
+                    name = ""
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!ShowDocument.isSlug(name) || resolved.modules.contains { $0.id == name }
+                || (deckMode == nil && footer == nil && theme == nil))
         }
     }
 

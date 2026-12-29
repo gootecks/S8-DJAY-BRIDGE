@@ -47,32 +47,30 @@ struct S8MappingView: View {
 
     var body: some View {
         let workspace = NSWorkspace.shared.notificationCenter
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Endpoint: \(S8MappingDocument.endpoint)").font(.headline)
-            Text("Preset recommendation (\(model.layout.name)): \(recommendation ?? "Unavailable")")
-            HStack {
-                Text("Last saved by djay: \(savedByDjay ?? "Unknown")")
-                if savedByDjay == nil, !installed.isEmpty {
-                    Button("Choose djay Preferences…") { readPreference() }
-                        .help("macOS may restrict access. Choose djay’s preferences file to check its saved mapping.")
-                }
-            }
-            Text("Active mapping isn’t verified. In djay, use MIDI → Configure Kontrol S8 MIDI Full to confirm it.")
-                .foregroundStyle(.secondary)
+        let reason = unavailability
+        VStack(alignment: .leading, spacing: 12) {
             files
-            if let file = installed.first(where: { $0.id == selectedFile }) {
-                editor(for: file)
-            }
-            if let reason = unavailability {
-                Text(reason).foregroundStyle(.secondary)
-            }
             if let failure {
-                Text(failure).foregroundStyle(.red)
+                Label(failure, systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.red)
             }
             if let savedBackup {
-                Text("Saved to the installed file. Reopen djay, confirm the mapping, and test the control.")
-                Text("Backup: \(savedBackup.path)").textSelection(.enabled).foregroundStyle(.secondary)
+                RigSection {
+                    Label("Mapping saved", systemImage: "checkmark.circle").font(.headline)
+                    Text("Reopen djay, confirm the mapping, and test the control and its LEDs.")
+                    Text("Backup: \(savedBackup.path)").font(.caption).textSelection(.enabled)
+                }
             }
+            if let reason {
+                Label(reason, systemImage: "lock.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            if let file = installed.first(where: { $0.id == selectedFile }) {
+                editor(for: file, canEdit: reason == nil)
+            }
+            mappingDetails
         }
         .onAppear { reload() }
         .onChange(of: model.layout) { _ in updateRecommendation() }
@@ -96,10 +94,11 @@ struct S8MappingView: View {
     }
 
     private var files: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        RigSection("Installed Mapping", systemImage: "pianokeys") {
             HStack {
                 if installed.isEmpty {
-                    Text("No readable installed mappings for this endpoint.")
+                    Text("No readable mappings for \(S8MappingDocument.endpoint).")
+                        .foregroundStyle(.secondary)
                 } else {
                     Picker("Installed Mapping File", selection: Binding(
                         get: { selectedFile }, set: { name in selectFile(name) }
@@ -108,90 +107,124 @@ struct S8MappingView: View {
                             Text(file.id).tag(Optional(file.id))
                         }
                     }
+                    .labelsHidden()
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 Button("Refresh Installed Files") {
                     savedBackup = nil
                     reload()
                 }
+                .fixedSize()
             }
-            Text("Location: \(store.mappingDirectory.path)")
-                .font(.caption)
+            Text("Active mapping unverified. In djay, check MIDI → Configure \(S8MappingDocument.endpoint).")
+                .font(.callout)
                 .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func editor(for file: S8InstalledMapping) -> some View {
+    private func editor(for file: S8InstalledMapping, canEdit: Bool) -> some View {
         let terms = inputSearch.split(whereSeparator: \.isWhitespace)
         let inputs = terms.isEmpty ? file.document.inputs : file.document.inputs.filter { $0.matches(terms) }
-        return VStack(alignment: .leading, spacing: 6) {
-            TextField("Search MIDI inputs or actions", text: $inputSearch)
-            HStack(alignment: .top, spacing: 12) {
-                if inputs.isEmpty {
-                    Text("No matching inputs.").foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 180, alignment: .topLeading)
-                } else {
-                    List(inputs, selection: $selectedRow) { row in
-                        VStack(alignment: .leading) {
-                            Text(row.address)
-                            Text("Row \(row.id + 1) · \(row.action ?? "No action")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .tag(row.id)
+        return RigSection {
+            HStack(alignment: .top, spacing: 16) {
+                inputList(inputs)
+                    .frame(minWidth: 210, maxWidth: .infinity, alignment: .leading)
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Action").font(.headline).accessibilityAddTraits(.isHeader)
+                    if let row = inputs.first(where: { $0.id == selectedRow }) {
+                        inspector(file: file, row: row, canEdit: canEdit)
+                    } else {
+                        Text("Select a MIDI input to review or replace its action.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
                     }
-                    .accessibilityLabel("MIDI inputs")
-                    .frame(maxWidth: .infinity, minHeight: 180, idealHeight: 210, maxHeight: 210)
                 }
-                if let row = inputs.first(where: { $0.id == selectedRow }) {
-                    inspector(file: file, row: row)
-                } else {
-                    Text("Select a row to review its action. Rows at the same address are edited separately.")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 260, alignment: .leading)
-                }
+                .frame(minWidth: 235, maxWidth: .infinity, alignment: .leading)
             }
         }
         .onChange(of: selectedRow) { _ in resetAction() }
     }
 
-    private func inspector(file: S8InstalledMapping, row: S8MappingInput) -> some View {
+    private func inputList(_ inputs: [S8MappingInput]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("MIDI Inputs").font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                Text(inputs.count, format: .number)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("\(inputs.count) inputs")
+            }
+            TextField("Search MIDI inputs or actions", text: $inputSearch)
+            if inputs.isEmpty {
+                Text("No matching inputs.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                List(inputs, selection: $selectedRow) { row in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.address)
+                        Text("Row \(row.id + 1) · \(row.action ?? "No action")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .help(row.action ?? "No action")
+                    }
+                    .tag(row.id)
+                }
+                .listStyle(.inset)
+                .accessibilityLabel("MIDI inputs")
+                .frame(height: 210)
+            }
+        }
+    }
+
+    private func inspector(file: S8InstalledMapping, row: S8MappingInput, canEdit: Bool) -> some View {
         let compatible = actions.alternatives(for: row)
         let filtered = actionSearch.isEmpty ? compatible : compatible.filter {
             $0.localizedCaseInsensitiveContains(actionSearch)
         }
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Row \(row.id + 1) · \(row.address)").font(.headline)
-            Text("Current Action: \(row.action ?? "No action")").textSelection(.enabled)
+            Text("Row \(row.id + 1) · \(row.address)")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Text(row.action ?? "No action")
+                .fontWeight(.medium)
+                .textSelection(.enabled)
+                .accessibilityLabel("Current action: \(row.action ?? "No action")")
             if compatible.isEmpty {
                 Text("No compatible replacement action was found in the installed mappings.")
                     .foregroundStyle(.secondary)
             } else {
-                TextField("Filter action keys", text: $actionSearch)
-                Picker("Replacement Action", selection: $replacement) {
-                    Text("Choose an action").tag(nil as String?)
-                    ForEach(filtered, id: \.self) { action in
-                        Text(action).tag(Optional(action))
+                VStack(alignment: .leading, spacing: 6) {
+                    Divider()
+                    Text("Replacement Action")
+                        .font(.callout.weight(.medium))
+                        .accessibilityHidden(true)
+                    TextField("Filter action keys", text: $actionSearch)
+                    Picker("Replacement Action", selection: $replacement) {
+                        Text("Choose an action").tag(nil as String?)
+                        ForEach(filtered, id: \.self) { action in
+                            Text(action).tag(Optional(action))
+                        }
                     }
+                    .labelsHidden()
+                    if filtered.isEmpty {
+                        Text("No action keys match the filter.").foregroundStyle(.secondary)
+                    }
+                    Button("Review and Save…") {
+                        guard let replacement, filtered.contains(replacement) else { return }
+                        confirmation = Change(file: file, row: row, action: replacement)
+                        reviewing = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(replacement.map { !filtered.contains($0) } ?? true)
                 }
-                if filtered.isEmpty {
-                    Text("No action keys match the filter.").foregroundStyle(.secondary)
-                }
-                Text("Keys come from compatible inputs in the installed mappings. Only the action key changes; "
-                    + "check the control and LEDs in djay after saving.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Button("Review and Save…") {
-                    guard let replacement, filtered.contains(replacement) else { return }
-                    confirmation = Change(file: file, row: row, action: replacement)
-                    reviewing = true
-                }
-                .disabled(replacement.map { !filtered.contains($0) } ?? true)
+                .disabled(!canEdit)
             }
         }
-        .frame(width: 260, alignment: .leading)
-        .disabled(unavailability != nil)
         .onChange(of: actionSearch) { _ in replacement = nil }
     }
 
@@ -220,6 +253,27 @@ struct S8MappingView: View {
 }
 
 private extension S8MappingView {
+    var mappingDetails: some View {
+        DisclosureGroup("Mapping Details") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Endpoint: \(S8MappingDocument.endpoint)")
+                Text("Recommended for \(model.layout.name): \(recommendation ?? "Unavailable")")
+                Text("Last saved by djay: \(savedByDjay ?? "Unknown")")
+                if savedByDjay == nil, !installed.isEmpty {
+                    Button("Choose djay Preferences…") { readPreference() }
+                        .help("Read djay’s saved selection without modifying its preferences.")
+                }
+                Text("Location: \(store.mappingDirectory.path)")
+                    .textSelection(.enabled)
+                Text("Rows at the same address are edited separately. Replacement actions come from compatible "
+                    + "inputs in the installed mappings.")
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.top, 4)
+        }
+    }
+
     func readPreference() {
         let files = S8SavedMapping.preferenceFiles
         let panel = NSOpenPanel()

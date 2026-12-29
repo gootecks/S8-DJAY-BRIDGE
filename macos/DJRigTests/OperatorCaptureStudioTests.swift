@@ -46,7 +46,7 @@ final class OperatorCaptureStudioTests: XCTestCase {
         XCTAssertEqual(workspace.layoutDocument, performing)
         XCTAssertEqual(panelInputs(rig), originalInputs)
 
-        try press(730, 512, in: sheet)
+        try press(sheet.frame.width - 110, sheet.frame.height - 26, in: sheet) // Cancel in the pinned footer.
         XCTAssertTrue(host.settle(limit: 1) { dismissed && host.window.attachedSheet == nil })
         XCTAssertEqual(workspace.layoutDocument, performing)
         XCTAssertEqual(panelInputs(rig), originalInputs)
@@ -67,11 +67,12 @@ final class OperatorCaptureStudioTests: XCTestCase {
     private func restoreDraft(in studio: NSView, host: OperatorHost) throws -> Frame {
         let sheet = try XCTUnwrap(studio.window)
         let baseline = try Frame(studio)
-        try press(760, 62, in: sheet)
+        try press(687, 62, in: sheet) // Library tab.
         XCTAssertTrue(host.settle { self.fieldValue("Performing layout", in: studio) })
-        try press(595, 238, in: sheet) // Restore previous layout in the fixed-size Studio sheet.
+        try OperatorOutput().save(Frame(studio).operatorImage(), named: "studio-library")
+        try press(605, 248, in: sheet) // Restore Previous Layout in Saved Layouts.
         XCTAssertTrue(host.settle { self.fieldValue("Amber draft", in: studio) })
-        try press(610, 62, in: sheet)
+        try press(541, 62, in: sheet) // Page tab.
         XCTAssertTrue(host.settle { self.fieldValue("FFB832", in: studio) })
         let preview = try Frame(studio)
         XCTAssertNotEqual(try preview.panelInterior(), try baseline.panelInterior(),

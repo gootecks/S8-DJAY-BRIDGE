@@ -103,7 +103,7 @@ struct MonitorDeck {
 
     private var recoveryHint: String? {
         guard readout?.metadataGuidance(for: number) != nil else { return nil }
-        return "See Recover track titles in Session Details."
+        return "Open Track Titles to recover missing metadata."
     }
 
     var source: String {

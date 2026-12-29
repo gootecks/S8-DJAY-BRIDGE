@@ -24,7 +24,8 @@ struct DeckView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            ArmedAudienceBar(manager: model.audience) { navigate(.audience) }
             if let replay = model.replay, !compact {
                 PracticeReplayView(replay: replay, back: model.endReplay)
             } else {
@@ -32,6 +33,8 @@ struct DeckView: View {
             }
         }
         .rigWindowMode(compact: compact)
+        .onChange(of: hardware.phase) { _ in preflightFailure = nil }
+        .onChange(of: hardware.needsRecovery) { _ in preflightFailure = nil }
         .disabled(model.phase == .quitting)
         .sheet(item: $sheet, content: operatorSheet)
         .alert("Start Kontrol S8?", isPresented: $confirmsStart) {
@@ -66,11 +69,14 @@ struct DeckView: View {
                                 .padding(12)
                         }
                         if model.showingExample {
-                            Label("Offline example · Recorded snapshot for this Mac only.", systemImage: "info.circle")
-                                .font(.callout.bold())
-                                .padding(8)
-                                .frame(maxWidth: .infinity)
-                                .background(Color.accentColor.opacity(0.12))
+                            HStack {
+                                Label("Offline example · This Mac only", systemImage: "info.circle")
+                                    .font(.callout.bold())
+                                Button("Back to live", action: model.showLive)
+                            }
+                            .padding(8)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.accentColor.opacity(0.12))
                         }
                         destinationContent
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -79,7 +85,7 @@ struct DeckView: View {
             }
             PerformanceControls(
                 model: model, hardware: hardware, preflight: preflight,
-                failure: preflightFailure ?? hardware.failure,
+                failure: hardware.failure ?? preflightFailure,
                 requestStart: requestStart, openSetup: openSetup, compact: compact
             )
         }
@@ -190,7 +196,7 @@ extension DeckView {
         case .practice:
             utilityPage {
                 if model.showingExample {
-                    Button("Back to live", action: model.showLive)
+                    Text("Return to live before opening a practice file.")
                 } else {
                     PracticeBar(model: model, workspace: model.workspace, document: $practice)
                 }
@@ -198,7 +204,6 @@ extension DeckView {
         case .trackTitles:
             utilityPage {
                 ServiceView(service: model.service, model: model)
-                PerformanceServiceRetry(model: model)
             }
         case .configuration:
             utilityPage {
@@ -208,7 +213,7 @@ extension DeckView {
             utilityPage {
                 SessionDetails(store: model.sessionDetails)
             }
-        case .audience, .setup, .assignments, .mapping, .layoutStudio:
+        case .audience, .setup, .assignments, .mapping, .shows, .layoutStudio:
             EmptyView()
         }
     }
@@ -216,9 +221,7 @@ extension DeckView {
     private func utilityPage(@ViewBuilder content: () -> some View) -> some View {
         scrollPage {
             VStack(alignment: .leading, spacing: 16) {
-                Text(destination.rawValue)
-                    .font(.title.bold())
-                    .accessibilityAddTraits(.isHeader)
+                RigHeading(destination.rawValue, systemImage: destination.symbol)
                 content()
             }
         }
@@ -245,11 +248,14 @@ extension DeckView {
         case .setup: openSetup(.devices)
         case .mapping: openSetup(.mapping)
         case .assignments: openSetup(.assignments)
+        case .shows: openSetup(.shows)
         case .layoutStudio:
             if !model.isLocked {
                 sheet = .layoutStudio
             }
-        case .audience: sheet = .audience
+        case .audience:
+            compact = false
+            sheet = .audience
         case .monitor, .panels, .practice, .trackTitles, .configuration, .sessionDetails:
             destination = item
         }
@@ -264,16 +270,17 @@ extension DeckView {
             LayoutStudio(model: model, workspace: model.workspace)
         case .audience:
             VStack(spacing: 0) {
-                ScrollView {
-                    AudienceView(manager: model.audience)
+                HStack {
+                    RigHeading("Audience", systemImage: RigDestination.audience.symbol)
+                    Spacer()
+                    Button("Done") { sheet = nil }
+                        .keyboardShortcut(.cancelAction)
                 }
-                .frame(width: AudienceView.size.width, height: 420)
+                .padding(18)
                 Divider()
-                Button("Done") { sheet = nil }
-                    .keyboardShortcut(.defaultAction)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(12)
+                AudienceView(manager: model.audience)
             }
+            .frame(width: 700, height: 496)
         }
     }
 
@@ -285,6 +292,7 @@ extension DeckView {
 
     private func requestStart() {
         guard model.canStart else { return }
+        compact = false
         do {
             try hardware.checkBeforeStart()
             preflightFailure = nil
@@ -311,12 +319,13 @@ private struct WorkspaceDeck: View {
                 DeckPicture(snapshot: model.panels.laptopDeck(on: side))
                     .equatable()
             } else {
-                reading(workspace.deck(side.panel))
                 PagePicture(input: workspace.input(side.panel, decks: model.panels.readout.decks))
                     .equatable()
                 ScrollView(.horizontal) {
                     WorkspaceBar(workspace: workspace, side: side.panel)
+                        .padding(.vertical, 4)
                 }
+                reading(workspace.deck(side.panel))
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity)
@@ -324,7 +333,7 @@ private struct WorkspaceDeck: View {
 
     private var header: some View {
         HStack {
-            Text(title).font(.headline)
+            Text(title).font(.title3.bold())
             Spacer()
             if model.showingExample {
                 if let snapshot = model.panels.laptopDeck(on: side) {
@@ -361,7 +370,7 @@ private struct WorkspaceDeck: View {
             "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
         } ?? "Unavailable"
         return VStack(alignment: .leading, spacing: 2) {
-            Text("Source: \(source) · Age: \(age)")
+            Text(source == "Unavailable" ? "Source unavailable" : "\(source) · \(age)")
                 .monospacedDigit()
             if let notice = readout.decks[deck]?.notice {
                 Text(notice)

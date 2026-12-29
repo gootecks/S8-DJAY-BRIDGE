@@ -27,16 +27,8 @@ struct PerformanceControls: View {
                 PerformanceFeedStatus(model: model, service: model.service, compact: compact)
                 Spacer(minLength: 0)
                 if !compact {
-                    if hardware.isIdle, model.canStart, failure == nil {
-                        Text("Quit Controller Editor before starting.")
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    } else if state == .waitingForInput {
-                        Text("Move an S8 control to verify input.")
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    } else if state == .running {
-                        FooterAudienceStatus(manager: model.audience)
+                    if let hint = guidance(state) {
+                        Text(hint).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 detailsButton
@@ -44,9 +36,34 @@ struct PerformanceControls: View {
             }
             .padding(.horizontal, compact ? 16 : 24)
             .frame(minHeight: compact ? 51 : 53)
+            if compact, let hint = guidance(state) {
+                Text(hint)
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .padding(.bottom, 8)
+            }
         }
         .font(.callout)
         .background(.bar)
+    }
+
+    private func guidance(_ state: RigHardwareIndicator) -> String? {
+        if model.showingExample {
+            return "Return to live to start the S8."
+        }
+        if model.titleRefresh != nil {
+            return "Waiting for title refresh."
+        }
+        if preflight.locked, state == .running {
+            return "Unlock to stop. Keep Controller Editor closed."
+        }
+        if state == .running {
+            return "Keep Controller Editor closed until the S8 stops."
+        }
+        if hardware.isIdle, model.canStart, failure == nil, hardware.failure == nil {
+            return "Quit Controller Editor before starting."
+        }
+        return state == .waitingForInput ? "Move an S8 control to verify input." : nil
     }
 
     @ViewBuilder
@@ -118,9 +135,18 @@ struct PerformanceControls: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.canStart)
-        } else if model.canStop, state != .stopping, state != .checkingRecovery, state != .restoring {
+        } else if showsStop(state) {
             Button("Stop", action: model.stop)
+                .disabled(!model.canStop)
                 .accessibilityLabel("Stop Kontrol S8")
+        }
+    }
+
+    private func showsStop(_ state: RigHardwareIndicator) -> Bool {
+        switch state {
+        case .stopping, .checkingRecovery, .restoring: false
+        case .running: true
+        default: model.canStop
         }
     }
 }
@@ -164,21 +190,6 @@ private struct PerformanceFeedStatus: View {
     }
 }
 
-@MainActor
-private struct FooterAudienceStatus: View {
-    @ObservedObject var manager: AudienceManager
-
-    var body: some View {
-        Label(
-            manager.armed ? (manager.isPreview ? "Audience preview" : "Audience armed") : "Audience off",
-            systemImage: "tv"
-        )
-        .foregroundStyle(.secondary)
-        .help(manager.outputLabel)
-        .lineLimit(1)
-    }
-}
-
 /// Offers a retry when the djaykit feed is gone; the supervisor stops trying after repeated failures.
 @MainActor
 struct PerformanceServiceRetry: View {
@@ -194,45 +205,6 @@ struct PerformanceServiceRetry: View {
                 }
             }
         }
-    }
-}
-
-/// Opens the private audience controls. Deliberately never disabled: blanking the public scene must stay
-/// reachable under the performance lock and in every phase.
-struct AudienceButton: View {
-    @ObservedObject var manager: AudienceManager
-    @State private var showing = false
-
-    var body: some View {
-        Button("Audience…") { showing = true }
-            .help("Control the public audience scene: countdown, Now Playing and blackout")
-            .sheet(isPresented: $showing) {
-                VStack(spacing: 0) {
-                    AudienceView(manager: manager)
-                    Divider()
-                    HStack {
-                        Spacer()
-                        Button("Done") { showing = false }
-                            .keyboardShortcut(.defaultAction)
-                    }
-                    .padding(12)
-                }
-            }
-    }
-}
-
-@MainActor
-struct LayoutStudioButton: View {
-    @ObservedObject var model: RigModel
-    @State private var showing = false
-
-    var body: some View {
-        Button("Layout Studio…") { showing = true }
-            .help("Edit how pages are laid out on the S8 panels")
-            .disabled(model.isLocked)
-            .sheet(isPresented: $showing) {
-                LayoutStudio(model: model, workspace: model.workspace)
-            }
     }
 }
 

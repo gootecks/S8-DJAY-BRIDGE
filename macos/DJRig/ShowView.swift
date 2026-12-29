@@ -98,6 +98,10 @@ struct ShowView: View {
 
     @State private var pending: ShowConfirmation?
     @State private var message = ""
+    @State private var compositionMessage = ""
+    @State private var modulesMessage = ""
+    @State private var editsMessage = ""
+    @State private var revisionMessage = ""
     @State private var note = ""
     @State private var picks: [String: String] = [:]
     @State private var revisionReview: ShowRevisionReview?
@@ -107,29 +111,21 @@ struct ShowView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                if locked {
-                    Text("Performance Lock is on. Preview and export still work. Unlock in Devices to change the show.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                if !message.isEmpty {
-                    Text(message).font(.callout)
-                }
-                ForEach(shows.loadIssues, id: \.self) { Text($0).font(.callout).foregroundStyle(.red) }
-                stagedSection
-                Divider()
-                ShowCompositionView(shows: shows, locked: locked) { message = $0 }
-                Divider()
-                ShowModuleEditor(shows: shows, locked: locked || shows.isLocked()) { message = $0 }
-                Divider()
-                ShowEditor(shows: shows, workspace: workspace, locked: locked) { message = $0 }
-                revisionSection
+        VStack(alignment: .leading, spacing: 14) {
+            liveSection
+            if locked {
+                Label("Preview and export are available. Use Unlock… at the top of Setup to make changes.",
+                      systemImage: "lock.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            feedback(message)
+            ForEach(shows.loadIssues, id: \.self) { Text($0).font(.callout).foregroundStyle(.red) }
+            stagedSection
+            editingSections
+            revisionSection
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.showLocalLayout, workspace.layoutDocument)
         .onChange(of: shows.liveRevision) { _ in
             revisionReview = nil
@@ -169,40 +165,20 @@ struct ShowView: View {
         pending = ShowConfirmation(action: action)
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Show: \(shows.active.name)").font(.headline)
-            Text(shows.liveSummary)
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Button("Import…") { chooseImport() }.disabled(locked)
-                Button("Export…") { export() }
+    private var liveSection: some View {
+        RigSection {
+            HStack(spacing: 8) {
+                RigStatus("Live show", color: .green)
+                Spacer()
+                Button("Export Live Show…", action: export)
+                Button("Import Package…", action: chooseImport)
+                    .disabled(locked)
             }
-        }
-    }
-
-    private var stagedSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Staged preview").font(.subheadline.weight(.semibold))
-            if let staged = shows.staged {
-                let preview = ShowPreview(
-                    document: staged, shows: shows, unresolvedEquipment: shows.unresolvedEquipment
-                )
-                ShowPreviewDetails(preview: preview)
-                equipmentMapping(staged)
-                TextField("Revision note (optional)", text: $note).disabled(locked)
-                HStack {
-                    Button("Promote…") { ask(.promote(staged, baseRevision: shows.liveRevision)) }
-                        .disabled(locked || !preview.canApply || shows.stagedIsOutdated)
-                    Button("Discard…") { ask(.discard(staged)) }.disabled(locked)
-                }
-                if shows.stagedIsOutdated {
-                    Text("This preview predates the live revision. Import or compose it again before promoting.")
-                        .font(.callout)
-                }
-            } else {
-                Text("Nothing staged. Compose a show, import a package or stage edits before promoting.")
-                    .font(.callout).foregroundStyle(.secondary)
+            RigHeading(shows.active.name, systemImage: "music.note.list")
+            Text(shows.liveSummary)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            if shows.staged == nil {
                 DisclosureGroup("Live assignments") {
                     ShowPreviewDetails(preview: ShowPreview(document: shows.active, shows: shows))
                 }
@@ -210,47 +186,111 @@ struct ShowView: View {
         }
     }
 
+    private var stagedSection: some View {
+        RigSection("Staged show", systemImage: "doc.badge.clock") {
+            if let staged = shows.staged {
+                let preview = ShowPreview(
+                    document: staged, shows: shows, unresolvedEquipment: shows.unresolvedEquipment
+                )
+                Text(staged.name).font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    TextField("Revision note (optional)", text: $note)
+                        .disabled(locked)
+                    Spacer(minLength: 4)
+                    Button("Discard…", role: .destructive) { ask(.discard(staged)) }
+                        .disabled(locked)
+                    Button("Promote to Live…") { ask(.promote(staged, baseRevision: shows.liveRevision)) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(locked || !preview.canApply || shows.stagedIsOutdated)
+                }
+                if shows.stagedIsOutdated {
+                    Label("This preview predates the live revision. Import or compose it again before promoting.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+                ShowPreviewDetails(preview: preview, showsName: false)
+                equipmentMapping(staged)
+            } else {
+                Text("Nothing staged. Import a package, compose a show or stage edits below.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var editingSections: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            RigSection {
+                ShowCompositionView(shows: shows, locked: locked) { compositionMessage = $0 }
+                feedback(compositionMessage)
+            }
+            RigSection {
+                ShowModuleEditor(shows: shows, locked: locked) { modulesMessage = $0 }
+                feedback(modulesMessage)
+                Divider()
+                ShowEditor(shows: shows, workspace: workspace, locked: locked) { editsMessage = $0 }
+                feedback(editsMessage)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func feedback(_ text: String) -> some View {
+        if !text.isEmpty {
+            Text(text)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     @ViewBuilder
     private func equipmentMapping(_ staged: ShowDocument) -> some View {
         if !shows.unresolvedEquipment.isEmpty {
             let choices = shows.knownEquipment.sorted()
-            Text("Map each imported equipment slot to S8, Launchpad or DAW before promoting.")
-                .font(.callout).foregroundStyle(.secondary)
-            ForEach(shows.unresolvedEquipment, id: \.self) { slot in
-                Picker(slot, selection: binding(for: slot)) {
-                    Text("Choose…").tag("")
-                    ForEach(choices, id: \.self) { Text($0).tag($0) }
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Map imported equipment").font(.headline)
+                Text("Choose an S8, Launchpad or DAW for each slot before promoting.")
+                    .font(.callout).foregroundStyle(.secondary)
+                ForEach(shows.unresolvedEquipment, id: \.self) { slot in
+                    Picker(slot, selection: binding(for: slot)) {
+                        Text("Choose…").tag("")
+                        ForEach(choices, id: \.self) { Text($0).tag($0) }
+                    }
+                    .disabled(locked)
                 }
-                .disabled(locked)
+                Button("Apply Mapping…") { ask(.mapEquipment(staged, picks)) }
+                    .disabled(locked || shows.stagedIsOutdated
+                        || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
             }
-            Button("Apply Mapping…") { ask(.mapEquipment(staged, picks)) }
-                .disabled(locked || shows.stagedIsOutdated
-                    || shows.unresolvedEquipment.contains { (picks[$0] ?? "").isEmpty })
         }
     }
 
     private var revisionSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Revisions").font(.subheadline.weight(.semibold))
-            if shows.revisions.isEmpty {
-                Text("No saved revisions yet. One is saved each time you promote or restore.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(shows.revisions) { revision in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(revision.name).font(.callout)
-                        Text("\(revision.date.formatted(date: .abbreviated, time: .shortened))"
-                            + (revision.note.isEmpty ? "" : " · \(revision.note)"))
-                            .font(.caption).foregroundStyle(.secondary)
+        RigSection {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    feedback(revisionMessage)
+                    if shows.revisions.isEmpty {
+                        Text("No saved revisions yet. One is saved each time you promote or restore.")
+                            .font(.callout).foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Button("Preview") { previewRevision(revision) }
+                    ForEach(shows.revisions) { revision in
+                        ShowRevisionRow(
+                            revision: revision,
+                            review: revisionReview?.revision.id == revision.id ? revisionReview : nil,
+                            locked: locked,
+                            preview: { previewRevision(revision) },
+                            restore: { ask(.restore($0)) }
+                        )
+                    }
                 }
-                if let review = revisionReview, review.revision.id == revision.id {
-                    ShowPreviewDetails(preview: review.preview, expanded: true)
-                    Button("Restore…") { ask(.restore(review)) }.disabled(locked || !review.preview.canApply)
-                }
+                .padding(.top, 6)
+            } label: {
+                Label("Revision history (\(shows.revisions.count))", systemImage: "clock.arrow.circlepath")
+                    .font(.headline)
             }
         }
     }
@@ -261,9 +301,9 @@ struct ShowView: View {
             let document = try shows.revisionDocument(revision.id)
             let preview = ShowPreview(document: document, shows: shows)
             revisionReview = ShowRevisionReview(revision: revision, preview: preview, liveRevision: shows.liveRevision)
-            message = ""
+            revisionMessage = ""
         } catch {
-            message = "Could not preview the revision: \(error.localizedDescription)"
+            revisionMessage = "Could not preview the revision: \(error.localizedDescription)"
         }
     }
 
@@ -292,7 +332,12 @@ struct ShowView: View {
             return
         }
         do {
-            message = try action.apply(to: shows, note: note).joined(separator: "\n")
+            let result = try action.apply(to: shows, note: note).joined(separator: "\n")
+            if case .restore = action {
+                revisionMessage = result
+            } else {
+                message = result
+            }
             if case .promote = action {
                 note = ""
             }
@@ -300,10 +345,13 @@ struct ShowView: View {
                 picks = [:]
             }
         } catch {
+            let failure = "Failed, nothing changed: \(error.localizedDescription)"
             if case .restore = action {
                 revisionReview = nil
+                revisionMessage = failure
+            } else {
+                message = failure
             }
-            message = "Failed, nothing changed: \(error.localizedDescription)"
         }
     }
 }

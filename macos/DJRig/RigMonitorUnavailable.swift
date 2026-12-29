@@ -60,6 +60,12 @@ struct RigMonitorUnavailable: View {
 
     private var connectionGuidance: String {
         let readout = model.panels.readout
+        if [workspace.deck(.left), workspace.deck(.right)].allSatisfy({ deck in
+            guard let reading = readout.freshReading(deck) else { return false }
+            return !reading.loadUnknown && !reading.hasLoadedTrack
+        }) {
+            return "Load a track in djay to see it here."
+        }
         if readout.isServiceConnected {
             return "No fresh loaded deck has been verified. Check djay’s OSC destination: 127.0.0.1:10000."
         }
