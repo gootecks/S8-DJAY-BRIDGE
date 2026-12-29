@@ -23,7 +23,7 @@ final class OperatorCaptureTests: XCTestCase {
     }
 
     private func setup(_ rig: OperatorRig, _ tab: PerformanceTab) -> some View {
-        PerformanceSetup(model: rig.model, preflight: rig.model.preflight, tab: .constant(tab), close: {})
+        PerformanceSetup(model: rig.model, preflight: rig.model.preflight, tab: .constant(tab))
     }
 
     // MARK: Devices, Assignments, Shows
@@ -155,22 +155,22 @@ final class OperatorCaptureTests: XCTestCase {
         let rig = try OperatorRig()
         defer { rig.teardown() }
         var opened: [PerformanceTab] = []
-        let controls = PerformanceControls(
-            model: rig.model, hardware: rig.model.hardware, preflight: rig.model.preflight, failure: nil,
-            requestStart: {}, openSetup: { opened.append($0) }
+        let controls = RigLockButton(
+            model: rig.model, preflight: rig.model.preflight, compact: false, openSetup: { opened.append($0) }
         )
-        let host = OperatorHost(controls, size: CGSize(width: 900, height: 200))
+        .frame(width: 200, height: 60)
+        let host = OperatorHost(controls, size: CGSize(width: 200, height: 60))
         defer { host.close() }
         let output = OperatorOutput()
         try output.save(host.render(), named: "lock-before")
         XCTAssertFalse(rig.model.isLocked)
 
-        try host.click(820, 63) // Lock performance
+        try host.click(100, 30) // Lock performance
         XCTAssertTrue(rig.model.isLocked, "pressing the real button must lock")
         XCTAssertFalse(rig.model.canChangeLayout)
         try output.save(host.render(), named: "lock-after")
 
-        try host.click(850, 63) // Unlock…
+        try host.click(100, 30) // Unlock…
         XCTAssertEqual(opened, [.devices])
         XCTAssertTrue(rig.model.isLocked, "the lock bar must never unlock by itself")
         try output.finish()
@@ -183,18 +183,18 @@ final class OperatorCaptureTests: XCTestCase {
             controls: rig.model.controls, shows: rig.model.shows, preflight: rig.model.preflight,
             workspace: rig.model.workspace
         )
-        let host = OperatorHost(view, size: Self.setupSize)
+        let host = OperatorHost(view.environment(\.operatorTargetMarkers, true), size: Self.setupSize)
         defer { host.close() }
         let output = OperatorOutput()
         try output.save(host.render(), named: "assignment-list")
-        try host.click(40, 28) // Add
-        try host.click(100, 28) // Learn
+        try host.clickTarget("assignment-add")
+        try host.clickTarget("assignment-learn")
         XCTAssertTrue(rig.model.controls.learning)
         try output.save(host.render(), named: "assignment-form")
         XCTAssertTrue(rig.model.shows.active.bindings.isEmpty, "adding a draft must not touch the live show")
         XCTAssertNil(rig.model.shows.staged, "adding a draft must not stage anything")
 
-        try host.click(100, 28) // Cancel Learn
+        try host.clickTarget("assignment-learn")
         XCTAssertFalse(rig.model.controls.learning)
         try output.finish()
     }

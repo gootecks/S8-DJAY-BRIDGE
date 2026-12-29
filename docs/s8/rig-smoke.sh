@@ -1,5 +1,6 @@
 #!/bin/bash
 # Read only: no launching hardware, changing djay, or posting evidence.
+# Use the full Decks view with both track titles visible; expand the compact companion first.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 [ "$#" -eq 2 ] || [ "$#" -eq 5 ] || {

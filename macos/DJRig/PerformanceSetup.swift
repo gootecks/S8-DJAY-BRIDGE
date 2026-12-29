@@ -9,63 +9,89 @@ enum PerformanceTab: String, CaseIterable, Identifiable {
     var id: String {
         rawValue
     }
+
+    var title: String {
+        self == .devices ? "Performance setup" : rawValue
+    }
+
+    var systemImage: String {
+        switch self {
+        case .devices: "gearshape"
+        case .assignments: "slider.horizontal.3"
+        case .mapping: "pianokeys"
+        case .shows: "list.bullet.rectangle"
+        }
+    }
 }
 
-/// The setup sheet: devices and unlock, control assignments, and shows. It owns the title and dismissal;
-/// the hosted views only edit. Sized to fit inside the 940x560 minimum window content.
+/// Keeps the workspace heading and performance lock outside the scrollable content.
 @MainActor
 struct PerformanceSetup: View {
     @ObservedObject var model: RigModel
     @ObservedObject var preflight: RigPreflightMonitor
     @Binding var tab: PerformanceTab
-    let close: () -> Void
+
+    @State private var confirmingUnlock = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Performance setup").font(.title2.weight(.semibold))
-                Spacer()
-                Label(
-                    preflight.locked ? "Locked" : "Unlocked",
-                    systemImage: preflight.locked ? "lock.fill" : "lock.open"
-                )
-                .foregroundStyle(preflight.locked ? Color.orange : Color.secondary)
-                Button("Done", action: close)
-                    .keyboardShortcut(.cancelAction)
-            }
-            Picker("Section", selection: $tab) {
-                ForEach(PerformanceTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
+            header
+            Divider()
+            ScrollViewReader { scroll in
+                ScrollView {
+                    content(scroll: scroll)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .padding(.trailing, 4)
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            if preflight.locked, tab != .devices {
-                Label("Locked: edits, imports and promotions are paused. Unlock on the Devices tab.",
-                      systemImage: "lock.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            ScrollView {
-                content
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .padding(.trailing, 4)
-            }
+            .id(tab)
         }
         .padding(20)
-        .frame(minWidth: 640, idealWidth: 860, maxWidth: 900, minHeight: 440, idealHeight: 520, maxHeight: 540)
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            RigHeading(tab.title, systemImage: tab.systemImage)
+            Spacer()
+            if preflight.locked {
+                Label("Performance locked", systemImage: "lock.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .help("Edits, imports, promotions and recovery are paused.")
+                Button("Unlock…") { confirmingUnlock = true }
+                    .confirmationDialog(
+                        "Unlock the performance configuration?", isPresented: $confirmingUnlock,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Unlock", role: .destructive) { preflight.unlock() }
+                        Button("Stay locked", role: .cancel) {}
+                    } message: {
+                        Text(
+                            "Updates, profile changes, mapping edits and recovery become possible. "
+                                + "Working controls keep running."
+                        )
+                    }
+            } else if tab == .devices {
+                Button {
+                    preflight.lock()
+                } label: {
+                    Label("Lock for performance", systemImage: "lock")
+                }
+            }
+        }
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(scroll: ScrollViewProxy) -> some View {
         switch tab {
         case .devices:
             PreflightView(preflight: preflight)
         case .assignments:
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
                 BrowseRoutingPicker(model: model, workspace: model.workspace)
                 AssignmentView(
-                    controls: model.controls, shows: model.shows, preflight: preflight, workspace: model.workspace
+                    controls: model.controls, shows: model.shows, preflight: preflight, workspace: model.workspace,
+                    scroll: scroll
                 )
             }
         case .mapping:
@@ -76,31 +102,44 @@ struct PerformanceSetup: View {
     }
 }
 
-private struct BrowseRoutingPicker: View {
+struct BrowseRoutingPicker: View {
     @ObservedObject var model: RigModel
     @ObservedObject var workspace: RigWorkspace
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Picker("Browse knobs", selection: Binding(
-                get: { workspace.browseRoute }, set: { model.setBrowseRoute($0) }
-            )) {
-                ForEach(RigBrowseRoute.allCases, id: \.self) { route in
-                    Text(route.summary).tag(route)
+        RigSection {
+            HStack(spacing: 12) {
+                Picker("Browse routing", selection: Binding(
+                    get: { workspace.browseRoute }, set: { model.setBrowseRoute($0) }
+                )) {
+                    ForEach(RigBrowseRoute.allCases, id: \.self) { route in
+                        Text(route.summary).tag(route)
+                    }
                 }
+                .fixedSize()
+                .disabled(!model.canChangeLayout)
+                Spacer(minLength: 0)
+                Text("Applies at Start S8")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-            .fixedSize()
-            .disabled(!model.canChangeLayout)
-            Text("Applies at Start S8. Turn and press stay together. In DJ Rig, press to close an overlay "
-                + "or return from unpinned Browse to Deck. In djay, pressing can load a track. "
-                + "Panel buttons work either way.")
+            if !model.hardware.isIdle {
+                Label("Stop the S8 to change Browse routing.", systemImage: "info.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Text("Pressing a Browse knob routed to djay can load a track.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !model.hardware.isIdle {
-                Text("Stop the S8 to change Browse routing.").font(.caption)
+            DisclosureGroup("Browse knob behavior") {
+                Text(
+                    "Turn and press stay together. In DJ Rig, press to close an overlay "
+                        + "or return from unpinned Browse to Deck. Panel buttons work either way."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
             }
         }
-        .padding(.horizontal)
     }
 }

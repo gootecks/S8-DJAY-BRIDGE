@@ -11,6 +11,7 @@ struct ShowCompositionView: View {
     @State private var showName = ""
     @State private var layerKind: ShowLayerKind = .rig
     @State private var layerName = ""
+    @State private var layerBase: RigShows.DraftBase?
     @StateObject var session = ReviewSession()
     @State private var confirmStage = false
     @State private var errorMessage = ""
@@ -25,8 +26,7 @@ struct ShowCompositionView: View {
 
     struct Review {
         let preview: ShowPreview
-        let live: ShowDocument
-        let staged: ShowDocument?
+        let base: RigShows.DraftBase
     }
 
     private var isLocked: Bool {
@@ -35,8 +35,10 @@ struct ShowCompositionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Compose a show").font(.subheadline.weight(.semibold))
-            Text("Later layers override earlier assignments with the same ID: Rig → Venue → Profile → Workspace.")
+            Text("Compose a show")
+                .font(.subheadline.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            Text("Choose layers in order. Later layers override assignments with the same ID.")
                 .font(.callout).foregroundStyle(.secondary)
             layerShelf
             saveForm
@@ -44,24 +46,34 @@ struct ShowCompositionView: View {
             Button("Preview Composition") { preview() }
                 .disabled(choices.isEmpty || trimmed(showName).isEmpty)
                 .accessibilityIdentifier("show-composition-preview")
-            if let review = session.current {
-                ShowPreviewDetails(preview: review.preview, expanded: true)
-                Button("Stage Composition…") { confirmStage = true }
-                    .disabled(!session.canStage(locked: isLocked))
-                    .accessibilityIdentifier("show-composition-stage")
-                if isLocked {
-                    Text("Performance Lock is on. Unlock in Devices to stage this composition.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-            }
             if !errorMessage.isEmpty {
-                Text(errorMessage).font(.callout).foregroundStyle(.red)
+                Label(errorMessage, systemImage: "exclamationmark.circle")
+                    .font(.callout).foregroundStyle(.red)
+            }
+            if let review = session.current {
+                reviewSection(review)
             }
         }
-        .onAppear(perform: refreshShelf)
+        .preference(
+            key: RigDraftKey.self,
+            value: !showName.isEmpty || !choices.isEmpty || !layerName.isEmpty ? "show composition or layer draft" : ""
+        )
+        .onAppear {
+            if layerBase == nil {
+                layerBase = shows.draftBase
+            }
+            refreshShelf()
+        }
         .onChange(of: showName) { _ in invalidate() }
-        .onChange(of: shows.active) { _ in invalidate() }
-        .onChange(of: shows.staged) { _ in invalidate() }
+        .onChange(of: shows.draftBase) { next in
+            if layerName.isEmpty {
+                layerBase = next
+            }
+            if session.current != nil {
+                invalidate()
+                errorMessage = "The show changed. Preview the composition again before staging."
+            }
+        }
         .onChange(of: locked) {
             if $0 {
                 confirmStage = false
@@ -75,19 +87,32 @@ struct ShowCompositionView: View {
         }
     }
 
+    private func reviewSection(_ review: Review) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack {
+                RigStatus("Composition preview")
+                Spacer()
+                Button("Stage Composition…") { confirmStage = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!session.canStage(locked: isLocked))
+                    .accessibilityIdentifier("show-composition-stage")
+            }
+            if isLocked {
+                Text("Use Unlock… at the top of Setup to stage this composition.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ShowPreviewDetails(preview: review.preview, expanded: true)
+        }
+    }
+
     private var layerShelf: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), alignment: .topLeading)], alignment: .leading) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 186), alignment: .topLeading)], alignment: .leading) {
             ForEach(ShowLayerKind.allCases, id: \.self) { kind in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(kind.rawValue.capitalized).font(.callout.weight(.semibold))
                     if let names = recordNames[kind], !names.isEmpty {
-                        Picker(kind.rawValue.capitalized, selection: selection(for: kind)) {
-                            Text("None").tag("")
-                            ForEach(names, id: \.self) { Text($0).tag($0) }
-                        }
-                        .pickerStyle(.radioGroup)
-                        .labelsHidden()
-                        .accessibilityIdentifier("show-layer-\(kind.rawValue)")
+                        layerPicker(kind, names: names)
                     } else {
                         Text("No saved layers").font(.caption).foregroundStyle(.secondary)
                     }
@@ -97,8 +122,29 @@ struct ShowCompositionView: View {
         }
     }
 
+    private func layerPicker(_ kind: ShowLayerKind, names: [String]) -> some View {
+        let picker = Picker(kind.rawValue.capitalized, selection: selection(for: kind)) {
+            Text("None").tag("")
+            ForEach(names, id: \.self) { Text($0).tag($0) }
+        }
+        return Group {
+            if names.count <= 3 {
+                picker.pickerStyle(.radioGroup)
+            } else {
+                picker.pickerStyle(.menu)
+            }
+        }
+        .labelsHidden()
+        .accessibilityIdentifier("show-layer-\(kind.rawValue)")
+    }
+
     private var saveForm: some View {
-        DisclosureGroup("Save a reusable layer from the \(shows.staged == nil ? "live show" : "staged show")") {
+        let base = layerBase ?? shows.draftBase
+        let stale = base != shows.draftBase
+        return DisclosureGroup("Save a reusable layer from the \(base.staged == nil ? "live show" : "staged show")") {
+            if stale {
+                ShowDraftConflict(reload: resetLayer)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Picker("Layer kind", selection: $layerKind) {
                     ForEach(ShowLayerKind.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
@@ -109,7 +155,7 @@ struct ShowCompositionView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Save Layer", action: saveLayer).disabled(trimmed(layerName).isEmpty)
             }
-            .disabled(isLocked)
+            .disabled(isLocked || stale)
         }
     }
 
@@ -150,15 +196,23 @@ struct ShowCompositionView: View {
         }
     }
 
+    private func resetLayer() {
+        layerName = ""
+        layerKind = .rig
+        layerBase = shows.draftBase
+    }
+
     private func saveLayer() {
         guard !isLocked else {
             errorMessage = ShowError.locked.localizedDescription
             return
         }
+        guard let layerBase else { return }
         let name = trimmed(layerName)
         do {
+            try shows.checkDraftBase(layerBase)
             try shows.saveLayer(layerKind, name: name)
-            layerName = ""
+            resetLayer()
             errorMessage = ""
             report("Saved \(layerKind.rawValue) layer “\(name)”.")
             refreshShelf()
@@ -172,7 +226,7 @@ struct ShowCompositionView: View {
         do {
             let document = try shows.composition(choices, name: trimmed(showName))
             let preview = ShowPreview(document: document, shows: shows)
-            session.current = Review(preview: preview, live: shows.active, staged: shows.staged)
+            session.current = Review(preview: preview, base: shows.draftBase)
             report("")
         } catch {
             errorMessage = "Could not preview the composition: \(error.localizedDescription)"
@@ -186,13 +240,16 @@ struct ShowCompositionView: View {
         }
         guard let review = session.current, review.preview.canApply else { return }
         do {
+            try shows.checkDraftBase(review.base)
             let current = try shows.composition(choices, name: trimmed(showName))
-            guard current == review.preview.document, shows.active == review.live, shows.staged == review.staged else {
+            guard current == review.preview.document else {
                 invalidate()
                 errorMessage = "The show or selected layers changed. Preview the composition again before staging."
                 return
             }
             try shows.stageComposition(current)
+            showName = ""
+            choices = [:]
             invalidate()
             report("Composition staged. Review the staged show before promoting it.")
         } catch {
@@ -204,12 +261,14 @@ struct ShowCompositionView: View {
 
 struct ShowPreviewDetails: View {
     let preview: ShowPreview
+    private let showsName: Bool
     @Environment(\.showLocalLayout) private var localLayout
     @State private var changesExpanded: Bool
     @State private var assignmentsExpanded: Bool
 
-    init(preview: ShowPreview, expanded: Bool = false) {
+    init(preview: ShowPreview, expanded: Bool = false, showsName: Bool = true) {
         self.preview = preview
+        self.showsName = showsName
         _changesExpanded = State(initialValue: expanded)
         _assignmentsExpanded = State(initialValue: expanded)
     }
@@ -217,18 +276,24 @@ struct ShowPreviewDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             let document = preview.document
-            Text("\(document.name) · Profile \(document.profile) · Workspace \(document.workspace)")
-                .font(.callout.weight(.semibold))
+            if showsName {
+                Text(document.name)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Text("Profile \(document.profile) · Workspace \(document.workspace)")
+                .font(.callout).foregroundStyle(.secondary)
             if !preview.document.base.isEmpty {
                 let layers = preview.document.base.map(\.name).joined(separator: " → ")
                 Text("Layers: \(layers)").font(.callout).foregroundStyle(.secondary)
             }
             if preview.problems.isEmpty {
-                ShowModulePreview(show: document.effective, localLayout: localLayout)
-                Text("No conflicts.").font(.callout).foregroundStyle(.secondary)
+                RigStatus("No conflicts", color: .green)
             } else {
-                Text("Conflicts and validation issues").font(.callout.weight(.semibold))
-                lines(preview.problems).foregroundStyle(.orange)
+                Label("Conflicts and validation issues", systemImage: "exclamationmark.triangle")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.orange)
+                lines(preview.problems)
             }
             if !preview.openSlots.isEmpty {
                 Text("Unresolved equipment: \(preview.openSlots.joined(separator: ", "))")
@@ -247,6 +312,9 @@ struct ShowPreviewDetails: View {
                 "Effective assignments and sources (\(preview.assignments.count))", isExpanded: $assignmentsExpanded
             ) {
                 lines(preview.assignments)
+            }
+            if preview.problems.isEmpty {
+                ShowModulePreview(show: document.effective, localLayout: localLayout)
             }
         }
     }

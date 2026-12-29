@@ -40,6 +40,16 @@ package struct RigWaveformPresentation: Equatable {
         proofRevision
     }
 
+    /// Only the full-track overview from this load's verified tile bundle.
+    package var verifiedOverviewSampleCount: Int {
+        tiles.first?.overview?.count ?? 0
+    }
+
+    package func verifiedOverviewLevel(at index: Int) -> Double {
+        guard let peak = tiles.first?.overview?[index] else { return 0 }
+        return Double(max(abs(Int(peak.minimum)), abs(Int(peak.maximum)))) / 32768
+    }
+
     package func render() -> Bitmap {
         WaveformPanel.render(
             reading, verified: tiles, zoomSeconds: zoom, playbackInferred: playbackInferred, cues: cues

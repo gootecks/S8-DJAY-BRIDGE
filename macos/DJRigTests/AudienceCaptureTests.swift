@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 import XCTest
 
-/// Captures the public canvas for every scene and the private operator sheet after each real click.
+/// Captures the public canvas for every scene and the embedded operator workspace after each real click.
 /// Output is opt-in via `RIG_OPERATOR_CAPTURE_OUTPUT`. Clocks, schedules and manager rules are covered by
 /// AudienceClockTests and AudienceManagerTests. The presenter here is inert: no window or display opens, and
 /// every click stays inside the test panel. One test covers the actual preview in an invisible window.
@@ -14,33 +14,11 @@ final class AudienceCaptureTests: XCTestCase {
     private static let zone = "America/New_York"
     private static let track = PublicTrack(title: "Midnight Test Anthem", artist: "Approved Fixture Artist")
 
-    // Centres in points from the top-left of AudienceView's fixed layout.
-    private static let left: CGFloat = 122, right: CGFloat = 337
-    private static let armRow: CGFloat = 297, cutRow: CGFloat = 337, stopRow: CGFloat = 377
-    private static let applyRow: CGFloat = 485, shareX: CGFloat = 30, shareY: CGFloat = 260
-
-    private func sheet(_ recorder: AudienceRecorder) -> (AudienceManager, OperatorHost) {
+    private func workspace(_ recorder: AudienceRecorder) -> (AudienceManager, OperatorHost) {
         let manager = AudienceManager(now: { Date(timeIntervalSince1970: 1_700_000_000) },
                                       presenter: recorder.presenter)
-        return (manager, OperatorHost(AudienceView(manager: manager), size: AudienceView.size))
-    }
-
-    private func isBlack(_ image: OperatorImage) throws -> Bool {
-        try isBlack(XCTUnwrap(NSBitmapImageRep(data: image.data)))
-    }
-
-    private func isBlack(_ bitmap: NSBitmapImageRep) -> Bool {
-        let stepX = max(bitmap.pixelsWide / 64, 1), stepY = max(bitmap.pixelsHigh / 36, 1)
-        for row in stride(from: 0, to: bitmap.pixelsHigh, by: stepY) {
-            for col in stride(from: 0, to: bitmap.pixelsWide, by: stepX) {
-                guard let color = bitmap.colorAt(x: col, y: row)?.usingColorSpace(.deviceRGB) else { return false }
-                let light = color.redComponent + color.greenComponent + color.blueComponent
-                if light > 0.03 || color.alphaComponent < 0.99 {
-                    return false
-                }
-            }
-        }
-        return true
+        let content = AudienceView(manager: manager).environment(\.operatorTargetMarkers, true)
+        return (manager, OperatorHost(content, size: CGSize(width: 730, height: 400)))
     }
 
     // MARK: Public canvas
@@ -103,7 +81,219 @@ final class AudienceCaptureTests: XCTestCase {
                         "Resume must restore the advanced rehearsal countdown, not its old frame")
     }
 
-    private func publicFrame(in window: NSWindow) throws -> NSBitmapImageRep {
+    func testPublicTextIsOnlyTheApprovedFields() {
+        let shown = AudienceArtCopy.lines(for: .nowPlaying(Self.track))
+        XCTAssertEqual(shown, ["NOW PLAYING", Self.track.title, Self.track.artist])
+        XCTAssertEqual(AudienceArtCopy.lines(for: .nowPlaying(nil)), [], "no track means generated art only")
+        XCTAssertEqual(AudienceArtCopy.lines(for: .blackout), [])
+        XCTAssertEqual(AudienceArtCopy.lines(for: .visual), [])
+        XCTAssertEqual(AudienceArtCopy.lines(for: .countdown(10)), ["10"])
+        XCTAssertEqual(AudienceArtCopy.lines(for: .celebration), ["2027", "HAPPY NEW YEAR"])
+    }
+
+    // MARK: Operator workspace, captured after each click
+
+    func testOperatorWorkspaceIsCapturedAfterPreviewBlackoutResumeAndStop() throws {
+        let recorder = AudienceRecorder()
+        let (manager, host) = workspace(recorder)
+        defer { host.close(); manager.shutdown() }
+        let output = OperatorOutput()
+        let idle = try host.render()
+        XCTAssertGreaterThanOrEqual(idle.colors, 4, "the operator workspace rendered blank")
+        XCTAssertTrue(recorder.opens.isEmpty, "showing the workspace must open nothing")
+        try output.save(idle, named: "audience-operator")
+
+        try host.clickAudience("armDisplay")
+        XCTAssertFalse(manager.armed)
+        XCTAssertTrue(recorder.opens.isEmpty, "no display chosen must not fall back to a window")
+
+        try host.clickAudience("preview")
+        XCTAssertTrue(manager.armed)
+        XCTAssertEqual(recorder.opens, [UInt32?.none], "the preview is the nil display, never a real one")
+        XCTAssertTrue(manager.outputLabel.hasPrefix("PREVIEW WINDOW"))
+        let preview = try host.render()
+        try output.save(preview, named: "audience-operator-preview")
+
+        manager.selectMode(.visual)
+        try host.clickAudience("blackout")
+        XCTAssertTrue(manager.cutActive)
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        let blackout = try host.render()
+        try output.save(blackout, named: "audience-operator-blackout")
+
+        try host.clickAudience("resume")
+        XCTAssertFalse(manager.cutActive)
+        XCTAssertEqual(recorder.scenes.last, .visual)
+        let resumed = try host.render()
+        try output.save(resumed, named: "audience-operator-resume")
+
+        try host.clickAudience("stop")
+        XCTAssertFalse(manager.armed)
+        XCTAssertEqual(recorder.closes, 1)
+        XCTAssertEqual(manager.scene, .blackout)
+        let stopped = try host.render()
+        try output.save(stopped, named: "audience-operator-stopped")
+
+        XCTAssertEqual(Set([idle.data, preview.data, blackout.data, resumed.data, stopped.data]).count, 5,
+                       "every click must change what the operator sees")
+        try output.finish()
+    }
+
+    func testRehearsalIsReachableAndSafetyControlsStayPinnedWhileScrolling() throws {
+        let recorder = AudienceRecorder()
+        let (manager, host) = workspace(recorder)
+        defer { host.close(); manager.shutdown() }
+        try host.clickAudience("preview")
+        let safety = ["blackout", "safe", "resume", "stop"]
+        let before = try safety.map { try XCTUnwrap(host.targetPoint("audience.\($0)")) }
+        try host.revealAudience("schedule")
+        try host.clickAudience("schedule")
+        let scrolled = try host.revealAudience("apply")
+        XCTAssertTrue(scrolled, "the expanded editor must be reachable below the fold")
+        XCTAssertEqual(try safety.map { try XCTUnwrap(host.targetPoint("audience.\($0)")) }, before)
+        try host.revealAudience("rehearsal")
+        try host.clickAudience("rehearsal")
+        XCTAssertEqual(recorder.scenes.last, .countdown(2100))
+        let output = OperatorOutput()
+        try output.save(host.render(), named: "audience-operator-rehearsal")
+        try host.clickAudience("blackout")
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        try host.clickAudience("resume")
+        XCTAssertEqual(recorder.scenes.last, .countdown(2100))
+        try host.revealAudience("rehearsal")
+        try host.clickAudience("rehearsal")
+        XCTAssertNil(manager.rehearsalTarget)
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        try host.clickAudience("stop")
+        XCTAssertFalse(manager.armed)
+        try output.finish()
+    }
+
+    func testTrackStaysPrivateUntilTheOperatorChecksTheBoxAndIsRevokedOnStop() throws {
+        let recorder = AudienceRecorder()
+        let (manager, host) = workspace(recorder)
+        defer { host.close(); manager.shutdown() }
+        let output = OperatorOutput()
+        XCTAssertFalse(manager.shareTrack, "sharing must default to off")
+        try host.clickAudience("preview")
+        manager.selectMode(.nowPlaying)
+        manager.update(track: Self.track)
+        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "an unshared track must not reach the audience")
+        try host.revealAudience("shareTrack")
+        let before = try host.render()
+        try host.clickAudience("shareTrack")
+        XCTAssertTrue(manager.shareTrack)
+        XCTAssertEqual(recorder.scenes.last, .nowPlaying(Self.track))
+        let shared = try host.render()
+        try output.save(shared, named: "audience-operator-share")
+        XCTAssertNotEqual(before.data, shared.data, "the checkbox must visibly change")
+        try host.clickAudience("shareTrack")
+        XCTAssertFalse(manager.shareTrack)
+        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "unchecking must withdraw the track at once")
+        try host.clickAudience("shareTrack")
+        try host.clickAudience("stop")
+        XCTAssertFalse(manager.shareTrack, "stopping revokes sharing")
+        try host.revealAudience("preview")
+        try host.clickAudience("preview")
+        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "a new session starts unshared")
+        try output.finish()
+    }
+
+    func testClosingTwiceAndSafeAreHarmless() throws {
+        let recorder = AudienceRecorder()
+        let (manager, host) = workspace(recorder)
+        defer { host.close(); manager.shutdown() }
+        try host.clickAudience("preview")
+        manager.selectMode(.visual)
+        try host.clickAudience("safe")
+        XCTAssertEqual(manager.mode, .blackout)
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        try host.clickAudience("stop")
+        try host.clickAudience("stop")
+        XCTAssertEqual(recorder.closes, 1, "stopping twice must not close twice")
+    }
+
+    func testLockBlocksArmingButNeverStopping() throws {
+        let recorder = AudienceRecorder()
+        let (manager, host) = workspace(recorder)
+        defer { host.close(); manager.shutdown() }
+        manager.locked = true
+        try host.clickAudience("preview")
+        XCTAssertFalse(manager.armed)
+        XCTAssertTrue(recorder.opens.isEmpty)
+        manager.locked = false
+        try host.clickAudience("preview")
+        XCTAssertTrue(manager.armed)
+        manager.locked = true
+        try host.clickAudience("stop")
+        XCTAssertFalse(manager.armed, "stop must work under Performance Lock")
+    }
+
+    func testPendingScheduleIsVisibleWhenCollapsedAndBadApplyKeepsTheLastGoodSchedule() throws {
+        let (manager, host) = workspace(AudienceRecorder())
+        defer { host.close(); manager.shutdown() }
+        try host.revealAudience("schedule")
+        try host.clickAudience("schedule")
+        try host.revealAudience("timeZone")
+        try host.revealAudience("latency")
+        manager.timeZoneText = Self.zone
+        manager.latencyText = "250"
+        try host.revealAudience("schedule")
+        try host.clickAudience("schedule")
+        XCTAssertNil(host.targetView("audience.apply"), "the editor should be collapsed")
+        try host.revealAudience("schedulePending")
+        try host.revealAudience("schedule")
+        try host.clickAudience("schedule")
+        try host.revealAudience("apply")
+        try OperatorOutput().save(host.render(), named: "audience-schedule")
+        try host.clickAudience("apply")
+        let good = AudienceSchedule(timeZoneID: Self.zone, latencyMilliseconds: 250)
+        XCTAssertEqual(manager.schedule, good)
+        XCTAssertNil(host.targetView("audience.schedulePending"), "applying clears the pending indicator")
+        manager.timeZoneText = "Nope/Zone"
+        try host.revealAudience("apply")
+        try host.clickAudience("apply")
+        XCTAssertNotNil(manager.scheduleError)
+        XCTAssertEqual(manager.schedule, good)
+    }
+
+    func testLostDisplayBlanksAndDoesNotReopen() throws {
+        let recorder = AudienceRecorder()
+        let (manager, host) = workspace(recorder)
+        defer { host.close(); manager.shutdown() }
+        manager.display = 77
+        try host.clickAudience("armDisplay")
+        XCTAssertEqual(recorder.opens, [77])
+        XCTAssertFalse(manager.isPreview)
+        manager.outputLost()
+        manager.tick()
+        host.settle(limit: 0.3)
+        XCTAssertFalse(manager.armed)
+        XCTAssertEqual(manager.scene, .blackout)
+        XCTAssertEqual(recorder.opens, [77], "a loss must never reopen by itself")
+    }
+}
+
+private extension AudienceCaptureTests {
+    func isBlack(_ image: OperatorImage) throws -> Bool {
+        try isBlack(XCTUnwrap(NSBitmapImageRep(data: image.data)))
+    }
+
+    func isBlack(_ bitmap: NSBitmapImageRep) -> Bool {
+        let stepX = max(bitmap.pixelsWide / 64, 1), stepY = max(bitmap.pixelsHigh / 36, 1)
+        for row in stride(from: 0, to: bitmap.pixelsHigh, by: stepY) {
+            for col in stride(from: 0, to: bitmap.pixelsWide, by: stepX) {
+                guard let color = bitmap.colorAt(x: col, y: row)?.usingColorSpace(.deviceRGB) else { return false }
+                let light = color.redComponent + color.greenComponent + color.blueComponent
+                if light > 0.03 || color.alphaComponent < 0.99 {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    func publicFrame(in window: NSWindow) throws -> NSBitmapImageRep {
         let view = try XCTUnwrap(window.contentView)
         view.layoutSubtreeIfNeeded()
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
@@ -111,7 +301,7 @@ final class AudienceCaptureTests: XCTestCase {
         return bitmap
     }
 
-    private func waitForCountdown(in window: NSWindow, differentFrom previous: Data? = nil) throws -> Data? {
+    func waitForCountdown(in window: NSWindow, differentFrom previous: Data? = nil) throws -> Data? {
         let deadline = Date().addingTimeInterval(0.5)
         repeat {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.01))
@@ -124,170 +314,39 @@ final class AudienceCaptureTests: XCTestCase {
         } while Date() < deadline
         return nil
     }
+}
 
-    func testPublicTextIsOnlyTheApprovedFields() {
-        let shown = AudienceArtCopy.lines(for: .nowPlaying(Self.track))
-        XCTAssertEqual(shown, ["NOW PLAYING", Self.track.title, Self.track.artist])
-        XCTAssertEqual(AudienceArtCopy.lines(for: .nowPlaying(nil)), [], "no track means generated art only")
-        XCTAssertEqual(AudienceArtCopy.lines(for: .blackout), [])
-        XCTAssertEqual(AudienceArtCopy.lines(for: .visual), [])
-        XCTAssertEqual(AudienceArtCopy.lines(for: .countdown(10)), ["10"])
-        XCTAssertEqual(AudienceArtCopy.lines(for: .celebration), ["2027", "HAPPY NEW YEAR"])
+@MainActor
+private extension OperatorHost {
+    func clickAudience(_ name: String) throws {
+        try clickTarget("audience.\(name)")
     }
 
-    // MARK: Operator sheet, captured after each click
-
-    func testOperatorSheetIsCapturedAfterPreviewBlackoutResumeAndStop() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = sheet(recorder)
-        defer { host.close(); manager.shutdown() }
-        let output = OperatorOutput()
-        let idle = try host.render()
-        XCTAssertGreaterThanOrEqual(idle.colors, 4, "the operator sheet rendered blank")
-        XCTAssertTrue(recorder.opens.isEmpty, "showing the sheet must open nothing")
-        try output.save(idle, named: "audience-operator")
-
-        try host.click(Self.left, Self.armRow) // Arm on display, none chosen
-        XCTAssertFalse(manager.armed)
-        XCTAssertTrue(recorder.opens.isEmpty, "no display chosen must not fall back to a window")
-
-        try host.click(Self.right, Self.armRow) // Preview window
-        XCTAssertTrue(manager.armed)
-        XCTAssertEqual(recorder.opens, [UInt32?.none], "the preview is the nil display, never a real one")
-        XCTAssertTrue(manager.outputLabel.hasPrefix("PREVIEW WINDOW"))
-        let preview = try host.render()
-        try output.save(preview, named: "audience-operator-preview")
-
-        manager.selectMode(.visual)
-        try host.click(Self.left, Self.cutRow) // Blackout
-        XCTAssertTrue(manager.cutActive)
-        XCTAssertEqual(recorder.scenes.last, .blackout)
-        let blackout = try host.render()
-        try output.save(blackout, named: "audience-operator-blackout")
-
-        try host.click(Self.right, Self.stopRow) // Resume scene
-        XCTAssertFalse(manager.cutActive)
-        XCTAssertEqual(recorder.scenes.last, .visual)
-        let resumed = try host.render()
-        try output.save(resumed, named: "audience-operator-resume")
-
-        try host.click(Self.left, Self.stopRow) // Close / Stop
-        XCTAssertFalse(manager.armed)
-        XCTAssertEqual(recorder.closes, 1)
-        XCTAssertEqual(manager.scene, .blackout)
-        let stopped = try host.render()
-        try output.save(stopped, named: "audience-operator-stopped")
-
-        XCTAssertEqual(Set([idle.data, preview.data, blackout.data, resumed.data, stopped.data]).count, 5,
-                       "every click must change what the operator sees")
-        try output.finish()
-    }
-
-    func testRehearsalButtonStartsAndCutsBackToBlack() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = sheet(recorder)
-        defer { host.close(); manager.shutdown() }
-        try host.click(Self.right, Self.armRow)
-        try host.click(Self.right, Self.applyRow)
-        XCTAssertEqual(recorder.scenes.last, .countdown(2100))
-        let output = OperatorOutput()
-        try output.save(host.render(), named: "audience-operator-rehearsal")
-        try host.click(Self.right, Self.applyRow)
-        XCTAssertNil(manager.rehearsalTarget)
-        XCTAssertEqual(recorder.scenes.last, .blackout)
-        try output.finish()
-    }
-
-    func testTrackStaysPrivateUntilTheOperatorChecksTheBoxAndIsRevokedOnStop() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = sheet(recorder)
-        defer { host.close(); manager.shutdown() }
-        let output = OperatorOutput()
-        XCTAssertFalse(manager.shareTrack, "sharing must default to off")
-        try host.click(Self.right, Self.armRow)
-        manager.selectMode(.nowPlaying)
-        manager.update(track: Self.track)
-        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "an unshared track must not reach the audience")
-        let before = try host.render()
-        try host.click(Self.shareX, Self.shareY)
-        XCTAssertTrue(manager.shareTrack)
-        XCTAssertEqual(recorder.scenes.last, .nowPlaying(Self.track))
-        let shared = try host.render()
-        try output.save(shared, named: "audience-operator-share")
-        XCTAssertNotEqual(before.data, shared.data, "the checkbox must visibly change")
-        try host.click(Self.shareX, Self.shareY)
-        XCTAssertFalse(manager.shareTrack)
-        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "unchecking must withdraw the track at once")
-        try host.click(Self.shareX, Self.shareY)
-        try host.click(Self.left, Self.stopRow)
-        XCTAssertFalse(manager.shareTrack, "stopping revokes sharing")
-        try host.click(Self.right, Self.armRow)
-        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "a new session starts unshared")
-        try output.finish()
-    }
-
-    func testClosingTwiceAndSafeAreHarmless() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = sheet(recorder)
-        defer { host.close(); manager.shutdown() }
-        try host.click(Self.right, Self.armRow)
-        manager.selectMode(.visual)
-        try host.click(Self.right, Self.cutRow) // Safe / Fallback
-        XCTAssertEqual(manager.mode, .blackout)
-        XCTAssertEqual(recorder.scenes.last, .blackout)
-        try host.click(Self.left, Self.stopRow)
-        try host.click(Self.left, Self.stopRow)
-        XCTAssertEqual(recorder.closes, 1, "stopping twice must not close twice")
-    }
-
-    func testLockBlocksArmingButNeverStopping() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = sheet(recorder)
-        defer { host.close(); manager.shutdown() }
-        manager.locked = true
-        host.settle(until: { true })
-        try host.click(Self.right, Self.armRow)
-        XCTAssertFalse(manager.armed)
-        XCTAssertTrue(recorder.opens.isEmpty)
-        manager.locked = false
-        host.settle(until: { true })
-        try host.click(Self.right, Self.armRow)
-        XCTAssertTrue(manager.armed)
-        manager.locked = true
-        host.settle(until: { true })
-        try host.click(Self.left, Self.stopRow)
-        XCTAssertFalse(manager.armed, "stop must work under Performance Lock")
-    }
-
-    func testBadScheduleEntryKeepsTheLastGoodScheduleAfterApplyClick() throws {
-        let (manager, host) = sheet(AudienceRecorder())
-        defer { host.close(); manager.shutdown() }
-        manager.timeZoneText = Self.zone
-        manager.latencyText = "250"
-        try host.click(Self.left, Self.applyRow)
-        let good = AudienceSchedule(timeZoneID: Self.zone, latencyMilliseconds: 250)
-        XCTAssertEqual(manager.schedule, good)
-        manager.timeZoneText = "Nope/Zone"
-        try host.click(Self.left, Self.applyRow)
-        XCTAssertNotNil(manager.scheduleError)
-        XCTAssertEqual(manager.schedule, good)
-    }
-
-    func testLostDisplayBlanksAndDoesNotReopen() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = sheet(recorder)
-        defer { host.close(); manager.shutdown() }
-        manager.display = 77
-        host.settle(until: { true })
-        try host.click(Self.left, Self.armRow)
-        XCTAssertEqual(recorder.opens, [77])
-        XCTAssertFalse(manager.isPreview)
-        manager.outputLost()
-        manager.tick()
-        host.settle(limit: 0.3)
-        XCTAssertFalse(manager.armed)
-        XCTAssertEqual(manager.scene, .blackout)
-        XCTAssertEqual(recorder.opens, [77], "a loss must never reopen by itself")
+    @discardableResult
+    func revealAudience(_ name: String) throws -> Bool {
+        settle(until: { true })
+        func scrollView(in branch: NSView) -> NSScrollView? {
+            branch as? NSScrollView ?? branch.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+        let scroll = try XCTUnwrap(scrollView(in: view), "Audience must have a scrolling content viewport")
+        let clip = scroll.contentView
+        let document = try XCTUnwrap(scroll.documentView)
+        // Visit overlapping viewport-sized steps from the top. Stop as soon as the
+        // named target is inside the clip view rather than guessing an offset.
+        let height = clip.bounds.height
+        let strideHeight = max(1, height / 2)
+        let distance = max(0, document.frame.height - height)
+        for step in 0 ... Int(ceil(distance / strideHeight)) {
+            let offset = min(distance, CGFloat(step) * strideHeight)
+            clip.scroll(to: CGPoint(x: clip.bounds.minX, y: document.isFlipped ? offset : distance - offset))
+            scroll.reflectScrolledClipView(clip)
+            settle(until: { true })
+            if targetPoint("audience.\(name)", inside: clip) != nil {
+                return step > 0
+            }
+        }
+        XCTFail("audience.\(name) never scrolled into the viewport")
+        throw OperatorCaptureError.invalidClick
     }
 }
 

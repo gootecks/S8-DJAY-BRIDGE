@@ -125,7 +125,37 @@ final class OperatorHost {
         return seen.count
     }
 
-    // MARK: Accessibility
+    // MARK: In-window interaction
+
+    func targetView(_ name: String) -> NSView? {
+        let identifier = NSUserInterfaceItemIdentifier(name)
+        func find(in branch: NSView) -> NSView? {
+            if branch.identifier == identifier {
+                return branch
+            }
+            return branch.subviews.lazy.compactMap { find(in: $0) }.first
+        }
+        return find(in: view)
+    }
+
+    /// The target frame in window coordinates, including for a target clipped by a scroll view.
+    func targetFrame(_ name: String) -> CGRect? {
+        guard let marker = targetView(name), !marker.bounds.isEmpty else { return nil }
+        return marker.convert(marker.bounds, to: nil)
+    }
+
+    func targetPoint(_ name: String, inside viewport: NSView? = nil) -> CGPoint? {
+        guard let frame = targetFrame(name) else { return nil }
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let target = viewport ?? view
+        return target.bounds.contains(target.convert(point, from: nil)) ? point : nil
+    }
+
+    func clickTarget(_ name: String) throws {
+        settle(until: { true })
+        let point = try XCTUnwrap(targetPoint(name), "\(name) is not visible")
+        try click(point.x, view.bounds.height - point.y)
+    }
 
     /// Coordinates are in points from the top-left of this fixed-size host, not screen pixels.
     func click(_ horizontal: CGFloat, _ vertical: CGFloat) throws {

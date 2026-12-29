@@ -134,6 +134,41 @@ final class ShowRollbackTests: XCTestCase {
         XCTAssertEqual(fixture.store.revisions().map(\.id), ["000002", "000001"])
     }
 
+    func testDraftCannotOverwriteReplacementWithSameName() throws {
+        let original = ShowDocument(name: "Evening")
+        let fixture = try makeFixture(live: original)
+        let shows = fixture.open()
+        try shows.stageComposition(original)
+        let draft = shows.draftBase
+
+        let added = RigBinding(id: "guest", control: "left.button.2", scope: .device, match: "s8", native: "coach")
+        let replacement = ShowDocument(name: original.name, bindings: [added])
+        try shows.stageComposition(replacement)
+
+        XCTAssertThrowsError(try shows.stage(bindings: [], macros: [], layout: nil, from: draft))
+        XCTAssertEqual(fixture.open().staged, replacement)
+        try shows.stage(bindings: [], macros: [], layout: nil, from: shows.draftBase)
+        XCTAssertEqual(fixture.open().staged, original)
+    }
+
+    func testDraftCannotStageOverIdenticalLiveContentsAfterRestore() throws {
+        let original = ShowDocument(name: "Afternoon")
+        let fixture = try makeFixture(live: original)
+        let revision = try fixture.store.saveRevision(original, note: "", date: fixture.date)
+        let shows = fixture.open()
+        let draft = shows.draftBase
+
+        try shows.restore(revision: revision.id)
+
+        XCTAssertEqual(shows.active, original)
+        XCTAssertThrowsError(try shows.stage(bindings: [], macros: [], layout: nil, from: draft))
+        XCTAssertNil(fixture.open().staged)
+        try shows.stage(bindings: [], macros: [], layout: nil, from: shows.draftBase)
+        XCTAssertEqual(fixture.open().staged, original)
+    }
+}
+
+extension ShowRollbackTests {
     func testFailedLiveWriteKeepsFullHistoryAndStagingAcrossRestart() throws {
         let files = FileManager.default
         let original = ShowDocument(name: "Original")

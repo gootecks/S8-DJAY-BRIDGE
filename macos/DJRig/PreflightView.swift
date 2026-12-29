@@ -1,75 +1,81 @@
 import SwiftUI
 
-/// Setup, diagnostics and the Performance Lock. A parent owns any sheet or dismiss control.
+/// Device readiness, MIDI role selection and input recovery.
 @MainActor
 struct PreflightView: View {
     @ObservedObject var preflight: RigPreflightMonitor
-    @State private var confirmingUnlock = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
-            ForEach(preflight.items) { item in
-                itemRow(item)
+            RigSection("Device readiness", systemImage: "checkmark.circle") {
+                RigStatus(preflight.level.summary, color: readinessColor)
+                if let service = preflight.items.first(where: { $0.id == "service" }) {
+                    itemRow(service)
+                }
             }
-            Divider()
-            ForEach(RigEndpointRole.allCases) { role in
-                picker(role)
-            }
-            HStack {
-                Button("Restore last working inputs") { preflight.restoreLastWorking() }
-                Button("Restart MIDI") { preflight.restart() }
-            }
-            .disabled(preflight.locked)
-            if let notice = preflight.notice {
-                Text(notice).font(.callout).foregroundStyle(.orange)
-            }
-            Text(
-                "This check only listens to the inputs chosen here. It never opens the S8, stops Native "
-                    + "Instruments software or sends to your hardware."
-            )
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .confirmationDialog(
-            "Unlock the performance configuration?", isPresented: $confirmingUnlock, titleVisibility: .visible
-        ) {
-            Button("Unlock", role: .destructive) { preflight.unlock() }
-            Button("Stay locked", role: .cancel) {}
-        } message: {
-            Text(
-                "Updates, profile changes, mapping edits and recovery become possible. "
-                    + "Working controls keep running."
-            )
-        }
-    }
-
-    private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Preflight").font(.headline)
-                Text(preflight.level.summary).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if preflight.locked {
-                Label("Locked", systemImage: "lock.fill").foregroundStyle(.green)
-                Button("Unlock…") { confirmingUnlock = true }
-            } else {
-                Button("Lock for performance") { preflight.lock() }
+            RigSection("MIDI input roles", systemImage: "pianokeys") {
+                if let notice = preflight.notice {
+                    Label(notice, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+                ForEach(RigEndpointRole.allCases) { role in
+                    if let item = preflight.items.first(where: { $0.id == role.rawValue }) {
+                        itemRow(item, role: role)
+                    }
+                }
+                Divider()
+                recovery
             }
         }
     }
 
-    private func itemRow(_ item: RigPreflightItem) -> some View {
+    private var readinessColor: Color {
+        switch preflight.level {
+        case .ready: .green
+        case .checking: .secondary
+        case .partial, .down: .orange
+        }
+    }
+
+    private var recovery: some View {
+        DisclosureGroup("MIDI recovery") {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Button("Restore last working inputs") { preflight.restoreLastWorking() }
+                    Button("Restart MIDI") { preflight.restart() }
+                }
+                .disabled(preflight.locked)
+                Text(
+                    "Preflight listens only to the selected inputs. It doesn’t open the S8, stop Native "
+                        + "Instruments software or send to your hardware."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.top, 6)
+        }
+    }
+
+    private func itemRow(_ item: RigPreflightItem, role: RigEndpointRole? = nil) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: symbol(item.status)).foregroundStyle(color(item.status))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.callout.weight(.semibold))
-                Text(item.detail).font(.callout)
+            Image(systemName: symbol(item.status))
+                .foregroundStyle(color(item.status))
+                .frame(width: 16)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.callout.bold())
+                        Text(item.detail).font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let role {
+                        Spacer(minLength: 0)
+                        picker(role)
+                    }
+                }
                 if let guidance = item.guidance {
-                    Text(guidance).font(.callout).foregroundStyle(.secondary)
+                    Text(guidance).font(.callout)
                 }
             }
         }
@@ -87,6 +93,9 @@ struct PreflightView: View {
                 Text(source.isOnline ? source.name : "\(source.name) (offline)").tag(Int32?.some(source.id))
             }
         }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .frame(width: 224, alignment: .trailing)
         .disabled(preflight.locked)
     }
 

@@ -9,62 +9,44 @@ struct DeckView: View {
     @State private var practice: PracticeDocument?
     @State private var confirmsStart = false
     @State private var preflightFailure: String?
-    @State private var showsSetup = false
-    @State private var setupTab = PerformanceTab.devices
+    @State private var destination = RigDestination.monitor
+    @State private var showsSidebar = false
+    @State private var compact = false
+    @State private var draft = ""
+    @State private var pending: RigDestination?
+    @State private var replayAudience = false
 
     var body: some View {
-        if let replay = model.replay {
-            PracticeReplayView(replay: replay, back: model.endReplay)
-        } else {
-            live
-        }
-    }
-
-    private var live: some View {
-        let readout = model.panels.readout
-        let hasLiveData = readout.hasLiveDeckData
-        let deckStatus = readout.health == "Live" && !hasLiveData ? "Waiting for deck state" : readout.health
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                if let error = model.exampleError {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                healthRow(deckStatus: deckStatus, hasLiveData: hasLiveData)
-                ServiceView(service: model.service, model: model)
-                PerformanceServiceRetry(model: model)
-                if model.showingExample {
-                    exampleBanner
+        VStack(spacing: 0) {
+            ArmedAudienceBar(manager: model.audience) { openAudience() }
+            if let replay = model.replay {
+                if replayAudience {
+                    Button("Return to replay") { replayAudience = false }.padding()
+                    AudienceView(manager: model.audience)
                 } else {
-                    PracticeBar(model: model, workspace: model.workspace, document: $practice)
+                    PracticeReplayView(replay: replay, back: model.endReplay)
                 }
-                HStack(alignment: .top, spacing: 16) {
-                    deck(on: .left, title: "Left deck")
-                    deck(on: .right, title: "Right deck")
-                }
-                Divider()
-                PerformanceControls(
-                    model: model, hardware: hardware, preflight: preflight,
-                    failure: preflightFailure ?? hardware.failure,
-                    requestStart: requestStart, openSetup: openSetup
-                )
-                if !hardware.isIdle {
-                    Text("Keep Controller Editor closed until NIHardwareAgent is restored. "
-                        + "If the S8 is dark or unresponsive, stop DJ Rig. Do not change modes.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-                SessionDetails(store: model.sessionDetails)
+            } else {
+                live
             }
-            .padding(24)
-            .frame(maxWidth: 1180)
-            .frame(maxWidth: .infinity)
         }
+        .rigWindowMode(compact: compact)
+        .onChange(of: model.replay == nil) { _ in replayAudience = false }
+        .onChange(of: hardware.phase) { _ in preflightFailure = nil }
+        .onChange(of: hardware.needsRecovery) { _ in preflightFailure = nil }
         .disabled(model.phase == .quitting)
-        .sheet(isPresented: $showsSetup) {
-            PerformanceSetup(model: model, preflight: preflight, tab: $setupTab) { showsSetup = false }
+        .onPreferenceChange(RigDraftKey.self) { draft = $0 }
+        .alert("Discard unsaved changes?", isPresented: Binding(
+            get: { pending != nil }, set: {
+                if !$0 {
+                    pending = nil
+                }
+            }
+        ), presenting: pending) { target in
+            Button("Keep editing", role: .cancel) {}
+            Button("Discard", role: .destructive) { select(target) }
+        } message: { _ in
+            Text("Leaving this page will discard your \(draft).")
         }
         .alert("Start Kontrol S8?", isPresented: $confirmsStart) {
             Button("Cancel", role: .cancel) {}
@@ -78,69 +60,246 @@ struct DeckView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("DJ Rig")
-                    .font(.largeTitle.weight(.bold))
-                Text("Kontrol S8 · Two-deck monitor")
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if model.showingExample {
-                Button("Back to live", action: model.showLive)
+    private var live: some View {
+        VStack(spacing: 0) {
+            toolbar
+            Divider()
+            if compact {
+                CompanionDecks(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Button("Show example") { model.showExample() }
-                    .disabled(model.isLocked)
-                    .help(model.lockedGuidance ?? "Open a bundled example on this Mac without an S8 or djaykit")
+                HStack(spacing: 0) {
+                    if showsSidebar {
+                        RigSidebar(destination: destination, select: navigate, locked: model.isLocked)
+                        Divider()
+                    }
+                    VStack(spacing: 0) {
+                        if let error = model.exampleError {
+                            Label(error, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.red)
+                                .padding(12)
+                        }
+                        if model.showingExample {
+                            HStack {
+                                Label("Offline example · This Mac only", systemImage: "info.circle")
+                                    .font(.callout.bold())
+                                Button("Back to live", action: model.showLive)
+                            }
+                            .padding(8)
+                            .frame(maxWidth: .infinity)
+                            .background(Color.accentColor.opacity(0.12))
+                        }
+                        destinationContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .onExitCommand { navigate(.monitor) }
+                    }
+                }
             }
-        }
-    }
-
-    private func healthRow(deckStatus: String, hasLiveData: Bool) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            RigHealth(title: "Deck data", status: deckStatus, active: hasLiveData)
-            RigHealth(
-                title: "Kontrol S8 bridge",
-                status: hardwareStatus,
-                active: hardware.isRunning
+            PerformanceControls(
+                model: model, hardware: hardware, preflight: preflight,
+                failure: hardware.failure ?? preflightFailure,
+                requestStart: requestStart, openSetup: openSetup, compact: compact
             )
         }
     }
+}
 
-    private var hardwareStatus: String {
-        if preflightFailure != nil {
-            return "Not started. See the message by Start S8."
+extension DeckView {
+    private var toolbar: some View {
+        HStack(spacing: 12) {
+            if compact {
+                Button { compact = false } label: {
+                    Label("Expand DJ Rig", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .labelStyle(.iconOnly)
+                }
+                .help("Return to the full DJ Rig window")
+                Text("DJ Rig").font(.headline)
+                Spacer()
+            } else {
+                Button { showsSidebar.toggle() } label: {
+                    Label(showsSidebar ? "Hide sidebar" : "Show sidebar", systemImage: "sidebar.left")
+                        .labelStyle(.iconOnly)
+                }
+                .help(showsSidebar ? "Hide sidebar" : "Show sidebar")
+                Text("DJ Rig").font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Picker("View", selection: Binding(get: { destination }, set: navigate)) {
+                    if !destination.isStage {
+                        Text(destination.rawValue).tag(destination)
+                    }
+                    Text("Decks").tag(RigDestination.monitor)
+                    Text("S8 Panels").tag(RigDestination.panels)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer()
+            }
+            Button(action: openAudience) {
+                Label("Audience", systemImage: "tv").labelStyle(.iconOnly)
+            }
+            .help("Audience output and safety controls")
+            RigLockButton(model: model, preflight: preflight, compact: compact, openSetup: openSetup)
+            if !compact {
+                Button { openSetup(.devices) } label: {
+                    Label("Setup", systemImage: "gearshape")
+                        .labelStyle(.iconOnly)
+                }
+                .help("Check devices, assign controls and manage shows")
+                moreMenu
+            }
         }
-        if hardware.failure != nil {
-            return "See the message by Start S8."
-        }
-        if hardware.isIdle, !hardware.needsRecovery {
-            return "With NIHardwareAgent running, confirm the normal S8 labels in Controller Editor, "
-                + "save your changes, and quit Controller Editor before choosing Start S8."
-        }
-        return hardware.status
+        .padding(.horizontal, compact ? 12 : 20)
+        .frame(height: compact ? 38 : 52)
+        .background(.bar)
     }
 
-    private var exampleBanner: some View {
-        Label("Offline example · Recorded snapshot for this Mac only.", systemImage: "info.circle")
-            .font(.callout.weight(.semibold))
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+    private var moreMenu: some View {
+        Menu {
+            if model.showingExample {
+                Button("Back to live", action: model.showLive)
+            } else {
+                Button("Show example") { showExample() }
+                    .disabled(model.isLocked || !draft.isEmpty)
+            }
+            Button("Compact companion") { compact = true }
+                .disabled(model.showingExample || !draft.isEmpty)
+                .help("Finish editing and return to live to use the compact companion")
+            Divider()
+            ForEach(RigDestination.sessionTools + RigDestination.setupTools) { item in
+                Button(item.rawValue) { navigate(item) }
+                    .disabled(item == .layoutStudio && model.isLocked)
+            }
+        } label: {
+            Label("More", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+        }
+        .fixedSize()
+        .help("Examples, compact companion and configuration")
     }
 
-    private func deck(on side: RigSelection.Side, title: String) -> some View {
-        WorkspaceDeck(model: model, workspace: model.workspace, side: side, title: title)
+    @ViewBuilder
+    private var destinationContent: some View {
+        switch destination {
+        case .monitor:
+            if model.panels.readout.hasLiveDeckData || model.showingExample {
+                PerformanceMonitor(model: model)
+            } else {
+                RigMonitorUnavailable(
+                    model: model, service: model.service, workspace: model.workspace, showExample: showExample
+                ) {
+                    navigate(.trackTitles)
+                }
+            }
+        case .panels:
+            scrollPage {
+                HStack(alignment: .top, spacing: 16) {
+                    WorkspaceDeck(model: model, workspace: model.workspace, side: .left, title: "Left deck")
+                    WorkspaceDeck(model: model, workspace: model.workspace, side: .right, title: "Right deck")
+                }
+            }
+        case .practice:
+            utilityPage {
+                if model.showingExample {
+                    Text("Return to live before opening a practice file.")
+                } else {
+                    PracticeBar(model: model, workspace: model.workspace, document: $practice)
+                }
+            }
+        case .trackTitles:
+            utilityPage {
+                ServiceView(service: model.service, model: model)
+            }
+        case .configuration:
+            utilityPage {
+                RigConfiguration(model: model, openSetup: openSetup)
+            }
+        case .sessionDetails:
+            utilityPage {
+                SessionDetails(store: model.sessionDetails)
+            }
+        case .audience:
+            VStack(spacing: 0) {
+                RigHeading("Audience", systemImage: destination.symbol)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding()
+                AudienceView(manager: model.audience)
+            }
+        case .setup, .assignments, .mapping, .shows:
+            PerformanceSetup(model: model, preflight: preflight, tab: .constant(setupTab))
+        case .layoutStudio:
+            LayoutStudio(model: model, workspace: model.workspace) { navigate(.monitor) }
+        }
+    }
+
+    private func utilityPage(@ViewBuilder content: () -> some View) -> some View {
+        scrollPage {
+            VStack(alignment: .leading, spacing: 16) {
+                RigHeading(destination.rawValue, systemImage: destination.symbol)
+                content()
+            }
+        }
+    }
+
+    private func scrollPage(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView {
+            content()
+                .frame(maxWidth: 1180, alignment: .topLeading)
+                .padding(20)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func showExample() {
+        model.showExample()
+        if model.showingExample {
+            destination = .monitor
+        }
+    }
+
+    private var setupTab: PerformanceTab {
+        switch destination {
+        case .assignments: .assignments
+        case .mapping: .mapping
+        case .shows: .shows
+        default: .devices
+        }
+    }
+
+    private func openAudience() {
+        if model.replay != nil {
+            replayAudience = true
+        } else {
+            navigate(.audience)
+        }
+    }
+
+    private func navigate(_ item: RigDestination) {
+        if item != destination, !draft.isEmpty {
+            pending = item
+        } else {
+            select(item)
+        }
+    }
+
+    private func select(_ item: RigDestination) {
+        guard item != .layoutStudio || !model.isLocked else { return }
+        compact = false
+        destination = item
     }
 
     private func openSetup(_ tab: PerformanceTab) {
-        setupTab = tab
-        showsSetup = true
+        switch tab {
+        case .devices: navigate(.setup)
+        case .mapping: navigate(.mapping)
+        case .assignments: navigate(.assignments)
+        case .shows: navigate(.shows)
+        }
     }
 
     private func requestStart() {
         guard model.canStart else { return }
+        compact = false
         do {
             try hardware.checkBeforeStart()
             preflightFailure = nil
@@ -167,18 +326,21 @@ private struct WorkspaceDeck: View {
                 DeckPicture(snapshot: model.panels.laptopDeck(on: side))
                     .equatable()
             } else {
-                reading(workspace.deck(side.panel))
                 PagePicture(input: workspace.input(side.panel, decks: model.panels.readout.decks))
                     .equatable()
-                WorkspaceBar(workspace: workspace, side: side.panel)
+                ScrollView(.horizontal) {
+                    WorkspaceBar(workspace: workspace, side: side.panel)
+                        .padding(.vertical, 4)
+                }
+                reading(workspace.deck(side.panel))
             }
         }
-        .frame(minWidth: 420, maxWidth: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity)
     }
 
     private var header: some View {
         HStack {
-            Text(title).font(.headline)
+            Text(title).font(.title3.bold())
             Spacer()
             if model.showingExample {
                 if let snapshot = model.panels.laptopDeck(on: side) {
@@ -204,7 +366,7 @@ private struct WorkspaceDeck: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .frame(width: 94)
-        .accessibilityLabel("\(title) deck")
+        .accessibilityLabel(title)
     }
 
     private func reading(_ deck: Int) -> some View {
@@ -215,8 +377,12 @@ private struct WorkspaceDeck: View {
             "\(($0 / 1000).formatted(.number.precision(.fractionLength(1)))) s"
         } ?? "Unavailable"
         return VStack(alignment: .leading, spacing: 2) {
-            Text("Source: \(source) · Age: \(age)")
+            Text(source == "Unavailable" ? "Source unavailable" : "\(source) · \(age)")
                 .monospacedDigit()
+            if let notice = readout.decks[deck]?.notice {
+                Text(notice)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let title = readout.lastKnownTitles[deck] {
                 Text("Last known title (unverified): \(title)")
                     .fixedSize(horizontal: false, vertical: true)
@@ -228,100 +394,5 @@ private struct WorkspaceDeck: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-    }
-}
-
-/// The panel image the bridge would draw, rendered from the same input.
-struct PagePicture: View, Equatable {
-    let input: RigPageInput
-
-    var body: some View {
-        let image = RigPageRenderer.render(input).cgImage
-        Color.black
-            .aspectRatio(480.0 / 272.0, contentMode: .fit)
-            .overlay {
-                if let image {
-                    Image(image, scale: 1, label: Text(description))
-                        .resizable()
-                        .interpolation(.high)
-                } else {
-                    Text("Panel image unavailable")
-                        .font(.callout)
-                        .foregroundStyle(.white)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var description: String {
-        let deck = input.deck
-        let track = [deck.title, deck.artist].compactMap { $0 }.joined(separator: " – ")
-        let detail = track.isEmpty ? deck.notice ?? "No track" : track
-        let mode = input.replaySpeed.map { "REPLAY \($0)×" } ?? input.page.title
-        let card = input.practice.map { " · \($0.title): \($0.lines.joined(separator: ", "))" } ?? ""
-        return "\(mode) page, deck \(deckLetter(deck.deck)), \(detail)\(card)"
-    }
-}
-
-private struct RigHealth: View {
-    let title: String
-    let status: String
-    let active: Bool
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: active ? "checkmark.circle.fill" : "circle.dotted")
-                .foregroundStyle(active ? Color.green : Color.secondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(status).font(.callout).foregroundStyle(.secondary)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct DeckPicture: View, Equatable {
-    let snapshot: DeckSnapshot?
-
-    var body: some View {
-        let image = snapshot.map(DeckPanelRenderer.render)?.cgImage
-        Color.black
-            .aspectRatio(480.0 / 272.0, contentMode: .fit)
-            .overlay {
-                if let image {
-                    Image(image, scale: 1, label: Text(description))
-                        .resizable()
-                        .interpolation(.high)
-                } else {
-                    Text(snapshot == nil ? "No example on this side" : "Panel image unavailable")
-                        .font(.callout)
-                        .foregroundStyle(.white)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var description: String {
-        guard let snapshot else { return "No example on this side" }
-        let track = [snapshot.title, snapshot.artist].compactMap { $0 }.joined(separator: " – ")
-        let playback = snapshot.playing ? "Playing" : "Paused"
-        let transport = snapshot.playbackInferred ? "\(playback) (estimated)" : playback
-        let detail = track.isEmpty ? snapshot.notice ?? "No track" : "\(track), \(transport)"
-        return "Deck \(deckLetter(snapshot.deck)), \(detail)"
-    }
-}
-
-func deckLetter(_ deck: Int) -> String {
-    switch deck {
-    case 1: "A"
-    case 2: "B"
-    case 3: "C"
-    case 4: "D"
-    default: "\(deck)"
     }
 }

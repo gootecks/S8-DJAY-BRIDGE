@@ -38,7 +38,7 @@ struct RigReadout: Equatable {
         guard freshlyLoaded(deck), let snapshot = decks[deck], snapshot.title == nil else { return nil }
         let name = Self.deckName(deck)
         let missing = snapshot.artist == nil ? "no title or artist" : "no title"
-        return "\(name): loaded, but \(missing) received. See Recover track titles above."
+        return "\(name): loaded, but \(missing) received. See Track Titles."
     }
 
     var needsTitleRecovery: Bool {
@@ -87,12 +87,12 @@ struct RigReadout: Equatable {
             return missing + "Playback detected. Wait until the set ends. Restarting OSC interrupts all deck data."
         }
         if hasLiveDeckData, !needsTitleRecovery {
-            return missing + "Compare the fresh titles below with djay. If data stays missing, check all four decks "
+            return missing + "Compare the Deck titles readings with djay. If data stays missing, check all four decks "
                 + "after the set, stop the S8 and use Refresh titles."
         }
         return missing + "Check all four decks first. Outside a set, with playback stopped, open djay → Settings "
             + "→ Advanced → Enable OSC. Check 127.0.0.1:10000, then click Stop and Start under Status. "
-            + "Wait for fresh titles below. "
+            + "Check Deck titles for fresh readings. "
             + "Don't reload a playing deck."
     }
 

@@ -32,4 +32,38 @@ final class RigVersionTests: XCTestCase {
         XCTAssertEqual(menus.main.item(at: 0)?.submenu?.title, expected)
         XCTAssertEqual(window.title, expected)
     }
+
+    func testCompactRoundTripRestoresUserSizeAndPosition() throws {
+        _ = NSApplication.shared
+        let screen = try XCTUnwrap(NSScreen.main)
+        let visible = screen.visibleFrame
+        let controller = NSViewController()
+        controller.view = NSView()
+        let window = RigAppChrome(bundle: .main).makeWindow(contentViewController: controller)
+        let sizing = RigWindowSizing()
+        sizing.window = window
+
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, NSSize(width: 980, height: 560))
+        let fullMinimum = NSSize(width: 940, height: 540)
+        XCTAssertEqual(window.contentMinSize, fullMinimum)
+        let customContent = NSRect(
+            x: visible.minX, y: visible.minY, width: 960, height: 548
+        )
+        let customFrame = window.frameRect(forContentRect: customContent)
+        try XCTSkipUnless(visible.contains(customFrame), "Requires a screen large enough for the full window")
+        window.setFrame(customFrame, display: false)
+        let savedFrame = window.frame
+
+        sizing.setCompact(true)
+        let compactSize = NSSize(width: 448, height: 320)
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, compactSize)
+        XCTAssertEqual(window.contentMinSize, compactSize)
+        XCTAssertEqual(window.frame.maxY, savedFrame.maxY)
+        window.setFrameOrigin(NSPoint(x: savedFrame.minX + 12, y: savedFrame.minY + 12))
+
+        sizing.setCompact(true)
+        sizing.setCompact(false)
+        XCTAssertEqual(window.contentMinSize, fullMinimum)
+        XCTAssertEqual(window.frame, savedFrame)
+    }
 }

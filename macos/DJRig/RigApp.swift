@@ -29,8 +29,10 @@ enum RigApp {
 private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let model = RigModel()
     private let chrome = RigAppChrome(bundle: .main)
+    private let windowSizing = RigWindowSizing()
     private var window: NSWindow?
     private var quitting = false
+    private var draft = ""
     private var quitTimeout: Timer?
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -38,14 +40,22 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         NSApp.mainMenu = menus.main
         NSApp.windowsMenu = menus.window
 
-        let window = chrome.makeWindow(
-            contentViewController: NSHostingController(
-                rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
-            )
+        let controller = NSHostingController(
+            rootView: DeckView(model: model, hardware: model.hardware, preflight: model.preflight)
+                .environment(\.rigWindowSizing, windowSizing)
+                .onPreferenceChange(RigDraftKey.self) { [weak self] value in
+                    self?.draft = value
+                }
         )
+        // AppKit, not the hosted content's ideal size, owns the main window geometry.
+        if #available(macOS 13.0, *) {
+            controller.sizingOptions = []
+        }
+        let window = chrome.makeWindow(contentViewController: controller)
         window.delegate = self
         window.center()
         self.window = window
+        windowSizing.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         model.launch()
@@ -63,16 +73,25 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         return false
     }
 
+    func windowDidExitFullScreen(_: Notification) {
+        windowSizing.applyRequestedMode()
+    }
+
     /// Quit from the menu or window: a locked performance asks first. Signals use `requestQuit` directly.
     @objc func confirmQuit() {
-        guard model.isLocked, !quitting else {
+        guard model.isLocked || !draft.isEmpty, !quitting else {
             requestQuit()
             return
         }
         let alert = NSAlert()
-        alert.messageText = "Quit DJ Rig during a locked performance?"
-        alert.informativeText = "Quitting stops the S8 bridge and restores Native Instruments’ agent. "
-            + "Controls will stop working."
+        alert.messageText = model.isLocked ? "Quit DJ Rig during a locked performance?" : "Discard changes and quit?"
+        if model.isLocked {
+            alert.informativeText = "Quitting stops the S8 bridge and restores Native Instruments’ agent. "
+                + "Controls will stop working."
+        }
+        if !draft.isEmpty {
+            alert.informativeText += " Quitting discards your \(draft)."
+        }
         alert.addButton(withTitle: "Keep Running")
         alert.addButton(withTitle: "Quit")
         if alert.runModal() == .alertSecondButtonReturn {
@@ -133,7 +152,7 @@ struct RigAppChrome {
     }
 
     func makeWindow(contentViewController: NSViewController) -> NSWindow {
-        let initialSize = NSSize(width: 980, height: 748)
+        let initialSize = RigWindowSizing.fullDefault
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -142,7 +161,7 @@ struct RigAppChrome {
         )
         window.title = title
         window.contentViewController = contentViewController
-        window.contentMinSize = NSSize(width: 940, height: 560)
+        window.contentMinSize = RigWindowSizing.fullMinimum
         window.setContentSize(initialSize)
         return window
     }

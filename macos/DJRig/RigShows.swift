@@ -115,6 +115,31 @@ final class RigShows: ObservableObject {
 
     // MARK: Staging
 
+    struct DraftBase: Equatable {
+        let liveRevision: String?
+        let active: ShowDocument
+        let staged: ShowDocument?
+        let stagedBase: String?
+        let unresolvedEquipment: [String]
+
+        var document: ShowDocument {
+            staged ?? active
+        }
+    }
+
+    var draftBase: DraftBase {
+        DraftBase(
+            liveRevision: liveRevision, active: active, staged: staged, stagedBase: staged == nil ? nil : stagedBase,
+            unresolvedEquipment: unresolvedEquipment
+        )
+    }
+
+    func checkDraftBase(_ expected: DraftBase) throws {
+        guard draftBase == expected else {
+            throw ShowError.ioFailure("The live or staged show changed. Review the current show before staging.")
+        }
+    }
+
     private func guardUnlocked() throws {
         if isLocked() {
             throw ShowError.locked
@@ -133,8 +158,13 @@ final class RigShows: ObservableObject {
         unresolvedEquipment = unresolved
     }
 
-    func stage(bindings: [RigBinding], macros: [RigMacro], layout: RigLayoutDocument?) throws {
+    func stage(
+        bindings: [RigBinding], macros: [RigMacro], layout: RigLayoutDocument?, from base: DraftBase? = nil
+    ) throws {
         try guardUnlocked()
+        if let base {
+            try checkDraftBase(base)
+        }
         var next = staged ?? active
         next.bindings = bindings
         next.macros = macros
