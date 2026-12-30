@@ -12,6 +12,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig Audience can send djay’s S8 master pair to an AirPlay display during
+  private rehearsals. The send starts off and leaves wired monitoring in place.
+  Checked with an S8 and a MacBook receiver, not an Apple TV or venue system.
+  [#337](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/337).
 - DJ Rig Audience shows how to connect an Apple TV or AirPlay display, with an
   **Open Displays** shortcut. **Preview on Mac** stays private; connection and
   arming stay manual. Audience warns when the Mac’s default audio output changes

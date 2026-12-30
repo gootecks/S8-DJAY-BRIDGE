@@ -463,7 +463,8 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   This opens macOS settings without connecting or arming a display.
   The operator can compare the Mac’s current default output with djay’s saved
   master and cue settings. A change warning does not mean djay moved. Check
-  both outputs in djay. DJ Rig neither changes routes nor sends audio.
+  both outputs in djay. DJ Rig does not change either route.
+  The [private master send](audience-rehearsal.md#private-master-audio) starts off.
 - **Surfaces.** Switching away from **Audience** leaves any running output alone.
   The separate borderless public window shows no controls or diagnostics. Only
   Visual accepts an optional source (#223).

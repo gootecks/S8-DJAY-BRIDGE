@@ -51,9 +51,21 @@ run = "cargo test --locked"
 description = "Run macOS app tests"
 run = "swift test --package-path macos"
 
+[tasks."test:relay"]
+description = "Test master channel isolation and AirPlay buffering without audio devices"
+run = '''
+set -eu
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for test in macos/RelayTests/*.c; do
+  xcrun clang -std=c11 -Wall -Wextra -Werror -O2 "$test" -o "$work/check"
+  "$work/check"
+done
+'''
+
 [tasks.test]
-description = "Run Rust and Swift tests"
-depends = ["test:rust", "test:swift"]
+description = "Run Rust, Swift and audio relay tests"
+depends = ["test:rust", "test:swift", "test:relay"]
 
 [tasks.check]
 description = "Run read-only hk checks on all files"

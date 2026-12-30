@@ -1,7 +1,7 @@
 ---
 summary: "Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table."
 type: procedure
-issues: [178, 181, 187]
+issues: [178, 181, 187, 337]
 ---
 
 # Audience feed rehearsal (#187)
@@ -23,8 +23,28 @@ untested; record only what you observe on the venue setup. Do not depend on vide
 - DJ Rig does not discover or choose an AirPlay receiver. You set it up in macOS
   Displays. The operator makes the receiver a separate extended display, never a
   mirror of the laptop.
-- DJ Rig never changes the audio route. Audio goes to the venue by the route you already
-  use, and the rehearsal records it without changing it.
+- Keep the venue on the existing wired audio route. The optional master send in
+  source builds is for a separate private check, not this venue rehearsal.
+  Keep it off here. Do not rely on a wireless receiver for monitoring.
+
+## Private master audio
+
+In source builds on macOS 14.2 or later, test **Send master audio via AirPlay**
+on a private display before considering it for a show. The send starts off.
+
+1. Keep Mac output and sound effects on the built-in speakers. Check again after
+   reconnecting: macOS can switch back to the TV and expose Finder previews.
+2. In djay use the S8 at 48 kHz with internal mixing, Main on 1–2 and Cue on 3–4.
+   Check both live outputs by ear. If the saved routes show **Unknown**, allow
+   DJ Rig to read djay’s data when macOS asks, then choose **Refresh audio**.
+3. Arm the extended AirPlay display. Choose **Visual**, unlock and start the send.
+   Confirm the routes and allow system audio capture if asked. The S8 exposes
+   four channels together. DJ Rig sends only the first pair and saves no audio.
+   Stop before changing assignments: saved settings cannot prove the live mix.
+4. Keep monitoring on the wired S8. Check a private cue stays off the TV, then
+   mix between two tracks. The sender estimate does not measure TV delay.
+5. Blackout or stopping the display stops the send. Buffered sound may still play.
+   Reconnecting never restarts audio. Check both routes before starting again.
 
 ## Safety rules
 
