@@ -5,6 +5,31 @@ struct AudienceAudioDevice: Equatable, Sendable {
     let uid: String
     let name: String
     let isAirPlay: Bool
+    var isBuiltIn = false
+}
+
+struct AudienceRelayMacOutputs: Equatable, Sendable {
+    let media: AudienceAudioDevice?
+    let alerts: AudienceAudioDevice?
+
+    static func read() -> Self {
+        Self(
+            media: currentAudioDevice(),
+            alerts: currentAudioDevice(audioPropertyAddress(kAudioHardwarePropertyDefaultSystemOutputDevice))
+        )
+    }
+
+    var denial: String? {
+        guard let media, let alerts else { return "Could not verify the Mac’s media and alert outputs." }
+        if media.isAirPlay || alerts.isAirPlay {
+            return "Mac audio is also routed to AirPlay. Finder previews and alerts can leak. "
+                + "Choose this Mac’s built-in speakers for media and alerts."
+        }
+        guard media.isBuiltIn, alerts.isBuiltIn else {
+            return "For a private relay, set the Mac’s media and alert outputs to built-in audio."
+        }
+        return nil
+    }
 }
 
 @MainActor
@@ -69,17 +94,22 @@ private final class DefaultOutputListener {
     }
 }
 
-private func currentAudioDevice() -> AudienceAudioDevice? {
+private func currentAudioDevice(
+    _ outputAddress: AudioObjectPropertyAddress = defaultOutputAddress
+) -> AudienceAudioDevice? {
     var deviceID = AudioObjectID(kAudioObjectUnknown)
     var transport = UInt32(kAudioDeviceTransportTypeUnknown)
-    guard readAudioProperty(audioSystemObject, defaultOutputAddress, into: &deviceID),
+    guard readAudioProperty(audioSystemObject, outputAddress, into: &deviceID),
           deviceID != kAudioObjectUnknown,
           readAudioProperty(deviceID, audioPropertyAddress(kAudioDevicePropertyTransportType), into: &transport),
           transport != kAudioDeviceTransportTypeUnknown,
           let uid = readAudioString(deviceID, kAudioDevicePropertyDeviceUID), !uid.isEmpty,
           let name = readAudioString(deviceID, kAudioObjectPropertyName), !name.isEmpty
     else { return nil }
-    return AudienceAudioDevice(uid: uid, name: name, isAirPlay: transport == kAudioDeviceTransportTypeAirPlay)
+    return AudienceAudioDevice(
+        uid: uid, name: name, isAirPlay: transport == kAudioDeviceTransportTypeAirPlay,
+        isBuiltIn: transport == kAudioDeviceTransportTypeBuiltIn
+    )
 }
 
 private func audioPropertyAddress(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {

@@ -22,6 +22,7 @@ struct AudienceView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     sceneSetup
                     audioRoutes
+                    AudienceRelaySetup(manager: manager, relay: manager.relay)
                     scheduleControls
                 }
                 .padding(.horizontal, 16)
@@ -45,6 +46,7 @@ struct AudienceView: View {
 
     private func refreshDisplays() {
         output.refreshDestinations()
+        manager.checkRelayDisplay()
         if !manager.armed, manager.display != nil, selected == nil {
             manager.display = nil
         }
@@ -54,6 +56,7 @@ struct AudienceView: View {
         RigSection {
             safetyActions
             outputStatus
+            AudienceRelayStatus(relay: manager.relay)
         }
     }
 
@@ -81,10 +84,10 @@ struct AudienceView: View {
             Button("Blackout", action: manager.cutToBlack)
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .help("Cut to black immediately. Resume scene restores the selected scene.")
+                .help("Cut to black and stop AirPlay master audio. Resume scene restores only the picture.")
                 .operatorTarget("audience.blackout")
             Button("Safe / Fallback", action: manager.safe)
-                .help("End any rehearsal and select Black.")
+                .help("End any rehearsal, stop AirPlay master audio and select Black.")
                 .operatorTarget("audience.safe")
             Button("Resume scene", action: manager.resume)
                 .disabled(!manager.cutActive)

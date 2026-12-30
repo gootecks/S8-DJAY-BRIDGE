@@ -485,8 +485,9 @@ Mac video runs independently of the S8 and stays on when you switch views.
 
 - **Audio (source builds).** Audience warns when the Mac’s default output changes.
   That output can be the TV while djay still plays through the S8. Refresh the saved
-  djay settings and check the live master and headphone outputs in djay. Listen to
-  both before opening the feed. DJ Rig does not send audio or change the routing.
+  djay settings. Listen to both live outputs before opening the feed.
+  The [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off.
+  Test it privately and keep monitoring on the wired S8.
 - **Blackout** cuts to black while the clock runs. **Resume scene** restores the scene.
   Both and **Close / Stop** work under Performance Lock. Unlock to arm or edit the schedule.
 - **Visual.** Before arming, choose **Built-in** or **Metal · Aurora**. To show

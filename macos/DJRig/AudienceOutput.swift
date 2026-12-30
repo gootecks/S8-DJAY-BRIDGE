@@ -109,6 +109,14 @@ final class AudienceOutput: ObservableObject {
         setup = AudienceDisplayPolicy(displaySnapshot()).setup()
     }
 
+    func relayDisplay(_ id: UInt32) -> AudienceDestination? {
+        let destinations = AudienceDisplayPolicy(displaySnapshot()).setup().destinations
+        guard let selected = destinations.first(where: { $0.id == id }),
+              destinations.filter({ $0.name.caseInsensitiveCompare(selected.name) == .orderedSame }).count == 1
+        else { return nil }
+        return selected
+    }
+
     private func show(frame: NSRect, screen: NSScreen, venue: Bool) {
         let newWindow = NSWindow(
             contentRect: frame, styleMask: [.borderless],
@@ -184,7 +192,7 @@ final class AudienceOutput: ObservableObject {
             guard let display = target, !stillCovers(display, policy: policy) else { return }
             teardown(notify: true, message: "Display lost; audience output closed.")
         case .quit:
-            teardown(notify: false, message: "Audience output is off.")
+            teardown(notify: true, message: "Audience output is off.")
         case .closed:
             teardown(notify: true, message: "Audience window closed.")
         case .sleep:

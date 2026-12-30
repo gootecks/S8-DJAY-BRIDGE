@@ -13,7 +13,7 @@ let package = Package(
                 "build-app.sh", "Info.plist", "README.md", "DESIGN.md", "Tests", "S8Views", "S8Preview",
                 "S8ViewsTests", "DjaySidebar", "DjaySidebarTests", "S8Control", "S8ControlTests", "S8Host",
                 "DjayDecks", "DjayDecksTests", "S8Session", "S8SessionTests", "S8App", "S8AppTests",
-                "DJRig", "DJRigTests", "Vendor"
+                "DJRig", "DJRigTests", "RigAudioRelay", "RelayTests", "Vendor"
             ],
             sources: [
                 "S4BridgeApp.swift", "ScreenPreferences.swift", "ScreenSupport.swift",
@@ -84,15 +84,23 @@ let package = Package(
             ],
             linkerSettings: [.linkedFramework("IOSurface")]
         ),
+        .target(
+            name: "RigAudioRelay",
+            path: "RigAudioRelay",
+            cSettings: [.unsafeFlags(["-fobjc-arc"])],
+            linkerSettings: [
+                .linkedFramework("CoreAudio"), .linkedFramework("AudioToolbox"), .linkedFramework("AppKit")
+            ]
+        ),
         .executableTarget(
             name: "DJRig",
-            dependencies: ["S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary", "Syphon"],
+            dependencies: ["S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary", "Syphon", "RigAudioRelay"],
             path: "DJRig",
             exclude: ["Info.plist"]
         ),
         .testTarget(
             name: "DJRigTests",
-            dependencies: ["DJRig", "S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary"],
+            dependencies: ["DJRig", "S8Views", "S8Agent", "DjaySidebar", "S8Control", "DjayLibrary", "RigAudioRelay"],
             path: "DJRigTests",
             resources: [.copy("Fixtures")]
         ),
