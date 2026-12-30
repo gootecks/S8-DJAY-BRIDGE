@@ -168,12 +168,9 @@ extension RigPageContent {
         return lines.isEmpty ? ["Live BPM/key unavailable for this pair"] : lines
     }
 
-    package static func isAudible(_ deck: DeckSnapshot) -> Bool {
-        guard deck.playing, let coach = deck.coach, coach.audible == true, let fader = coach.lineFader,
-              fader > 0, fader <= 1
-        else { return false }
-        return hasStemSignal(coach.drums) || hasStemSignal(coach.bass)
-            || hasStemSignal(coach.harmonic) || hasStemSignal(coach.vocals)
+    private static func isAudible(_ deck: DeckSnapshot) -> Bool {
+        guard deck.playing, let coach = deck.coach else { return false }
+        return coach.isRoutedToMain && coach.hasOpenStem == true
     }
 
     static func sustainedBassOverlap(_ deck: DeckSnapshot, _ reference: DeckSnapshot?) -> Bool {

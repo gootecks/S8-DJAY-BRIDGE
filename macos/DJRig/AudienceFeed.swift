@@ -26,7 +26,7 @@ enum AudienceFeed {
         .subtracting(CharacterSet(charactersIn: "/"))
 
     /// djay can report transport by motion alone. Require independent mix evidence too:
-    /// a raised channel, a passing crossfader route and at least one open stem.
+    /// a raised channel and a passing crossfader route. Stem levels arrive on change.
     static func selection(readout: RigReadout, sampledAt: TimeInterval?, now: TimeInterval) -> Selection? {
         guard let sampledAt, now >= sampledAt else { return nil }
         var expiresAt = sampledAt + RigFeedState.maxObservationAge / 1000
@@ -47,7 +47,8 @@ enum AudienceFeed {
             if snapshot.coach?.audible == false {
                 continue
             }
-            guard onAir == nil, RigPageContent.isAudible(snapshot) else { return nil }
+            guard onAir == nil, let coach = snapshot.coach, coach.isRoutedToMain,
+                  coach.hasOpenStem != false else { return nil }
             onAir = deck
         }
         return onAir.flatMap { selection(for: $0, in: readout, expiresAt: expiresAt) }

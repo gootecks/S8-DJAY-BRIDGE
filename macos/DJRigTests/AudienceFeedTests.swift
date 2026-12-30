@@ -49,18 +49,23 @@ final class AudienceFeedTests: XCTestCase {
         XCTAssertEqual(track(rig), PublicTrack(title: "Loud", artist: "Artist"))
     }
 
-    func testMotionNeedsMixEvidenceAndTheHeadphoneDeckIsNeverPublished() {
+    func testMotionNeedsMixEvidenceAndTheHeadphoneDeckIsNeverPublished() throws {
         var moving = reading(playing: nil)
         moving.transportPlaying = true
         let cue = DeckCoach(lineFader: 0, bass: 1, audible: false)
+        let onAir = DeckCoach(lineFader: 0.8, audible: true)
         let titles = [1: "Air", 2: "Headphones"]
-        let live = readout([1: moving, 2: reading()], titles: titles, mix: [2: cue])
+        let live = readout([1: moving, 2: reading()], titles: titles, mix: [1: onAir, 2: cue])
         XCTAssertEqual(track(live)?.title, "Air")
-        XCTAssertNil(track(readout([2: reading()], titles: titles, mix: [2: cue])))
+        XCTAssertNil(track(readout([2: moving], titles: titles, mix: [2: DeckCoach(lineFader: 0.8, audible: false)])))
+        let malformedStem = try HubFrame.makeDecoder().decode(
+            DeckCoach.self, from: Data(#"{"schema":"coach/1","line_fader":0.8,"audible":true,"vocals":-1}"#.utf8)
+        )
         for unconfirmed in [
             DeckCoach(), DeckCoach(lineFader: 1, bass: 1),
             DeckCoach(lineFader: 0, bass: 1, audible: true),
-            DeckCoach(lineFader: 1, bass: 0, audible: true)
+            DeckCoach(lineFader: 1, bass: 0, audible: true),
+            malformedStem
         ] {
             XCTAssertNil(track(readout([1: moving], titles: titles, mix: [1: unconfirmed])))
             XCTAssertNil(track(readout([1: moving, 2: reading()], titles: titles, mix: [2: unconfirmed])))
