@@ -78,9 +78,7 @@ extension RigPageContent {
         let reference = input.partner
         let left = rect.minX + 8
         let width = rect.width - 16
-        let reserved = input.phraseLock.map {
-            drawLockChip(canvas, $0, right: rect.maxX - 8, top: rect.minY + 3) + 8
-        } ?? 0
+        let reserved = drawPhraseChip(canvas, input, right: rect.maxX - 8, top: rect.minY + 3) + 8
         let header = TextStyle(size: 12, bold: true, color: Palette.amber, maxWidth: width - reserved)
         canvas.text(scopeLine(deck, reference), at: CGPoint(x: left, y: rect.minY + 16), header)
 
@@ -111,17 +109,10 @@ extension RigPageContent {
         }
     }
 
-    private static func drawLockChip(_ canvas: Canvas, _ lock: RigPhraseLock, right: CGFloat, top: CGFloat) -> CGFloat {
-        let text: String
-        let color: RGB
-        switch lock {
-        case .locked:
-            text = "PHRASE LOCKED"
-            color = Palette.key
-        case let .offset(beats):
-            text = String(format: "PHRASE %+.1f", beats)
-            color = Palette.amber
-        }
+    private static func drawPhraseChip(
+        _ canvas: Canvas, _ input: RigPageInput, right: CGFloat, top: CGFloat
+    ) -> CGFloat {
+        let (text, color) = phraseChip(input)
         let style = TextStyle(size: 10, bold: true, color: color)
         let width = ceil(canvas.measure(text, style)) + 12
         let left = right - width
