@@ -154,8 +154,9 @@ Pick two distinct local recordings with test-safe embedded covers and one withou
    Deck motion alone must not restore them. Wait for fresh deck and Coach data.
 5. Leave the mixer and stems alone. Load the track without a cover on the same
    deck and play it. With sharing on, expect generated artwork with its current
-   title and artist. If djay sends only a title, expect no artist. Check that
-   neither the old cover nor the old artist remains.
+   title and artist. Try two tracks by the same artist, then a different artist.
+   If djay skips the repeated name, expect it only with a clear library match.
+   Check that no old cover or wrong artist remains.
 6. Choose **Close / Stop**. Reopen the preview and confirm sharing is off. For the
    armed display, also confirm revocation after loss in the disconnect step.
 

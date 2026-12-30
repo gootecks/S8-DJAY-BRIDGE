@@ -495,6 +495,6 @@ for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-
   channel up. DJ Rig can show its local cover without you touching the stems.
   Cue alone does not count. Stale or uncertain data gives generated art without text.
 - **Show title and artist to the audience** adds text even without a cover.
-  If djay sends only the title, the artist stays blank. Sharing starts off.
+  If djay omits a repeated artist, the library must confirm it. Sharing starts off.
   Turning it off hides text at once but not lettering in art. Preview privately.
 - Blank before **Close / Stop**. Stop, sleep or loss disarms and revokes sharing. Repeat 1–4.

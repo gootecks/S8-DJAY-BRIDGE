@@ -493,9 +493,8 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   If djay reports stem levels, at least one must be open. Motion alone is not enough.
   Stale or ambiguous data gives generated artwork without text.
 - **Artwork and text.** DJ Rig reads embedded covers from resolved local recordings.
-  The renderer gets pixels, not paths. There is no network lookup. Sharing adds
-  the current title and artist even without a cover. If djay sends only a title,
-  only that title appears. Turning sharing off hides text at once, not lettering
-  in the image. **Close / Stop** and display loss revoke sharing.
+  The renderer gets pixels, not paths. No network lookup. Sharing adds text even
+  without a cover. If djay omits a repeated artist, the library must confirm it.
+  Revoking sharing hides text, not lettering in art. Stop and display loss revoke it.
 - **Limits.** No AirPlay discovery, screen capture or system audio changes.
   The feed is independent of panels, controls and show files. A TV is optional.
