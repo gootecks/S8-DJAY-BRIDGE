@@ -1,7 +1,7 @@
 ---
 summary: "Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table."
 type: procedure
-issues: [178, 181, 187, 337]
+issues: [178, 181, 187, 337, 340]
 ---
 
 # Audience feed rehearsal (#187)
@@ -59,9 +59,12 @@ on a private display before considering it for a show. The send starts off.
    closing or stopping output, and on any loss. A closed window can expose the desktop.
    Unblank only after arming in **Black** and checking the picture.
    Keep **Blackout** one click away for the whole show.
-5. Show only public scenes. **Now Playing** is artwork only unless you enable
-   **Show title and artist to the audience** and the live track is fresh, confirmed
-   and playing. Disarming or losing the display revokes the opt-in.
+5. Show only public scenes. In source builds, **Now Playing** can show embedded
+   cover art from a resolved local recording even when **Show title and artist to the
+   audience** is off. That switch controls separate text only, not lettering printed
+   on the cover. Preview the cover privately before opening the feed. If the cover
+   isn't suitable, choose another scene or use **Blackout**. **Close / Stop** or
+   display loss revokes the opt-in.
 6. If the receiver drops, blank at the switcher at once. DJ Rig blanks and closes the
    audience window and does not reconnect on its own. Reconnect in macOS, then arm the
    display again on purpose, with the switcher still blank.
@@ -87,8 +90,9 @@ Run each step in order. Write the result on paper or in the table below as it ha
 
 1. **Windowed preview first.** With the switcher blank, choose **Preview on Mac**
    (**Preview window** in 0.9.2).
-   Confirm the label says it is a Mac preview, not audience output, then choose
-   **Close / Stop**. If testing a Visual source, check it in preview before going public.
+   Confirm the label says it is a Mac preview, not audience output. For source builds,
+   run the [private Now Playing checks](#private-now-playing-checks). If testing a
+   Visual source, check it in preview before going public. Choose **Close / Stop**.
 2. **Compatibility.** With the switcher blank, connect the receiver in macOS Displays
    as an extended display. In **Audience**, select it, choose **Safe / Fallback** and
    **Arm display**. Check black on the armed destination before unblanking. Record
@@ -113,10 +117,10 @@ Run each step in order. Write the result on paper or in the table below as it ha
    what you observe.
 8. **Manual cut.** Choose **Blackout** during a scene and time how long the TV takes
    to go black, then choose **Resume scene**. Repeat during a **Rehearse 35 min** pass.
-9. **Disconnect.** Blank at the switcher, then cut the receiver's power or Wi-Fi once and
-   restore it. Record whether DJ Rig blanked and closed, whether the laptop stayed intact
-   and whether anything moved to the primary display, and whether Now Playing sharing was
-   revoked.
+9. **Disconnect.** Blank at the switcher and turn on Now Playing title sharing.
+   Cut the receiver's power or Wi-Fi once and restore it. Record whether DJ Rig
+   blanked and closed, whether the laptop stayed intact, whether anything moved to the
+   primary display and whether title sharing was revoked.
    With the switcher still blank, reselect the safe destination and arm it again on
    purpose. Record how long it took. **Resume scene** does not rearm.
 10. **Other Mac events.** Put the Mac to sleep and wake it, then change display
@@ -130,6 +134,29 @@ Run each step in order. Write the result on paper or in the table below as it ha
 Stop the rehearsal at the first unsafe result: private data on the TV, a window on the
 primary display or a loss of control. Do not retry until the cause is understood.
 
+## Private Now Playing checks
+
+Use **Preview on Mac** and select **Now Playing**, with the physical feed blanked.
+Pick two distinct local recordings with test-safe embedded covers and one without.
+
+1. With sharing off, play one covered track with its channel fader up and the
+   crossfader centered. Confirm djaykit Coach reports that deck audible and its data
+   is fresh. Expect its cover, but no separate title or artist. Play the second
+   track in headphones with its channel fader down; it must not replace the first.
+2. Turn sharing on, then off. The separate title and artist should appear, then
+   disappear immediately, with the cover unchanged. Note any lettering on the cover.
+3. Turn sharing on again. Raise the second channel fader until both decks are
+   audible. Expect neutral generated artwork and no text. Lower the first channel
+   fader; when only the second deck is fresh and audible, expect only its cover and text.
+4. With only the second track routed to master and the physical feed still blanked,
+   stop djay's OSC sender long enough for the deck data to go stale. Expect neutral
+   generated artwork without the previous cover or text. Restart the OSC sender.
+   Deck motion alone must not restore them. Wait for fresh deck and Coach data.
+5. With just the track that has no cover on air, check that generated artwork can
+   still show its valid title and artist while sharing is on.
+6. Choose **Close / Stop**. Reopen the preview and confirm sharing is off. For the
+   armed display, also confirm revocation after loss in the disconnect step.
+
 ## Measurements (untested)
 
 Replace `untested` only with a dated observation, including the measured values.
@@ -141,6 +168,7 @@ Replace `untested` only with a dated observation, including the measured values.
 | Full-screen, no chrome or desktop      | untested          |
 | Windowed preview labelled              | untested          |
 | Scenes readable and public only        | untested          |
+| Now Playing cover, text and revocation | untested          |
 | Visible delay, mean and range (ms)     | untested          |
 | Drift over 30 minutes                  | untested          |
 | Audio route and picture offset         | untested          |

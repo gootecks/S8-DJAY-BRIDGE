@@ -1,7 +1,7 @@
 ---
 summary: Build, install, and verify DJ Rig and the separate Kontrol S8 Bridge rollback app.
 type: procedure
-issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 222, 223]
+issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 222, 223, 340]
 ---
 
 # S8 apps: DJ Rig and Kontrol S8 Bridge
@@ -465,9 +465,8 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   master and cue settings. A change warning does not mean djay moved. Check
   both outputs in djay. DJ Rig does not change either route.
   The [private master send](audience-rehearsal.md#private-master-audio) starts off.
-- **Surfaces.** Switching away from **Audience** leaves any running output alone.
-  The separate borderless public window shows no controls or diagnostics. Only
-  Visual accepts an optional source (#223).
+- **Surfaces.** Switching views keeps output running without controls or diagnostics.
+  Only Visual accepts an optional source (#223).
 - **Visual.** Metal draws a 1280 × 720 sky. Syphon reads one trusted local feed.
   A separate worker samples up to 12 times per second, one image at a time, 16 to
   4096 pixels per side. Reads over 250 ms, frames older than a second and renderer
@@ -475,14 +474,11 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   or losing output restores Built-in.
 - **Credits.** DJ Rig includes the [Syphon client](../../macos/Vendor/Syphon/LICENSE)
   and directory, not the server. See `Contents/Resources/Syphon-LICENSE.txt` in the app.
-- **Clock.** `AudienceClock` reads wall time against `AudienceSchedule`: a time zone ID
-  and a measured latency in milliseconds. The target is local midnight on 1 January 2027
-  in that zone. The cue is the target minus the latency, which is limited to 0-10000 ms,
-  so a positive latency moves it earlier. Time comes from the system clock, not beats,
-  the network or OSC. A per-target latch gives one celebration (30 seconds), whatever
-  the mode, rearming, clock rollback or schedule change. A first look more than 2
-  seconds after the cue, an expired target, an invalid zone or a target over 7 days
-  away shows black. The countdown number therefore appears only in the last 7 days.
+- **Clock.** `AudienceClock` uses system time, not beats, OSC or the network.
+  `AudienceSchedule` cues midnight on 1 January 2027 in the venue zone, minus the
+  display delay (0–10000 ms). Each target celebrates once for 30 seconds, even
+  across rearming, schedule edits and clock rollback. Invalid zones, targets over
+  seven days away and first entry more than two seconds late give black.
 - **Display.** `AudienceOutput.open(display:)` takes a safe secondary display ID
   or `nil` for a labelled private Mac preview (**Preview on Mac**, called
   **Preview window** in 0.9.2). It rejects mirrored, primary and unclear
@@ -490,15 +486,14 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   primary display. It calls `onLoss` and never reconnects on its own.
 - **Arming.** Nothing opens at launch. Performance Lock blocks arming and schedule
   changes but not Blackout, Resume or Stop. `shutdown()` closes the window.
-- **Rehearse 35 min.** A private button, available from the armed state in countdown
-  mode, time-shifts the countdown for rehearsal. It does not change the Mac clock. It
-  ends black after one celebration, on display loss or on cancel, and is refused while
-  the Performance Lock is on. After a latency change it must be started over explicitly.
-- **Track.** Only a fresh, confirmed playing track can show its title and artist,
-  and only with explicit opt-in. Disarming or display loss revokes it. The scene
-  reads no Accessibility data and receives no machine or library paths.
-- **Not touched.** DJ Rig does not change the audio route or system settings, or use
-  files, the network or screen capture for Audience output.
-  The audience stays independent of the DJ Rig panels, controls and show files.
-
-There is no AirPlay discovery. A TV feed is never required to perform.
+- **Rehearse 35 min.** Arm Countdown and unlock. Rehearsal shifts only the cue.
+  It ends black after one celebration, display loss or cancel. Restart after delay edits.
+- **Now Playing (#340, source builds).** Coach must confirm one fresh, audible deck:
+  fader up, crossfader centered and a stem open. Motion alone is not enough.
+  Stale or ambiguous data gives generated artwork without text.
+- **Artwork and text.** DJ Rig reads embedded covers from resolved local recordings.
+  The renderer gets pixels, not paths. There is no network lookup. Sharing adds
+  title and artist even without a cover. Turning it off hides that text immediately,
+  not lettering in the image. **Close / Stop** and display loss revoke sharing.
+- **Limits.** No AirPlay discovery, screen capture or system audio changes.
+  The feed is independent of panels, controls and show files. A TV is optional.

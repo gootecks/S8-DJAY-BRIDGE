@@ -1,7 +1,7 @@
 ---
 summary: "Operating the Kontrol S8 with djay Pro: V1 setup and controls, plus DJ Rig setup, protected Browse, recovery and limits."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300]
+issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300, 340]
 ---
 
 # Kontrol S8 user guide
@@ -471,35 +471,29 @@ for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-
 
 ## Audience output
 
-Mac video runs independently of the S8 and stays on when you switch views.
-[Venue and midnight checks](audience-rehearsal.md) are pending.
+[TV checks](audience-rehearsal.md) are pending. Switching views keeps video running.
 
-1. Blank the physical feed. Note the DJ audio output. Click **Audience · AirPlay**
-   in either toolbar (TV icon in 0.9.2). The compact companion expands.
-2. Under **Connect Apple TV / AirPlay**, click **Open Displays** (source builds).
-   In 0.9.2 or if the shortcut fails, open **System Settings → Displays** yourself.
-3. In macOS, add Apple TV as an extended display, not a mirror. Keep the Mac primary.
-   Check that DJ audio did not move. **Preview on Mac** tests only the Mac, not the TV.
-4. Under **Display**, choose the TV. Click **Safe / Fallback**, then **Arm display**.
-   Verify black on the private TV before opening the feed.
+1. Blank the feed. Note DJ audio routing. Click **Audience · AirPlay** (TV in 0.9.2).
+2. Click **Open Displays** (source builds) or open **System Settings → Displays**.
+3. Extend, never mirror. Keep the Mac primary and check DJ audio. Preview is Mac-only.
+4. Pick the TV, then **Safe / Fallback** → **Arm display**. Verify black privately.
 
-- **Audio (source builds).** Audience warns when the Mac’s default output changes.
-  That output can be the TV while djay still plays through the S8. Refresh the saved
-  djay settings. Listen to both live outputs before opening the feed.
-  The [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off.
-  Test it privately and keep monitoring on the wired S8.
+- **Audio (source builds).** A Mac output warning does not mean djay moved.
+  Refresh saved routes and listen to both outputs. The optional
+  [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off.
+  Test privately and monitor on the wired S8.
 - **Blackout** cuts to black while the clock runs. **Resume scene** restores the scene.
   Both and **Close / Stop** work under Performance Lock. Unlock to arm or edit the schedule.
-- **Visual.** Before arming, choose **Built-in** or **Metal · Aurora**. To show
-  another app's video, click **Find Syphon** and pick a named feed you trust.
-  Check it in the Mac preview first. Anything in that feed can go public.
-  If two feeds have the same name, rename one in the source app. If the feed stalls
-  or Metal fails, built-in graphics take over. **Close / Stop** and display loss
-  reset the choice, so select the feed again before arming the venue display.
+- **Visual.** Before arming, choose **Built-in**, **Metal · Aurora** or **Find Syphon**.
+  Preview only trusted feeds. Anything in the feed can go public. Rename duplicate
+  sources. Stalls and Metal failures fall back to built-in graphics. Choose the feed
+  again after **Close / Stop** or display loss.
 - **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
   At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
   **Rehearse 35 min** runs from armed, unlocked and not manually cut, without changing the Mac clock.
-- **Now Playing.** Off until you enable **Show title and artist to the audience**;
-  then only a fresh, confirmed playing track shows.
-- Blank the switcher before **Close / Stop** or on loss. Stop, sleep and display loss
-  disarm, revoke sharing and end rehearsal. Repeat steps 1–4 to reconnect and rearm.
+- **Now Playing (source builds).** DJ Rig shows embedded local covers when Coach
+  confirms one audible deck: channel up, crossfader centered, a stem open. Cue alone
+  does not count. Stale or ambiguous data gives generated art without text.
+- **Show title and artist to the audience** adds text even without a cover.
+  Off by default, it hides text at once but not lettering in art. Preview privately.
+- Blank before **Close / Stop**. Stop, sleep or loss disarms and revokes sharing. Repeat 1–4.
