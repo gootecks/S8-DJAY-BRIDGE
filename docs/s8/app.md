@@ -204,35 +204,32 @@ The bundled service matches tracks against a read-only copy of djay's library at
 If you run your own service, point its `--db` option at the same `MediaLibrary.db`.
 Without a match, timing still works but saved cues and waveform detail stay hidden.
 
-In djay Pro, open **Settings → Advanced → Enable OSC**. Send to `127.0.0.1` on
-port `10000`. Load a different track on each side. **Connected** describes the
-service, not the decks. If **No telemetry** persists, stop and start OSC in djay
-so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
-Never reload a playing deck to force it.
+In djay Pro, open **Settings → Advanced → Enable OSC** and send to `127.0.0.1:10000`.
+Load different tracks: **Connected** refers to the service, not the decks. If **No telemetry**
+persists, restart OSC and wait for fresh titles. Never reload a playing deck.
+djay may send timing alone. Unloading or losing the receiver clears old readings;
+DJ Rig never copies titles between decks.
 
-On reload, djay may send timing but no title or artist. Unload or receiver loss
-invalidates prior deck evidence. DJ Rig never copies another deck's title.
+Automatic refresh needs an unlocked live rig, its own receiver and fresh, stable readings
+showing A–D stopped or empty. Playback cancels it. Each check can restart OSC only once.
 
-Unlocked DJ Rig checks titles for 30 seconds after losing its receiver, even
-with the S8 running. If another app is in front, a ready refresh waits without
-a timeout for djay or DJ Rig to come to the front. Playback, a new receiver
-or a new load cancels the wait. On return, DJ Rig has 30 seconds to verify
-A–D are stopped or empty again. It refreshes at most once.
+- **Startup:** With the S8 off, enable **Automatically refresh missing titles at startup**.
+  DJ Rig checks for 30 seconds at launch. If ready, it waits for Controller Editor to quit
+  and djay or DJ Rig to come forward. It never retries after touching djay's settings.
+- **Receiver loss:** DJ Rig checks for 30 seconds even with the S8 on. If ready, it waits
+  for djay or DJ Rig to come forward.
+- **Either wait** can outlast the initial check. A new load, receiver change, recovered
+  titles or loss of eligibility cancels it. On return DJ Rig has another 30 seconds to
+  verify one stable second on all decks.
+- **New load:** While forwarding, DJ Rig checks a new untitled load if all decks were known.
+- **Manual:** Stop all four decks and the S8 off-air, unlock and confirm **Refresh titles…**
+  in **Track Titles**. An open Controller Editor or another app in front blocks this. It restarts
+  OSC for all decks without changing the destination, loading tracks or using another receiver.
 
-While forwarding, DJ Rig can also refresh once for a new untitled load after all
-decks were known. Startup needs the S8 off and **Automatically refresh missing
-titles at startup** enabled. Both require its own receiver and fresh, stable
-stopped or empty readings for A–D. Playback cancels these checks.
-
-Outside a set, stop all four decks and the S8, unlock and confirm **Track Titles →
-Refresh titles…**. This restarts OSC for all decks without changing the destination,
-loading a track or touching an external receiver.
-
-[Allow DJ Rig to control djay](exact-load-validation.md#protected-local-loading).
-On macOS 27.3+, choose **At Any Time** instead of **Ask First**. Close djay dialogs.
-If DJ Rig can't verify the English settings, check the address and restart OSC in
-**Settings → Advanced**. Compare **Recover track titles** with djay. Waiting for
-data does not mean a deck is empty or paused.
+[Allow DJ Rig to control djay](exact-load-validation.md#protected-local-loading). On macOS
+27.3+, choose **At Any Time** instead of **Ask First**. Close djay dialogs. If DJ Rig can't
+verify the English settings, check the address and restart OSC in **Settings → Advanced**.
+Compare **Recover track titles** with djay. Missing data doesn't mean empty or paused.
 
 djaykit receives OSC and records playback under `~/Library/Application Support/DJ Rig/`.
 DJ Rig enables neither submission nor relay. It never polls decks via Accessibility.
