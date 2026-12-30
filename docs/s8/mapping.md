@@ -6,14 +6,10 @@ issues: [14, 149]
 
 # S8 default Djay mapping
 
-The bridge generates `Kontrol S8 Bridge.djayMidiMapping` for the virtual MIDI
-endpoint `Kontrol S8 MIDI Full`. Every address comes from
-`src/s8/catalog.rs`; this page lists the default layout that catalog produces.
-
-This is the working default layout. It assumes the S8 is the only controller
-Djay uses. See the [Evan layout](mapping-evan.md) for the alternate mapping.
-Neither mapping has screen feedback. See [LED feedback](#led-feedback) for the
-default and [translator validation](translator-validation.md) for the attended checks.
+The bridge generates `Kontrol S8 Bridge.djayMidiMapping` for `Kontrol S8 MIDI Full` from
+`src/s8/catalog.rs`. Default assumes only the S8. Neither it nor [Evan](mapping-evan.md)
+has screen feedback. See [LED feedback](#led-feedback), [checks](translator-validation.md)
+and the separate, unverified [TrackSense draft](mapping-tracksense.md).
 
 <?toc?>
 
@@ -91,14 +87,11 @@ same numbers.
 | REMIX                | 28    | `padModeSampler` and `sampler.toggleSamplerShown` |                        |
 | Stem ON 1-4          | 56-59 | `unmixerFourTrackChannel{1-4}Muted`               | `...Channel{1-4}Solo`  |
 
-Unqualified names are `turntable{deck}.` actions. These are
-`musicLibrary.` actions:
+Unqualified names are `turntable{deck}.` actions. These are `musicLibrary.` actions:
 
-- `libraryBack`
-- `toggleLibrarySource`
+- `libraryBack` and `toggleLibrarySource`
 - `load{deck}`, which loads into the sending deck
-- `toggleLibraryVisible`
-- `togglePreview`
+- `toggleLibraryVisible` and `togglePreview`
 
 Djay names `toggleLibrarySource` "Switch Library Table", `libraryBack`
 "Switch Back" and `toggleLibraryVisible` "Toggle Library Expanded".

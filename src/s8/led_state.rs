@@ -110,7 +110,7 @@ fn fx_levels(side: Side, local: &Local, feedback: &FeedbackState) -> [Level; 4] 
     };
     let slots = catalog::FX_SLOT_INPUTS.map(for_input);
     let master = match local.layout {
-        Layout::Default => for_input("fx_4"),
+        Layout::Default | Layout::TrackSense => for_input("fx_4"),
         Layout::Evan => level(slots.contains(&Level::On)),
     };
     [slots[0], slots[1], slots[2], master]

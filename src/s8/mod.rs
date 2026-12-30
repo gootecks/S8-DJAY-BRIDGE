@@ -32,7 +32,7 @@ pub enum RigBrowse {
 
 pub fn export_mapping(path: &Path, layout: catalog::Layout) -> anyhow::Result<()> {
     mapping::write(path, layout)?;
-    if layout == catalog::Layout::Default {
+    if layout != catalog::Layout::Evan {
         explain_default_mapping();
     }
     info!(path = %path.display(), ?layout, "DJAY_MAPPING_EXPORTED");

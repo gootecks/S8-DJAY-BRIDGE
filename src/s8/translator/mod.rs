@@ -354,8 +354,8 @@ impl Translator {
                 self.pad_mode[side] = mode;
             }
             self.side_row(side, suffix, Kind::Note)
-        } else if let (Layout::Default, Some((unit, channel))) =
-            (self.layout, lookup::fx_assign(name))
+        } else if self.layout != Layout::Evan
+            && let Some((unit, channel)) = lookup::fx_assign(name)
         {
             self.fx_target[unit] = DECKS[channel];
             return;

@@ -79,6 +79,19 @@ const SLICER_PADS: &[Binding] = &[
     note("pad_8", 79, "turntable{deck}.slicer8Slice8"),
 ];
 
+pub(super) const TRACKSENSE_SLICER: &[Binding] = &[
+    SLICER_PADS[0],
+    SLICER_PADS[1],
+    SLICER_PADS[2],
+    SLICER_PADS[3],
+    SLICER_PADS[4],
+    SLICER_PADS[5],
+    SLICER_PADS[6],
+    SLICER_PADS[7],
+    note("pad_1", 72, "turntable{deck}.jumpToPreviousSongSegment").shift(),
+    note("pad_2", 73, "turntable{deck}.jumpToNextSongSegment").shift(),
+];
+
 const SAMPLER_PADS: &[Binding] = &[
     note(
         "pad_1",

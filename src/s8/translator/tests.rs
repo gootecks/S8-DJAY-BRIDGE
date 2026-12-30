@@ -1,6 +1,7 @@
 use encdr::{DeviceId, Event};
 
 use super::Translator;
+use crate::s8::catalog::{Layout, SHIFT_CHANNEL_OFFSET};
 
 pub(super) fn button(name: &'static str, pressed: bool) -> Event {
     Event::Button {
@@ -59,6 +60,87 @@ fn shift_tap(translator: &mut Translator, name: &'static str) -> Vec<[u8; 3]> {
     let out = tap(translator, name);
     run(translator, &[button("left_shift", false)]);
     out
+}
+
+#[test]
+fn tracksense_emits_only_the_mapped_shift_note_on_each_deck() {
+    let mut translator = Translator::with_layout(Layout::TrackSense);
+    for (side, shift, select, freeze, edit, first, second) in [
+        (
+            0,
+            "left_shift",
+            "left_deck",
+            "left_freeze",
+            "left_edit",
+            "left_pad_1",
+            "left_pad_2",
+        ),
+        (
+            1,
+            "right_shift",
+            "right_deck",
+            "right_freeze",
+            "right_edit",
+            "right_pad_1",
+            "right_pad_2",
+        ),
+    ] {
+        for channel in [side, side + 2] {
+            let shifted = channel + SHIFT_CHANNEL_OFFSET;
+            tap(&mut translator, freeze);
+            for (name, note) in [(edit, 13), (first, 72), (second, 73)] {
+                assert_eq!(
+                    tap(&mut translator, name),
+                    [[0x90 | channel, note, 127], [0x80 | channel, note, 0]]
+                );
+                assert!(run(&mut translator, &[button(shift, true)]).is_empty());
+                assert_eq!(
+                    run(&mut translator, &[button(name, true)]),
+                    [[0x90 | shifted, note, 127]]
+                );
+                assert!(run(&mut translator, &[button(shift, false)]).is_empty());
+                assert_eq!(
+                    run(&mut translator, &[button(name, false)]),
+                    [[0x80 | shifted, note, 0]]
+                );
+            }
+            tap(&mut translator, select);
+        }
+    }
+}
+
+#[test]
+fn tracksense_leaves_shifted_pads_outside_freeze_on_their_r9_actions() {
+    let mut translator = Translator::with_layout(Layout::TrackSense);
+    for (mode, shift_mode, first_note, channel) in [
+        ("left_hotcue", false, 40, SHIFT_CHANNEL_OFFSET),
+        ("left_hotcue", true, 64, 0),
+        ("left_remix", false, 48, SHIFT_CHANNEL_OFFSET),
+    ] {
+        if shift_mode {
+            shift_tap(&mut translator, mode);
+        } else {
+            tap(&mut translator, mode);
+        }
+        for (pad, note) in [("left_pad_1", first_note), ("left_pad_2", first_note + 1)] {
+            assert_eq!(
+                shift_tap(&mut translator, pad),
+                [[0x90 | channel, note, 127], [0x80 | channel, note, 0]]
+            );
+        }
+    }
+}
+
+#[test]
+fn default_shift_edit_and_freeze_pads_keep_their_base_notes() {
+    let mut translator = Translator::new();
+    tap(&mut translator, "left_freeze");
+    for (name, note) in [("left_edit", 13), ("left_pad_1", 72), ("left_pad_2", 73)] {
+        assert_eq!(
+            shift_tap(&mut translator, name),
+            [[0x90, note, 127], [0x80, note, 0]]
+        );
+    }
 }
 
 #[test]

@@ -26,6 +26,9 @@ pub enum Layout {
     #[default]
     Default,
     Evan,
+    /// Unverified r9 extension for attended MIDI Learn checks.
+    #[value(name = "tracksense")]
+    TrackSense,
 }
 
 impl Layout {
@@ -33,6 +36,7 @@ impl Layout {
         match self {
             Self::Default => s4mk3_hid_midi_bridge::device::S8.mapping_file_name,
             Self::Evan => s4mk3_hid_midi_bridge::device::S8_EVAN_MAPPING_FILE_NAME,
+            Self::TrackSense => s4mk3_hid_midi_bridge::device::S8_TRACKSENSE_MAPPING_FILE_NAME,
         }
     }
 }
@@ -288,6 +292,9 @@ pub const DECK: &[Binding] = &[
     )
     .with_pickup(),
 ];
+
+const TRACKSENSE_DECK: &[Binding] =
+    &[note("edit", 13, "turntable{deck}.toggleMagicCuePoints").shift()];
 
 /// Mixer controls, addressed by their full decoder names.
 pub const MIXER: &[Binding] = &[

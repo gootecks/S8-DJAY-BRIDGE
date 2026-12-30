@@ -116,6 +116,8 @@ pub const S8: DeviceProfile = DeviceProfile {
 };
 
 pub const S8_EVAN_MAPPING_FILE_NAME: &str = "Kontrol S8 Bridge Evan.djayMidiMapping";
+pub const S8_TRACKSENSE_MAPPING_FILE_NAME: &str =
+    "Kontrol S8 Bridge r10-tracksense.djayMidiMapping";
 
 pub const PROFILES: [&DeviceProfile; 2] = [&S4_MK3, &S8];
 
