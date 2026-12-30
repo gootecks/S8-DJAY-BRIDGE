@@ -10,12 +10,14 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-30
+
 ### Changed
 
 - DJ Rig Coach explains why no phrase prediction is available, for example
   **Play both decks**, **BPM gap > 0.5%**, or **No fresh prediction**.
   Matching reported Coach BPM doesn't guarantee a prediction. Audibility is separate.
-  Not yet on the S8 ([#321](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/321)).
+  Checked on the S8 ([#317](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/317)).
 
 ### Fixed
 
@@ -707,7 +709,8 @@ See [docs/release-0.1.1-beta.2.md](docs/release-0.1.1-beta.2.md).
 
 First published beta of the S4 MK3 Bridge app.
 
-[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.9.0...main
+[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.9.1...main
+[0.9.1]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.1
 [0.9.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.0
 [0.8.2]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.2
 [0.8.1]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.8.1
