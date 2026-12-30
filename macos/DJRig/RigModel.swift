@@ -141,10 +141,7 @@ final class RigModel: ObservableObject {
 
     func startConfirmed() {
         guard canStart else { return }
-        if startupTitleRecovery.waitingForFocus, refreshFailure == RigTitleRecovery.waitingMessage {
-            refreshFailure = nil
-        }
-        startupTitleRecovery.consume()
+        cancelStartupRefresh()
         let selectedLayout = layout.rawValue
         let browseRoute = workspace.browseRoute
         perform(.starting) { [weak self] hardware in
@@ -238,18 +235,20 @@ final class RigModel: ObservableObject {
 }
 
 extension RigModel {
-    var canRefreshTitles: Bool {
-        titleRefresh == nil && manualTitleRefreshRefusal == nil
-    }
-
     func setAutomaticTitleRefresh(_ enabled: Bool) {
         guard !enabled || !isLocked else { return }
         automaticTitleRefreshEnabled = enabled
         defaults.set(enabled, forKey: Self.automaticTitleRefreshKey)
-        if !enabled {
-            startupTitleRecovery.startupAttempt = nil
-            _ = startupTitleRecovery.observe(nil, at: ProcessInfo.processInfo.systemUptime)
+        if !enabled, startupTitleRecovery.receiverLoss == 0 {
+            cancelStartupRefresh()
         }
+    }
+
+    private func cancelStartupRefresh() {
+        if let blocker = startupTitleRecovery.blocker, refreshFailure == blocker.rawValue {
+            refreshFailure = nil
+        }
+        startupTitleRecovery.consume()
     }
 
     func refreshTitlesConfirmed() {
@@ -268,12 +267,13 @@ extension RigModel {
         refreshTitles(automatically: false)
     }
 
-    func deferReceiverRefresh(forwarding: Bool) -> Bool {
-        forwarding ? forwardingRecovery.waitForFocus() : startupTitleRecovery.deferStartupReceiver()
+    func deferRefresh(_ blocker: RigTitleRecovery.Blocker, forwarding: Bool) -> Bool {
+        guard !forwarding else { return blocker == .focus && forwardingRecovery.waitForFocus() }
+        return startupTitleRecovery.deferStartupReceiver(for: blocker)
     }
 
-    private var waitingForFocus: Bool {
-        startupTitleRecovery.waitingForFocus || forwardingRecovery.waitingForFocus
+    private var refreshWait: RigTitleRecovery.Blocker? {
+        forwardingRecovery.waitingForFocus ? .focus : startupTitleRecovery.blocker
     }
 
     private func observeStartupTitles(at now: TimeInterval) {
@@ -281,7 +281,8 @@ extension RigModel {
             && service.isUsingBundled && idleForRefresh && hardware.failure == nil
             && (titleRefresh == nil || startupTitleRecovery.startupAttempt != nil)
         if startupTitleRecovery.observeStartup(
-            panels.readout, eligible: eligible, focused: { DjayOSCSettings.hasRefreshFocus }, at: now
+            panels.readout, eligible: eligible, focused: { DjayOSCSettings.hasRefreshFocus },
+            editorRunning: { RigLiveProbe().isControllerEditorRunning() }, at: now
         ) {
             refreshTitles(automatically: true)
         }
@@ -329,7 +330,7 @@ extension RigModel {
         mirrorSelection()
         let now = ProcessInfo.processInfo.systemUptime
         let running = phase == .ready && hardware.isRunning
-        let wasWaiting = waitingForFocus
+        let previousWait = refreshWait
         if startupTitleRecovery.receiverExited(
             service.receiverLoss, at: now, inhibit: !canChangeLayout || panels.readout.playbackDetected
         ) {
@@ -361,10 +362,8 @@ extension RigModel {
         ), titleRefresh == nil {
             refreshTitles(automatically: true, forwarding: true)
         }
-        if !wasWaiting, waitingForFocus {
-            refreshFailure = RigTitleRecovery.waitingMessage
-        } else if wasWaiting, !waitingForFocus, refreshFailure == RigTitleRecovery.waitingMessage {
-            refreshFailure = nil
+        if previousWait != refreshWait, refreshFailure == previousWait?.rawValue {
+            refreshFailure = refreshWait?.rawValue
         }
         publishAudience(now: now)
         render()
