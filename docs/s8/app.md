@@ -189,8 +189,9 @@ controller pages. A stale title may remain marked unverified; it cannot authoriz
 load. **Back to live** and **Start S8** don't refresh deck evidence.
 
 **Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
-**Audience** replace the monitor in the right pane. Use the sidebar or compact **More**;
-compact mode also has an **Audience** button. Cancel a discard prompt to keep editing.
+**Audience** replace the monitor in the right pane. Use the sidebar or **More** in
+the full window. Compact mode has its own Audience button. Cancel a discard prompt
+to keep editing.
 
 ### Connect live deck data
 
@@ -455,10 +456,11 @@ Published packages do not qualify every input, assignment or show on hardware.
 
 ### Audience output (#178)
 
-Audience is in the DJ Rig download, not V1. A Mac preview does not qualify a venue
-display, receiver, AirPlay or midnight run. See [Audience output](user-guide.md#audience-output)
-and the outstanding [venue rehearsal plan](audience-rehearsal.md) (#187).
+[Audience setup](user-guide.md#audience-output) is for DJ Rig, not V1. A preview
+does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
 
+- **AirPlay (#333, source builds).** Both toolbars lead to **Open Displays**.
+  This opens macOS settings without connecting or arming a display.
 - **Surfaces.** Switching away from **Audience** leaves any running output alone.
   The separate borderless public window shows no controls or diagnostics. Only
   Visual accepts an optional source (#223).
@@ -478,7 +480,8 @@ and the outstanding [venue rehearsal plan](audience-rehearsal.md) (#187).
   seconds after the cue, an expired target, an invalid zone or a target over 7 days
   away shows black. The countdown number therefore appears only in the last 7 days.
 - **Display.** `AudienceOutput.open(display:)` takes a safe secondary display ID
-  or `nil` for a labelled Mac preview. It rejects mirrored, primary and unclear
+  or `nil` for a labelled private Mac preview (**Preview on Mac**, called
+  **Preview window** in 0.9.2). It rejects mirrored, primary and unclear
   targets. On loss it blanks and closes the window before it can move to the
   primary display. It calls `onLoss` and never reconnects on its own.
 - **Arming.** Nothing opens at launch. Performance Lock blocks arming and schedule
@@ -487,13 +490,11 @@ and the outstanding [venue rehearsal plan](audience-rehearsal.md) (#187).
   mode, time-shifts the countdown for rehearsal. It does not change the Mac clock. It
   ends black after one celebration, on display loss or on cancel, and is refused while
   the Performance Lock is on. After a latency change it must be started over explicitly.
-- **Track.** The manager may be given the current track at any time; only publishing is
-  gated. A title and artist reach the public scene only after the operator turns on a
-  private opt-in to share them, and only for a track the integration reports as fresh,
-  confirmed and playing. Disarming or a display loss revokes the opt-in. The scene reads
-  no Accessibility or other source, and no machine or library path reaches the public
-  side. The manager keeps its own time source, separate from the session.
-- **Not touched.** The audio route, system settings, files, network and screen capture.
+- **Track.** Only a fresh, confirmed playing track can show its title and artist,
+  and only with explicit opt-in. Disarming or display loss revokes it. The scene
+  reads no Accessibility data and receives no machine or library paths.
+- **Not touched.** DJ Rig does not change the audio route or system settings, or use
+  files, the network or screen capture for Audience output.
   The audience stays independent of the DJ Rig panels, controls and show files.
 
 There is no AirPlay discovery. A TV feed is never required to perform.

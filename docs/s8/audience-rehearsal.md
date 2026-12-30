@@ -65,7 +65,8 @@ untested; record only what you observe on the venue setup. Do not depend on vide
 
 Run each step in order. Write the result on paper or in the table below as it happens.
 
-1. **Windowed preview first.** With the switcher blank, choose **Preview window**.
+1. **Windowed preview first.** With the switcher blank, choose **Preview on Mac**
+   (**Preview window** in 0.9.2).
    Confirm the label says it is a Mac preview, not audience output, then choose
    **Close / Stop**. If testing a Visual source, check it in preview before going public.
 2. **Compatibility.** With the switcher blank, connect the receiver in macOS Displays

@@ -10,6 +10,13 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Added
+
+- DJ Rig Audience shows how to connect an Apple TV or AirPlay display, with an
+  **Open Displays** shortcut. **Preview on Mac** stays private; connection and
+  arming stay manual. [#333](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/333).
+  Not yet on the S8; venue receiver checks are pending.
+
 ## [0.9.2] - 2026-12-30
 
 ### Fixed

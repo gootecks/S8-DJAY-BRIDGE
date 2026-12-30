@@ -194,8 +194,8 @@ is signed for Apple Silicon with Apple Development, not notarized. Follow
 This is not clearance for a set. Use **S8 Panels** for controller pages.
 
 **Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
-**Audience** replace the monitor in the right pane. Use the sidebar or compact **More**;
-compact mode also has an **Audience** button. Resizing never unlocks the rig.
+**Audience** replace the monitor in the right pane. Use the sidebar or **More** in
+the full window. Compact mode has its own Audience button. Resizing never unlocks the rig.
 
 DJ Rig asks before discarding a draft when you switch views. Cancel to keep editing.
 Discarding does not undo saved, staged or applied changes.
@@ -471,20 +471,23 @@ for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-
 
 ## Audience output
 
-This is Mac video, independent of the S8. The venue receiver and midnight checks are
-pending. See the [rehearsal plan](audience-rehearsal.md) before routing it to a TV.
+Mac video runs independently of the S8 and stays on when you switch views.
+[Venue and midnight checks](audience-rehearsal.md) are pending.
 
-Open **Audience** in the sidebar or with its compact button. The separate borderless
-output shows only the scene and keeps running when you switch views.
+1. Blank the physical feed. Note the DJ audio output. Click **Audience · AirPlay**
+   in either toolbar (TV icon in 0.9.2). The compact companion expands.
+2. Under **Connect Apple TV / AirPlay**, click **Open Displays** (source builds).
+   In 0.9.2 or if the shortcut fails, open **System Settings → Displays** yourself.
+3. In macOS, add Apple TV as an extended display, not a mirror. Keep the Mac primary.
+   Check that DJ audio did not move. **Preview on Mac** tests only the Mac, not the TV.
+4. Under **Display**, choose the TV. Click **Safe / Fallback**, then **Arm display**.
+   Verify black on the private TV before opening the feed.
 
-- **Display.** Blank the physical switcher first. Select an extended TV, not a mirror
-  or primary display. Choose **Safe / Fallback**, then **Arm display** and verify black.
-  **Preview window** is Mac-only. Lock blocks arming and schedule changes, not cuts or Stop.
-- **Blackout.** Cuts to black while the clock runs. **Resume scene** brings back the
-  current scene. Check the actual picture, not just the laptop message.
+- **Blackout** cuts to black while the clock runs. **Resume scene** restores the scene.
+  Both and **Close / Stop** work under Performance Lock. Unlock to arm or edit the schedule.
 - **Visual.** Before arming, choose **Built-in** or **Metal · Aurora**. To show
   another app's video, click **Find Syphon** and pick a named feed you trust.
-  Check it in **Preview window** first. Anything in that feed can go public.
+  Check it in the Mac preview first. Anything in that feed can go public.
   If two feeds have the same name, rename one in the source app. If the feed stalls
   or Metal fails, built-in graphics take over. **Close / Stop** and display loss
   reset the choice, so select the feed again before arming the venue display.
@@ -493,6 +496,5 @@ output shows only the scene and keeps running when you switch views.
   **Rehearse 35 min** runs from armed, unlocked and not manually cut, without changing the Mac clock.
 - **Now Playing.** Off until you enable **Show title and artist to the audience**;
   then only a fresh, confirmed playing track shows.
-- Blank the switcher before **Close / Stop** and on loss. Stop, sleep and display loss
-  disarm, revoke sharing and end rehearsal. After reconnection, arm deliberately;
-  **Resume scene** cannot reopen a disarmed output.
+- Blank the switcher before **Close / Stop** or on loss. Stop, sleep and display loss
+  disarm, revoke sharing and end rehearsal. Repeat steps 1–4 to reconnect and rearm.
