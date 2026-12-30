@@ -56,6 +56,19 @@ steps {
             effect = "read"
         }
     }
+    // The fork's own Rust stays under 500 lines a file, like its Swift and Markdown.
+    ["rust_file_length"] {
+        glob = List("src/s8/**/*.rs", "src/device/s8.rs", "tests/s8_input.rs")
+        batch = true
+        check = new CommandSpec {
+            command = new Command {
+                argv = List("docs/s8/file-length.sh", "{{files}}")
+            }
+            effect = "read"
+        }
+    }
+    ["actionlint"] = Builtins.actionlint
+    ["zizmor"] = Builtins.zizmor
     ["plist_lint"] {
         glob = "**/*.plist"
         batch = true
@@ -128,7 +141,7 @@ steps {
         batch = true
         check = new CommandSpec {
             command = new Command {
-                argv = List("swiftlint", "lint", "--strict", "--quiet", "--force-exclude", "--no-cache", "--baseline", ".swiftlint-baseline.json", "{{files}}")
+                argv = List("docs/s8/swiftlint.sh", "lint", "--strict", "--quiet", "--force-exclude", "--no-cache", "--baseline", ".swiftlint-baseline.json", "{{files}}")
             }
             effect = "read"
         }

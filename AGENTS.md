@@ -255,7 +255,8 @@ See [Release DJ Rig](docs/s8/releasing.md) for the tagged build and upload.
   `.swiftlint-baseline.json`; new violations fail. SwiftFormat checks only
   Swift files the fork adds; `hk.pkl` lists the upstream files it skips. Do
   not reformat upstream Swift. Regenerate the baseline only for deliberately
-  accepted violations (`mise run lint:swift:baseline`).
+  accepted violations (`mise run lint:swift:baseline`). `.swiftlint.yml` sets the limits;
+  `--strict` fails each warning. Fork Rust files stay under 500 lines (`hk.pkl`).
 - Docs and script style: oxfmt formats and mdsmith lints every fork-owned
   Markdown file (GitHub convention, `.mdsmith.yml`). `CHANGELOG.md` is
   formatted only. Everywhere lines are up to 95 characters and paragraphs
