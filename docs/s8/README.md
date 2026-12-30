@@ -178,7 +178,11 @@ A grant for djay alone does not allow it. A controller can reconnect after a
 failed attempt. Sending zero from an assigned MIDI knob leaves held buttons down.
 
 [Coach](user-guide.md#coach-and-waveforms) keeps the A/B mix pair separate from
-the S8 partner. **NEXT UP** shows ranked suggestions from the offline `next-up.json`
+the S8 partner. In source, the phrase chip explains why timing is unavailable,
+separately from audibility. Matching reported BPM doesn't guarantee a prediction.
+The reason chip is not yet checked on the S8.
+
+**NEXT UP** shows ranked suggestions from the offline `next-up.json`
 file. Verified C/D waveforms can scroll across adjacent sections of analysis.
 **Close / Stop**, display loss and Mac sleep disarm audience output.
 The [validation record](dj-rig-0.7.0-validation.md) separates attended checks on

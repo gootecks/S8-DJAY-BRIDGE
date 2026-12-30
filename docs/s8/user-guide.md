@@ -393,8 +393,12 @@ countdown when known. **No deck-state** means current data is missing.
 
 The chip compares the focus deck's next section with a downbeat on the reference deck.
 **PHRASE LOCKED** means it lines up within ⅛ beat. **PHRASE +0.5** means half a beat late;
-a minus sign means early. No chip means no fresh prediction. Check by ear; the chip
-doesn't confirm audibility or allow a load.
+a minus sign means early. Phrase timing is independent of faders and audibility.
+
+Without a prediction, look for a prompt like **Play B** or **Exit loop on A**.
+**BPM gap > 0.5%** compares reported tempos against the lower BPM. These may be song
+tempos, not live speeds. Even at matching tempos, **No fresh prediction** means Coach
+can't confirm the timing yet. Check by ear. The chip never authorizes a load.
 
 **DECK** shows saved cue points when djaykit can identify the track in your library.
 The bundled service recognises accented titles and artists. Small differences in track
