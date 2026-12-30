@@ -88,7 +88,8 @@ public enum RigPageRenderer {
             return RigList(source: label, rows: [], selection: nil, message: "No list available")
         }
         return RigList(
-            source: "\(label) · \(list.source)", rows: list.rows, selection: list.selection, message: list.message
+            source: "\(label) · \(list.source)", rows: list.rows, selection: list.selection,
+            message: list.message, recovery: list.recovery
         )
     }
 

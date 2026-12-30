@@ -10,6 +10,14 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- DJ Rig puts off-air Browse recovery steps in larger, contrasting text below the
+  reason a load was blocked. When deck data returns, the panel and Mac mirror
+  distinguish an unknown deck from a past refusal. DJ Rig never retries the load.
+  [#324](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/324) and
+  [#325](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/325). Not yet on the S8.
+
 ## [0.9.1] - 2026-12-30
 
 ### Changed

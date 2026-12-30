@@ -116,22 +116,24 @@ final class ProofBrowseTests: XCTestCase {
 
     func testBrowseNamesBlockingPeerAndGivesOffAirRecovery() async throws {
         let workspace = try await readyWorkspace(.right, deck: 2)
-        let cases: [(RigProtectedLoad.Refusal, String)] = [
-            (.peer(4, .stale), "Deck D: Live data missing. Restore the djay feed off-air."),
-            (.peer(3, .playUnobserved), "Deck C: Play state unknown. Eject and reload off-air."),
-            (.peer(4, .emptyPlaying), "Deck D: Play status conflicts. Check the deck in djay off-air."),
-            (.peer(4, .identityUnknown), "Deck D: Track unknown. Reload it off-air."),
-            (.peer(3, .positionUnknown), "Deck C: Track position unknown. Restore the djay feed off-air."),
-            (.peer(3, .changed), "Deck C: Load or playback changed. Wait for the deck to settle.")
+        let cases: [NoticeCase<RigProtectedLoad.Refusal>] = [
+            .init(.peer(3, .playUnobserved), "Deck C: Play state unknown.", "Eject and reload off-air."),
+            .init(.peer(4, .emptyPlaying), "Deck D: Play status conflicts.", "Check the deck in djay off-air."),
+            .init(.peer(4, .identityUnknown), "Deck D: Track unknown.", "Reload it off-air."),
+            .init(.peer(3, .positionUnknown), "Deck C: Track position unknown.", "Restore the djay feed off-air."),
+            .init(.peer(3, .changed), "Deck C: Load or playback changed. Wait for the deck to settle.", nil)
         ]
         var logged: [String] = []
         workspace.browseRefusalLog = { logged.append($0.logLine) }
-        for (refusal, reason) in cases {
-            workspace.browseLoader = { _, _, _ in refusal }
+        for step in cases {
+            workspace.browseLoader = { _, _, _ in step.input }
             await pressBrowse(workspace, on: .right)
-            let expected = "Deck B blocked by \(reason)"
-            XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, expected)
-            XCTAssertEqual(logged.popLast(), "Load refused: \(expected)")
+            let expected = "Deck B blocked by \(step.reason)"
+            let list = workspace.input(.right, decks: [:]).list
+            XCTAssertEqual(list?.message, expected)
+            XCTAssertEqual(list?.recovery, step.recovery)
+            let loggedDetail = step.recovery.map { "\(expected) \($0)" } ?? expected
+            XCTAssertEqual(logged.popLast(), "Load refused: \(loggedDetail)")
             XCTAssertTrue(logged.isEmpty)
         }
     }
@@ -157,9 +159,9 @@ final class ProofBrowseTests: XCTestCase {
                 XCTAssertEqual(workspace.page(side), .browser)
                 XCTAssertEqual(workspace.protectedLoads[side]?.refusedLoad?.reason, reason)
                 if case .restartUnknown = reason {
-                    let message = try XCTUnwrap(workspace.input(side, decks: [:]).list?.message)
-                    XCTAssertTrue(message.contains("A/B/C/D unknown since restart"))
-                    XCTAssertTrue(message.contains("load and eject a test track on each empty deck"))
+                    let list = try XCTUnwrap(workspace.input(side, decks: [:]).list)
+                    XCTAssertEqual(list.message, "Deck \(deckLetter(deck)): A/B/C/D unknown since restart.")
+                    XCTAssertEqual(list.recovery, "Off-air, load and eject a test track on each empty deck.")
                 }
             }
         }
@@ -217,7 +219,7 @@ extension ProofBrowseTests {
         XCTAssertEqual(message, "Deck D: List or deck changed. Turn Browse to reselect the track.")
     }
 
-    private func pressBrowse(_ workspace: RigWorkspace, on side: PanelSide) async {
+    func pressBrowse(_ workspace: RigWorkspace, on side: PanelSide) async {
         workspace.submitLoadContext(workspace.input(side, decks: [:]), on: side)
         workspace.handle("S8_RIG press \(side.workspaceName) down")
         workspace.handle("S8_RIG press \(side.workspaceName) up")
@@ -239,15 +241,12 @@ extension ProofBrowseTests {
             (.libraryExpanded, "Deck D: djay's library is expanded and hides the decks. " +
                 "Press Enter (or the collapse button) in djay, then load again."),
             (.panelExpanded, "Deck D: Close DJ Rig's expanded Browse panel before loading."),
-            (.restartUnknown("B/C"), "Deck D: B/C unknown since restart. " +
-                "Off-air, load and eject a test track on each empty deck."),
             (.selectionMismatch(expected: "Green", actual: "Blue"),
              "Deck D: djay has “Blue” selected. Click “Green” in djay."),
             (.selectionMismatch(expected: "Green", actual: nil),
              "Deck D: No selected djay track verified. Click “Green” in djay."),
             (.selectionAmbiguous("Green"), "Deck D: Multiple djay rows match “Green”. Choose a different local track."),
             (.bridgeUnavailable, "Deck D: Browse load unavailable. Start S8 with r9 and DJ Rig Browse."),
-            (.deckStale, "Deck D: Live data missing. Restore the djay feed."),
             (.playing, "Deck D is playing. Pin an empty deck."),
             (.occupied, "Deck D already has a track. Eject it in djay or pin another deck."),
             (.focusChanged, "Deck D: Main library focus not verified. Click the track in djay's main list."),
@@ -292,6 +291,7 @@ extension ProofBrowseTests {
             XCTAssertEqual(after.selection, original.selection)
             XCTAssertEqual(after.rows, original.rows)
             XCTAssertEqual(after.message, expected)
+            XCTAssertNil(after.recovery)
             let logMessage = switch refusal {
             case .selectionMismatch(_, nil): "Deck D: No selected djay track verified."
             case .selectionMismatch: "Deck D: Selected djay row does not match."
@@ -362,7 +362,7 @@ extension ProofBrowseTests {
         XCTAssertNotEqual(ProofFileStamp(first), bound)
     }
 
-    private func readyWorkspace(_ side: PanelSide, deck: Int, nextUp: RigNextUp? = nil) async throws -> RigWorkspace {
+    func readyWorkspace(_ side: PanelSide, deck: Int, nextUp: RigNextUp? = nil) async throws -> RigWorkspace {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         addTeardownBlock { try FileManager.default.removeItem(at: directory) }

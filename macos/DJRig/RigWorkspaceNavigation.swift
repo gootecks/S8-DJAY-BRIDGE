@@ -71,9 +71,7 @@ extension RigWorkspace {
         }
         var list = page.showsList ? browser(side).list(for: page) : nil
         if override == nil, let rows = list, let refused = protectedLoads[side]?.refusedLoad {
-            list = RigList(
-                source: rows.source, rows: rows.rows, selection: rows.selection, message: refused.message
-            )
+            list = refused.presentedList(rows, readout: browseReadout)
         }
         var input = RigPageInput(page: page, deck: current, partner: partner, list: list, layout: layout)
         if isCoach {

@@ -340,8 +340,19 @@ extension RigPageContent {
             canvas.text("No list available", at: CGPoint(x: rect.midX, y: rect.midY), style)
             return
         }
+        let recovery = list.recovery.map {
+            RigListRecoveryLayout(canvas, instruction: $0, reason: list.message, hasRows: !list.rows.isEmpty, in: rect)
+        }
         let source = TextStyle(size: 11, bold: true, color: Palette.dim, maxWidth: width)
-        canvas.text(list.source.uppercased(), at: CGPoint(x: left, y: rect.minY + 15), source)
+        let sourceBaseline = recovery?.sourceBaseline ?? rect.minY + 15
+        canvas.text(list.source.uppercased(), at: CGPoint(x: left, y: sourceBaseline), source)
+        if let recovery {
+            if !list.rows.isEmpty {
+                drawRows(canvas, list, in: recovery.rows, rowStep: recovery.rowStep, accent: accent)
+            }
+            recovery.draw(on: canvas)
+            return
+        }
         var bottom = rect.maxY
         if let message = list.message, !message.isEmpty, !list.rows.isEmpty {
             let style = TextStyle(size: 11, bold: true, color: Palette.amber, maxWidth: width)
@@ -361,31 +372,7 @@ extension RigPageContent {
             }
             return
         }
-        let visible = max(1, Int((bottom - top) / rowHeight))
-        let selected = list.selection.flatMap { list.rows.indices.contains($0) ? $0 : nil }
-        let first = firstVisible(count: list.rows.count, visible: visible, selected: selected)
-        for (offset, row) in list.rows[first...].prefix(visible).enumerated() {
-            let frame = CGRect(x: left, y: top + CGFloat(offset) * rowHeight, width: width, height: rowHeight - 2)
-            drawRow(canvas, row, in: frame, selected: first + offset == selected, accent: accent)
-        }
-    }
-
-    static func firstVisible(count: Int, visible: Int, selected: Int?) -> Int {
-        guard let selected, selected >= visible else { return 0 }
-        return min(selected - visible + 1, max(0, count - visible))
-    }
-
-    private static func drawRow(_ canvas: Canvas, _ row: RigListRow, in rect: CGRect, selected: Bool, accent: RGB) {
-        if selected {
-            canvas.fill(rect, Palette.selection, radius: 4)
-            canvas.fill(CGRect(x: rect.minX, y: rect.minY + 3, width: 3, height: rect.height - 6), accent)
-        }
-        let title = TextStyle(size: 15, bold: true, color: Palette.text, maxWidth: rect.width - 14)
-        canvas.text(row.title, at: CGPoint(x: rect.minX + 8, y: rect.minY + 14), title)
-        guard !row.subtitle.isEmpty else { return }
-        let subtitle = TextStyle(
-            size: 11, color: selected ? Palette.selectionDim : Palette.dim, maxWidth: rect.width - 14
-        )
-        canvas.text(row.subtitle, at: CGPoint(x: rect.minX + 8, y: rect.minY + 28), subtitle)
+        let rows = CGRect(x: left, y: top, width: width, height: max(0, bottom - top))
+        drawRows(canvas, list, in: rows, rowStep: rowHeight, accent: accent)
     }
 }

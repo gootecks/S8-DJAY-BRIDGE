@@ -35,12 +35,15 @@ public struct RigList: Equatable {
     public let rows: [RigListRow]
     public let selection: Int?
     public let message: String?
+    /// A separate next step to display prominently below the reason in `message`.
+    public let recovery: String?
 
-    public init(source: String, rows: [RigListRow], selection: Int?, message: String?) {
+    public init(source: String, rows: [RigListRow], selection: Int?, message: String?, recovery: String? = nil) {
         self.source = source
         self.rows = rows
         self.selection = selection
         self.message = message
+        self.recovery = recovery
     }
 }
 

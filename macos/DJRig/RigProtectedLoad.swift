@@ -33,13 +33,19 @@ struct RigProtectedLoad {
         let fileStamp: ProofFileStamp
     }
 
-    enum PeerProblem: String {
-        case stale = "Live data missing. Restore the djay feed off-air."
-        case emptyPlaying = "Play status conflicts. Check the deck in djay off-air."
-        case playUnobserved = "Play state unknown. Eject and reload off-air."
-        case identityUnknown = "Track unknown. Reload it off-air."
-        case positionUnknown = "Track position unknown. Restore the djay feed off-air."
-        case changed = "Load or playback changed. Wait for the deck to settle."
+    enum PeerProblem: Equatable {
+        case stale, emptyPlaying, playUnobserved, identityUnknown, positionUnknown, changed
+
+        var guidance: (message: String, recovery: String?) {
+            switch self {
+            case .stale: ("Live data missing.", "Restore the djay feed off-air.")
+            case .emptyPlaying: ("Play status conflicts.", "Check the deck in djay off-air.")
+            case .playUnobserved: ("Play state unknown.", "Eject and reload off-air.")
+            case .identityUnknown: ("Track unknown.", "Reload it off-air.")
+            case .positionUnknown: ("Track position unknown.", "Restore the djay feed off-air.")
+            case .changed: ("Load or playback changed. Wait for the deck to settle.", nil)
+            }
+        }
     }
 
     enum FocusField: String {
@@ -71,7 +77,9 @@ struct RigProtectedLoad {
             "Deck \(deckLetter(deck))"
         }
 
-        var message: String {
+        private static let recoverUnknown = "Off-air, load and eject a test track on each empty deck."
+
+        private var message: String {
             switch reason {
             case .changed: return "\(target): List or deck changed. Turn Browse to reselect the track."
             case .noSelection: return "\(target): No track selected. Turn Browse to choose a track."
@@ -85,10 +93,9 @@ struct RigProtectedLoad {
                 return "\(target): djay's library is expanded and hides the decks. " +
                     "Press Enter (or the collapse button) in djay, then load again."
             case .panelExpanded: return "\(target): Close DJ Rig's expanded Browse panel before loading."
-            case let .restartUnknown(decks):
-                return "\(target): \(decks) unknown since restart. " +
-                    "Off-air, load and eject a test track on each empty deck."
-            case let .peer(peer, problem): return "\(target) blocked by Deck \(deckLetter(peer)): \(problem.rawValue)"
+            case let .restartUnknown(decks): return "\(target): \(decks) unknown since restart."
+            case let .peer(peer, problem):
+                return "\(target) blocked by Deck \(deckLetter(peer)): \(problem.guidance.message)"
             case let .selectionMismatch(expected, actual):
                 let selected = actual.map { "djay has \(Self.quotedTitle($0)) selected." }
                     ?? "No selected djay track verified."
@@ -97,7 +104,7 @@ struct RigProtectedLoad {
                 return "\(target): Multiple djay rows match \(Self.quotedTitle(expected)). " +
                     "Choose a different local track."
             case .bridgeUnavailable: return "\(target): Browse load unavailable. Start S8 with r9 and DJ Rig Browse."
-            case .deckStale: return "\(target): Live data missing. Restore the djay feed."
+            case .deckStale: return "\(target): Live data missing."
             case .playing: return "\(target) is playing. Pin an empty deck."
             case .occupied: return "\(target) already has a track. Eject it in djay or pin another deck."
             case .focusChanged:
@@ -108,6 +115,45 @@ struct RigProtectedLoad {
             case .busy: return "\(target): Another load is in progress. Wait for it to finish."
             case .timedOut: return "\(target): Load check timed out before sending. Press Browse again."
             case .unconfirmed: return "\(target) load unconfirmed. Check the deck in djay before pressing again."
+            }
+        }
+
+        private var recovery: String? {
+            switch reason {
+            case .restartUnknown: Self.recoverUnknown
+            case let .peer(_, problem): problem.guidance.recovery
+            case .deckStale: "Restore the djay feed off-air."
+            default: nil
+            }
+        }
+
+        @MainActor
+        func presentedList(_ list: RigList, readout: Readout?) -> RigList {
+            let status = liveStatus(readout: readout)
+            return RigList(source: list.source, rows: list.rows, selection: list.selection,
+                           message: status.message, recovery: status.recovery)
+        }
+
+        @MainActor
+        private func liveStatus(readout: Readout?) -> (message: String, recovery: String?) {
+            switch reason {
+            case .deckStale, .peer(_, .stale), .restartUnknown: break
+            default: return (message, recovery)
+            }
+            guard let readout else { return (message, recovery) }
+            do throws(Refusal) {
+                // Re-evaluate deck evidence only; this does not validate or retry the load.
+                _ = try ProofPeers(deck: deck, readout: readout)
+                return ("\(target): Previous load refused. No load was sent.", nil)
+            } catch {
+                if case let .restartUnknown(decks) = error {
+                    switch reason {
+                    case .restartUnknown: break
+                    default: return ("\(target): \(decks) state unknown.", Self.recoverUnknown)
+                    }
+                }
+                let current = Self(deck: deck, reason: error)
+                return (current.message, current.recovery)
             }
         }
 
@@ -123,7 +169,8 @@ struct RigProtectedLoad {
             case .selectionMismatch(_, nil): "\(target): No selected djay track verified."
             case .selectionMismatch: "\(target): Selected djay row does not match."
             case .selectionAmbiguous: "\(target): Multiple djay rows match."
-            default: message
+            case .deckStale: "\(message) Restore the djay feed."
+            default: recovery.map { "\(message) \($0)" } ?? message
             }
             // An unconfirmed load may already be in djay, so it is not reported as refused.
             if case .unconfirmed = reason {

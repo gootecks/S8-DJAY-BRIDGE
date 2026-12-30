@@ -110,9 +110,9 @@ extension RigWorkspaceTests {
         XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, "Browse only")
 
         workspace.handle("S8_RIG press right down")
-        XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck B: Live data missing. Restore the djay feed."
-        )
+        let refused = workspace.input(.right, decks: [:]).list
+        XCTAssertEqual(refused?.message, "Deck B: Live data missing.")
+        XCTAssertEqual(refused?.recovery, "Restore the djay feed off-air.")
     }
 
     func testProtectedBrowseDoesNotTakeAnOldTargetOrFallBackToDeckB() async {
@@ -129,9 +129,9 @@ extension RigWorkspaceTests {
 
         workspace.submitLoadContext(workspace.input(.right, decks: [:]), on: .right)
         workspace.handle("S8_RIG press right down")
-        XCTAssertEqual(
-            workspace.input(.right, decks: [:]).list?.message, "Deck D: Live data missing. Restore the djay feed."
-        )
+        let refused = workspace.input(.right, decks: [:]).list
+        XCTAssertEqual(refused?.message, "Deck D: Live data missing.")
+        XCTAssertEqual(refused?.recovery, "Restore the djay feed off-air.")
         XCTAssertEqual(workspace.deck(.right), 4)
     }
 
@@ -141,6 +141,8 @@ extension RigWorkspaceTests {
         var unknown = false
         var age: Double = 0
         let reason: String
+        var recovery: String?
+        var loggedReason: String?
     }
 
     func testProtectedBrowseRefusesPlayingOccupiedAndUnknownTargetsInPlace() async {
@@ -156,11 +158,13 @@ extension RigWorkspaceTests {
             ),
             ProtectedTargetCase(
                 loaded: false, playing: nil, unknown: true,
-                reason: "Deck D: D unknown since restart. Off-air, load and eject a test track on each empty deck."
+                reason: "Deck D: D unknown since restart.",
+                recovery: "Off-air, load and eject a test track on each empty deck."
             ),
             ProtectedTargetCase(
                 loaded: false, playing: nil, age: RigFeedState.maxObservationAge,
-                reason: "Deck D: Live data missing. Restore the djay feed."
+                reason: "Deck D: Live data missing.", recovery: "Restore the djay feed off-air.",
+                loggedReason: "Deck D: Live data missing. Restore the djay feed."
             )
         ]
         var logged: [String] = []
@@ -177,10 +181,13 @@ extension RigWorkspaceTests {
             for _ in 0 ..< 2 {
                 workspace.handle("S8_RIG press right down")
                 XCTAssertEqual(workspace.page(.right), .browser)
-                XCTAssertEqual(workspace.input(.right, decks: [:]).list?.message, target.reason)
+                let list = workspace.input(.right, decks: [:]).list
+                XCTAssertEqual(list?.message, target.reason)
+                XCTAssertEqual(list?.recovery, target.recovery)
                 workspace.handle("S8_RIG press right up")
             }
-            XCTAssertEqual(logged, Array(repeating: "Load refused: \(target.reason)", count: 2))
+            let fullReason = target.recovery.map { "\(target.reason) \($0)" } ?? target.reason
+            XCTAssertEqual(logged, Array(repeating: "Load refused: \(target.loggedReason ?? fullReason)", count: 2))
             logged.removeAll()
         }
     }
