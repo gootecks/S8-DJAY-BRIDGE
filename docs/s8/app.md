@@ -488,12 +488,14 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   changes but not Blackout, Resume or Stop. `shutdown()` closes the window.
 - **Rehearse 35 min.** Arm Countdown and unlock. Rehearsal shifts only the cue.
   It ends black after one celebration, display loss or cancel. Restart after delay edits.
-- **Now Playing (#340, source builds).** Coach must confirm one fresh, audible deck:
-  fader up, crossfader centered and a stem open. Motion alone is not enough.
+- **Now Playing (#340, source builds).** Coach must confirm one playing deck with
+  its channel up and crossfader centered. You need not move a stem after loading.
+  If djay reports stem levels, at least one must be open. Motion alone is not enough.
   Stale or ambiguous data gives generated artwork without text.
 - **Artwork and text.** DJ Rig reads embedded covers from resolved local recordings.
   The renderer gets pixels, not paths. There is no network lookup. Sharing adds
-  title and artist even without a cover. Turning it off hides that text immediately,
-  not lettering in the image. **Close / Stop** and display loss revoke sharing.
+  the current title and artist even without a cover. If djay sends only a title,
+  only that title appears. Turning sharing off hides text at once, not lettering
+  in the image. **Close / Stop** and display loss revoke sharing.
 - **Limits.** No AirPlay discovery, screen capture or system audio changes.
   The feed is independent of panels, controls and show files. A TV is optional.

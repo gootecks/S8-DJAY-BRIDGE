@@ -491,9 +491,10 @@ for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-
 - **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
   At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
   **Rehearse 35 min** runs from armed, unlocked and not manually cut, without changing the Mac clock.
-- **Now Playing (source builds).** DJ Rig shows embedded local covers when Coach
-  confirms one audible deck: channel up, crossfader centered, a stem open. Cue alone
-  does not count. Stale or ambiguous data gives generated art without text.
+- **Now Playing (source builds).** Keep the crossfader centered and one playing
+  channel up. DJ Rig can show its local cover without you touching the stems.
+  Cue alone does not count. Stale or uncertain data gives generated art without text.
 - **Show title and artist to the audience** adds text even without a cover.
-  Off by default, it hides text at once but not lettering in art. Preview privately.
+  If djay sends only the title, the artist stays blank. Sharing starts off.
+  Turning it off hides text at once but not lettering in art. Preview privately.
 - Blank before **Close / Stop**. Stop, sleep or loss disarms and revokes sharing. Repeat 1–4.
