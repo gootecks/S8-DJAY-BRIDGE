@@ -165,12 +165,16 @@ on the opposite side of the chosen mix pair, not with the same-side S8 partner.
 Within ⅛ beat it reads **PHRASE LOCKED**; otherwise it shows a signed offset in reference
 beats, such as **PHRASE +0.5** when the incoming section is half a beat late.
 
-The chip appears only when djaykit can estimate the next known section at the current
-tempos, within about one bar. Both decks must be playing with fresh timing and no load
-change since the estimate. The chip is guidance only and cannot authorize a load.
-Not yet checked on the S8.
+The estimate needs fresh timing on two playing decks and expires on a load change.
+Otherwise the dim chip shows a hint such as **Play B** or **BPM gap > 0.5%**.
+The gap uses reported Coach BPM, not track tags or proof of live tempo.
+Matching reported BPM can still leave **No fresh prediction**.
 
-DJ Rig preview snapshots: [locked](captures/146-phrase-lock/locked.png),
+Faders and audibility are separate. The chip cannot authorize a load.
+The reason chip has not been checked on the S8.
+
+Original #146 DJ Rig previews (before reason text):
+[locked](captures/146-phrase-lock/locked.png),
 [late](captures/146-phrase-lock/positive.png), [early](captures/146-phrase-lock/negative.png),
 and [no estimate](captures/146-phrase-lock/absent.png).
 

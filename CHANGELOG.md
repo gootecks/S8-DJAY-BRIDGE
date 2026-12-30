@@ -10,6 +10,13 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- DJ Rig Coach explains why no phrase prediction is available, for example
+  **Play both decks**, **BPM gap > 0.5%**, or **No fresh prediction**.
+  Matching reported Coach BPM doesn't guarantee a prediction. Audibility is separate.
+  Not yet on the S8 ([#321](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/321)).
+
 ### Fixed
 
 - Audience output no longer flashes black between countdown seconds
