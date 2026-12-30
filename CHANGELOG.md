@@ -14,8 +14,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 - DJ Rig Audience Now Playing shows embedded cover art from the resolved local
   recording on a single confirmed on-air deck. Changing tracks no longer needs
-  a stem adjustment. Opted-in text can show without a cover, even if djay sends
-  only a title. Stale or ambiguous deck data shows neutral
+  a stem adjustment. Small deviations at the crossfader center are accepted.
+  Shared text can show without a cover. When djay omits a repeated artist,
+  DJ Rig checks the new track against the library. Stale or ambiguous deck data shows neutral
   artwork without track text. [#340](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/340).
   Not yet on the S8; venue receiver checks are pending.
 - DJ Rig Audience can send djay’s S8 master pair to an AirPlay display during
