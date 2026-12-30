@@ -147,7 +147,7 @@ final class AudienceArtTests: XCTestCase {
         XCTAssertNotEqual(bytes(eight), bytes(celebrate))
     }
 
-    func testNowPlayingArtworkIsGeneratedFromPublicTextOnly() throws {
+    func testNowPlayingFallbackWithTextVariesDeterministically() throws {
         let first = PublicScene.nowPlaying(PublicTrack(title: "A", artist: "B"))
         let second = PublicScene.nowPlaying(PublicTrack(title: "C", artist: "D"))
         let one = try XCTUnwrap(AudienceArtRenderer.render(request(first)))
@@ -155,6 +155,67 @@ final class AudienceArtTests: XCTestCase {
         let again = try XCTUnwrap(AudienceArtRenderer.render(request(first)))
         XCTAssertNotEqual(bytes(one), bytes(other))
         XCTAssertEqual(bytes(one), bytes(again))
+    }
+
+    func testIdleFallbackUsesCoolArtworkWithNoText() throws {
+        let image = try XCTUnwrap(AudienceArtRenderer.render(request(.nowPlaying(nil))))
+        let raw = bytes(image)
+        let centre = 90 * image.bytesPerRow + 160 * 4
+        XCTAssertGreaterThan(raw[centre + 2], raw[centre])
+        XCTAssertTrue(AudienceArtCopy.lines(for: .nowPlaying(nil)).isEmpty)
+    }
+}
+
+extension AudienceArtTests {
+    func testNowPlayingFitsEmbeddedArtworkWithAndWithoutSharedText() throws {
+        let artwork = try XCTUnwrap(wideArtwork())
+        let noText = PublicTrack(title: "", artist: "", artwork: artwork)
+        let withText = PublicTrack(title: "Midnight City", artist: "M83", artwork: artwork)
+        let cases = [
+            (CGSize(width: 320, height: 180), noText, CGPoint(x: 160, y: 90)),
+            (CGSize(width: 320, height: 180), withText, CGPoint(x: 67, y: 90)),
+            (CGSize(width: 180, height: 320), withText, CGPoint(x: 90, y: 230))
+        ]
+
+        for (size, track, centre) in cases {
+            let scene = PublicScene.nowPlaying(track)
+            let image = try XCTUnwrap(AudienceArtRenderer.render(request(
+                scene, width: Int(size.width), height: Int(size.height)
+            )))
+            let raw = bytes(image)
+            func rgb(_ horizontal: Int, _ vertical: Int) -> [UInt8] {
+                let row = image.height - 1 - Int(centre.y) - vertical
+                let offset = row * image.bytesPerRow + (Int(centre.x) + horizontal) * 4
+                return Array(raw[offset ..< offset + 3])
+            }
+
+            // Device RGB conversion varies with the active display profile.
+            let left = rgb(-35, 0), right = rgb(35, 0)
+            XCTAssertGreaterThan(left[0], max(left[1], left[2]), "left edge of the cover is red")
+            XCTAssertGreaterThan(right[2], max(right[0], right[1]), "right edge of the cover is blue")
+            XCTAssertEqual(rgb(0, -32), [0, 0, 0], "cover is not stretched or filled to the square")
+            XCTAssertEqual(rgb(0, 32), [0, 0, 0], "cover is vertically centered")
+        }
+        XCTAssertTrue(AudienceArtCopy.lines(for: .nowPlaying(noText)).isEmpty)
+        XCTAssertEqual(AudienceArtCopy.lines(for: .nowPlaying(withText)), ["NOW PLAYING", "Midnight City", "M83"])
+    }
+
+    private func wideArtwork() -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                  data: nil,
+                  width: 80,
+                  height: 40,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: space,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return nil }
+        ctx.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 40, y: 0, width: 40, height: 40))
+        return ctx.makeImage()
     }
 
     // MARK: Optional frame input

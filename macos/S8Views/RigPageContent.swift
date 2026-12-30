@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Coach and list page bodies plus helpers shared with the deck page and footer.
-enum RigPageContent {
+package enum RigPageContent {
     static let rowHeight: CGFloat = 34
 
     /// A deck counts as loaded when any real track datum exists, even without a title or artist.
@@ -168,7 +168,7 @@ extension RigPageContent {
         return lines.isEmpty ? ["Live BPM/key unavailable for this pair"] : lines
     }
 
-    private static func isAudible(_ deck: DeckSnapshot) -> Bool {
+    package static func isAudible(_ deck: DeckSnapshot) -> Bool {
         guard deck.playing, let coach = deck.coach, coach.audible == true, let fader = coach.lineFader,
               fader > 0, fader <= 1
         else { return false }

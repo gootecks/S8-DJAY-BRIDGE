@@ -105,6 +105,12 @@ final class RealLibraryTests: XCTestCase {
         let snapshot = try DjayLibrarySnapshot.load(databaseURL: database)
         assertTracks(snapshot)
         assertHistory(snapshot)
+        let localTracks = snapshot.tracks.lazy.filter { $0.unambiguousLocalRecording != nil }.prefix(3)
+        XCTAssertEqual(localTracks.count, 3)
+        for track in localTracks {
+            let found = try DjayLibrarySnapshot.localRecording(databaseURL: database, trackID: track.id)
+            XCTAssertTrue(found != nil && found == track.unambiguousLocalRecording, "Exact local recording must match")
+        }
         XCTAssertEqual(try Data(contentsOf: database), before)
     }
 

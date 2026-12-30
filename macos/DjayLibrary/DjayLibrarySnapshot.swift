@@ -69,31 +69,16 @@ public struct DjayLibrarySnapshot {
         let userData = keyed("mediaItemUserData"), analyzed = keyed("mediaItemAnalyzedData")
         let items = rows("mediaItems")
 
-        var index = TrackIndex()
-        for row in items {
-            index.addTrack(row.key)
-        }
-        for row in items {
-            for source in [row.value, userData[row.key], analyzed[row.key]].compactMap({ $0 }) {
-                for titleID in Self.titleIDs(of: source) {
-                    if let uuid = titleID["uuid"]?.stringValue {
-                        index.addAlias(uuid, track: row.key)
-                    }
-                    if let isrc = titleID["isrc"]?.stringValue {
-                        index.addISRC(isrc, track: row.key)
-                    }
-                }
-            }
-        }
+        var index = Self.makeTrackIndex(items: items, userData: userData, analyzed: analyzed)
 
         var locationURIs: [String: [String]] = [:]
-        for name in ["localMediaItemLocations", "globalMediaItemLocations"] {
+        for name in Self.locationCollections {
             for row in rows(name) {
                 let uris = Self.uriList(row.value["sourceURIs"])
                 guard !uris.isEmpty else { continue }
                 let titleIDs = Self.titleIDs(of: row.value)
-                let ids = [row.key] + titleIDs.compactMap { $0["uuid"]?.stringValue }
-                if let target = ids.compactMap({ index.byAlias[$0] }).first {
+                let ids = Self.locationIDs(key: row.key, titleIDs: titleIDs)
+                if let target = ids.lazy.compactMap({ index.byAlias[$0] }).first {
                     for titleID in titleIDs {
                         if let isrc = titleID["isrc"]?.stringValue {
                             index.addISRC(isrc, track: target)
@@ -101,7 +86,7 @@ public struct DjayLibrarySnapshot {
                     }
                 }
                 for id in ids {
-                    if let track = index.byAlias[id] {
+                    if let track = index.trackForLocation(id) {
                         locationURIs[track, default: []].append(contentsOf: uris)
                     }
                 }
@@ -135,6 +120,36 @@ public struct DjayLibrarySnapshot {
         historySessions = Self.makeHistory(
             sessions: rows("historySessions"), plays: rows("historySessionItems"), index: index
         )
+    }
+
+    static let locationCollections = ["localMediaItemLocations", "globalMediaItemLocations"]
+
+    static func identityTitles(item: DjayValue, user: DjayValue?, analyzed: DjayValue?) -> [DjayValue] {
+        [item, user, analyzed].compactMap { $0 }.flatMap { titleIDs(of: $0) }
+    }
+
+    static func makeTrackIndex(
+        items: [CollectionRow], userData: [String: DjayValue], analyzed: [String: DjayValue]
+    ) -> TrackIndex {
+        var index = TrackIndex()
+        for row in items {
+            index.addTrack(row.key)
+        }
+        for row in items {
+            for titleID in identityTitles(item: row.value, user: userData[row.key], analyzed: analyzed[row.key]) {
+                if let uuid = titleID["uuid"]?.stringValue {
+                    index.addAlias(uuid, track: row.key)
+                }
+                if let isrc = titleID["isrc"]?.stringValue {
+                    index.addISRC(isrc, track: row.key)
+                }
+            }
+        }
+        return index
+    }
+
+    static func locationIDs(key: String, titleIDs: [DjayValue]) -> [String] {
+        [key] + titleIDs.compactMap { $0["uuid"]?.stringValue }
     }
 
     static func titleIDs(of value: DjayValue) -> [DjayValue] {

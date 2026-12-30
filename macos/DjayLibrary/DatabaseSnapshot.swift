@@ -54,18 +54,30 @@ final class DatabaseSnapshot {
     }
 
     func collection(_ name: String) throws -> [CollectionRow] {
+        var rows: [CollectionRow] = []
+        try forEachRow(in: name) { rows.append($0) }
+        return rows
+    }
+
+    func forEachRow(in name: String, _ visit: (CollectionRow) throws -> Void) throws {
         let statement = try prepare("SELECT rowid, key, data FROM database2 WHERE collection = ? ORDER BY rowid")
         defer { sqlite3_finalize(statement) }
-        sqlite3_bind_text(statement, 1, name, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-        var rows: [CollectionRow] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
-            guard let keyText = sqlite3_column_text(statement, 1), let value = Self.value(from: statement, at: 2)
-            else { continue }
-            rows.append(CollectionRow(
-                rowid: sqlite3_column_int64(statement, 0), key: String(cString: keyText), value: value
-            ))
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        guard sqlite3_bind_text(statement, 1, name, -1, transient) == SQLITE_OK else {
+            throw DjayDecodeError.database(String(cString: sqlite3_errmsg(handle)))
         }
-        return rows
+        while true {
+            switch sqlite3_step(statement) {
+            case SQLITE_DONE: return
+            case SQLITE_ROW:
+                guard let key = sqlite3_column_text(statement, 1), let value = Self.value(from: statement, at: 2)
+                else { continue }
+                try visit(CollectionRow(
+                    rowid: sqlite3_column_int64(statement, 0), key: String(cString: key), value: value
+                ))
+            default: throw DjayDecodeError.database(String(cString: sqlite3_errmsg(handle)))
+            }
+        }
     }
 
     func values(in name: String, matchingKeys keys: some Sequence<String>) throws -> [String: DjayValue] {

@@ -61,10 +61,10 @@ final class AudienceCaptureTests: XCTestCase {
         manager.armPreview()
         let window = try XCTUnwrap(preview)
         manager.toggleRehearsal()
-        let start = try XCTUnwrap(waitForCountdown(in: window), "the rehearsal must render before Blackout")
+        let start = try XCTUnwrap(waitForPublicFrame(in: window), "the rehearsal must render before Blackout")
         now.addTimeInterval(1)
         manager.tick()
-        let before = try XCTUnwrap(waitForCountdown(in: window, differentFrom: start),
+        let before = try XCTUnwrap(waitForPublicFrame(in: window, differentFrom: start),
                                    "the armed public frame must follow a countdown tick")
 
         manager.cutToBlack()
@@ -77,7 +77,7 @@ final class AudienceCaptureTests: XCTestCase {
         XCTAssertTrue(try isBlack(publicFrame(in: window)), "the rehearsal must stay black after ticking")
 
         manager.resume()
-        XCTAssertNotNil(try waitForCountdown(in: window, differentFrom: before),
+        XCTAssertNotNil(try waitForPublicFrame(in: window, differentFrom: before),
                         "Resume must restore the advanced rehearsal countdown, not its old frame")
     }
 
@@ -180,7 +180,7 @@ final class AudienceCaptureTests: XCTestCase {
         try host.revealAudience("preview")
         try host.clickAudience("preview")
         manager.selectMode(.nowPlaying)
-        manager.update(track: Self.track)
+        manager.update(.text(Self.track))
         XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "an unshared track must not reach the audience")
         try host.revealAudience("shareTrack")
         let before = try host.render()
@@ -264,7 +264,7 @@ final class AudienceCaptureTests: XCTestCase {
     }
 }
 
-private extension AudienceCaptureTests {
+extension AudienceCaptureTests {
     func isBlack(_ image: OperatorImage) throws -> Bool {
         try isBlack(XCTUnwrap(NSBitmapImageRep(data: image.data)))
     }
@@ -291,7 +291,7 @@ private extension AudienceCaptureTests {
         return bitmap
     }
 
-    func waitForCountdown(in window: NSWindow, differentFrom previous: Data? = nil) throws -> Data? {
+    func waitForPublicFrame(in window: NSWindow, differentFrom previous: Data? = nil) throws -> Data? {
         let deadline = Date().addingTimeInterval(0.5)
         repeat {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.01))
@@ -337,6 +337,12 @@ extension OperatorHost {
         }
         XCTFail("audience.\(name) never scrolled into the viewport")
         throw OperatorCaptureError.invalidClick
+    }
+}
+
+extension AudienceFeed.Selection {
+    static func text(_ track: PublicTrack) -> Self {
+        Self(track: track, recording: nil, expiresAt: .infinity)
     }
 }
 

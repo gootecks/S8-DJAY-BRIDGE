@@ -391,10 +391,10 @@ extension RigModel {
     }
 
     private func publishAudience(now: TimeInterval) {
-        guard phase == .ready, !showingExample else {
-            audience.update(track: nil)
+        guard phase == .ready, !showingExample, replay == nil, audience.armed, audience.mode == .nowPlaying else {
+            audience.update(nil)
             return
         }
-        audience.update(track: AudienceFeed.track(readout: panels.readout, sampledAt: readoutUptime, now: now))
+        audience.update(AudienceFeed.selection(readout: panels.readout, sampledAt: readoutUptime, now: now))
     }
 }
