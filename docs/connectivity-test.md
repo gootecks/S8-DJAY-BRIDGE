@@ -5,12 +5,9 @@ MIDI, a Djay mapping, audio forwarding, screen rendering, or powered jog behavio
 
 ## Dependency and access boundaries
 
-Encdr 0.7.0 is pinned to commit
-`89863020c79358ff496227501544eb1e6bbcbad6` on the `gootecks/Encdr` branch
-`pin/5d7a689-deviceid-default`: upstream commit
-`5d7a689ca5789161b3efd1b2049d7e54504fe881` plus a cherry-pick of upstream
-`675c70c`, which derives `Default` for `DeviceId`. Cargo.lock records the
-resolved dependencies. Use `--locked` to reproduce them.
+Encdr v0.9.0 is pinned to upstream `RufusIbiza/Encdr` commit
+`a5414658a69c4330d10b95f2359371dfc8550326`. Cargo.lock records the resolved
+dependencies. Use `--locked` to reproduce them.
 
 The probe uses Encdr's descriptor registry, packet parser, and LED builder.
 It selects the S4 MK3 (`17cc:1720`) and opens its HID collection by path using

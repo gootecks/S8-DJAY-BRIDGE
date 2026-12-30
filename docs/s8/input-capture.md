@@ -257,7 +257,7 @@ All 191 checklist rows, with field, observed range and status, are in
 
 These corrections are for a later Encdr PR and for the bridge's own S8 descriptor
 corrections (#12). They apply to Encdr `encdr/descriptors/ni_kontrol_s8.json`. The same
-entries exist at the bridge's pin `5d7a689`.
+entries existed at the time of capture in `5d7a689`.
 
 | Encdr entry                                     | Encdr says                             | Observed                                                                   |
 | ----------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------- |

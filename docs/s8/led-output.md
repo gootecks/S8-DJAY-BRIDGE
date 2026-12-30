@@ -384,14 +384,11 @@ Notes:
    (Mixxx:15869-15872), but its README says per-pad colours are not done. No
    source records how 0x7F and 0xFF differ. `[INFERENCE]` The device clamps,
    wraps bit 7, or uses it as a flag.
-7. `main`'s `ni_kontrol_s8.json` quirks. It conflicts with 0x14 and 0x7F.
-   For `0x82` the pin drops the tag, so Encdr's default `Nhl2` applies: dim
-   228 and bright 158 (`encdr/src/core/descriptor.rs:299-303,316,324,333`). On
-   `main` the values are 76 and 255 (`descriptor.rs:308-311,325-326,334-335`).
-   The tags were removed on the pin in the diff `main` to
-   `pin/5d7a689-deviceid-default` (JSON lines about 237, 304 and 369). All of
-   these exceed 127. `[INFERENCE]` The bridge must send its own 0x7F and 0x14,
-   not Encdr's `LedValue` mapping.
+7. The former Encdr pin `8986302` omitted the protocol tags, so `0x82`
+   used the `Nhl2` default. Encdr v0.9.0 restores `linear_8bit` on all three
+   S8 LED groups (`0x80`, `0x81` and `0x82`): dim 68 and bright 255.
+   The bridge sends its own `0x14` and `0x7F` instead of using Encdr's
+   `LedValue` mapping.
 
 ## State behaviour
 

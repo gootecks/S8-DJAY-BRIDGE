@@ -158,35 +158,22 @@ LEDs from the S4 path do not apply. The touchstrips replace the jog wheels
 
 ## Encdr pin
 
-The bridge pins `gootecks/Encdr` branch `pin/5d7a689-deviceid-default`
-(`8986302`).
+The bridge pins RufusIbiza/Encdr v0.9.0 (`a5414658a69c4330d10b95f2359371dfc8550326`).
+It contains both the original base `5d7a689` and `675c70c`, which derives
+`Default` for `DeviceId` as required by the S8 descriptor corrections (#12).
+This is the release trialled in #11. Later releases such as v0.9.19 add an
+S8 initialisation write that this bridge does not need. The bridge strips
+Encdr's S8 quirks, LEDs and screens and uses its own output transport.
 
-- Base: RufusIbiza/Encdr `5d7a689` (2026-10-04).
-- Addition: a cherry-pick of upstream `675c70c`, which derives `Default` for
-  `DeviceId`.
-- The S8 descriptor corrections need that derive (#12).
-- Nothing else differs from `5d7a689`, which already contains
-  `ni_kontrol_s8.json`.
+The S4 MK3 profiles keep relative jog motion and omit the two absolute
+platter positions. Those positions are not mixer faders or playback progress.
+The full profile keeps both wheel LED layouts and excludes motor commands
+from the LED builder. The bridge still sends its own ring reports.
 
-Decision (#11): keep this pin. Upstream v0.9.0 (`a541465`, 52 commits after
-`5d7a689`) was evaluated on 2026-11-10 and adds nothing the S8 path uses:
+Encdr v0.9.0 changes the parser's `active` gate and `reported` flags and adds
+ERP hysteresis. Neither device uses ERP. The bridge checks the exact length
+for each report ID before parsing, so Encdr's zero-padding fallback cannot run.
 
-- Parser: pad-stream filtering for Maschine, NI-service ownership gating and
-  a fallback for zero-padded reports. The bridge frames reports itself and
-  runs with `NIHardwareAgent` stopped; the live `--raw` checks decode
-  correctly on the current pin.
-- Hotplug: an added controller filter API. The bridge only calls
-  `scan_devices`.
-- `ni_kontrol_s8.json`: LED protocol tags, an RLE screen protocol and an
-  NI-service quirk. The bridge's S8 descriptor drops LEDs, screens and quirks,
-  and screens use the bridge's own transport.
-
-A trial build against v0.9.0 compiled without source changes and the S8
-replay test passed. One S4 MK3 descriptor test failed: upstream added two
-jog-position sliders to the S4 MK3 descriptor. Upstream also renamed the
-`wheel_leds` group that the S4 path selects by name. Moving the pin therefore
-needs S4 MK3 fixes and an attended S4 MK3 revalidation, and no S4 MK3 is
-available. The full suite passes on the current pin.
-
-Issue #61 tracks the move to an upstream release. It stays deferred until an
-S4 MK3 is available or an upstream submission needs an upstream-reachable pin.
+Before accepting the move (#61), check input, LEDs,
+both screens and jog tension on an S4 MK3. Descriptor tests and S8 replay
+cannot establish physical behaviour.
