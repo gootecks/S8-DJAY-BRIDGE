@@ -68,7 +68,9 @@ final class AudienceManager: ObservableObject {
         latencyText = "0"
         audience.onLoss = { [weak self] in
             guard let self else { return }
-            outputLost(message: "\(output.status) Choose a display and arm again.")
+            let recovery = isPreview ? "Open Preview on Mac to try again."
+                : "Reconnect in Displays, then select and arm again."
+            outputLost(message: "\(output.status) \(recovery)")
         }
         remainingSeconds = computeRemaining(to: schedule.target, at: now())
     }
@@ -121,7 +123,9 @@ final class AudienceManager: ObservableObject {
         }
         armed = true
         cutActive = false
-        status = display == nil ? "Preview window armed." : "Armed on a secondary display."
+        status = isPreview
+            ? "Use Close / Stop before setting up an audience display."
+            : "Check the picture on the TV before opening the feed."
         startTimer()
         publish(force: true)
     }

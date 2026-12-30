@@ -103,6 +103,7 @@ final class AudienceCaptureTests: XCTestCase {
         XCTAssertTrue(recorder.opens.isEmpty, "showing the workspace must open nothing")
         try output.save(idle, named: "audience-operator")
 
+        try host.revealAudience("armDisplay")
         try host.clickAudience("armDisplay")
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty, "no display chosen must not fall back to a window")
@@ -143,6 +144,7 @@ final class AudienceCaptureTests: XCTestCase {
         let recorder = AudienceRecorder()
         let (manager, host) = workspace(recorder)
         defer { host.close(); manager.shutdown() }
+        try host.revealAudience("preview")
         try host.clickAudience("preview")
         let safety = ["blackout", "safe", "resume", "stop"]
         let before = try safety.map { try XCTUnwrap(host.targetPoint("audience.\($0)")) }
@@ -175,6 +177,7 @@ final class AudienceCaptureTests: XCTestCase {
         defer { host.close(); manager.shutdown() }
         let output = OperatorOutput()
         XCTAssertFalse(manager.shareTrack, "sharing must default to off")
+        try host.revealAudience("preview")
         try host.clickAudience("preview")
         manager.selectMode(.nowPlaying)
         manager.update(track: Self.track)
@@ -203,6 +206,7 @@ final class AudienceCaptureTests: XCTestCase {
         let recorder = AudienceRecorder()
         let (manager, host) = workspace(recorder)
         defer { host.close(); manager.shutdown() }
+        try host.revealAudience("preview")
         try host.clickAudience("preview")
         manager.selectMode(.visual)
         try host.clickAudience("safe")
@@ -218,10 +222,12 @@ final class AudienceCaptureTests: XCTestCase {
         let (manager, host) = workspace(recorder)
         defer { host.close(); manager.shutdown() }
         manager.locked = true
+        try host.revealAudience("preview")
         try host.clickAudience("preview")
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty)
         manager.locked = false
+        try host.revealAudience("preview")
         try host.clickAudience("preview")
         XCTAssertTrue(manager.armed)
         manager.locked = true
@@ -255,22 +261,6 @@ final class AudienceCaptureTests: XCTestCase {
         try host.clickAudience("apply")
         XCTAssertNotNil(manager.scheduleError)
         XCTAssertEqual(manager.schedule, good)
-    }
-
-    func testLostDisplayBlanksAndDoesNotReopen() throws {
-        let recorder = AudienceRecorder()
-        let (manager, host) = workspace(recorder)
-        defer { host.close(); manager.shutdown() }
-        manager.display = 77
-        try host.clickAudience("armDisplay")
-        XCTAssertEqual(recorder.opens, [77])
-        XCTAssertFalse(manager.isPreview)
-        manager.outputLost()
-        manager.tick()
-        host.settle(limit: 0.3)
-        XCTAssertFalse(manager.armed)
-        XCTAssertEqual(manager.scene, .blackout)
-        XCTAssertEqual(recorder.opens, [77], "a loss must never reopen by itself")
     }
 }
 
@@ -317,7 +307,7 @@ private extension AudienceCaptureTests {
 }
 
 @MainActor
-private extension OperatorHost {
+extension OperatorHost {
     func clickAudience(_ name: String) throws {
         try clickTarget("audience.\(name)")
     }

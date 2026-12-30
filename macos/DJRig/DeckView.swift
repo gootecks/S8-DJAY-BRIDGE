@@ -137,9 +137,9 @@ extension DeckView {
                 Spacer()
             }
             Button(action: openAudience) {
-                Label("Audience", systemImage: "tv").labelStyle(.iconOnly)
+                Label("Audience · AirPlay", systemImage: "airplayvideo")
             }
-            .help("Audience output and safety controls")
+            .help("Open Audience to set up Apple TV or another display. This does not start output.")
             RigLockButton(model: model, preflight: preflight, compact: compact, openSetup: openSetup)
             if !compact {
                 Button { openSetup(.devices) } label: {

@@ -28,12 +28,18 @@ struct AudienceView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { output.refreshDestinations() }
-        .onReceive(screenChanges) { _ in
-            output.refreshDestinations()
-            if !manager.armed, !output.destinations.contains(where: { $0.id == manager.display }) {
-                manager.display = nil
-            }
+        .onAppear(perform: refreshDisplays)
+        .onReceive(screenChanges) { _ in refreshDisplays() }
+    }
+
+    private var selected: AudienceDestination? {
+        output.destinations.first { $0.id == manager.display }
+    }
+
+    private func refreshDisplays() {
+        output.refreshDestinations()
+        if !manager.armed, manager.display != nil, selected == nil {
+            manager.display = nil
         }
     }
 
@@ -99,7 +105,12 @@ struct AudienceView: View {
     }
 
     private var sceneSetup: some View {
-        RigSection("Destination and scene", systemImage: "display") {
+        RigSection {
+            if !manager.armed {
+                AudienceDisplaySetup(
+                    issue: output.setupIssue, selected: selected, locked: manager.locked
+                )
+            }
             HStack(spacing: 8) {
                 displayPicker
                 armActions
@@ -113,8 +124,8 @@ struct AudienceView: View {
             )
             .operatorTarget("audience.shareTrack")
 
-            if manager.locked {
-                Label("Performance Lock is on. Unlock to arm output or edit the schedule.", systemImage: "lock")
+            if manager.armed, manager.locked {
+                Label("Performance Lock is on. Unlock in Devices to edit the schedule.", systemImage: "lock")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -124,9 +135,9 @@ struct AudienceView: View {
     private var armActions: some View {
         HStack(spacing: 8) {
             Button("Arm display", action: manager.armDisplay)
-                .disabled(!manager.canArm || manager.display == nil)
+                .disabled(!manager.canArm || selected == nil)
                 .operatorTarget("audience.armDisplay")
-            Button("Preview window", action: manager.armPreview)
+            Button("Preview on Mac", action: manager.armPreview)
                 .disabled(!manager.canArm)
                 .help("Open a preview on this Mac only.")
                 .operatorTarget("audience.preview")
@@ -140,12 +151,13 @@ struct AudienceView: View {
 
     private var displayPicker: some View {
         Picker("Display", selection: $manager.display) {
-            Text("No display selected").tag(UInt32?.none)
+            Text(output.destinations.isEmpty ? "No extended display available" : "Choose a display")
+                .tag(UInt32?.none)
             ForEach(output.destinations, id: \.id) { destination in
                 Text(destination.name).tag(UInt32?.some(destination.id))
             }
         }
-        .disabled(manager.armed)
+        .disabled(!manager.canArm || output.destinations.isEmpty)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("audience.display")
     }

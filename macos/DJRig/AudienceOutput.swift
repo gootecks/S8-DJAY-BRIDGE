@@ -8,8 +8,16 @@ import SwiftUI
 final class AudienceOutput: ObservableObject {
     @Published private(set) var active = false
     @Published private(set) var isPreview = false
-    @Published private(set) var destinations: [AudienceDestination] = []
+    @Published private var setup = AudienceDisplayPolicy.Setup()
     @Published private(set) var status = "Audience output is off."
+    var destinations: [AudienceDestination] {
+        setup.destinations
+    }
+
+    var setupIssue: AudienceRejection? {
+        setup.issue
+    }
+
     var onLoss: (() -> Void)?
     @Published var visualSource: AudienceVisualSource = .local
     private(set) var visuals: AudienceVisuals?
@@ -19,9 +27,14 @@ final class AudienceOutput: ObservableObject {
     private var target: UInt32?
     private var observers: [NSObjectProtocol] = []
     private var sleepObserver: NSObjectProtocol?
+    private let displaySnapshot: @MainActor () -> [AudienceDisplay]
     private let orderWindow: @MainActor (NSWindow) -> Void
 
-    init(orderWindow: @escaping @MainActor (NSWindow) -> Void = { $0.orderFrontRegardless() }) {
+    init(
+        displaySnapshot: @escaping @MainActor () -> [AudienceDisplay] = { AudienceOutput.liveDisplays() },
+        orderWindow: @escaping @MainActor (NSWindow) -> Void = { $0.orderFrontRegardless() }
+    ) {
+        self.displaySnapshot = displaySnapshot
         self.orderWindow = orderWindow
         refreshDestinations()
     }
@@ -31,10 +44,10 @@ final class AudienceOutput: ObservableObject {
         if active {
             close()
         }
-        let displays = Self.liveDisplays()
-        destinations = AudienceDisplayPolicy.destinations(displays)
+        let policy = AudienceDisplayPolicy(displaySnapshot())
+        setup = policy.setup()
         if let display {
-            switch AudienceDisplayPolicy.validate(display, in: displays) {
+            switch policy.validate(display) {
             case let .rejected(reason):
                 status = reason.message
             case let .safe(destination):
@@ -93,7 +106,7 @@ final class AudienceOutput: ObservableObject {
     }
 
     func refreshDestinations() {
-        destinations = AudienceDisplayPolicy.destinations(Self.liveDisplays())
+        setup = AudienceDisplayPolicy(displaySnapshot()).setup()
     }
 
     private func show(frame: NSRect, screen: NSScreen, venue: Bool) {
@@ -155,8 +168,8 @@ final class AudienceOutput: ObservableObject {
     }
 
     /// The window must still sit on the chosen, still-safe display and cover it exactly.
-    private func stillCovers(_ display: UInt32) -> Bool {
-        guard case .safe = AudienceDisplayPolicy.validate(display, in: Self.liveDisplays()),
+    private func stillCovers(_ display: UInt32, policy: AudienceDisplayPolicy) -> Bool {
+        guard case .safe = policy.validate(display),
               let screen = Self.screen(for: display), let current = window?.screen else { return false }
         return Self.displayID(current) == display && window?.frame == screen.frame
     }
@@ -166,8 +179,9 @@ final class AudienceOutput: ObservableObject {
         guard active, let shown, window === shown else { return }
         switch reason {
         case .topology:
-            refreshDestinations()
-            guard let display = target, !stillCovers(display) else { return }
+            let policy = AudienceDisplayPolicy(displaySnapshot())
+            setup = policy.setup()
+            guard let display = target, !stillCovers(display, policy: policy) else { return }
             teardown(notify: true, message: "Display lost; audience output closed.")
         case .quit:
             teardown(notify: false, message: "Audience output is off.")
