@@ -6,8 +6,8 @@ issues: [147]
 
 # Working Kontrol S8 mappings
 
-Kontrol S8 Bridge, DJ Rig and the kit install Default r9 and Evan r5.
-Tests check that both exports match these files byte for byte.
+DJ Rig ships Default r9 and Evan r5. The V1 app and kit use the same two
+mappings. Tests check that both exports match these files byte for byte.
 [Evan r5](../mapping-evan.md#capture) adds Set Downbeat on deck A.
 Keep r4 as a rollback outside djay's mapping folder. **Do not install r4
 and r5 side by side:** they share a mapping ID.
@@ -20,20 +20,21 @@ and r5 side by side:** they share a mapping ID.
 | `Kontrol S8 Bridge Evan r4 2026-11-20.djayMidiMapping` | Rollback. Matches the Evan export at commit `0be85e1`.                                                                                                                                                     | [Evan attended runs of 2026-11-20](../evan-layout-validation.md#third-attended-run-2026-11-20).                                                             |
 | `Kontrol S8 Bridge Evan r5 2026-12-15.djayMidiMapping` | Matches `--device s8 --s8-layout evan --generate-mapping`.                                                                                                                                                 | Checked on the S8 on 2026-12-15 with DJ Rig 0.6.0 (140): [#147, 4/4 passed](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/147#issuecomment-7756934366). |
 
-A copy matches the bridge built from its source commit. A later bridge can
-send MIDI addresses that an older copy does not assign; [mapping.md](../mapping.md)
-lists the current addresses.
+Default r6 and r8 are historical test copies, not alternatives for the current
+bridge. A later bridge can send MIDI addresses an older copy does not assign.
+See [current Default addresses](../mapping.md) and [Evan addresses](../mapping-evan.md).
 
 ## Install
 
-1. Copy the file into Djay's mapping folder. Djay must be restarted to see it.
-
-       cp "docs/s8/mappings/Kontrol S8 Bridge r6 2026-11-10.djayMidiMapping" \
-           ~/Music/djay/"MIDI Mappings"/
-
-2. Start the bridge with `mise run s8:midi`. This stops NIHardwareAgent, runs
-   the bridge until Ctrl-C and restores the agent.
-3. In Djay's MIDI settings, choose `Kontrol S8 MIDI Full` and this mapping.
+1. Follow the [operator guide](../user-guide.md) for DJ Rig setup or the V1
+   rollback procedure. Use the app's mapping installer for normal operation.
+2. Match djay's mapping to the bridge preset: select `Kontrol S8 MIDI Full`,
+   then `Kontrol S8 Bridge r9` (Default) or `Kontrol S8 Bridge Evan r5`.
+   Use Default r9 for [protected Browse loads](../exact-load-validation.md).
+3. The frozen files above are for reproduction or rollback. To import one
+   manually, quit djay first and use the copy appropriate to that bridge build.
+   Keep displaced versions as backups outside `~/Music/djay/MIDI Mappings/`;
+   never overwrite the working file.
 
 ## Adding a revision
 

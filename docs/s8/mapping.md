@@ -6,14 +6,11 @@ issues: [14, 149]
 
 # S8 default Djay mapping
 
-The bridge generates `Kontrol S8 Bridge.djayMidiMapping` for the virtual MIDI
-endpoint `Kontrol S8 MIDI Full`. Every address comes from
-`src/s8/catalog.rs`; this page lists the default layout that catalog produces.
-
-This is the working default layout. It assumes the S8 is the only controller
-Djay uses. See the [Evan layout](mapping-evan.md) for the alternate mapping.
-Neither mapping has screen feedback. See [LED feedback](#led-feedback) for the
-default and [translator validation](translator-validation.md) for the attended checks.
+The bridge generates `Kontrol S8 Bridge.djayMidiMapping` from `src/s8/catalog.rs`.
+With DJ Rig's Default preset, select `Kontrol S8 Bridge r9` on `Kontrol S8 MIDI Full`.
+[Protected Browse](exact-load-validation.md) needs r9, not [Evan](mapping-evan.md).
+Neither mapping provides screen feedback. This guide assumes no other controller.
+See [LED feedback](#led-feedback) and [attended checks](translator-validation.md).
 
 <?toc?>
 
@@ -248,15 +245,15 @@ Sent by a DECK button for the deck its side switches to.
 
 ## LED feedback
 
-With `--s8-leds`, the deck and mixer CUE LEDs can follow Djay feedback.
-Without the flag, the bridge sends no LED reports:
+DJ Rig enables bridge LED feedback when the S8 runs. For a standalone bridge
+diagnostic, `--s8-leds` enables it; without that flag the bridge sends no LED reports.
+Get approval for the hardware run and follow the [safe handoff](user-guide.md#safe-s8-handoff)
+before starting a diagnostic.
 
-       cargo run --locked -- --device s8 --midi full --s8-leds
-
-`--s8-leds` needs `--midi` and the S8. The bridge then opens the destination
-`Kontrol S8 MIDI Full` that the mapping's `outputs` feed and decodes the
-messages. It combines them with its own control state and writes the deck
-reports `0x80` (left) and `0x81` (right). Report framing is in `led-output.md`.
+`--s8-leds` needs `--midi` and the S8. The bridge opens the destination
+`Kontrol S8 MIDI Full` and combines the mapping's feedback with its own control state.
+It writes deck reports `0x80` (left) and `0x81` (right), and uses `F4 26` for mixer
+CUE when djay reports its state. See [report framing](led-output.md).
 The code is in `src/s8/`: `catalog/outputs.rs`, `feedback.rs`,
 `led_state.rs`, `leds.rs` and `led_output.rs`.
 
@@ -465,15 +462,17 @@ Results of the runs and of the checks after them:
   `songProgress` (capture of Djay). Plain LOOP sends note 26 and changes no LED (code).
   Pads off on deck C fit an empty deck (inference).
 
-Still open:
+Open observations from the November deck runs:
 
 - The order inside each button group, and the colour of each byte in 44-51 and 53-54.
-- The bottom row of the touchstrip, never seen lit (L5, L18, L20 of run 1 and the user's
-  remark after run 2, which doubts that it exists).
+- No second strip row was seen (L5, L18, L20 and the remark after run 2). The
+  [December check](led-probe-plan-2026-12.md#run-2026-12-16) showed both colours
+  sharing one row on each strip.
 - Which mode button is full in the HOTCUE, FREEZE and REMIX modes, whether LOOP opens
   Djay's Looper view (L9), and the dim pads of those modes against the lit ones (L10).
-- LEDs dim after the stop (L22): FX 1-2, MIC 1-2, SNAP, QUANTIZE, the mixer CUE and
-  FILTER buttons. The bridge writes no mixer report, so its clear cannot reach them (code).
+- LEDs dim after the stop (L22): FX 1-2, MIC 1-2, SNAP, QUANTIZE, mixer CUE and FILTER.
+  That run only cleared the deck reports. The bridge now clears mixer CUE if it wrote
+  a CUE mask; it still does not write mixer report `0x82` or change FILTER.
 - The DECK colour in run 2, with why pads went off and CUE stopped blinking on C (L15).
 - PLAY lighting while CUE is held (L5, run 1), why FLUX blinks (L7; the capture shows a
   steady 127), and whether the LEDs the bridge does not write change at start (L2).

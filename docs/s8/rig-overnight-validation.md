@@ -6,9 +6,9 @@ issues: [90, 101, 158, 160, 162, 163, 164, 176, 177, 179, 180, 182, 184, 185, 18
 
 # DJ Rig morning checklist
 
-**Source build only. Keep the working setup available.** The pictures below come from
-isolated tests. No installed app, live djay session, controller or venue display passed
-these checks. Record each attended result separately, with the build and commit.
+**Archived source-build checklist.** The pictures below come from isolated tests,
+not the installed app, live djay, a controller or a venue display. For the published
+app use the [operator guide](user-guide.md#trying-dj-rig) and the [current S8 status](README.md).
 
 ## First: Mac only
 

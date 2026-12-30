@@ -1,15 +1,16 @@
 ---
-summary: "Renders djay Pro's right-hand sidebar onto the two Kontrol S8 panels and encodes the result as S8 screen frames."
+summary: "Renders V1 sidebar and deck views and DJ Rig pages as Kontrol S8 screen frames."
 type: readme
 issues: [50, 162]
 ---
 
 # S8Views
 
-Renders djay Pro's right-hand sidebar onto the two Kontrol S8 panels
-(480×272 each) and encodes the result as S8 screen frames. Refs #50.
-Nothing here talks to the S8 or to djay: it consumes sidebar snapshot JSON
-(schema 1) and produces bitmaps and frame buffers.
+Renders 480×272 bitmaps and encodes Kontrol S8 screen frames. `S8Host` uses
+the V1 sidebar and deck renderers; DJ Rig uses its own page renderer
+(`RigPageRenderer`). The renderers take snapshots and do not query djay
+or open the controller. For current app controls rather than the V1 host
+and fixture behavior below, see the [DJ Rig guide](../../docs/s8/user-guide.md#trying-dj-rig).
 
 <?toc?>
 
@@ -45,7 +46,7 @@ Nothing here talks to the S8 or to djay: it consumes sidebar snapshot JSON
   action rows (for example "Show More") are outlined buttons, track rows show
   title and artist with BPM, key and time columns. A thin scrollbar appears
   when rows overflow.
-- **Right panel: detail.** The djay main-library selection at a glance:
+- **Right panel: detail.** The selected track at a glance:
   title (two lines), artist and large BPM, key and time tiles, plus "n of m".
   Its strip shows the active tab's sub-tabs (for Info, "Related").
 - **Deck page** (`DeckSnapshot.swift`, `DeckPanel.swift`): one deck on a
@@ -53,31 +54,26 @@ Nothing here talks to the S8 or to djay: it consumes sidebar snapshot JSON
 
 ## Selection model
 
-djay's load and queue act on the selected row, and a row clicked in the
-sidebar counts just like a row in the main library table. Info and Related
-follow the main selection. #48 found that setting `AXSelected` on a sidebar
-row through AX does not retarget queueing, while `AXSelectedRows` on the main
-table does, so a real click and the AX attribute differ. For now the screen
-encoder means "move djay's main library selection":
-`SidebarNavigator.move(by:)` steps the main selection (the fixtures' library
-tracks stand in for the main table), the right panel always shows it, and the
-Library tab's highlight follows it. Other tabs keep their rows unselected.
-Selecting sidebar rows (Queue, History, Related) through AX is open for #51.
+`SidebarNavigator.move(by:)` steps a simulated main selection: the fixture's
+library tracks stand in for the main table, the right panel shows that track,
+and Library's highlight follows it. Other tabs keep their fixture highlights.
 
-Live (`LivePanels`, used by `S8Host --screens`) does not step a selection of its own.
-The highlight and the right panel are the row djay reports as selected in the sidebar
-table, on every tab. Nothing is shown once djay drops it
-([`docs/s8/panel-views.md`](../../docs/s8/panel-views.md#selection)).
+In the V1 host, `DjaySidebar` attempts to move within the active sidebar table
+using `AXSelectedRows`. `LivePanels` mirrors the selected track djay reports;
+when selection clears, the detail clears too. This says nothing about whether an
+AX selection retargets load or queue. In #48, setting `AXSelected` on a sidebar
+row did not retarget queueing. See [V1 panel selection](../../docs/s8/panel-views.md#selection).
 
 ## Display-button mapping
 
 Each panel's strip has eight slots, one per display button above the panel.
 Slots 1 and 4 belong to NI (colour settings, Controller Editor template
 switch) and are drawn as dim "NI". Tabs fill slots 2, 3, 5, 6, 7, 8 in the
-order djay exposes them; tabs beyond six are not shown. Left buttons switch
-the sidebar tab; right buttons switch the sub-tab (pressing the active
-sub-tab returns to the plain tab). The selected tab or sub-tab is filled
-blue. The slot number is printed above each label.
+order djay exposes them; tabs beyond six are not shown.
+
+Left buttons switch the sidebar tab; right buttons switch the sub-tab. Pressing the active
+sub-tab does not clear it. The selected tab or sub-tab is filled blue.
+The slot number is printed above each label.
 
 ## Frame format
 
@@ -115,6 +111,10 @@ first file sorted by name is shown first). Keys:
 `--frames DIR` writes `NN-left.s8frame` and `NN-right.s8frame` and `--png DIR`
 writes matching PNGs, for every snapshot in the library at startup.
 `--no-window` exits after writing.
+
+For DJ Rig rather than V1 sidebar fixtures, `--rig-page-fixture PAGE.json OUTPUT.png`
+renders one page offline in the physical screen's RGB565 colors. `--practice` renders
+cards and replay frames offline; see [Private practice](../../docs/s8/rig-replay.md#private-practice).
 
 ### Live deck waveform
 

@@ -7,17 +7,35 @@ maps S8 controls to djay and drives deck LEDs and both screens. This is the
 does the same for the Traktor Kontrol S4 MK3. The S4 MK3 support from upstream is kept
 unchanged and described [further down](#kontrol-s4-mk3).
 
-- **[S8 user guide](docs/s8/user-guide.md):** setup, controls, screens and LEDs for a set.
-- **[The S8 app](docs/s8/app.md):** build, signing, transfer to another Mac and limits.
+- **[S8 user guide](docs/s8/user-guide.md):** setup, controls, screens and LEDs.
+- **[S8 app guide](docs/s8/app.md):** installation, source builds, signing and recovery.
 - **[S8 notes](docs/s8/README.md)**, the [changelog](CHANGELOG.md) and the
   [index of every document](INDEX.md).
 
 ## Kontrol S8 with djay
 
-The current S8 bridge (V1) is the menu-bar app `Kontrol S8 Bridge.app`, built from
-source. There is no published S8 download. **DJ Rig V2 is planned**, not part of these
-instructions. V1 stays available as the fallback while the replacement is verified.
-See the [S8 status and roadmap](docs/s8/README.md#status) for what is still open.
+### DJ Rig V2 (preview download)
+
+Download `DJ.Rig.0.9.2.d606576.zip` from
+**[DJ Rig 0.9.2 (build 186)](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.2)**.
+It is an Apple Silicon app signed with Apple Development, not Developer ID, and is not
+notarized. If macOS blocks the first launch, follow the
+[installation guide](docs/s8/app.md#build-transfer-and-open-dj-rig) for a trusted download.
+
+DJ Rig combines a live deck monitor, independent S8 panel layouts, Coach, protected Browse
+loading and separate audience output. Try the offline example on the Mac without starting
+the S8. For controller use, follow the [DJ Rig setup](docs/s8/user-guide.md#trying-dj-rig).
+Save and quit Controller Editor before starting the bridge. After Stop, wait for
+NIHardwareAgent to return, then reopen Controller Editor to restore and verify the S8
+template and lights. Never run V1 and DJ Rig on the S8 at the same time.
+
+**Keep V1 and your working mapping for sets and rollback.** The 0.9.2 Browse recovery
+display has been checked on the Mac, not on the physical S8. See the
+[S8 status](docs/s8/README.md#status) for what has been verified and what is still open.
+
+### Kontrol S8 Bridge V1 (build from source)
+
+V1 is the `Kontrol S8 Bridge.app` menu-bar app. There is no separate V1 download.
 
 - **Controls:** the bridge reads the S8 over USB and translates its buttons, pads,
   encoders, faders, knobs and touchstrips to MIDI on the virtual port
@@ -37,11 +55,12 @@ See the [S8 status and roadmap](docs/s8/README.md#status) for what is still open
 - **LEDs:** the deck buttons, pads, touchstrips and the mixer CUE buttons follow djay.
   VU meters and the other mixer LEDs do not yet
   ([LED feedback](docs/s8/mapping.md#led-feedback)).
-- **Known limits:** the touchstrips register broad scrubbing only, CAPTURE has no visible
-  result in djay, and the booth output is not checked
-  ([validation record](docs/s8/translator-validation.md)).
+- **Known limits:** touchstrips register broad scrubbing only and booth output is not
+  checked ([validation record](docs/s8/translator-validation.md)). Default CAPTURE had
+  no visible result in that check; [Evan r5](docs/s8/mapping-evan.md#capture) sets the
+  downbeat on A or B on an editable grid.
 
-### What you need
+#### What you need for V1
 
 - An Apple Silicon Mac with macOS 12 or later.
 - The S8 connected by USB, Native Instruments Controller Editor installed.
@@ -49,7 +68,7 @@ See the [S8 status and roadmap](docs/s8/README.md#status) for what is still open
 - To build: this repository, Xcode and [mise](https://mise.jdx.dev) for the pinned Rust
   toolchain.
 
-### Build and run
+#### Build and run V1
 
 1. Run `mise run s8:app`. It writes `Kontrol S8 Bridge.app` and a zip under `dist/`,
    signed with the best certificate found (Developer ID, then Apple Development, then ad
@@ -62,7 +81,8 @@ See the [S8 status and roadmap](docs/s8/README.md#status) for what is still open
    quit Controller Editor normally. Open the bridge app and choose Start in its menu.
    The first start asks for Accessibility access. The app installs its mappings without
    overwriting and restores NIHardwareAgent on Stop, Quit or the next launch after a
-   crash. Keep Controller Editor closed until the agent is back.
+   crash. Keep Controller Editor closed until the agent is back, then reopen it and
+   check the template, lights and deck selectors before going back to the NI setup.
 4. In djay's MIDI settings, choose `Kontrol S8 MIDI Full` and the mapping the app's menu
    names.
 
@@ -74,12 +94,13 @@ Terminal with `mise run s8:midi`.
 
 ![Architecture of the bridge and the S8 tools](docs/s8/images/architecture.png)
 
-Both controllers use one Rust bridge binary: the S8 app (through `S8Host`) and the S4 MK3
-app each start it with their own device profile. The S8 profile and the Swift S8 tools
-are this fork's work; the rest comes from upstream. The picture is exported from
-[architecture.html](docs/s8/images/architecture.html).
+Both controllers share one Rust bridge binary, with a device profile for each. The S8
+profile and the Swift S8 tools are this fork's work. The diagram shows **V1** and its
+`S8Host` path; DJ Rig reuses the S8 driver but
+[gets live deck data from djaykit](docs/s8/app.md#connect-live-deck-data). The picture is
+exported from [architecture.html](docs/s8/images/architecture.html).
 
-The Swift tools reach djay through three modules, "djay access" in the picture:
+The V1 Swift tools reach djay through three modules, "djay access" in the picture:
 
 - `DjayDecks` reads the decks through Accessibility: title, artist, BPM, key, time and
   play state, with each track's waveform, beats and cue points. It builds on
@@ -113,8 +134,8 @@ open:
   [mixer LEDs](docs/s8/led-output-mixer.md)).
 - **Evan's layout:** a second generated mapping that follows Evan's Controller Editor
   layout.
-- **Running it:** the `Kontrol S8 Bridge.app` menu-bar app with setup checks, mapping
-  install and agent restore.
+- **Running it:** the `Kontrol S8 Bridge.app` menu-bar fallback and the separate
+  DJ Rig preview, with setup checks, mapping install and safe NI handoff.
 - **Tooling:** attended-check runners that record every answer, capture logs kept in the
   repository, and lint and format gates for the fork's own files.
 

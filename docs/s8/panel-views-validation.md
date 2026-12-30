@@ -8,7 +8,7 @@ issues: [27, 89, 90, 143, 154, 155, 156]
 
 Plan, expected pictures and limits: [panel-views.md](panel-views.md). The
 tests and the measurement without the S8 are listed there under _Validation
-state_. This page holds the one attended run on the S8.
+state_. This page records the V1 `S8Host` runs on djay 5 and 6.
 
 ## Observed on the S8: attended run, 2026-11-10
 

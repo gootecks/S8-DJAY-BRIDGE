@@ -142,13 +142,14 @@ and 4 writes still lit no meter segments. No test tone was available.
   when interface 6 cannot be claimed; `ENCDR_FORCE_SERVICE` forces it.
 - Earlier passive capture research (see [README.md](README.md#prior-research-outside-this-repo))
   found the envelope `84 00 <selector> 60 00 00 00 00 <x> <y> <w> <h>` + encoded
-  payload + `40 00 <selector> 00`, big-endian RGB565 inside mandatory run/delta
-  encoding, two selectors at 480×272 each. Phase 4 showed the encoding is
-  not mandatory: one LITERAL command covering the panel works. Selector 0 is
-  the left panel, selector 1 the right.
+  payload + `40 00 <selector> 00`, with big-endian RGB565 pixel data and two
+  selectors at 480×272 each. Phase 4 showed that one LITERAL command can cover
+  the panel without run or delta compression. Selector 0 is left; 1 is right.
 
-Current protocol summary, source conflicts and the first-frame test plan:
-[screens.md](screens.md).
+See [screen protocol notes](screens.md) for the first-frame test plan. For normal
+operation, use the [safe S8 handoff](user-guide.md#safe-s8-handoff). After DJ Rig
+Stop, wait for NIHardwareAgent, then reopen Controller Editor to verify the
+template, panels and lights. The agent process alone does not confirm recovery.
 
 ## Not applicable
 
@@ -186,7 +187,7 @@ replay test passed. One S4 MK3 descriptor test failed: upstream added two
 jog-position sliders to the S4 MK3 descriptor. Upstream also renamed the
 `wheel_leds` group that the S4 path selects by name. Moving the pin therefore
 needs S4 MK3 fixes and an attended S4 MK3 revalidation, and no S4 MK3 is
-available. The full suite passes on the current pin.
+available. The full suite passed on the pinned revision in that evaluation.
 
 Issue #61 tracks the move to an upstream release. It stays deferred until an
 S4 MK3 is available or an upstream submission needs an upstream-reachable pin.

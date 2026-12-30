@@ -44,7 +44,8 @@ the mixer plan, both through `led-check.sh`. Step ids after the command
 select steps, optional ones included. `mise run s8:led-check-plan` prints
 every step with its full wire bytes and opens no device.
 
-Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running.
+A rerun needs explicit approval for the selected reports and cleanup, and to
+stop NIHardwareAgent. Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff).
 
 1. It checks for one S8, one genuine NIHardwareAgent and no Traktor, Maschine
    or Komplete Kontrol.

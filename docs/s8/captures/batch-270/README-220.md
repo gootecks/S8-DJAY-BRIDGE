@@ -168,6 +168,10 @@ controls passed, including gap rejection, wrong load and revocation (`w-fixtures
 
 ## Repeating the live check
 
+These commands reproduce the pinned #270 setup above. Track the remaining
+[live waveform joins](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/298)
+on the current app separately.
+
 From the export shell run `export private root prod ref`, then hold
 `flock /Volumes/Cold/s8-tmp/djay.lock bash` for the whole live sequence, including app
 actions. Set `osascript -e 'set volume output muted true'`

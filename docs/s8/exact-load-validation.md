@@ -1,5 +1,5 @@
 ---
-summary: "What binds a djay row to a recording, which deck loads remain unproven, and where to block Browse before MIDI."
+summary: "Protected local Browse setup, refusal and recovery, plus historical experiments binding djay rows to exact recordings."
 type: validation
 issues: [160, 300]
 ---
@@ -23,7 +23,7 @@ one attended route, not physical Browse or loading from djay library rows.
   - [Stage an announcement](#stage-an-announcement)
 - [Offline proof check](#offline-proof-check)
 - [Existing native Browse routing](#existing-native-browse-routing)
-- [Before enabling hardware dispatch](#before-enabling-hardware-dispatch)
+- [Attended hardware verification](#attended-hardware-verification)
 
 <?/toc?>
 
@@ -195,54 +195,66 @@ a new measurement on the S8.
 
 ## Protected local loading
 
-Use the default **Kontrol S8 Bridge r9** mapping in djay, not Evan r5. Select
-the side in **Assignments → Browse knobs** before starting the S8. A knob routed
-to djay loads djay's selection directly, without DJ Rig's checks.
+In live DJ Rig, use **Kontrol S8 Bridge r9** (Default), not Evan r5. While the S8 is
+stopped and unlocked, choose one side in **Assignments → Browse knobs** for the next
+**Start S8**. By default both knobs route to djay; the unassigned knob still loads
+djay's selection directly, without DJ Rig's checks. To switch sides, Stop, complete
+the [safe S8 handoff](user-guide.md#safe-s8-handoff), then change the route and restart.
 
-1. Allow DJ Rig to control djay. On macOS 27.3, open **Privacy & Security →
+1. Allow DJ Rig to control djay. On macOS 27.3 or later, open **Privacy & Security →
    System & App Protection Override → DJ Rig → Choose Apps**. Add **djay** and
    choose **At Any Time**. On older versions, use **Accessibility**.
    Loading needs neither screen capture nor permission to post mouse events.
-2. Before the set, set **Song Loading** to **Pause** and enable **Protect active
+2. In off-air setup, set **Song Loading** to **Pause** and enable **Protect active
    deck** in djay. DJ Rig does not read or change those preferences. Close Settings.
-   Show an empty A/B in Two or Four Decks, or C/D in Four Decks. No Info pane is needed.
-3. Keep djay frontmost. Click one track in the main library table. Show the title,
-   artist and duration columns. Use the same local tracks on the independent panel's
-   **BROWSE → Library** page. Turn to the desired recording. Check that djay's
-   selection follows the panel. Searches, linked lists, History, ordinary playlists
-   and unverified services stay browse-only.
-4. Press that side's Browse knob once. The selected row must be the only match by
-   title, artist and duration in both lists. An ambiguous copy cannot be loaded.
-   The displayed row, local file revision, focus and target must still match.
-   DJ Rig checks all four decks. A hidden C/D cannot redirect a load to A/B.
-5. Only the named deck may receive a new load. DJ Rig checks for the matching title,
+   Use an empty A/B in Two or Four Decks, or C/D in Four Decks. Pin the target
+   on the routed side, or verify that its physical selector is reporting the right deck.
+   No Info pane is needed.
+3. Keep djay frontmost with the normal, unexpanded main library table focused and
+   its title, artist and duration columns visible. Click a track there. On the
+   corresponding S8 side, display button 6 opens **BROWSE** by default. Use
+   independent **BROWSE → Library** with those same local tracks, not a linked or
+   expanded DJ Rig list. Turn to the recording and check that both highlights match.
+   Fast turns can leave djay behind; align the row in djay before pressing.
+   Search, History, ordinary playlists and online sources are browse-only.
+4. Press the routed Browse knob once. The row must be uniquely matched by title,
+   artist and duration in both lists and independently tied to a verified local
+   file revision. Focus, selection and target must still match. DJ Rig requires
+   fresh load evidence for all four decks. A hidden C/D never redirects to A/B.
+5. Only the named deck may receive a new load. DJ Rig checks its matching title,
    exact recording ID and observed pause within five seconds. Other decks must keep
-   their loads and playback states. Only a confirmed load returns the panel to **DECK**.
+   their loads and playback states. Only a confirmed load returns that panel to **DECK**.
 
-A refusal keeps the highlight. **Load unconfirmed** means the note may already
-have loaded a track. Check djay before pressing again. DJ Rig never retries or
-sends Play. The [0.9.1 attended check](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323)
-covered protected loads on A–D. It did not test the new recovery display.
+The [0.9.1 (184) attended check](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323)
+covered protected loads on A–D and all 19 rows in that batch. The 0.9.2 refusal frames
+were checked on Mac; [physical readability and recovery](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328)
+are still pending. Neither check qualifies the rig for a set.
 
-**Unknown since restart** names decks for which djay has not reported a load or
-eject. Silence does not prove a deck empty. Off-air, check those decks in Four Decks.
+A refusal keeps the highlight and sends no load note. **Load unconfirmed** is different:
+the note may already have loaded a track. Check djay before pressing again. DJ Rig
+never retries or sends Play.
 
-For each empty deck, load and eject a test track in djay. Never replace a playing
-track. For stale data, restore the feed and wait for fresh evidence on all four
-decks. Traffic alone does not tell DJ Rig whether a deck holds a track.
+Use the [Browse recovery diagram](browse-recovery-dark.html) and follow the on-screen
+reason and recovery line **off-air**:
 
-The panel and Mac mirror show the recovery step below the reason. Once the blocker clears,
-the previous refusal is not permission to load. Recheck the target and both
-highlights before a new press. Each press runs the checks again.
+- **Live data missing:** restore the [djay feed](app.md#connect-live-deck-data).
+  One deck can go stale while the others stay fresh. Wait for fresh evidence on A–D.
+  When timing resumes, the deck can still be **state unknown**.
+- **Unknown since restart** or **state unknown:** fresh timing or inferred stationary
+  transport does not prove any deck empty. Show Four Decks and check the named decks.
+  Load and eject a test track only on each confirmed empty deck. For occupied decks,
+  preserve the tracks and use the [off-air title recovery](app.md#connect-live-deck-data)
+  first, with all decks stopped. Never replace or reload a playing track.
+- **Play state unknown:** a loaded peer has no observed or inferred transport. Off-air,
+  show Four Decks, verify the deck is stopped and then eject and reload it. Stable
+  inferred play or pause is allowed for a peer; changes during the load block confirmation.
 
-**Play state unknown** names a loaded deck, not necessarily the target. djay
-reports play or pause only on load or eject, so for the other decks DJ Rig
-accepts djaykit's estimate from movement and refuses if it changes during the
-load. The refusal means djaykit has no play state for that deck at all. Off-air,
-show Four Decks and eject and reload the named deck.
-DJ Rig never retries, so check that the target is still empty before pressing again.
+For stale or unknown refusals, the panel and Mac mirror can update as deck evidence
+changes. **Previous load refused. No load was sent.** records the last press, not
+permission to load. Confirm the target is still empty and both highlights still
+match before a new press. Every press checks again.
 
-See [the hidden C/D replay](hidden-cd-capability.md).
+See [the hidden C/D study](hidden-cd-capability.md).
 
 ### Browse load refusals
 
@@ -258,20 +270,20 @@ DJ Rig names the target deck. If another deck blocks the load, it names that dec
 | Library expanded in djay     | Press Enter or click **Collapse Library**.   |
 | Expanded DJ Rig Browse panel | Close the expanded DJ Rig panel.             |
 | Deck isn't visible           | Show **Four Decks** in djay.                 |
-| Deck isn't set for the panel | Pin an empty deck on that side.              |
+| Deck isn't set for the panel | Pin a confirmed empty deck on that side.     |
 | Deck isn't confirmed empty   | Check the deck in djay before retrying.      |
-| Deck is playing              | Pin an empty deck.                           |
-| Deck already has a track     | Eject it in djay or pin another deck.        |
+| Deck is playing              | Pin a confirmed empty deck.                  |
+| Deck already has a track     | Eject only if stopped and off-air, or repin. |
 | Wrong djay row selected      | Click the track named in the message.        |
 | Multiple djay rows match     | Choose a different local track.              |
 | Main library lost focus      | Click the track in djay's main list.         |
 | Allow DJ Rig to control djay | Grant control in **Privacy & Security**.     |
 | Browse load unavailable      | Start S8 with r9 and DJ Rig Browse.          |
-| Live deck data missing       | Restore the djay feed.                       |
-| Decks unknown since restart  | Load and eject on named empty decks off-air. |
+| Live data missing            | Restore the feed and wait for evidence.      |
+| Decks unknown since restart  | Check named decks in Four Decks, off-air.    |
 | Other deck blocked the load  | Follow the named deck's off-air recovery.    |
 | Another load is in progress  | Wait for it to finish.                       |
-| Check timed out before send  | Press Browse again.                          |
+| Check timed out before send  | Recheck the target and both highlights.      |
 | Load unconfirmed             | Check the named deck before pressing again.  |
 
 ### Stage an announcement
@@ -280,9 +292,10 @@ DJ Rig names the target deck. If another deck blocks the load, it names that dec
    In DJ Rig's independent **BROWSE → Browser options**, select that playlist
    as the **Source**, then choose **Use as announcement crate**. The choice is
    per panel and resets when DJ Rig quits.
-2. Choose C on the left or D on the right. Follow the Four Decks, **Pause**
-   and **Protect active deck** setup above. Highlight the clip and press that
-   panel's Browse knob once. The clip must be a verified local recording.
+2. Choose empty C on the left or D on the right, with that knob routed to DJ Rig.
+   Follow the Four Decks, **Pause** and **Protect active deck** setup above.
+   Match the clip in djay's focused main table and press the knob once. The clip
+   must be a verified local recording.
 3. Cue or play manually. Return to A/B to watch the secondary deck in the
    **Partner** footer on **DECK** or **BROWSE**. If duration is known, the
    footer can show remaining time without a beat grid.
@@ -399,7 +412,13 @@ MIDI and A/B → C/D deck events. `rig_browse_` selects the two CLI
 opt-in/argument tests. These tests do not exercise physical hardware
 or a broken stdout pipe.
 
-## Before enabling hardware dispatch
+## Attended hardware verification
+
+Use these checks for an approved, off-air batch. Stop on unexpected MIDI, a wrong
+load, playback or lost control. After every Stop verify the bridge and both MIDI
+endpoints are gone, wait for NIHardwareAgent, then reopen Controller Editor to
+restore lights and confirm the template on both sides. Both Stops in #323 needed
+Editor; that was accepted as normal assisted recovery, not automatic restoration.
 
 1. Check the standard r9 mapping. After a verified press, DJ Rig writes one
    `S8LD` record between screen frames. The next byte is the target deck (1–4).

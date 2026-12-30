@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Protected Browse: why a load stopped · DJ Rig</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    :root {
+      color-scheme: dark;
+      --paper: #2d3142; --ink: #f5f5f5; --muted: #bfc0c0; --accent: #f08a59;
+      --sans: 'Geist', system-ui, sans-serif;
+      --mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--sans); }
+    main { max-width: 1200px; margin: auto; padding: clamp(16px, 4vw, 48px); }
+    header, figcaption { padding-inline: 4%; }
+    header p { color: var(--muted); font: 500 .66rem var(--mono); letter-spacing: .18em; }
+    h1 { font: 400 clamp(1.5rem, 2.4vw + .75rem, 2rem)/1.15 'Instrument Serif', serif;
+         letter-spacing: -.02em; margin: 8px 0 16px; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    text { fill: var(--ink); text-anchor: middle; font: 600 12px var(--sans); }
+    .band, .sub, .key { font: 400 9px var(--mono); fill: var(--muted); }
+    .band { text-anchor: start; letter-spacing: 1.6px; font-weight: 500; }
+    .edge { fill: none; stroke: var(--muted); stroke-width: 1.25; marker-end: url(#arrow); }
+    .label text { font: 500 8px var(--mono); letter-spacing: .4px; }
+    .phase { fill: #f5f5f5; fill-opacity: .06; stroke: #bfc0c0; }
+    .wait { fill: var(--paper); stroke: #bfc0c0; stroke-dasharray: 5 4; }
+    .end { fill: #f08a59; fill-opacity: .08; stroke: #f08a59; stroke-width: 1.5; }
+    .end-title { fill: var(--accent); }
+    .key { text-anchor: start; }
+    figcaption { max-width: 76ch; color: var(--muted); }
+    strong { color: var(--ink); }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+      body { print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p>DJ RIG · PROTECTED BROWSE · DEFAULT R9</p>
+    <h1>Why did the load stop?</h1>
+  </header>
+  <figure>
+    <div class="diagram-container" role="region" aria-label="Browse load states" tabindex="0">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="browse-recovery-dark-title browse-recovery-dark-desc">
+        <title id="browse-recovery-dark-title">Why did the protected Browse load stop?</title>
+        <desc id="browse-recovery-dark-desc">One press checks the selected recording and all four decks before sending a load, so stale or unknown deck data prevents a send, while a missing confirmation after a send requires checking djay.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker>
+        </defs>
+        <rect width="960" height="600" fill="#2d3142"/>
+        <text class="band" x="40" y="40">01   ONE PRESS</text>
+        <text class="band" x="40" y="212">02   REFUSED · NO LOAD SENT</text>
+        <text class="band" x="40" y="396">03   WHEN TO STOP</text>
+        <g class="edge">
+          <path d="M188 108 H280"/>
+          <path d="M448 108 H536"/>
+          <path d="M696 108 H784"/>
+          <path d="M336 144 V252"/>
+          <path d="M392 144 V192 Q392 200 400 200 H552 Q560 200 560 208 V252"/>
+          <path d="M384 292 H480"/>
+          <path d="M288 332 V432"/>
+          <path d="M560 332 V376 Q560 384 552 384 H392 Q384 384 384 392 V432"/>
+          <path d="M616 144 V192 Q616 200 624 200 H792 Q800 200 800 208 V432"/>
+        </g>
+        <g class="label">
+          <rect x="204" y="84" width="60" height="16" fill="#2d3142"/><text x="234" y="95">PRESS</text>
+          <rect x="456" y="84" width="72" height="16" fill="#2d3142"/><text x="492" y="95">CHECKS PASS</text>
+          <rect x="704" y="84" width="72" height="16" fill="#2d3142"/><text x="740" y="95">CONFIRMED</text>
+          <rect x="264" y="180" width="64" height="16" fill="#2d3142"/><text x="296" y="191">STALE</text>
+          <rect x="436" y="176" width="80" height="16" fill="#2d3142"/><text x="476" y="187">UNKNOWN</text>
+          <rect x="392" y="268" width="80" height="16" fill="#2d3142"/><text x="432" y="279">TRAFFIC ONLY</text>
+          <rect x="204" y="372" width="76" height="16" fill="#2d3142"/><text x="242" y="383">BLOCKER CLEARS</text>
+          <rect x="432" y="360" width="80" height="16" fill="#2d3142"/><text x="472" y="371">BLOCKER CLEARS</text>
+          <rect x="808" y="308" width="80" height="16" fill="#2d3142"/><text x="848" y="319">NO PROOF IN 5S</text>
+        </g>
+        <g>
+          <rect class="phase" x="40" y="72" width="148" height="72" rx="8"/>
+          <text x="114" y="104">Row highlighted</text><text class="sub" x="114" y="124">Local Library track</text>
+          <rect class="phase" x="280" y="72" width="168" height="72" rx="8"/>
+          <text x="364" y="104">Checking the load</text><text class="sub" x="364" y="124">File, target and A–D</text>
+          <rect class="phase" x="536" y="72" width="160" height="72" rx="8"/>
+          <text x="616" y="104">Load sent</text><text class="sub" x="616" y="124">Waiting for proof</text>
+          <rect class="phase" x="784" y="72" width="136" height="72" rx="8"/>
+          <text x="852" y="104">Back to DECK</text><text class="sub" x="852" y="124">Loaded and paused</text>
+        </g>
+        <g>
+          <rect class="wait" x="192" y="252" width="192" height="80" rx="8"/>
+          <text x="288" y="280">Deck data is stale</text>
+          <text class="sub" x="288" y="300">Restore the feed.</text>
+          <text class="sub" x="288" y="316">Check all four decks.</text>
+          <rect class="wait" x="480" y="252" width="160" height="80" rx="8"/>
+          <text x="560" y="280">Deck state unknown</text>
+          <text class="sub" x="560" y="300">No load or eject seen.</text>
+          <text class="sub" x="560" y="316">Check djay off-air.</text>
+        </g>
+        <g>
+          <rect class="end" x="192" y="432" width="288" height="80" rx="8"/>
+          <text class="end-title" x="336" y="460">Previous load refused</text>
+          <text class="sub" x="336" y="480">The row stays selected. Nothing was sent.</text>
+          <text class="sub" x="336" y="496">A new press repeats every check.</text>
+          <rect class="phase" x="680" y="432" width="240" height="80" rx="8"/>
+          <text x="800" y="460">Load unconfirmed</text>
+          <text class="sub" x="800" y="480">The track may already be loaded.</text>
+          <text class="sub" x="800" y="496">Check djay before pressing again.</text>
+        </g>
+        <path stroke="#bfc0c0" stroke-opacity=".4" d="M40 540 H920"/>
+        <rect class="phase" x="40" y="564" width="20" height="12" rx="2"/><text class="key" x="72" y="573">Load state</text>
+        <rect class="wait" x="280" y="564" width="20" height="12" rx="2"/><text class="key" x="312" y="573">Deck evidence missing</text>
+        <rect class="end" x="536" y="564" width="20" height="12" rx="2"/><text class="key" x="568" y="573">Evidence restored · no automatic retry</text>
+      </svg>
+    </div>
+    <figcaption><strong>Fresh traffic doesn’t prove a deck is empty.</strong> Off-air, open Four Decks in djay. For each unknown deck you’ve confirmed is empty, load and eject a test track in djay. Never replace a playing track. The warning can change without another press, but DJ Rig won’t retry the load.</figcaption>
+  </figure>
+</main>
+</body>
+</html>

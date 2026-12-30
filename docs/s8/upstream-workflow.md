@@ -16,7 +16,7 @@ offered back.
 
 | Remote     | URL                                                     | Use                        |
 | ---------- | ------------------------------------------------------- | -------------------------- |
-| `origin`   | `gootecks/S4MK3-HID-MIDI-BRIDGE`                        | Fork; PRs land here.       |
+| `origin`   | `https://github.com/gootecks/S8-DJAY-BRIDGE.git`        | Fork; PRs land here.       |
 | `upstream` | `https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE.git` | Read-only source of truth. |
 
 Set up once per clone:
@@ -36,7 +36,9 @@ preparing an Encdr PR.
   a branch from `main`: `feat/N-description`, `fix/N-…`, `chore/N-…`,
   `docs/N-…`. PRs into the fork use `Closes #N`.
 - Use conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`,
-  `refactor:`). The hk `commit-msg` hook enforces the format.
+  `refactor:`). The hk `commit-msg` hook enforces the format. See
+  [fork workflow](../../AGENTS.md#fork-workflow) for account and board updates;
+  [approval](../../AGENTS.md#approvals) is required to merge any PR.
 - Sync upstream through a branch, not by rewriting `main`:
 
   ```sh
@@ -44,6 +46,11 @@ preparing an Encdr PR.
   git checkout -b chore/N-sync-upstream main
   git merge upstream/main
   ```
+
+  Regenerate the upstream-owned file list and related config with
+  `mise run upstream:files`, not by hand. Run `mdsmith fix .` if generated
+  sections are stale. `mise run check` is read-only; `mise run ci` also runs
+  the Rust build and Rust and Swift tests.
 
 ## Keeping commits upstreamable
 
@@ -79,24 +86,27 @@ Rules:
 
 ## Offering a change upstream
 
+Follow the upstream gates in [AGENTS.md](../../AGENTS.md#commands).
+Get the user's go-ahead before opening an issue or PR on an upstream repository.
+Prepare only upstream-candidate commits and check them from the upstream base:
+
 ```sh
 git fetch upstream
 git checkout -b upstream/<topic> upstream/main
 git cherry-pick <feature commits>   # never fork-only commits
 cargo fmt --all -- --check && cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked && swift test --package-path macos
-git push origin upstream/<topic>
-gh pr create --repo jtoronto/S4MK3-HID-MIDI-BRIDGE --base main --head gootecks:upstream/<topic>
 ```
 
-The `upstream/<topic>` branch must contain only upstream-candidate commits.
-For a design-level change (e.g. the device-profile seam, #5), open an issue
-or discussion upstream before the PR.
+Push the candidate branch to the fork. With approval, open the PR against
+`jtoronto/S4MK3-HID-MIDI-BRIDGE:main` from `gootecks:upstream/<topic>`.
+For a design-level change (e.g. the device-profile seam, #5), first open an
+upstream issue with approval or start a discussion.
 
 ## Encdr changes
 
 1. Make the change on a branch in `../Encdr` from `upstream/main` with tests
    for the descriptor or protocol path.
-2. Open the PR against RufusIbiza/Encdr.
+2. Get approval before opening the PR against RufusIbiza/Encdr.
 3. Point the bridge at the merged upstream revision. Pinning the gootecks fork
    is a temporary measure only, recorded in the issue and `CHANGELOG.md`.

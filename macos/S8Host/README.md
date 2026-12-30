@@ -1,29 +1,35 @@
 ---
-summary: "Runs the Rust bridge as a child process and drives djay's sidebar from the Kontrol S8 display buttons and screen encoders."
+summary: "V1 developer host for the Rust bridge, djay sidebar controls, and optional Kontrol S8 screen and LED output."
 type: readme
 issues: [27, 51]
 ---
 
 # S8Host
 
-Runs the Rust bridge as a child process. It drives djay's sidebar from the Kontrol S8
+Runs the V1 Rust bridge as a child process. It drives djay's sidebar from the Kontrol S8
 display buttons and screen encoders. With `--screens` it shows the sidebar on the S8 panels.
+This is not DJ Rig V2; use the [DJ Rig guide](../../docs/s8/user-guide.md#trying-dj-rig)
+for that app. Do not run S8Host alongside another bridge or DJ Rig. Use the
+[V1 kit](../../docs/s8/kit.md) for its launcher and driver handover.
 
 ```sh
 swift run --package-path macos S8Host --bridge target/release/s4mk3-hid-midi-bridge
-swift run --package-path macos S8Host --bridge target/release/s4mk3-hid-midi-bridge --screens [--leds] [--deck N [--log-deck-polls]] [--poll SECONDS]
+swift run --package-path macos S8Host --bridge target/release/s4mk3-hid-midi-bridge \
+  --screens --layout default
 swift run --package-path macos S8Host --check
 swift run --package-path macos S8Host --replay docs/s8/fixtures/panel-views --records /tmp/records
 ```
 
 - Starts the bridge with `--device s8 --midi full --until-stopped --app-events`, plus
-  `--s8-screens-stdin` with `--screens` and `--s8-leds` with `--leds`.
+  `--s8-screens-stdin` with `--screens` and `--s8-leds` with `--leds`. The optional
+  `--layout default` or `--layout evan` passes the layout to the bridge. Match it to
+  the V1 template and mapping in use.
 - Applies the bridge's `S8_CONTROL` stdout lines through `DjaySidebar` (Accessibility).
   Every other bridge line is passed through to stdout. Bridge stderr is inherited.
 - `--screens` sends screen frames to the S8. S8Host reads the sidebar after waiting controls
   are applied, during a fast encoder turn, and every `--poll` seconds (default 1). It renders
   both panels with `S8Views` and writes changed panels to the bridge's stdin as `S8FR` records.
-  `--deck N` puts deck N on the right panel, read every 0.25 s through `DjayDecks`.
+  `--deck N` puts deck N (1–4) on the right panel, read every 0.25 s through `DjayDecks`.
   `--log-deck-polls` writes one stderr line per deck read. See [Deck poll log](#deck-poll-log).
 
 - `--leds` sends deck LED reports to the S8: the bridge shows djay's state on the deck
@@ -39,8 +45,8 @@ swift run --package-path macos S8Host --replay docs/s8/fixtures/panel-views --re
   first: its timers are cancelled and no further record is written, without waiting for a
   read or write that is in progress. With `--screens` it then closes the bridge's stdin, so
   the bridge sends its black exit frames and exits by itself. SIGINT follows after 5 s and
-  SIGTERM after 10 s if it has not. It does not stop or start `NIHardwareAgent`; stop it
-  separately before a real session (see `docs/s8/translator-validation.md`).
+  SIGTERM after 10 s if it has not. Without `--screens` it sends SIGTERM immediately.
+  S8Host itself never stops or starts `NIHardwareAgent`; use the V1 kit for handover.
 - Exit status: the bridge's; 2 for wrong arguments, 3 without Accessibility access or djay,
   4 when the bridge cannot be started, 1 when a replay fails.
 

@@ -6,10 +6,16 @@ issues: [270, 252, 217]
 
 # Group 4: Protected Browse loads
 
-**All 51 cards: physical: open.** Tier 2 ran no routed gesture. There are 40 prepared
-cards including EDIT, 10 conditional cards without a trigger and one missing fixture. Times
-are UTC on 2026-12-16. The Mac used djay Pro 6.0.2 PID 91905 and `~/Applications/DJ Rig.app`
-build 161 (`d91a97c`). No Start S8, route change, hardware output or MIDI load.
+**All 51 cards were open for physical testing at this capture.** Tier 2 ran no routed
+gesture. There are 40 prepared cards including EDIT, 10 conditional cards without a
+trigger and one missing fixture. Times are UTC on 2026-12-16. The Mac used djay Pro
+6.0.2 PID 91905 and `~/Applications/DJ Rig.app` build 161 (`d91a97c`). No Start S8,
+route change, hardware output or MIDI load.
+
+The setup and pictures below are for #270. For current Browse setup use the
+[operator guide](../../user-guide.md#browse-knobs). See the later
+[0.9.1 attended results](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323) and
+[0.9.2 physical follow-up](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328).
 
 ## Reading the pictures
 

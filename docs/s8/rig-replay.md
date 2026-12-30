@@ -6,13 +6,15 @@ issues: [220, 149, 164, 146, 168]
 
 # Replay the DJ Rig acceptance cards
 
-Use [the card text](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220#issuecomment-7748870934)
-for the physical gestures. This procedure supplies data, not permission to drive the S8.
-Never load a track from replay data. It does not describe the real decks.
+[Practice replay](#private-practice) is Mac-only. The separate
+[loopback publisher](#switch-sources) makes DJ Rig consume fixtures in its live view,
+not in **Replay on Mac**. Neither source describes the real decks. Never load a
+track from either. Use [the #220 card text](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220#issuecomment-7748870934)
+for historical acceptance gestures, not as permission to drive the S8.
 
 ## Private practice
 
-Unlock DJ Rig and choose **Open practice…** to open a practice file. On a panel showing
+Unlock DJ Rig, open **Practice** and choose **Open practice…**. On a panel showing
 **DECK**, use **Left card** or **Right card**. A drill or challenge shows the track pair,
 section and move. A set plan shows the next track, its place and any deviation.
 
@@ -27,9 +29,12 @@ after eight seconds without a new bar. The transport stays in the footer.
 To hide a card, choose **Dismiss card** or **DECK** again (normally display button 3).
 Browse and its load warnings take priority over a card.
 
-For **Replay on Mac**, stop S8 forwarding first, release held controls and let actions
-finish. Choose **1×**, **4×** or **Seek transition**. Both pictures say **REPLAY**.
-These are snapshots, not audio. **Back to live** shows the latest real decks.
+For **Replay on Mac**, unlock, stop S8 forwarding, complete the
+[safe S8 handoff](user-guide.md#safe-s8-handoff), release held controls and let actions
+finish. Close **Show example** with **Back to live** first. Start **Replay on Mac** and
+choose **1×**, **4×** or **Seek transition**. Both pictures say **REPLAY**.
+These are snapshots, not audio. **Back to live** returns to the current feed without
+restarting OSC or proving that the data is fresh.
 
 Replay does not send controls, tag mixes, restart OSC or change public output.
 
@@ -72,25 +77,28 @@ The PNG names end in `-1-drill`, `-2-challenge`, `-3-postMix`, `-4-setPlan`,
 
 ## Switch sources
 
-1. Arrange an attended break. Stop forwarding and quit DJ Rig normally. Leave djay paused.
-   Do not kill any receiver. If another service owns TCP 10002, stop here.
+1. Arrange an off-air break. Stop forwarding, complete NI recovery, then quit DJ Rig
+   normally. Leave djay paused. Do not kill any receiver. If another service owns
+   TCP 10002, stop here.
 2. For Next Up, check `~/Library/Application Support/DJRig/next-up.json` is absent.
    If present, leave it alone and skip that group. Keep other exporters off.
 3. From the bridge checkout, run the publisher first. Set `kit` below to your copy of
    [the pinned djaykit source](app.md#build-transfer-and-open-dj-rig).
 
-```sh
-kit="$HOME/Working/djaykit-set-hub"
-git -C "$kit" rev-parse --short HEAD
-uv run --project "$kit" --frozen --extra bridge python -u docs/s8/rig-replay.py --rig
-```
+   ```sh
+   kit="$HOME/Working/djaykit-set-hub"
+   git -C "$kit" rev-parse --short HEAD
+   uv run --project "$kit" --frozen --extra bridge python -u docs/s8/rig-replay.py --rig
+   ```
 
-1. Wait for `Listening: 10002 State: tags`. Open `~/Applications/DJ Rig.app` normally.
-   Expect **Using an existing djaykit service.** and `Connected; Coach: True` in Terminal.
-   Check A **Glass Horizon**, B **Paper Comet**, both paused. Stop if either differs.
-2. Keep the publisher open. Type each command below into its terminal, then press Return.
-   Start one page away in the specified direction. Use A left and B right. Follow the
-   batch approval and recovery rules before any hardware step. No playback is needed.
+4. Wait for `Listening: 10002 State: tags`. Open `~/Applications/DJ Rig.app` normally.
+   In the live view, expect **Using an existing djaykit service.** and
+   `Connected; Coach: True` in Terminal. Check A **Glass Horizon**, B **Paper Comet**,
+   both paused. Stop if either differs.
+5. Keep the publisher open. Type each command below into its terminal, then press Return.
+   Start one page away in the specified direction. Use A left and B right.
+   No playback or Browse load is needed. For a separately approved hardware card,
+   recheck the [safe handoff](user-guide.md#safe-s8-handoff) before **Start S8**.
 
 There is no app setting to change. `RigFeed.swift` subscribes to `ws://127.0.0.1:10002/v2`.
 `RigService.swift` leaves an occupied port alone. The publisher never binds OSC or sends MIDI.
@@ -125,9 +133,11 @@ The timestamp is when the hub handles the request, not an S8 hardware timestamp.
 
 ## NEXT UP, not UP NEXT
 
-The pinned bundle lacks the exporter. DJ Rig reads `next-up/1` independently from the
-sidecar above. Allow a little over two seconds for each file refresh. Check both panels.
-A alone reports playing; B stays paused. Record real deck, queue and request state first.
+The publisher writes the `next-up/1` sidecar described above. DJ Rig reads that file
+independently of the receiver. Allow a little over two seconds for each file refresh.
+
+Check both panels. Fixture A alone reports playing; B stays paused. Record real deck,
+queue and request state first. This is not live recommendation or ranking evidence.
 
 - **164-L5:** `rank`. Look for **From Deck A** and Paper Comet (local), Paper Comet
   (soundcloud), Night Ferry (local), in that order.
@@ -175,10 +185,13 @@ starts at 67 and Trim at 83. Each step repeats the observed first beat with fres
 
 ## Restore live data
 
-Stop forwarding and follow the batch Stop and NI recovery procedure. Quit DJ Rig normally
-before entering `quit` in the publisher. It removes only its unchanged fixture export.
-Keep the private database for evidence. Stop the log with Control-C.
+If forwarding was started, unlock and choose **Stop**. Verify bridge and MIDI endpoints
+are gone and NIHardwareAgent has returned; reopen Controller Editor to verify template
+and lights. Quit DJ Rig normally before entering `quit` in the publisher. It removes
+only its unchanged fixture export. Keep the private database for evidence. Stop the
+log with Control-C.
 
-Reopen DJ Rig without the publisher.
-Check **Using bundled djaykit.** and fresh real titles against djay before
-resuming live checks. If either fails, keep forwarding off and stop the batch.
+Reopen DJ Rig without the publisher. Check **Using bundled djaykit.** and compare
+fresh evidence for all four real decks with djay, not just the connection label.
+If anything is stale or unknown, keep forwarding off and
+[restore live data](app.md#connect-live-deck-data) before resuming checks.

@@ -6,8 +6,10 @@ issues: [45, 141]
 
 # Deck pages
 
-A 480×272 page shows one deck's track, time, play state, waveform, beat grid and cue
-markers. `S8Preview` renders it to a bitmap, PNG or `.s8frame` without using the S8.
+This reference describes the V1 Accessibility-based deck page. A 480×272 page
+shows one deck's track, time, play state, waveform, beat grid and cues. `S8Preview`
+renders it to a bitmap, PNG or `.s8frame` without using the S8. DJ Rig uses the
+djaykit deck feed; use the [operator guide](user-guide.md) for its DECK page.
 
 <?toc?>
 
@@ -365,9 +367,10 @@ seen in djay.
 
 ## V1 baseline and V2 migration (#150, #183)
 
-Keep V1 `S8Preview --deck`, `S8Host --log-deck-polls` and AX replays. No deck AX fallback.
-`RigMigrationTests` uses synthetic `deck-state/2` at historical times, not paired data.
-V2 live latency, views/Spaces, sidebar interference (#156) and S8 re-entry are unmeasured.
+Use V1 `S8Preview --deck`, `S8Host --log-deck-polls` and AX replays for the baseline.
+DJ Rig has no deck AX fallback. `RigMigrationTests` uses synthetic `deck-state/2`
+at historical times, not paired data. This comparison does not measure V2 live
+latency, views or Spaces, sidebar interference (#156) or S8 re-entry.
 
 - [#81](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/81) showed 0.70 s at zero.
   [AX replay](deck-pages-time-validation.md#time-inside-djays-second-83): zero, no step back.

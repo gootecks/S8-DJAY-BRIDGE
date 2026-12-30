@@ -107,8 +107,10 @@ working in a later one, except CAPTURE.
 
 ## Attended check
 
-Needs the S8, Djay Pro and a person at the controller. Reading HID input is
-passive; this check sends nothing to the S8.
+This is a standalone translator diagnostic, not DJ Rig setup. It needs the S8,
+djay Pro and a person at the controller. It sends nothing to the S8, but needs
+approval to stop NIHardwareAgent. For DJ Rig's bundled mappings see the
+[operator guide](user-guide.md#trying-dj-rig).
 
 `mise run s8:midi` (`translator-check.sh`) does setup steps 1 to 3 and
 restores NIHardwareAgent when the bridge stops. It keeps an existing

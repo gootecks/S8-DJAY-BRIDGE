@@ -1,19 +1,23 @@
-Kontrol S8 kit, built from commit @COMMIT@
-https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE
+Kontrol S8 kit (V1 rollback), built from commit @COMMIT@
+https://github.com/gootecks/S8-DJAY-BRIDGE
 
-Runs the Kontrol S8 with djay Pro through the bridge: MIDI, deck LEDs and both
-panels. For an Apple Silicon Mac with djay Pro, the Native Instruments
-software for the S8 and nothing else.
+This Terminal launcher is not DJ Rig. For DJ Rig setup, see the user guide
+in the repository. Never run both kits or apps as S8 owners at once.
+
+The kit runs the Kontrol S8 with djay Pro through the bridge: MIDI, LEDs and
+both panels. It needs an Apple Silicon Mac with djay Pro and the Native
+Instruments software for the S8, but no build tools.
 
 While it runs, NIHardwareAgent is stopped. The usual S8 setup (Controller
 Editor template and its djay mapping) is off until you stop the kit with
-Ctrl-C, which brings it back.
+Ctrl-C. Wait for NIHardwareAgent to return before reopening Controller Editor
+and verifying the normal template and lights.
 
 FIRST TIME
 
 1. Unzip, then open Terminal and run these two lines. The first moves the
    kit out of Downloads; the second removes the quarantine mark that AirDrop
-   and downloads add, which would block the unsigned programs.
+   and downloads add. These kit programs are signed ad hoc, not notarized.
 
        mv ~/Downloads/"@KIT@" ~/
        xattr -dr com.apple.quarantine ~/"@KIT@"
@@ -49,8 +53,9 @@ FIRST TIME
 EVERY TIME
 
 Open djay Pro and repeat the safe Controller Editor handoff in step 2,
-then start "Start S8.command". Ctrl-C stops it and restores the usual S8
-setup. Reopen Controller Editor only after the launcher confirms recovery.
+then start "Start S8.command". Stop with Ctrl-C. Once the launcher confirms
+NIHardwareAgent is back, reopen Controller Editor and check the labels,
+lights and deck selection on both sides before relying on the usual setup.
 
 IF SOMETHING IS WRONG
 
@@ -71,7 +76,8 @@ IF SOMETHING IS WRONG
 KNOWN LIMITS
 
 - Both layouts use the bridge, not Controller Editor's MIDI addresses.
-- No VU meters and no mixer LEDs yet.
+- With Deck LEDs on, the mapping provides mixer CUE LED feedback. The
+  bridge does not drive the VU meters or the other mixer lights.
 - Display buttons 1 and 4 do nothing while the kit runs.
 - Deck LEDs and panels in one run were not yet checked on the S8 when this
   kit was built; each was checked alone.

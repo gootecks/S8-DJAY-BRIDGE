@@ -10,9 +10,9 @@ How the macOS app and the bridge exchange S8 screen frames and control
 events over the bridge's standard streams (#44, #51). The Swift side codes
 against this file.
 
-Status: the code and its fake-transport tests are written; **nothing here
-has been run against a device**. The last section lists what only hardware
-can confirm.
+This is the shared bridge transport reference, not an operator setup guide.
+The frame channel was [checked on the S8](screen-transport-validation.md).
+See [validation state](#validation-state) for the scope of that run.
 
 <?toc?>
 

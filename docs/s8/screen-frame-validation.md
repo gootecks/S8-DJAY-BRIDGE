@@ -116,8 +116,9 @@ The S8 did not re-enumerate in either run.
 
 ## Rerunning
 
-Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
-with someone at the S8:
+Get approval to stop NIHardwareAgent and send the specific frames. Follow the
+[safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal with
+someone at the S8:
 
        mise run s8:screen-frame first
        mise run s8:screen-frame pattern rgb

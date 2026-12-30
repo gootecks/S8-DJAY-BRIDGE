@@ -1,16 +1,18 @@
 ---
-summary: "Read-only model of djay Pro's media library for the S8 screens."
+summary: "Read-only model of djay Pro's media library for S8 screen tools and DJ Rig."
 type: readme
 issues: [49]
 ---
 
 # DjayLibrary
 
-Read-only model of djay Pro's media library for the S8 screens.
+Read-only model of djay Pro's media library for S8 screen tools and DJ Rig. DJ Rig uses
+it for its local Browse catalog and saved cues. A library record does not prove which
+recording is loaded on a deck.
 
-- `DjayLibrarySnapshot.load(databaseURL:)` copies `MediaLibrary.db` with its `-wal` and `-shm`
-  into a temp directory, opens the copy read-only with the system SQLite, and removes it
-  afterwards. The live files are never opened.
+- `DjayLibrarySnapshot.load(databaseURL:)` copies `MediaLibrary.db` and any `-wal` and `-shm`
+  files into a temporary directory. SQLite opens only the copy, in read-only mode.
+  The copy is removed afterwards.
 - `DjayLibrarySnapshot.defaultDatabaseURL` points at
   `~/Music/djay/djay Media Library.djayMediaLibrary/MediaLibrary.db`.
 - Values: `tracks` (`DjayTrack`: id, title, artist, album, genre, BPM, Camelot key,
@@ -22,6 +24,7 @@ Read-only model of djay Pro's media library for the S8 screens.
 - Blobs are decoded by a port of djaykit's TSAF decoder (`TSAFDecoder.swift`) and a small
   `NSKeyedArchiver` reader (`KeyedArchive.swift`).
 
-Playlist items and queue items are covered by synthetic tests only. The reference library
-has none. Decoding is checked against djaykit output. The fixtures come from a real library
-(`DjayLibraryTests/Fixtures`).
+The real-library fixture has no playlist membership or queue entries. Synthetic fixtures
+cover those fields, including one based on the field layout observed in djay Pro 6.0.2
+with synthetic values. Decoding of the reference library is checked against djaykit output.
+See [`DjayLibraryTests/Fixtures`](../DjayLibraryTests/Fixtures).

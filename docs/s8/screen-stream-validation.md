@@ -244,8 +244,9 @@ observation about LEDs or audio.
 
 ## Rerunning
 
-Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
-with someone at the S8:
+Get approval to stop NIHardwareAgent and run the frame stream. Follow the
+[safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal with
+someone at the S8:
 
        mise run s8:screen-stream
 

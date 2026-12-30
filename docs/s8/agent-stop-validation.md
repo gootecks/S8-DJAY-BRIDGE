@@ -121,8 +121,9 @@ device; this was not tested.
 
 ## Rerunning
 
-Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
-with someone at the S8:
+This diagnostic is not the DJ Rig Stop procedure. Get approval to stop
+NIHardwareAgent and follow the [safe S8 handoff](user-guide.md#safe-s8-handoff).
+From an interactive terminal with someone at the S8:
 
        mise run s8:agent-stop
 

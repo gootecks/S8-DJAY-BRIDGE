@@ -6,19 +6,19 @@ issues: [51]
 
 # Display buttons and screen encoders
 
-The eight buttons and four encoders beside each S8 screen drive djay Pro's
-right-hand sidebar. Buttons 1 and 4 stay with Native Instruments (colour
-settings and template switching) and are never used.
+This is the V1 `S8Host` sidebar control reference, not a DJ Rig button map.
+For DJ Rig pages and Browse controls, use the [operator guide](user-guide.md).
 
-This is a source-build feature of the fork: `S8Host` runs the bridge and
-applies the controls through Accessibility. The buttons and encoders were
-checked once on the S8; see
-[display-buttons-validation.md](display-buttons-validation.md).
+In `S8Host`, the display buttons and screen encoders drive djay Pro's right-hand
+sidebar through Accessibility. Buttons 1 and 4 stay with Native Instruments
+(colour settings and template switching) and are not used. See the
+[attended V1 validation](display-buttons-validation.md).
 
 ## Run
 
-1. Follow the [safe S8 handoff and setup](translator-validation.md#attended-check).
-   S8Host does not stop or restore NIHardwareAgent for you.
+1. Get approval to stop NIHardwareAgent and follow the
+   [standalone bridge setup](translator-validation.md#attended-check).
+   S8Host does not stop or restore the agent for you.
 2. Allow the terminal (or app) that starts S8Host in System Settings >
    Privacy & Security > Accessibility. S8Host checks this at start.
 3. Open djay Pro with its library sidebar showing.

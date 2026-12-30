@@ -50,7 +50,11 @@ mapping prompt, before any row; NIHardwareAgent was restored.
 
 ## Scope
 
-What the bridge writes to the S8:
+The output described here is for the November deck-only runs. A current bridge
+with `--s8-leds` can also send `F4 26` on mixer CUE feedback. See the
+[CUE validation](cue-led-check.md#bridge-run-2026-11-20) before reusing this plan.
+
+What the tested bridge wrote to the S8:
 
 - Output reports `0x80` (left) and `0x81` (right) only, 119 bytes each: the
   report ID and 118 payload bytes. A write replaces the whole side.
@@ -69,8 +73,9 @@ What is not touched:
   byte controls, stay as the firmware leaves them.
 
 The runner `led-feedback-check.sh` writes nothing to the S8 itself. It builds
-the bridge, installs a mapping, stops NIHardwareAgent, runs the bridge and
-asks the rows.
+and runs the bridge, installs a mapping, stops NIHardwareAgent and asks the rows.
+Before a rerun, get approval to stop the agent and for the current bridge's LED
+output, including its mixer CUE feature report.
 
 ## Prerequisites
 
@@ -123,8 +128,9 @@ counts the three markers after the bridge stops and notes them with the counts a
 - If the S8 is unexpectedly dark, stop the run and restore NIHardwareAgent before
   opening Controller Editor. Do not change mode. After restoration, reopen Controller
   Editor and verify normal labels and deck selection on both sides.
-- The installed mapping stays in djay's folder. Delete it by hand if it is not
-  wanted.
+- The installed mapping stays in djay's folder. With djay quit, preserve it outside
+  the active mapping folder if you need to revert. Do not delete or overwrite
+  the working mapping.
 
 ## Plan
 

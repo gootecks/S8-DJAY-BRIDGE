@@ -12,7 +12,9 @@ sent frames to the S8 from this bridge's tools
 (repeated frames, held claim, partial updates) ran on 2026-11-10
 ([screen-stream-validation.md](screen-stream-validation.md)).
 
-Sidebar mirroring: [djay-sidebar-access.md](djay-sidebar-access.md) (#48).
+This is protocol research, not DJ Rig operating guidance. Use the
+[operator guide](user-guide.md) for DJ Rig setup or [panel-views.md](panel-views.md)
+for the V1 `S8Host` sidebar views.
 
 <?toc?>
 
@@ -48,8 +50,9 @@ Sources:
 - Encdr's S8 descriptor and hardware docs
 - the S4 MK3 screen code in `src/screens.rs`
 
-Evidence for S8 displays is Windows (NI driver) and Android (experimental)
-only. No source shows a working macOS path.
+Before this bridge's tests, the external display evidence came from Windows
+(NI driver) and Android (experimental). The [macOS frame tests](screen-frame-validation.md)
+then established the bridge's direct USB path.
 
 | Item                                   | Value                                                                                                                     | Confidence                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -120,10 +123,9 @@ longer receive S8 support. The NI-service route is not pursued.
 
 ## Page content and rendering
 
-The S4 pages show only what Djay sends as MIDI feedback. The S8 panels can
-show more, read from Djay's own data. Library views come first: the laptop
-already shows waveforms, while some library views are hard to reach in Djay
-or do not exist there.
+This section records the V1 design choice. The S4 pages use djay MIDI
+feedback. The V1 S8 panels use djay's Accessibility data for library and deck
+views; DJ Rig uses the same bridge transport, not the V1 page reader.
 
 **Decision: the app renders, the bridge transports.** The menu-bar app builds
 each 480×272 panel offscreen at 1x, converts it to RGB565 big-endian and hands
@@ -394,9 +396,6 @@ Until then the bridge keeps its cap of 30 frames per second per panel.
   inside a stream, and why a killed stream brings up the startup screens:
   not covered by phase 5
   ([screen-stream-validation.md](screen-stream-validation.md#not-covered)).
-- The bridge-side frame channel (stdin records, status lines, pacing,
-  exit frames) is specified in [screen-transport.md](screen-transport.md)
-  and unexercised on hardware (#44).
-- The views on the panels through `S8Host --screens` are unchecked on the
-  S8. A clean stop leaves both panels black until the agent is relaunched
-  ([panel-views.md](panel-views.md#stop-and-panel-state), #27).
+- Later checks covered the [bridge frame channel](screen-transport-validation.md)
+  (#44) and [V1 `S8Host` views](panel-views-validation.md) (#27). These are
+  separate from DJ Rig's attended acceptance checks.

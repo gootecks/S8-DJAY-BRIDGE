@@ -1,15 +1,16 @@
 ---
-summary: "Reads djay Pro's decks for the S8 deck page: Accessibility state per deck plus per-track analysis from djay's metadata cache."
+summary: "Reads djay Pro's decks for the V1 S8 deck page using Accessibility and djay's metadata cache."
 type: readme
 issues: [45]
 ---
 
 # DjayDecks
 
-Reads djay Pro's decks for the S8 deck page (#45): Accessibility state per
-deck plus per-track analysis from djay's metadata cache. It never sends
-anything to djay or the S8. Details, snapshot fields and limits:
-[`docs/s8/deck-pages.md`](../../docs/s8/deck-pages.md).
+Reads djay Pro's decks for the V1 S8 deck page (#45) and its preview:
+Accessibility state per deck plus per-track analysis from djay's metadata cache.
+It never sends anything to djay or the S8. DJ Rig V2 uses the djaykit feed for
+live deck state; it does not fall back to deck polling through Accessibility.
+See [deck pages and the V2 migration](../../docs/s8/deck-pages.md).
 
 ## Origin and files
 
@@ -31,7 +32,6 @@ Not ported: phrase counting, downbeat stores, the prototype UI.
 
 ## Dependencies
 
-`DjayLibrary` (read-only database snapshot, track and cue lookup) and
-`S8Views` (`DeckSnapshot`, so a deck's state maps straight to the page).
-`S8Views` stays free of Accessibility and file access; `DjayDecks` is the
-only place that touches djay.
+`DjayLibrary` looks up tracks and cues in a read-only copy of the database.
+`DjayDecks` reads each deck through Accessibility. `DjaySidebar` reads the
+library and sidebar. `S8Views` draws each `DeckSnapshot` without asking djay.

@@ -1,10 +1,10 @@
 ---
-summary: "Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits."
+summary: Build, install, and verify DJ Rig and the separate Kontrol S8 Bridge rollback app.
 type: procedure
 issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 222, 223]
 ---
 
-# Kontrol S8 Bridge app
+# S8 apps: DJ Rig and Kontrol S8 Bridge
 
 <?toc
 max-level: 2
@@ -18,13 +18,14 @@ max-level: 2
 - [Menu](#menu)
 - [Verification](#verification)
 - [Limits](#limits)
-- [DJ Rig 0.1.0 (V2)](#dj-rig-010-v2)
+- [DJ Rig (V2)](#dj-rig-v2)
 
 <?/toc?>
 
-`Kontrol S8 Bridge.app` runs the [kit](kit.md) from the menu bar, without Terminal.
-Starting stops NIHardwareAgent and can send screen and LED reports to the S8.
-Both need the user's go-ahead on this Mac (see _Approvals_ in `AGENTS.md`).
+[DJ Rig (V2)](#dj-rig-v2) is the current release app. The sections before it cover
+`Kontrol S8 Bridge.app` (V1), the menu-bar counterpart to the [V1 kit](kit.md).
+Starting either can stop NIHardwareAgent and send screen and LED reports. Both actions
+need the user's go-ahead on this Mac (see [Approvals](../../AGENTS.md#approvals)).
 
 ## Packaging decision
 
@@ -49,16 +50,16 @@ The build number is the commit count; `S8BridgeCommit` names the commit.
 
 ## Build
 
-`mise run s8:app` sends nothing. Output:
-`dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app` and
-`dist/Kontrol S8 Bridge <commit>.zip`. `<commit>` ends in `-dirty` when tracked files have
-uncommitted changes. The build stops when that output exists, or when the generated
-Default mapping differs from its newest frozen revision in [mappings](mappings/README.md).
+On an Apple Silicon Mac with Xcode and the mise tools, `mise run s8:app` builds V1
+without sending anything. It writes `dist/Kontrol S8 Bridge <commit>/Kontrol S8 Bridge.app`
+and `dist/Kontrol S8 Bridge <commit>.zip`. Both app builds add `-dirty` for tracked edits
+and refuse to replace either output. They require the generated Default mapping to
+match its newest frozen revision in [mappings](mappings/README.md).
 
 Both apps bundle [Evan r5](mapping-evan.md#capture). In djay, select
 `Kontrol S8 Bridge Evan r5` to set the downbeat with CAPTURE on A as well as B.
-If r5 is missing, choosing Evan prompts you to move r4 or the old kit mapping to
-`~/Music/djay/Kontrol S8 Bridge old/` before installing r5. Cancel to keep your setup.
+If r5 is missing, the app prompts before moving earlier copies out of `MIDI Mappings`.
+Get approval before moving them; cancel to keep your setup.
 
 ### Signing
 
@@ -66,8 +67,8 @@ If r5 is missing, choosing Evan prompts you to move r4 or the old kit mapping to
 `Developer ID Application` identity in the keychain, then `Apple Development`, then signs
 ad hoc. It prints the identity it used.
 
-- **Apple Development** (what this Mac has today): signed by the team, but Gatekeeper
-  rejects it on another Mac. The other Mac needs the quarantine step below once.
+- **Apple Development**: team signing, not Developer ID or notarization. A receiving
+  Mac may block first launch; see the instructions for the appropriate app below.
 - **Developer ID Application**: the script adds the hardened runtime and a timestamp.
   Set `S8_APP_NOTARY_PROFILE` to a `notarytool` keychain profile to notarize the zip and
   staple the app.
@@ -149,49 +150,43 @@ Settings change only while stopped. Each run writes
 
 ## Limits
 
-The app has the limits of the [kit](kit.md#limits). Also:
+V1 shares the [kit's mapping and hardware limits](kit.md#limits), not its validation history.
+A V1 build is notarized only with Developer ID and a notary profile.
 
-- Not notarized until a Developer ID certificate exists.
-- Display buttons 1 and 4 belong to Native Instruments' agent and do nothing during a run.
+## DJ Rig (V2)
 
-## DJ Rig 0.1.0 (V2)
-
-[DJ Rig](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175) is a separate Apple Silicon
-preview app, not a performance build. Keep V1 and your gig mapping for sets and rollback.
-
-On a second Mac, build 123 passed normal Stop, both PLAY LEDs, both panels and Force Quit.
-That does not cover the source changes below, a clean transfer or the combined S8 check.
+[DJ Rig 0.9.2 (186)](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.2)
+is the current Apple Silicon download, not a performance-ready build. Keep V1 and your gig
+mapping for rollback. A second-Mac check of build 123 covered Stop, PLAY LEDs, both panels
+and Force Quit, not the clean-Mac qualification (#219) or a full set (#221).
 
 ### Build, transfer and open DJ Rig
 
-On the build Mac, set `DJAYKIT_SOURCE` to a local copy of
-[the pinned djaykit source](https://github.com/prime-optimal/djaykit/tree/907cb1c902c04cf27a527381bc3465723917442a).
-It needs access to that private project and uv. Do not publish the private source
-or archive. Run `mise run rig:app`. It writes
-`dist/DJ Rig 0.1.0 <commit>/DJ Rig.app` and the adjacent `dist/DJ Rig 0.1.0 <commit>.zip`.
-Signing uses the [same policy and variables as `s8:app`](#signing).
+On the Apple Silicon build Mac, use Xcode, the mise tools and uv. Set `DJAYKIT_SOURCE`
+to the private source snapshot pinned in `docs/s8/rig-djaykit.sh` at the revision being
+built; do not publish that source or its archive. `mise run rig:app` sends nothing.
+It writes `dist/DJ Rig <version> <commit>/DJ Rig.app` and the adjacent zip using the
+[shared signing policy](#signing). The app bundles the bridge, frozen mappings and
+standalone djaykit receiver, not V1's `S8Host`. See [releasing](releasing.md) for tagged uploads.
 
-Quit DJ Rig, then run `mise run rig:install` to install the current commit.
-Open **DJ Rig** from your home folder's **Applications** folder, not from `dist`.
-The app menu and window show the version and build. The installer keeps the
-previous build and prints its backup path.
+Quit DJ Rig and run `mise run rig:install` to install the current commit's clean-build
+zip. The installer verifies the archive, retains the previous app and prints its backup
+path. Open `~/Applications/DJ Rig.app`, not the copy in `dist`. Check the version and
+build shown in the app and use `DJRigCommit` to identify the exact source.
 
-1. Copy the zip to a clean Apple Silicon Mac on macOS 12 or later. In Finder, unzip
-   it, move `DJ Rig.app` to Applications, and double-click it. The receiving Mac
-   does not need the repository, mise, Xcode, Swift, Rust, Cargo, or Python to open DJ Rig.
-2. If macOS blocks a trusted build because it is not notarized, try opening it once,
-   then use **Open Anyway** in Privacy & Security if available. If macOS reports
-   damage or policy blocks the app, stop and ask the builder for a fresh signed
-   archive. Do not weaken system security.
-3. Check that a regular window opens with the S8 stopped. Choose **Show example**
-   for an explicitly offline sample on the laptop only. This check needs no S8,
-   djay, Controller Editor, or live deck service.
+1. On Apple Silicon with macOS 12 or later, unzip, move `DJ Rig.app` to Applications
+   and open it. The receiving Mac needs no repository or developer tools.
+2. For a trusted build macOS blocks for lack of notarization, try **Open Anyway**
+   in Privacy & Security if available. For damage or policy errors, ask for a fresh
+   signed archive. Do not weaken system security.
+3. With the S8 stopped, open **Show example** for a Mac-only offline check.
+   It needs no S8, djay, Controller Editor or live deck service.
 
 **Session Details** shows deck evidence; gaps measure sampling, not display latency.
 
-The monitor shows source and age for A/C (left) and B/D (right); sleeves are decorative.
-**S8 Panels** shows the controller pages. Missing or stale data clears the deck in both
-views; **Back to live** and **Start S8** don't refresh it.
+**Decks** shows source and age; record sleeves are decorative. **S8 Panels** mirrors the
+controller pages. A stale title may remain marked unverified; it cannot authorize a
+load. **Back to live** and **Start S8** don't refresh deck evidence.
 
 **Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
 **Audience** replace the monitor in the right pane. Use the sidebar or compact **More**;
@@ -214,8 +209,8 @@ service, not the decks. If **No telemetry** persists, stop and start OSC in djay
 so it resends the loaded tracks. After OSC is restored, wait for fresh metadata.
 Never reload a playing deck to force it.
 
-On reload, djay may send timing but no title or artist. DJ Rig clears old details
-on unload or receiver loss. It never copies another deck's title.
+On reload, djay may send timing but no title or artist. Unload or receiver loss
+invalidates prior deck evidence. DJ Rig never copies another deck's title.
 
 Unlocked DJ Rig checks titles for 30 seconds after losing its receiver, even
 with the S8 running. If another app is in front, a ready refresh waits without
@@ -244,9 +239,10 @@ V1 has separate [deck poll diagnostics](../../macos/S8Host/README.md#deck-poll-l
 
 ### Before opening a DJ Rig pull request
 
-Stop the S8, quit external receivers and install the review commit. Grant Accessibility
-and Screen Recording. Check both version labels in `~/Applications/DJ Rig.app`.
-Show djay and the full monitor with the sidebar closed and distinct short titles on A/B.
+For the live app tier, keep the S8 stopped, quit external receivers you own and install
+the review commit. Grant Accessibility and Screen Recording. Check both version labels
+in `~/Applications/DJ Rig.app`. Show djay and the full **Decks** monitor with the sidebar
+closed and distinct short titles on A/B.
 
 Use `mise run rig:smoke "Left title" "Right title"` to check
 the build, bundled service and visible titles. Inspect `docs/s8/captures/rig-live-<commit>/`
@@ -288,31 +284,35 @@ NIHardwareAgent to run MIDI, deck LED feedback and both panels together. It rech
 that Controller Editor is closed just before requesting a normal stop, with no force-quit
 fallback. Manual controls and LEDs driven by djay's MIDI feedback work without live deck data.
 
-Before stopping NIHardwareAgent, DJ Rig and V1 make a private copy of
-`TraktorKontrolS8.ncs` if it exists and verify it byte for byte. Backups go in
-`~/Library/Application Support/DJ Rig/NI Backups/`.
-After stopping the agent and during recovery, they allow only valid changes to saved
-control values and the active page within a deck's page bank. Changes such as a different
-template selection, mapping assignment, or a missing or invalid field stop the start or
-leave recovery pending. The apps leave the live file and the original backup intact;
-they never overwrite or automatically restore your configuration. If a backup or
-recovery warning appears, stop and investigate before retrying.
+DJ Rig and V1 back up `TraktorKontrolS8.ncs` before stopping NIHardwareAgent.
+They check the copy byte for byte in `~/Library/Application Support/DJ Rig/NI Backups/`.
+They never overwrite the live file or restore it on their own.
+
+While the agent is stopped and during recovery, only saved control values and the
+active page in a deck's page bank may change. A new template or mapping, or a missing
+or invalid field, blocks startup or leaves recovery pending. Check the warning before
+trying again. The original backup stays intact.
 
 Stop or quit DJ Rig to release the S8 and restore NIHardwareAgent if DJ Rig stopped it.
 After an interruption, reopen DJ Rig: it checks for pending recovery automatically.
 If recovery remains pending, **Start S8** stays disabled and **Retry recovery** appears.
 
-If recovery still fails, quit DJ Rig and restart the Mac. Keep Controller Editor closed
-until the bridge is gone and `NIHardwareAgent` is running again. Then reopen the editor
-and [check both sides](user-guide.md#safe-s8-handoff) before switching back to V1 or the
-original NI setup. Stop on any anomaly. Restore your original djay mapping selection
-without deleting mappings or templates.
-Use the [approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.
+On every Stop, wait for the bridge and both MIDI endpoints to go away and for
+NIHardwareAgent to return. Then reopen Controller Editor and check both sides' lights
+and usual template. This assisted recovery was accepted in #323; a process check alone
+does not prove it.
+
+If recovery still fails, quit DJ Rig and restart the Mac with the
+editor closed until the agent returns. Stop on any anomaly. Restore the original djay
+mapping selection without deleting mappings or templates. Use the
+[approval-only check plan](user-guide.md#attended-dj-rig-check) for the first run.
 
 ### DJ Rig panels (#177)
 
-These changes are in source only and not yet on the S8. See
-[DJ Rig panels](user-guide.md#dj-rig-panels-pages-and-browsing) and [DESIGN.md](DESIGN.md).
+See [DJ Rig panels](user-guide.md#dj-rig-panels-pages-and-browsing) and [DESIGN.md](DESIGN.md).
+The [0.9.1 attended batch](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323) covered
+protected loading on A–D. The 0.9.2 refusal frames were checked on the Mac only; S8
+readability and stale recovery remain in [#328](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328).
 
 - **Decks and pages.** Left follows A/C; right follows B/D. A deck pin survives relaunch.
   Each side shows its temporary overlay, then its pinned page, then its deck's remembered
@@ -321,9 +321,9 @@ These changes are in source only and not yet on the S8. See
   explicitly; **Restore** returns each side to its own prior context.
 - **Default panel controls.** Buttons 2, 3, 6 and 7 choose Coach, Deck, Browse and Up Next;
   5 and 8 step backward and forward through those pages plus Requests, Parking and Next Up.
-  Buttons 1 and 4 stay with NI. Coach describes the A/B pair using available BPM and key
-  evidence; it does not rank tracks. Deck shows time or progress when verified waveform
-  evidence is missing; it does not invent peaks.
+  Buttons 1 and 4 stay with NI. Coach compares the selected pair (A/B by default),
+  explains missing phrase predictions and does not rank tracks. Deck shows time or
+  progress instead of inventing a waveform when verified peaks are unavailable.
 - **Saved cues.** The feed carries a library ID, not cue colours. DJ Rig looks up
   that ID in a read-only copy of the local library. It checks for saved changes
   every two seconds. A missing or conflicting ID hides the flags. With a matching ID,
@@ -336,10 +336,11 @@ These changes are in source only and not yet on the S8. See
   load or feed restart. A saved cue or matching title does not verify a waveform.
 - **Browse knobs.** **Assignments → Browse knobs** leaves both knobs on djay
   MIDI by default. Giving DJ Rig one knob routes that knob's turn and press to the app
-  instead, even with Shift held; the other stays on MIDI. Press the DJ Rig knob to
-  restore an expanded list, close an overlay, or return from unpinned Browse to Deck.
-  It never loads. The bridge gets `--app-events --s8-rig-controls --s8-rig-browse`
-  with `none`, `left` or `right` as the Browse option value.
+  instead, even with Shift held; the other stays on djay MIDI and is not protected.
+  With Default r9, an independent local library row can use
+  [protected loading](exact-load-validation.md#protected-local-loading) on the DJ Rig
+  side. Overlay and navigation presses do not load. The bridge gets `--app-events`,
+  `--s8-rig-controls` and `--s8-rig-browse` with `none`, `left` or `right`.
 - **Browser.** Each side keeps its own source, sort, filter, row ID and scroll position.
   **Cancel** restores them. Both sides share **Up Next**, **Requests** and **Parking**
   locally. **My Files** groups readable library files by folder. **Favorites · playlists**
@@ -355,8 +356,8 @@ These changes are in source only and not yet on the S8. See
   drafts and imports or exports `rig-layout/1` JSON. Import and **Apply** validate the
   whole layout. Only **Apply** changes the layout; preview does not send to the S8.
 
-No live streaming catalog, native track load, or executable extensions. **Next Up**
-reports recommendations unavailable because there is no djaykit candidate contract.
+No live streaming catalog or executable extensions. Live Next Up and waveform joins
+still need their own [S8 check](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/298).
 
 ### Editing an S8 mapping in djay Mapping
 
@@ -378,17 +379,17 @@ Use **Assignments** for panel buttons and for routing the knobs.
    input can trigger several actions. Select the row and a replacement action. This
    changes what djay does with that input, not which messages the S8 bridge sends.
 4. Stop the S8, unlock DJ Rig and quit djay before saving. Check the file and the old
-   and new actions under **Review and Save…**. **Save Mapping** updates that file in
-   place. The original goes to `~/Library/Application Support/DJRig/Mapping Backups/`.
-   It does not change the copy inside the app.
+   and new actions under **Review and Save…**. Get approval before **Save Mapping**
+   replaces the file. The bundled copy does not change. The original goes in
+   `~/Library/Application Support/DJRig/Mapping Backups/`.
 5. Reopen djay and check the mapping selection. To undo, quit djay, keep a copy of
    the edited file elsewhere and restore the backup under the original filename.
 
 ### DJ Rig controls, shows and lock (#176)
 
-These source changes include #177 and leave V1 unchanged. No packaged live or attended
-S8, djay MIDI or Launchpad result is recorded for them. See the
+These are DJ Rig controls, not V1 controls. See the
 [operator guide](user-guide.md#dj-rig-controls-shows-and-performance-lock).
+Published packages do not qualify every input, assignment or show on hardware.
 
 - **Setup** is for devices, readiness and recovery. Shows store assignments and layouts,
   not the bridge preset, Browse-knob routing or djay's MIDI mapping. Only the bridge
@@ -454,10 +455,9 @@ S8, djay MIDI or Launchpad result is recorded for them. See the
 
 ### Audience output (#178)
 
-Source in this fork, not yet on the S8 and not in a download. No display, receiver,
-AirPlay or midnight result has been recorded. V1 is unchanged. The operator view is
-[Audience output](user-guide.md#audience-output) and the unrun
-[rehearsal plan](audience-rehearsal.md) (#187) covers one wireless feed.
+Audience is in the DJ Rig download, not V1. A Mac preview does not qualify a venue
+display, receiver, AirPlay or midnight run. See [Audience output](user-guide.md#audience-output)
+and the outstanding [venue rehearsal plan](audience-rehearsal.md) (#187).
 
 - **Surfaces.** Switching away from **Audience** leaves any running output alone.
   The separate borderless public window shows no controls or diagnostics. Only

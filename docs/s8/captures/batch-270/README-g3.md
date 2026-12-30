@@ -6,9 +6,8 @@ issues: [270, 222, 254, 279]
 
 # Group 3: Four Decks and paired-load setup
 
-**Morning prerequisite: NI services were not restored overnight.** Before the S8 batch,
-start them, for example by rebooting or opening Native Access or Controller Editor.
-Verify normal operation and quit Controller Editor before Start S8.
+The NI services had not been restored overnight before this batch. For current
+startup and recovery, see the [safe S8 handoff](../../user-guide.md#safe-s8-handoff).
 
 UTC on 2026-12-16. `~/Applications/DJ Rig.app` build 161 (`d91a97c`) used its bundled
 receiver with djay Pro 6.0.2, PID 85712. System output was muted. I used the Mac selectors
