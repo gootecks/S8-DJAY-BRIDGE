@@ -26,6 +26,9 @@ final class AudienceManager: ObservableObject {
     @Published private(set) var schedule: AudienceSchedule
     @Published private(set) var scheduleError: String?
     @Published private(set) var remainingSeconds: Int?
+    @Published private(set) var systemAudioDevice: AudienceAudioDevice?
+    @Published private(set) var systemAudioChanged = false
+    @Published private(set) var savedDjayAudio: AudienceDjayAudio?
     /// Private operator opt-in to show the confirmed fresh title and artist.
     /// Always off at start and revoked on disarm, loss and shutdown.
     @Published private(set) var shareTrack = false
@@ -44,6 +47,8 @@ final class AudienceManager: ObservableObject {
     private var timer: Timer?
     private let now: () -> Date
     private let presenter: AudiencePresenter
+    private let systemAudio = AudienceSystemAudio()
+    private var savedAudioRefresh: Task<Void, Never>?
 
     init(
         now: @escaping () -> Date = Date.init,
@@ -68,7 +73,9 @@ final class AudienceManager: ObservableObject {
         latencyText = "0"
         audience.onLoss = { [weak self] in
             guard let self else { return }
-            outputLost(message: "\(output.status) Choose a display and arm again.")
+            let recovery = isPreview ? "Open Preview on Mac to try again."
+                : "Reconnect in Displays, then select and arm again."
+            outputLost(message: "\(output.status) \(recovery)")
         }
         remainingSeconds = computeRemaining(to: schedule.target, at: now())
     }
@@ -121,7 +128,9 @@ final class AudienceManager: ObservableObject {
         }
         armed = true
         cutActive = false
-        status = display == nil ? "Preview window armed." : "Armed on a secondary display."
+        status = isPreview
+            ? "Use Close / Stop before setting up an audience display."
+            : "Check the picture on the TV before opening the feed."
         startTimer()
         publish(force: true)
     }
@@ -161,6 +170,8 @@ final class AudienceManager: ObservableObject {
     }
 
     func shutdown() {
+        systemAudio.stop()
+        savedAudioRefresh?.cancel()
         presenter.close()
         reset(message: "Audience output is off.")
     }
@@ -194,6 +205,26 @@ final class AudienceManager: ObservableObject {
     }
 
     // MARK: Inputs
+
+    func refreshAudioRoutes() {
+        systemAudio.refresh { [weak self] in self?.recordSystemAudio($0) }
+        savedAudioRefresh?.cancel()
+        savedAudioRefresh = Task { [weak self] in
+            let worker = Task.detached(priority: .utility) { AudienceDjayAudio.read() }
+            let saved = await worker.value
+            guard !Task.isCancelled else { return }
+            self?.savedDjayAudio = saved
+        }
+    }
+
+    func recordSystemAudio(_ device: AudienceAudioDevice?) {
+        if let previousUID = systemAudioDevice?.uid, previousUID != device?.uid, !systemAudioChanged {
+            systemAudioChanged = true
+        }
+        if systemAudioDevice != device {
+            systemAudioDevice = device
+        }
+    }
 
     /// Only a fresh, confirmed, operator-authorized track belongs here. It
     /// reaches the clock only while the private sharing toggle is on.

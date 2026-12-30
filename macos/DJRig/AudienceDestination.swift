@@ -39,42 +39,90 @@ enum AudienceVerdict: Equatable {
     case rejected(AudienceRejection)
 }
 
-/// Decides which displays may carry the public surface. Never touches real displays.
-enum AudienceDisplayPolicy {
-    /// Duplicate ids or not exactly one primary display make the whole topology untrustworthy.
-    static func isAmbiguous(_ displays: [AudienceDisplay]) -> Bool {
-        let ids = Set(displays.map(\.id))
-        return ids.count != displays.count || displays.filter(\.isMain).count != 1
+/// Decides which displays may carry the public surface from one display snapshot.
+struct AudienceDisplayPolicy {
+    struct Setup {
+        var destinations: [AudienceDestination] = []
+        var issue: AudienceRejection?
     }
 
-    static func validate(_ display: UInt32, in displays: [AudienceDisplay]) -> AudienceVerdict {
-        if isAmbiguous(displays) {
+    private let displays: [AudienceDisplay]
+    private let isAmbiguous: Bool
+
+    init(_ displays: [AudienceDisplay]) {
+        self.displays = displays
+        isAmbiguous = Self.hasAmbiguousTopology(displays)
+    }
+
+    /// Duplicate ids or not exactly one primary display make the whole topology untrustworthy.
+    private static func hasAmbiguousTopology(_ displays: [AudienceDisplay]) -> Bool {
+        var ids = Set<UInt32>()
+        var hasPrimary = false
+        for display in displays {
+            guard ids.insert(display.id).inserted else { return true }
+            if display.isMain {
+                if hasPrimary {
+                    return true
+                }
+                hasPrimary = true
+            }
+        }
+        return !hasPrimary
+    }
+
+    func validate(_ display: UInt32) -> AudienceVerdict {
+        if isAmbiguous {
             return .rejected(.ambiguous)
         }
         guard let match = displays.first(where: { $0.id == display }) else {
             return .rejected(.missing)
         }
-        if match.isMain {
-            return .rejected(.primary)
-        }
-        if match.isMirrored {
-            return .rejected(.mirrored)
-        }
-        if match.isAsleep {
-            return .rejected(.asleep)
-        }
-        return .safe(AudienceDestination(id: match.id, name: match.name))
+        return Self.verdict(for: match)
     }
 
-    static func destinations(_ displays: [AudienceDisplay]) -> [AudienceDestination] {
-        if isAmbiguous(displays) {
-            return []
+    func setup() -> Setup {
+        if isAmbiguous {
+            return Setup(issue: .ambiguous)
         }
-        return displays.sorted { $0.id < $1.id }.compactMap { item in
-            if case let .safe(destination) = validate(item.id, in: displays) {
-                return destination
+
+        var destinations: [AudienceDestination] = []
+        var hasMirrorSet = false
+        var hasSleepingSecondary = false
+        for display in displays {
+            hasMirrorSet = hasMirrorSet || display.isMirrored
+            switch Self.verdict(for: display) {
+            case let .safe(destination):
+                destinations.append(destination)
+            case .rejected(.asleep):
+                hasSleepingSecondary = true
+            case .rejected:
+                break
             }
-            return nil
         }
+
+        let issue: AudienceRejection? = if hasMirrorSet {
+            .mirrored
+        } else if hasSleepingSecondary {
+            .asleep
+        } else if destinations.isEmpty {
+            .missing
+        } else {
+            nil
+        }
+        destinations.sort { $0.id < $1.id }
+        return Setup(destinations: destinations, issue: issue)
+    }
+
+    private static func verdict(for display: AudienceDisplay) -> AudienceVerdict {
+        if display.isMain {
+            return .rejected(.primary)
+        }
+        if display.isMirrored {
+            return .rejected(.mirrored)
+        }
+        if display.isAsleep {
+            return .rejected(.asleep)
+        }
+        return .safe(AudienceDestination(id: display.id, name: display.name))
     }
 }
