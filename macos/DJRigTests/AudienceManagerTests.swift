@@ -364,4 +364,36 @@ extension AudienceManagerTests {
         XCTAssertEqual(manager.schedule.latencyMilliseconds, 250)
         XCTAssertEqual(manager.remainingSeconds, 60)
     }
+
+    func testSystemAudioWarnsOnUIDChangeEvenWhenNamesMatch() {
+        let manager = make(Recorder())
+        manager.recordSystemAudio(nil)
+        manager.recordSystemAudio(.init(uid: "local", name: "Speakers", isAirPlay: false))
+        manager.recordSystemAudio(.init(uid: "local", name: "Renamed", isAirPlay: false))
+        XCTAssertEqual(manager.systemAudioDevice?.name, "Renamed")
+        XCTAssertFalse(manager.systemAudioChanged)
+
+        manager.recordSystemAudio(.init(uid: "receiver", name: "Renamed", isAirPlay: true))
+        XCTAssertEqual(manager.systemAudioDevice?.isAirPlay, true)
+        XCTAssertTrue(manager.systemAudioChanged)
+    }
+
+    func testSystemAudioLossWarningSurvivesRecoveryAndDisarm() {
+        let recorder = Recorder()
+        let manager = make(recorder)
+        defer { manager.shutdown() }
+        manager.armPreview()
+        let device = AudienceAudioDevice(uid: "local", name: "Speakers", isAirPlay: false)
+        manager.recordSystemAudio(device)
+        manager.recordSystemAudio(nil)
+        XCTAssertNil(manager.systemAudioDevice)
+        XCTAssertTrue(manager.systemAudioChanged)
+        XCTAssertTrue(manager.isPreview)
+        XCTAssertEqual(recorder.closes, 0)
+
+        manager.recordSystemAudio(device)
+        manager.disarm()
+        XCTAssertEqual(manager.systemAudioDevice, device)
+        XCTAssertTrue(manager.systemAudioChanged)
+    }
 }

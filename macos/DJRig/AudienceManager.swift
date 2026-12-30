@@ -26,6 +26,9 @@ final class AudienceManager: ObservableObject {
     @Published private(set) var schedule: AudienceSchedule
     @Published private(set) var scheduleError: String?
     @Published private(set) var remainingSeconds: Int?
+    @Published private(set) var systemAudioDevice: AudienceAudioDevice?
+    @Published private(set) var systemAudioChanged = false
+    @Published private(set) var savedDjayAudio: AudienceDjayAudio?
     /// Private operator opt-in to show the confirmed fresh title and artist.
     /// Always off at start and revoked on disarm, loss and shutdown.
     @Published private(set) var shareTrack = false
@@ -44,6 +47,8 @@ final class AudienceManager: ObservableObject {
     private var timer: Timer?
     private let now: () -> Date
     private let presenter: AudiencePresenter
+    private let systemAudio = AudienceSystemAudio()
+    private var savedAudioRefresh: Task<Void, Never>?
 
     init(
         now: @escaping () -> Date = Date.init,
@@ -165,6 +170,8 @@ final class AudienceManager: ObservableObject {
     }
 
     func shutdown() {
+        systemAudio.stop()
+        savedAudioRefresh?.cancel()
         presenter.close()
         reset(message: "Audience output is off.")
     }
@@ -198,6 +205,26 @@ final class AudienceManager: ObservableObject {
     }
 
     // MARK: Inputs
+
+    func refreshAudioRoutes() {
+        systemAudio.refresh { [weak self] in self?.recordSystemAudio($0) }
+        savedAudioRefresh?.cancel()
+        savedAudioRefresh = Task { [weak self] in
+            let worker = Task.detached(priority: .utility) { AudienceDjayAudio.read() }
+            let saved = await worker.value
+            guard !Task.isCancelled else { return }
+            self?.savedDjayAudio = saved
+        }
+    }
+
+    func recordSystemAudio(_ device: AudienceAudioDevice?) {
+        if let previousUID = systemAudioDevice?.uid, previousUID != device?.uid, !systemAudioChanged {
+            systemAudioChanged = true
+        }
+        if systemAudioDevice != device {
+            systemAudioDevice = device
+        }
+    }
 
     /// Only a fresh, confirmed, operator-authorized track belongs here. It
     /// reaches the clock only while the private sharing toggle is on.

@@ -21,6 +21,7 @@ struct AudienceView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     sceneSetup
+                    audioRoutes
                     scheduleControls
                 }
                 .padding(.horizontal, 16)
@@ -28,8 +29,14 @@ struct AudienceView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear(perform: refreshDisplays)
+        .onAppear {
+            refreshDisplays()
+            manager.refreshAudioRoutes()
+        }
         .onReceive(screenChanges) { _ in refreshDisplays() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            manager.refreshAudioRoutes()
+        }
     }
 
     private var selected: AudienceDestination? {
@@ -261,5 +268,42 @@ struct AudienceView: View {
         case .countdown: "Countdown"
         case .visual: "Visual"
         }
+    }
+}
+
+private extension AudienceView {
+    var audioRoutes: some View {
+        RigSection("Audio routes", systemImage: "speaker.wave.2") {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("macOS default output: \(manager.systemAudioDevice?.name ?? "Unknown")")
+                    if let device = manager.systemAudioDevice {
+                        Text(device.isAirPlay ? "AirPlay output" : "Not AirPlay")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("audience.systemAudio")
+                Spacer(minLength: 8)
+                Button("Refresh audio", action: manager.refreshAudioRoutes)
+                    .fixedSize()
+                    .operatorTarget("audience.refreshAudio")
+            }
+            if manager.systemAudioChanged {
+                Label(
+                    "macOS audio output changed or was lost. Check audio before continuing.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .foregroundStyle(.orange)
+                .accessibilityIdentifier("audience.audioChanged")
+            }
+            Text("djay saved Main: \(manager.savedDjayAudio?.main ?? "Unknown")")
+                .accessibilityIdentifier("audience.djayMain")
+            Text("djay saved Cue: \(manager.savedDjayAudio?.cue ?? "Unknown")")
+                .accessibilityIdentifier("audience.djayCue")
+            Text("Saved settings only, not live routing. Verify Main and Cue in djay before opening the feed.")
+                .foregroundStyle(.secondary)
+        }
+        .font(.callout)
     }
 }
