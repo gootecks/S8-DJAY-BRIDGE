@@ -30,7 +30,7 @@ struct ProofPeers {
         }.joined(separator: "/")
     }
 
-    init(deck: Int, readout: @escaping RigProtectedLoad.Readout) throws {
+    init(deck: Int, readout: @escaping RigProtectedLoad.Readout) throws(Refusal) {
         let initial = readout()
         let unknown = Self.unknownDecks(initial)
         guard unknown.isEmpty else { throw Refusal.restartUnknown(unknown) }
