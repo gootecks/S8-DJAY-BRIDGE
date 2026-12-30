@@ -24,16 +24,17 @@ max-level: 2
 
 ## Session flow
 
-Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff) before running the check.
+This is a hardware diagnostic, not DJ Rig setup. Get approval to stop
+NIHardwareAgent and follow the [safe S8 handoff](user-guide.md#safe-s8-handoff).
 
-`mise run s8:input-capture [row]` (`docs/s8/input-capture-session.sh`) runs
-steps 1 to 3 from an interactive terminal. It checks for one S8 and one
-verified `NIHardwareAgent`, starts the recorder, stops the agent and asks for a
-warm-up motion so both reports have a baseline. It then shows each row and
-stamps its label: Enter moves on, `r` stamps the label again, `q` stops, and
-any other text is saved as a note for the row. The agent is restored on exit.
-Logs go to `target/s8-captures/input-capture-<time>/`. Pass a row number to
-continue a stopped session.
+Run `mise run s8:input-capture [row]` in a terminal for steps 1–3.
+`docs/s8/input-capture-session.sh` checks for one S8 and one verified
+`NIHardwareAgent`, starts the recorder and stops the agent. Move a control
+to set both baselines. The script restores the agent on exit.
+
+Each row gets a label. Enter advances, `r` repeats the label, `q` stops and
+other text saves a note. Pass a row number to resume. Copy logs from
+`target/s8-captures/input-capture-<time>/` before clearing the build cache.
 
 1. Integrator confirms the S8 is connected in the mode under test and starts
    the recorder; the first line per report is `baseline`. The S8 sends HID

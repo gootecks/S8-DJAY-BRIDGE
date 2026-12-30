@@ -6,8 +6,9 @@ issues: [85]
 
 # Deck pages: preview, stream and attended check
 
-How to run the deck page preview and stream, and the plan for the attended check
-on the S8 (#85). The page design and limits are in [deck-pages.md](deck-pages.md).
+These `S8Preview` and `S8Host` commands exercise the V1 deck page. They do not
+test DJ Rig's live deck feed. See [deck-pages.md](deck-pages.md) for the V1 design
+and [the operator guide](user-guide.md) for DJ Rig's DECK page.
 
 ## Run the preview
 
@@ -26,7 +27,8 @@ The key `f` (or `--png`/`--frames`) also writes three files:
 - `deck-N.s8frame`
 
 On the S8, `S8Host --screens --deck N` shows the page on the right panel
-([panel-views.md](panel-views.md)). This is unchecked on hardware.
+([panel-views.md](panel-views.md)). See the [S8Host record](panel-views-validation.md)
+and the separate [#85 stream result](deck-pages.md#deck-pages-on-the-s8-85).
 
 ## Stream to the S8
 

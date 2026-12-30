@@ -6,8 +6,9 @@ issues: [101, 162, 177, 184, 185, 186]
 
 # DJ Rig panel design
 
-This reference describes DJ Rig V2 panel behaviour in source, not a shipping build. The
-layout and waveform changes described here are not yet verified on physical S8 panels.
+This reference describes DJ Rig's panel design in 0.9.2 and the evidence each view uses.
+See [operating modes and checks](user-guide.md#trying-dj-rig). Matching Mac renders and
+panel bytes are not proof of physical readability or timing.
 
 <?toc
 max-level: 2
@@ -102,10 +103,18 @@ a threshold of 0.5% of the lower BPM. This comparison doesn't verify live tempo.
 Both decks need beat and bar data, but only the focus needs current and next sections.
 When there's no specific reason to show, use **PHRASE · No fresh prediction**.
 
-Browse names its source and target deck and says "Browse only". List selection is relative
-to the visible rows, not an instruction to djay. Up Next, Requests and Parking are separate
-local lists. Next Up has no djaykit candidate contract and does not rank or recommend tracks.
-Those pages and any availability messages are drawn in the main region, not the footer.
+Browse names its source and target deck. Most sources are **Browse only**.
+When a side's knob is routed to DJ Rig, turning in independent Local Library can
+align the djay main-table selection; a press can request a
+[protected load](exact-load-validation.md#protected-local-loading). The panel
+and Mac mirror retain the selection on refusal and show the reason and recovery
+when available. Recovery feedback is not load authorization. Linked Browse is
+navigation only, and an unrouted knob still follows djay's MIDI mapping.
+
+Up Next, Requests and Parking are separate local lists. Next Up displays the
+order from a `next-up/1` export for a fresh, identified playing reference deck.
+It does not rank candidates itself, fetch an online catalog or load a track.
+Those pages and availability messages are drawn in the main region, not the footer.
 
 ## Waveform and progress
 
@@ -229,6 +238,9 @@ Lock is on. Export writes a draft file without applying it.
 
 Layouts choose among built-in pages and widget slots. They do not package new widget code,
 provider implementations, general themes or executable extensions. A layout file is not
-a full show or a driver SDK. Native Browse does not dispatch loads; first the target deck
-and exact recording must both be proven. Preview, replay and app renders are not evidence
-of player synchronisation or physical panel and control behaviour.
+a full show or a driver SDK.
+
+Protected Browse requires a verified local recording
+and a visible, confirmed empty target; a stale or unknown reading cannot prove empty.
+Preview and replay cannot authorize loads. [Physical recovery on 0.9.2](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328)
+is still pending. App renders do not establish actual screen behaviour or player synchronisation.

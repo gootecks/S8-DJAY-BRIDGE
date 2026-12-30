@@ -9,15 +9,17 @@ issues: [65, 144, 147]
 The Evan layout follows Evan's Hotcues and Slicer Controller Editor templates and his
 `1.1 DynColor` Djay mapping. The bridge uses its own MIDI addresses and the virtual device
 `Kontrol S8 MIDI Full`, not Controller Editor's `Traktor Kontrol S8` port.
-Kontrol S8 Bridge, DJ Rig and the kit ship Evan r5.
+DJ Rig ships Evan r5. The V1 app and kit also use it.
 
 ## Choose the layout
 
-- Choose Evan in either app or press `e` in the [S8 kit](kit.md). In djay's MIDI
-  settings, select `Kontrol S8 Bridge Evan r5` on `Kontrol S8 MIDI Full`.
-- Start the bridge with `--device s8 --midi full --s8-layout evan`, or launch through
-  `S8Host --bridge <path> --layout evan`. The mapping and bridge must use the same layout.
-  Leave the layout option out to use the [default layout](mapping.md).
+- In DJ Rig, choose **Evan** as the **Bridge preset** while stopped. In djay's MIDI
+  settings, select `Kontrol S8 Bridge Evan r5` on `Kontrol S8 MIDI Full`. A change
+  in DJ Rig does not select the new mapping in djay.
+- For V1, choose Evan in the menu-bar app or press `e` in the [S8 kit](kit.md).
+  For approved standalone diagnostics, add `--s8-layout evan` to the bridge's
+  `--device s8 --midi full` flags (or `--layout evan` to `S8Host`).
+- Use [Default r9](mapping.md), not Evan, for DJ Rig's protected Browse loads.
 
 ## Deck controls and pads
 
@@ -112,10 +114,10 @@ Do not install r4 and r5 side by side: they share a mapping ID. Before installin
 the apps and kit ask to move the old Evan mapping to `~/Music/djay/Kontrol S8 Bridge old/`.
 If r5 is already installed, they leave both files alone.
 
-To roll back, quit djay and move r5 out of `~/Music/djay/MIDI Mappings/`.
-Put your backup or the [frozen r4 file](mappings/README.md) there instead.
-Use the previous app or kit, reopen djay and select `Kontrol S8 Bridge Evan r4`.
-In r4 only B sets the downbeat.
+To use r4 for rollback, keep a matching older app or kit that shipped it. Quit djay,
+move r5 out of `~/Music/djay/MIDI Mappings/` without deleting it, and put your backup
+or the [frozen r4 file](mappings/README.md) there instead. Reopen djay and select
+`Kontrol S8 Bridge Evan r4`. In r4 only B sets the downbeat.
 
 ## djay Pro 6.0.2 action audit
 

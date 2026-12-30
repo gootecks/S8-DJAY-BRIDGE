@@ -6,9 +6,11 @@ issues: [270]
 
 # DJ Rig 0.8.0 on the S8 · attended results
 
-The player finished groups 1–7 on build 163 (`eaa4435`). **The batch remains open.**
-The [log](batch-tier3.log.gz) separates player answers from Mac readings. Numbers in
-parentheses refer to lines after decompression. Times marked Z are UTC.
+The player finished groups 1–7 on build 163 (`eaa4435`). The batch was still open
+after this run. See [#323](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323)
+for later acceptance and [#328](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328)
+for the 0.9.2 follow-up. The [log](batch-tier3.log.gz) separates player answers from
+Mac readings. Numbers refer to lines after decompression. Times marked Z are UTC.
 
 Each answer applies to all [card IDs](cards/README.md) in its row. The issue number
 prefix applies across the row. Yes means the player said yes on the stated attempt.

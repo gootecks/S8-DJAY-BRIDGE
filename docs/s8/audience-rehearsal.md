@@ -6,10 +6,10 @@ issues: [178, 181, 187]
 
 # Audience feed rehearsal (#187)
 
-This plan checks one wireless feed from the Mac to the venue splitter before a show. It
-covers the audience window of [DJ Rig](app.md#audience-output-178), not the S8. Nothing
-here has been run: every measurement below is untested, and no result may be filled in
-from memory or from a log. Do not depend on video to perform.
+This plan checks one wireless feed from the Mac to the venue splitter before a show.
+It covers [DJ Rig's audience output](app.md#audience-output-178), independent of the
+S8. The 0.9.2 release does not qualify the venue feed. Every measurement below is
+untested; record only what you observe on the venue setup. Do not depend on video to perform.
 
 ## Scope and assumptions
 
@@ -32,28 +32,29 @@ from memory or from a log. Do not depend on video to perform.
    venue if possible, before doors open. A rehearsal at the gig is not a substitute.
 2. The Mac's primary display stays the laptop panel. Never move the menu bar, Dock or DJ
    Rig onto the receiver.
-3. Choose the audience display from the **Audience** sheet only when macOS lists it as a
+3. Choose the display in **Audience** only when macOS lists it as a
    separate display. If it is mirrored or ambiguous, DJ Rig refuses it. Fix it in
    macOS Displays; do not work around the refusal.
 4. Blank the feed at the physical switcher before enabling the Mac display, before
    closing or stopping output, and on any loss. A closed window can expose the desktop.
-   Unblank only after the display is armed in Blackout and the picture is checked.
+   Unblank only after arming in **Black** and checking the picture.
    Keep **Blackout** one click away for the whole show.
-5. Show only public scenes. Now Playing shows nothing until you turn on the private
-   opt-in to share titles and artists, and then only a fresh, confirmed, playing track.
-   Disarming or losing the display revokes the opt-in.
+5. Show only public scenes. **Now Playing** is artwork only unless you enable
+   **Show title and artist to the audience** and the live track is fresh, confirmed
+   and playing. Disarming or losing the display revokes the opt-in.
 6. If the receiver drops, blank at the switcher at once. DJ Rig blanks and closes the
    audience window and does not reconnect on its own. Reconnect in macOS, then arm the
    display again on purpose, with the switcher still blank.
-7. If anything looks wrong, cut to Blackout, then Stop. The Performance Lock blocks
-   arming and schedule changes but not Blackout, Resume or Stop. Music continues; none of
-   this touches the decks.
+7. If anything looks wrong, blank at the switcher, choose **Blackout**, then **Close / Stop**.
+   Performance Lock blocks arming and schedule changes but not Blackout, **Resume scene**
+   or **Close / Stop**. These audience controls do not touch the decks.
 
 ## Before the rehearsal
 
-1. Use the build under test and note its version and build number.
-2. Set the schedule time zone to the venue's and the latency to 0 ms. Keep the mode on
-   Blackout until the measurements below are taken. Schedule changes need the lock off.
+1. Note the build under test: version, build number and release or commit.
+2. Unlock to set the schedule time zone to the venue's and the latency to 0 ms.
+   Use **Safe / Fallback** to select black before arming. A manual **Blackout** cut is
+   different: it overrides the scene while armed and is cleared by arming.
 3. In macOS Displays, confirm the receiver is a separate display and not mirroring.
    Record the receiver model, firmware, output resolution and refresh rate.
 4. Note the audio route currently in use. Do not change it.
@@ -64,39 +65,42 @@ from memory or from a log. Do not depend on video to perform.
 
 Run each step in order. Write the result on paper or in the table below as it happens.
 
-1. **Windowed preview first.** Choose **Preview window** with no display. Confirm the
-   sheet says it is a preview window on this Mac and not the audience output, then stop
-   it. Nothing here reaches the TV.
-2. **Compatibility.** With the switcher blank, connect the receiver in macOS Displays as
-   an extended display. Open the Audience sheet and confirm it appears as a destination.
-   Arm the display on it in Blackout, then unblank the switcher. Record whether the
-   window filled the screen with no title, chrome, desktop, menu bar or Dock visible.
-3. **Scenes.** On the receiver, step through Blackout, Countdown, Now Playing and Visual.
-   Record any scene that is clipped, unreadable from the room or shows anything private.
+1. **Windowed preview first.** With the switcher blank, choose **Preview window**.
+   Confirm the label says it is a Mac preview, not audience output, then choose
+   **Close / Stop**. If testing a Visual source, check it in preview before going public.
+2. **Compatibility.** With the switcher blank, connect the receiver in macOS Displays
+   as an extended display. In **Audience**, select it, choose **Safe / Fallback** and
+   **Arm display**. Check black on the armed destination before unblanking. Record
+   whether the window fills the screen without desktop, chrome, menu bar or Dock.
+3. **Scenes.** On the receiver, step through Black, Countdown, Now Playing and Visual.
+   Verify title sharing is off unless opted in for this check. Record any clipped,
+   unreadable or private content. Do not score an unseen source or scene.
 4. **Visible delay.** The real target is local midnight on 1 January 2027 and the real
    countdown number shows only in the last 7 days. Earlier, use the private
-   **Rehearse 35 min** button: from the armed state in countdown mode it time-shifts the
-   countdown without changing the Mac clock. It ends black after one celebration, on
-   display loss or on cancel, and is refused while the Performance Lock is on. Film the
+   **Rehearse 35 min** button: with output armed, unlocked and no manual cut active,
+   it switches to a rehearsal countdown without changing the Mac clock. It ends black
+   after one celebration, display loss or **End rehearsal**. Film the
    laptop and the TV together and compare the countdown number and the celebration
    at several moments. Blackout and Resume timing can be compared the same way.
 5. **Latency setting.** Enter the measured average, 0 to 10000 ms, as the latency in the
-   schedule and apply it. A positive delay advances the cue by that amount. After
-   adjusting it, **Start over** explicitly with **Rehearse 35 min** and re-measure.
+   schedule and apply it. A positive delay advances the cue by that amount. End
+   the current rehearsal before editing, then start a new **Rehearse 35 min** and re-measure.
 6. **Drift.** Run one full **Rehearse 35 min** pass and compare the delay near the start
    with the delay near the celebration. Record whether it changes over time.
 7. **Audio routing.** Record which output carries music to the venue, whether the
    receiver also carries audio, and whether audio and picture drift apart. Record only
    what you observe.
-8. **Manual cut.** Choose Blackout during a scene and time how long the TV takes to go
-   black, then Resume. Repeat during a **Rehearse 35 min** pass.
+8. **Manual cut.** Choose **Blackout** during a scene and time how long the TV takes
+   to go black, then choose **Resume scene**. Repeat during a **Rehearse 35 min** pass.
 9. **Disconnect.** Blank at the switcher, then cut the receiver's power or Wi-Fi once and
    restore it. Record whether DJ Rig blanked and closed, whether the laptop stayed intact
    and whether anything moved to the primary display, and whether Now Playing sharing was
    revoked.
-   Arm the display again on purpose and record how long it took.
+   With the switcher still blank, reselect the safe destination and arm it again on
+   purpose. Record how long it took. **Resume scene** does not rearm.
 10. **Other Mac events.** Put the Mac to sleep and wake it, then change display
-    arrangement. Record the result of each. Do not repeat a failing step during a show.
+    arrangement, with the switcher blank for each change. Record the results; do not
+    repeat a failing step during a show.
 11. **Rollover.** The real target is local midnight on 1 January 2027. Use a
     **Rehearse 35 min** pass to see one celebration and the return to black without
     changing the Mac clock. Never change that clock. The real midnight stays untested
@@ -130,7 +134,8 @@ Replace `untested` only with a dated observation, including the measured values.
 
 ## After the rehearsal
 
-Attach the filled table to [#187](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/187).
-An item stays untested until someone observed it. If the TV feed fails any safety rule
-above, plan the show without it: the countdown can run from the laptop and the rest of
-DJ Rig does not need video.
+Blank the switcher first, then choose **Close / Stop**. Confirm the public output
+is disarmed and title sharing is off. Attach the filled table to
+[#187](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/187). An item stays untested
+until observed. If the TV feed fails a safety rule, plan the show without it:
+the countdown can run on the laptop and DJ Rig does not need video.

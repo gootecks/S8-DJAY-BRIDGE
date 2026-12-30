@@ -185,10 +185,10 @@ The working tree is shared and can contain user edits and unfinished work.
 
 This section is fork-only. Keep it out of upstream pull requests.
 
-Keep the current S8 app and gig mapping (V1) available for rollback. Build
-[DJ Rig V2](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/174) alongside V1.
-Reuse the Rust driver, mappings, LED and screen transport and capture evidence.
-Ship a separate Swift app (#175). Never run competing HID owners.
+[DJ Rig (V2)](docs/s8/app.md#dj-rig-v2) is the current S8 release app.
+Keep Kontrol S8 Bridge (V1) and the gig mapping for rollback. Both reuse the
+Rust driver, mappings, and LED and screen transport. Never run competing HID owners.
+See [Release DJ Rig](docs/s8/releasing.md) for the tagged build and upload.
 
 - Bridge owns controls and Performance Lock (#176), independent panels (#177) and
   audience output (#178). Keep private controls off public displays. Require explicit
@@ -230,9 +230,9 @@ Ship a separate Swift app (#175). Never run competing HID owners.
   scoped work. Any S8 output (LED reports, feature reports, control transfers,
   screen/bulk traffic) needs a written test plan and explicit approval. Never
   touch interface 4 (DFU), firmware or USB mode.
-- Tooling: `mise tasks` lists named tasks. `mise run check` runs the hk gates
-  read-only; `mise run ci` adds the full test suites. Install hooks with
-  `mise run hooks:install`. Release notes: `mise run release:notes`.
+- Tooling: `mise tasks` lists named tasks. `mise run check` runs hk read-only;
+  `mise run ci` adds the Rust all-targets build and Rust and Swift tests.
+  Install hooks with `mise run hooks:install`. Preview notes: `mise run release:notes`.
 - Pre-commit stages fixes from cargo fmt, SwiftFormat, shfmt, oxfmt and mdsmith.
   hk saves unstaged edits under `refs/hk/stash` and restores them uncommitted.
   Unfixed findings block the commit.
@@ -322,17 +322,15 @@ Ship a separate Swift app (#175). Never run competing HID owners.
   `S8_LEDS_DISABLED`; MIDI translation goes on.
 - `tests/s8_input.rs`: replays captured reports through the decoder.
 - `docs/s8/mappings/`: frozen copies of mappings checked on the S8.
-- `macos/Package.swift` builds the S8 screen tools, all the fork's own:
-  - `S8Host`: runs the bridge, applies display buttons and screen encoders
-    to djay's sidebar and, with `--screens`, sends the panel pages.
-  - `S8Preview`: renders pages to pictures and, with `--stream`, streams
-    deck pages without `S8Host`.
+- `macos/Package.swift` builds the S8 apps and tools:
+  - `DJRig`: runs the bridge and bundles the pinned djaykit receiver.
+  - `S8Host`: V1/kit bridge runner, sidebar controls and panel pages with `--screens`.
+  - `S8Preview`: renders pictures and streams deck pages with `--stream`.
   - `S8Views`: page layout, renderer and the frame record format.
     `S8Session`: which page each panel shows. `S8Control`: control events
     from the bridge.
-  - `DjayDecks`: the decks read through Accessibility, with track analysis.
-    `DjayLibrary`: a read-only copy of djay's library. `DjaySidebar`: djay's
-    sidebar read and driven through Accessibility.
+  - `DjayDecks`: V1 deck polling through Accessibility. `DjayLibrary`: a read-only
+    copy of djay's library. `DjaySidebar`: sidebar access through Accessibility.
 
 Read before changing S8 behaviour: `docs/s8/mapping.md`,
 `docs/s8/input-capture.md`, `docs/s8/translator-validation.md` and
@@ -369,7 +367,7 @@ row: "- [`{filename}`]({filename}): {summary}"
 footer: "\n"
 ?>
 
-- [`docs/s8/app.md`](docs/s8/app.md): Kontrol S8 Bridge.app, the S8 menu-bar app: packaging decision, build, signing, transfer, first start and limits.
+- [`docs/s8/app.md`](docs/s8/app.md): Build, install, and verify DJ Rig and the separate Kontrol S8 Bridge rollback app.
 - [`docs/s8/audience-rehearsal.md`](docs/s8/audience-rehearsal.md): Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table.
 - [`docs/s8/capture-checklist.md`](docs/s8/capture-checklist.md): Recorder usage and the ordered control-by-control checklist for the agent-stopped input capture.
 - [`docs/s8/capture-recorder.md`](docs/s8/capture-recorder.md): Usage and verification status of the read-only S8 input recorder used for the agent-stopped capture.
@@ -382,7 +380,7 @@ footer: "\n"
 - [`docs/s8/driverkit-evaluation.md`](docs/s8/driverkit-evaluation.md): DriverKit, USB, HID, audio and MIDI driver extensions for a more native S8 setup: verdicts, entitlement cost and driverless polish.
 - [`docs/s8/hardware-notes.md`](docs/s8/hardware-notes.md): S8 USB identity, interfaces, input and output evidence, and open questions.
 - [`docs/s8/hidden-cd-capability.md`](docs/s8/hidden-cd-capability.md): What a warm receiver, Accessibility and the analysis cache can prove about hidden C/D decks.
-- [`docs/s8/kit.md`](docs/s8/kit.md): The prebuilt S8 bridge, S8Host, launcher and two mappings: build, transfer, run and limits.
+- [`docs/s8/kit.md`](docs/s8/kit.md): Build and run the legacy V1 Terminal kit with S8Host and the frozen S8 mappings.
 - [`docs/s8/led-output-mixer.md`](docs/s8/led-output-mixer.md): S8 mixer LED output: report 0x82, VU meters, deck selectors, feature reports and Encdr corrections.
 - [`docs/s8/led-output-questions.md`](docs/s8/led-output-questions.md): S8 deck LED questions Q1–18 and Q34–39: probe results, djay checks and the single strip row.
 - [`docs/s8/led-output.md`](docs/s8/led-output.md): S8 LED output for decks: report framing, write API, the 0x80 and 0x81 byte map, values and state.
@@ -397,7 +395,7 @@ footer: "\n"
 - [`docs/s8/screen-transport.md`](docs/s8/screen-transport.md): The app-to-bridge channel for screen frames and status: record layout, status lines and worker policy.
 - [`docs/s8/screens.md`](docs/s8/screens.md): Display protocol summary, source conflicts, macOS ownership and the phased first-frame test plan.
 - [`docs/s8/upstream-workflow.md`](docs/s8/upstream-workflow.md): Remotes, branches, commit separation and the upstream pull-request procedure.
-- [`docs/s8/user-guide.md`](docs/s8/user-guide.md): Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge.
+- [`docs/s8/user-guide.md`](docs/s8/user-guide.md): Operating the Kontrol S8 with djay Pro: V1 setup and controls, plus DJ Rig setup, protected Browse, recovery and limits.
 
 <?/catalog?>
 

@@ -11,6 +11,9 @@ titles while Two Decks hid C/D. Restarting the receiver lost all four titles eve
 position was fresh. Restarting OSC restored the titles, but neither spoken clip acquired a
 recording ID. A matching name is not proof that the right file is loaded.
 
+For current DJ Rig 0.9.2 operating steps, see [protected loading](exact-load-validation.md#protected-local-loading).
+The receiver studies below are historical; they do not qualify hidden loading.
+
 <?toc?>
 
 - [Paused study: method and ground truth](#paused-study-method-and-ground-truth)
@@ -250,13 +253,18 @@ preserved.
 
 1. Require a visible, focused and stable target. Refuse hidden C/D, a changed deck, focus loss
    or a changed selection. Never redirect to A/B or switch layouts behind the user.
-2. Require fresh source and target observations. Expire decks independently at the one-second
-   boundary. Discard old identity on restart. Unknown, stale, inferred stationary or missing is
-   not empty. Do not depend on a generation increment to detect eject.
+2. Require fresh evidence for A–D, including hidden peers. A deck can expire independently
+   after one second. Restore a stale feed off-air; resumed timing can leave load state unknown
+   until fresh load or eject evidence arrives. Check named decks in Four Decks, using a test
+   load and eject only on a confirmed empty deck. Never reload a playing deck. Neither stale,
+   unknown nor inferred stationary means empty. Eject need not increment the generation.
 3. Refuse occupied or playing decks. Require independent exact local identity and confirmed
    pause after loading. Neither a matching title nor motion proves either. Leave unmatched,
-   ambiguous and unsupported providers browse-only. Other loaded decks may be witnessed by
-   inferred play state ([#301](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/301)); any
-   change to that witness during the load refuses.
-4. On timeout or conflicting evidence stop without autoplay, retry or another load. Preserve A/B
-   and the partner. Qualify visible C and D separately. The hidden route remains unproved.
+   ambiguous and unsupported providers browse-only. A loaded peer needs a resolved recording,
+   known position and stable transport. Inferred transport is allowed for that peer, including
+   hidden C/D; it cannot prove the target paused after loading.
+4. On timeout or conflicting evidence stop without autoplay, retry or another load. If the
+   note may have been sent, check djay before pressing again. The
+   [0.9.1 (184) attended check](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323)
+   passed visible C/D and a Two Decks load to B with a known, inferred-paused hidden C.
+   It did not load hidden C; hidden destinations remain blocked.

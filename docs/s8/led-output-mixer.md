@@ -283,8 +283,8 @@ The claim "deck selector LEDs at offsets 118..121" cannot be a report offset.
 Where the deck-button LEDs are: `0x80` and `0x81` offset 53 (`deck_white`) and
 54 (`deck_blue`) (Encdr `ni_kontrol_s8.json`; Protocol CSV lines 77-78 and
 120-121). The Mixxx seed has offset 54 = 0x7F on both `0x80` and `0x81`
-(`deck_blue` lit) and 53 = 0. These are the A/B (left) and C/D (right)
-selector lights of the outer decks. Level: Table, capture.
+(`deck_blue` lit) and 53 = 0. These are the outer deck selector lights:
+A/C on the left and B/D on the right. Level: Table, capture.
 
 The mixer's own deck-assign A..D LEDs are different. Their inputs are
 `deck_assign_a..d` (bytes 22 and 25, masks 02, 02, 01, 04;

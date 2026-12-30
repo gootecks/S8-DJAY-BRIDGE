@@ -84,8 +84,9 @@ and ChatGPT held device user clients throughout, as in phase 0.
 
 ## Rerunning
 
-Follow the [safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal
-with someone at the S8:
+Get approval to stop NIHardwareAgent and follow the
+[safe S8 handoff](user-guide.md#safe-s8-handoff). From an interactive terminal with
+someone at the S8:
 
        mise run s8:screen-claim
 

@@ -6,9 +6,10 @@ issues: [270]
 
 # Morning S8 cards · DJ Rig 0.8.0
 
-[Batch scope][batch] · [Card data](cards.tsv). One swipe per bullet, **one gesture per event**.
-Record once for all related cards. The Mac operator checks logs and peers; the player watches
-the S8. Skip missing prerequisites. A Mac preview never passes a physical card.
+Archived #270 [scope][batch] and [cards](cards.tsv). For a new run, see the
+[operator guide](../../../user-guide.md). One swipe per bullet, **one gesture per event**;
+record once for related cards. The Mac operator checks logs and peers; the player
+watches the S8. Skip missing prerequisites. A Mac preview does not pass a physical card.
 
 [batch]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/270
 

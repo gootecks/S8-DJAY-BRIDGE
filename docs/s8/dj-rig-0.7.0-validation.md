@@ -95,8 +95,9 @@ seconds. The left panel was pinned to C. R1 and R1b also cover 218-A/B.
 | R7      | Fail           | C stayed unknown for over two minutes. Play/pause advanced time but not identity. |
 | R8      | Fail           | B stayed unknown.                                                                 |
 
-[#218](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/218) remains open. A receiver
-restart with forwarding off and automatic recovery of all four titles is not established.
+At this run, [#218](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/218) was open.
+The run did not establish automatic recovery of all four titles after a receiver
+restart with forwarding off.
 
 After Stop S8 and manual title refresh, [C1–C2 and B1–B4 passed](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/220#issuecomment-7758134071).
 C1 kept MIX PAIR A + B with C selected. C2 named B as partner with D selected.

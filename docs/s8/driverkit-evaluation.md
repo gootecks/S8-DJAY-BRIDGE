@@ -12,8 +12,9 @@ Sources are Apple's JSON-backed docs (base
 Anything not confirmed from a source is tagged **[INFERENCE]**. The Apple Developer Forums were
 not reachable, so there is no forum evidence on entitlement-grant policy.
 
-Project status: an Apple Developer ID is available, so Developer ID signing and notarization
-(§5, step 1) can proceed. The app is still ad-hoc signed today.
+The signing recommendations below are for a future extension, not instructions
+for installing DJ Rig. The published DJ Rig 0.9.2 zip is Apple Development
+signed, not Developer ID signed or notarized. See the [operator guide](user-guide.md).
 
 <?toc?>
 

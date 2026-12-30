@@ -489,6 +489,7 @@ and Q34-39 for the deck, with the answers the run gave. Questions 19-33 and
   hidapi writes with values `0x00`, `0x14` and `0x7F`. Not Encdr's LED
   builder, whose values exceed the declared range.
 - Report `0x82` is not sent by the bridge.
-- The bridge sends only `F4 26` for [mixer CUE feedback](cue-led-check.md).
-  The [December probe](led-probe-plan-2026-12.md) keeps `F3`, FILTER and THRU
-  separate from the bridge and from the original output-only JSON plans.
+- For feature reports, the bridge sends only `F4 26`: it applies
+  [mixer CUE feedback](cue-led-check.md) and clears the latch on a normal stop
+  if it wrote the latch. `F3`, FILTER and THRU are separate approved
+  [probe work](led-probe-plan-2026-12.md), not operator controls for LED recovery.

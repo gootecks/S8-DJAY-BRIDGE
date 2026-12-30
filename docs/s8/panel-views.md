@@ -6,11 +6,10 @@ issues: [27]
 
 # Views on the S8 panels
 
-`S8Host --screens` shows djay Pro's right-hand sidebar on the two S8 panels
-and keeps it current. The left panel is the list of the open tab. The right
-panel is the selected track or, with `--deck N`, the page of one deck. The
-display buttons and screen encoders move through it
-([display-buttons.md](display-buttons.md)).
+This is the V1 `S8Host --screens` reference. The left panel mirrors the
+open sidebar tab in djay Pro. The right shows the selected track or,
+with `--deck N`, one deck page. The [display controls](display-buttons.md)
+move through the sidebar. For DJ Rig, use the [operator guide](user-guide.md#trying-dj-rig).
 
 <?toc?>
 
@@ -35,6 +34,7 @@ of this page needs approval.
 ## Run
 
 1. Follow the [safe S8 handoff and setup](translator-validation.md#attended-check).
+   For this V1 diagnostic, also get explicit approval to stop the agent and send frames.
    S8Host neither stops nor starts the agent. While the agent runs it holds interface 6:
    the bridge then reports `S8_SCREEN_STATUS failed <reason>` and keeps MIDI running.
 2. Allow the terminal (or app) that starts S8Host in System Settings >
@@ -130,9 +130,9 @@ Decision for #27: **a clean stop leaves both panels black.**
   interface 6, prints `S8_SCREEN_STATUS inactive` and exits; S8Host exits
   with the bridge's status (0). If the bridge is still running 5 s after
   its stdin closed S8Host sends it SIGINT, and SIGTERM after 10 s.
-- The panels stay black until something else draws on them. Relaunching
-  NIHardwareAgent brings back the Controller Editor labels
-  ([screen-transport-validation.md](screen-transport-validation.md)).
+- The panels stay black until something else draws on them. Once the test restores
+  NIHardwareAgent, reopen Controller Editor and verify the normal labels, lights and
+  deck selection. See the [transport recovery record](screen-transport-validation.md).
 - S8Host does not relaunch the agent. A black panel says that nothing is
   driving the S8, where a kept last frame would look like a live view that
   no longer follows djay.
@@ -157,7 +157,8 @@ Decision for #27: **a clean stop leaves both panels black.**
   view does not show, such as decks 3 and 4 in Two Decks, says "Deck n is
   not shown in djay" ([deck-pages.md](deck-pages.md#limits), #93).
 - Buttons 1 and 4 stay with NI and do nothing while the agent is stopped.
-- There is no LED feedback (#21).
+- The screen-only command above does not enable LED feedback. See
+  [the bridge LED reference](mapping.md#led-feedback) for LED output.
 
 The phrase-lock chip is on the [DJ Rig Coach page](user-guide.md#coach-and-waveforms),
 not in `S8Host`. It compares the focused deck's next section with the nearest downbeat
@@ -171,7 +172,7 @@ The gap uses reported Coach BPM, not track tags or proof of live tempo.
 Matching reported BPM can still leave **No fresh prediction**.
 
 Faders and audibility are separate. The chip cannot authorize a load.
-The reason chip has not been checked on the S8.
+The reason text was [checked on the S8](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/317).
 
 Original #146 DJ Rig previews (before reason text):
 [locked](captures/146-phrase-lock/locked.png),
@@ -197,10 +198,9 @@ nothing and need neither djay nor the S8.
 
 ## Attended check
 
-Run once, on 2026-11-10:
-[panel-views-validation.md](panel-views-validation.md). Every run needs
-explicit approval because it stops NIHardwareAgent and sends screen frames
-to the S8.
+See the [S8Host attended runs](panel-views-validation.md), including djay 6
+on 2026-12-12. Every rerun needs explicit approval because it stops
+NIHardwareAgent and sends screen frames to the S8.
 
 `mise run s8:panel-views` (`panel-views-check.sh`) runs at the S8. It needs
 djay Pro open, a track loaded on deck 1, and the sidebar on Library with
@@ -315,15 +315,15 @@ long one. With the write blocked S8Host finished the deck read in progress
 at the signal, started no further one and exited when the stand-in got
 SIGINT after 5 s.
 
-Checked on the S8 once, with djay (2026-11-10,
-[panel-views-validation.md](panel-views-validation.md)). This covered:
+The [first S8 run](panel-views-validation.md#observed-on-the-s8-attended-run-2026-11-10),
+on 2026-11-10, covered:
 
 - the 25 rows above
 - the live sidebar reading under `--screens`
 - the deck read gaps during scrolling and tab switching
 - the panel state after a stop
 
-Not checked on the S8:
+Not checked in that run:
 
 - a bridge that stops reading or is killed
 - djay quitting

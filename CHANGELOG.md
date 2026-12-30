@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to the gootecks fork are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the
-upstream release numbering.
+This fork follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+DJ Rig uses its own `dj-rig-vX.Y.Z` tags. Its releases do not replace Kontrol S8
+Bridge V1 or the upstream S4 MK3 app.
 
 Releases up to `0.2.1-beta.1` were published by
 [jtoronto/S4MK3-HID-MIDI-BRIDGE](https://github.com/jtoronto/S4MK3-HID-MIDI-BRIDGE);
@@ -18,9 +18,15 @@ their detailed notes stay in `docs/release-*.md`.
   reason a load was blocked. When deck data returns, the panel and Mac mirror
   distinguish an unknown deck from a past refusal. DJ Rig never retries the load.
   [#324](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/324) and
-  [#325](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/325). Not yet on the S8.
+  [#325](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/325). Not yet on the S8
+  ([remaining checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328)).
 
 ## [0.9.1] - 2026-12-30
+
+The [0.9.1 S8 checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323)
+covered protected loads on A–D, refusal safety, title refresh and shutdown.
+After Stop, reopen Controller Editor to restore the template and lights.
+These checks do not cover a full set or the new 0.9.2 display.
 
 ### Changed
 
@@ -36,6 +42,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [0.9.0] - 2026-12-29
 
+The [S8 checks](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/317) for these
+changes span builds 181, 183 and 184. The 0.9.0 download is build 181.
+
 ### Added
 
 - DJ Rig opens on a two-deck monitor with decorative record sleeves. Switch to the
@@ -43,22 +52,24 @@ their detailed notes stay in `docs/release-*.md`.
   djay Mapping, Layout Studio and Audience open in the right pane from the sidebar
   or compact **More** menu. Compact mode also has a direct **Audience** button.
   DJ Rig asks before discarding unsaved edits when switching views
-  ([#315](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/315)). Not yet on the S8.
+  ([#315](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/315)).
 
 - DJ Rig's Coach shows whether the focused deck's next section is predicted to
   land on a downbeat of the reference deck. The chip says **PHRASE LOCKED** or
   shows a signed offset in beats ([#146](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/146)).
   The bundled djaykit keeps deck tempo across a djay OSC restart, which phrase lock needs.
-  Not yet on the S8.
 
 ### Fixed
 
 - DJ Rig shows the last known title from djaykit when a deck goes stale, even if
   DJ Rig didn't see the track load. The title stays unverified and can't authorize a
   Browse load ([#309](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/309)).
-  Not yet on the S8.
 
 ## [0.8.2] - 2026-12-17
+
+Hardware notes from here back describe the original releases. For the later
+checks of inferred playback, title refresh and Browse refusals, see
+[0.9.1](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323).
 
 ### Changed
 
@@ -120,7 +131,7 @@ their detailed notes stay in `docs/release-*.md`.
   sky or a chosen Syphon feed. Both are optional. Built-in graphics take over if the
   feed stalls or the renderer fails
   ([#223](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/223)). Not yet on the S8.
-- [DJ Rig shows](docs/s8/app.md#dj-rig-010-v2) can share deck, footer and theme
+- [DJ Rig shows](docs/s8/app.md#dj-rig-v2) can share deck, footer and theme
   modules across workspaces. Preview and switch them on for either panel
   ([#222](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/222)). Not yet on the S8.
 - DJ Rig opens versioned [private practice](docs/s8/rig-replay.md#private-practice)
@@ -290,7 +301,7 @@ their detailed notes stay in `docs/release-*.md`.
   S8 panels requires confirmation. **Start S8** recognizes the App Store version of
   djay and reports missing setup before asking to take control.
   No published download; not a performance build and
-  not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-010-v2),
+  not yet on the S8 ([DJ Rig guide](docs/s8/app.md#dj-rig-v2),
   [#175](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/175)).
 
 - DJ Rig **Session details** shows source age, generation and transport evidence for

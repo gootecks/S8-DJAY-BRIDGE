@@ -14,6 +14,10 @@ below are from djay Pro 5 on this Mac (arm64, one 2560×1440 display) with an
 empty deck pair, the Skrillex SOMA test library (13 songs in `Music`) and the
 sidebar open.
 
+This research describes the visible AX sidebar, not DJ Rig's OSC deck feed.
+Use the [protected Browse validation](exact-load-validation.md) for the checks
+that must pass before DJ Rig can issue a load.
+
 <?toc?>
 
 - [djay Pro 6.0.2](#djay-pro-602)

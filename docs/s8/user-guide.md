@@ -1,20 +1,14 @@
 ---
-summary: "Playing a set with the Kontrol S8 and djay Pro through Kontrol S8 Bridge.app: setup, controls, screens, LEDs and limits, without MIDI knowledge."
+summary: "Operating the Kontrol S8 with djay Pro: V1 setup and controls, plus DJ Rig setup, protected Browse, recovery and limits."
 type: procedure
 issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300]
 ---
 
 # Kontrol S8 user guide
 
-This guide is for playing with the Traktor Kontrol S8 in djay Pro through the
-`Kontrol S8 Bridge` menu-bar app. It needs no MIDI knowledge. The S4 MK3 has its
-own [user guide](../user-guide.md).
-
-The app is built from source in this fork; there is no published download yet. How to
-build, sign and copy it to another Mac is in [the S8 app](app.md).
-
-These set instructions are for V1. The separate [DJ Rig preview](#trying-dj-rig-010)
-is not a replacement for your gig setup.
+The first sections cover the V1 `Kontrol S8 Bridge` menu-bar app, which you
+[build from source](app.md). For the published app, jump to [Trying DJ Rig](#trying-dj-rig).
+Keep V1 and your gig mapping for rollback. The S4 MK3 has its own [guide](../user-guide.md).
 
 <?toc
 max-level: 2
@@ -29,7 +23,7 @@ max-level: 2
 - [LEDs](#leds)
 - [Troubleshooting](#troubleshooting)
 - [Limits](#limits)
-- [Trying DJ Rig 0.1.0](#trying-dj-rig-010)
+- [Trying DJ Rig](#trying-dj-rig)
 - [DJ Rig panels, pages and browsing](#dj-rig-panels-pages-and-browsing)
 - [DJ Rig controls, shows and Performance Lock](#dj-rig-controls-shows-and-performance-lock)
 - [Audience output](#audience-output)
@@ -91,11 +85,11 @@ while the editor was open. That handoff is the suspected cause, not a confirmed 
    the run and until `NIHardwareAgent` has been restored.
 3. If the S8 goes dark unexpectedly or prompts for a mode change, stop the run and restore
    `NIHardwareAgent` before reopening Controller Editor. Do not change the controller's mode.
-4. Once the bridge is stopped, `NIHardwareAgent` is running again, and the app or
-   launcher has confirmed recovery (if it reports recovery status), reopen Controller
-   Editor. Confirm the normal labels, then check DECK selection on **both sides**:
-   A ↔ C on the left and B ↔ D on the right. Stop if a label, page, or deck selection
-   is wrong. Do not retry the bridge or change the template to work around it.
+4. After every Stop, wait for the bridge and its MIDI endpoints to disappear and
+   `NIHardwareAgent` to return. Once recovery is confirmed, reopen Controller Editor
+   to restore the lights and template; the agent running alone is not proof.
+   Check the labels and DECK selection on **both sides**: left A ↔ C, right B ↔ D.
+   If anything looks wrong, stop. Do not restart the bridge or change the template.
 
 DJ Rig, Kontrol S8 Bridge and the kit distinguish saved control values and deck page
 positions from template and mapping changes. If they report a configuration change
@@ -192,10 +186,12 @@ Open Run Log in the menu shows what happened in the current run.
 - The app was checked on the development Mac only, not yet on a second Mac. See
   [app.md](app.md#verification) for what was checked.
 
-## Trying DJ Rig 0.1.0
+## Trying DJ Rig
 
-Keep V1 for rollback. Open `~/Applications/DJ Rig.app` and [verify the build](app.md#dj-rig-010-v2).
-The monitor's record sleeves are decorative. Use **S8 Panels** for controller pages.
+[DJ Rig 0.9.2 (186)](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.2)
+is signed for Apple Silicon with Apple Development, not notarized. Follow
+[installation and first open](app.md#build-transfer-and-open-dj-rig) and verify the build.
+This is not clearance for a set. Use **S8 Panels** for controller pages.
 
 **Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
 **Audience** replace the monitor in the right pane. Use the sidebar or compact **More**;
@@ -204,19 +200,21 @@ compact mode also has an **Audience** button. Resizing never unlocks the rig.
 DJ Rig asks before discarding a draft when you switch views. Cancel to keep editing.
 Discarding does not undo saved, staged or applied changes.
 
-- **Show example** runs on the Mac only. Opening DJ Rig or the example does not
-  install mappings, stop NI or send anything to the S8.
-- **Live:** missing or stale data clears the affected track from the panels.
-  **(EST.)** means play or pause was inferred from movement. An unavailable deck
-  feed does not disable MIDI controls or LED feedback.
+- With the S8 stopped, **Show example** is offline and Mac-only. **Back to live**
+  returns to real data; it does not refresh OSC. For recorded practice snapshots,
+  use [Replay on Mac](rig-replay.md#private-practice) with forwarding stopped.
+- **Live:** stale data clears the affected panel. An **unknown** load stays unknown
+  even with fresh motion after a restart. Neither means empty. **(EST.)** means play
+  or pause was inferred. Missing telemetry does not stop MIDI or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`.
 - In **Track Titles**, **Automatically refresh missing titles at startup** is a
   saved preference, off by default. Turn it on only for stopped setup. On launch, DJ
   Rig can restart the enabled local OSC sender once, within the first 30 seconds.
   It needs fresh, stable evidence that A–D are stopped, its own bundled receiver,
-  live mode, an unlocked rig and the S8 stopped. The restart interrupts all four
-  decks' data briefly. It never restarts another receiver.
+  live mode, an unlocked rig and the S8 stopped. The restart briefly interrupts all
+  decks' data; it never restarts another receiver. See the [separate automatic checks
+  after receiver loss or an untitled load](app.md#connect-live-deck-data).
 - If titles stay missing, follow **Recover track titles**. Outside a set, check all
   four decks in djay, including hidden ones. With the decks and S8 stopped, unlock,
   choose **Refresh titles…** and confirm **All stopped — refresh** if offered.
@@ -231,36 +229,30 @@ Discarding does not undo saved, staged or applied changes.
   DJ Rig installs only missing mappings. In **Configuration**, **Bridge preset** chooses what
   the bridge sends. It does not change what djay has selected. In djay, choose
   `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r5.
-- Unlock if needed, then choose **Stop** to finish. After an interruption, reopen
-  DJ Rig and recover first. Wait for NI, then [verify both sides](#safe-s8-handoff)
-  before using V1 or NI.
+- Unlock if needed, then choose **Stop**. After an interruption, reopen DJ Rig and
+  [recover](app.md#start-stop-and-recover-dj-rig) first. Follow the
+  [safe handoff](#safe-s8-handoff) before switching to V1 or NI.
 
 ### Attended DJ Rig check
 
-This clean second-Mac check is unrun, so never test at a gig. After the offline check,
-record build, signature, mapping, labels and deck selection. Load distinct tracks on
-A/B, choose **Back to live** and verify the feed. Attach expected images from panel
-bytes to #175 and the PR. Get explicit approval to stop NI and send LEDs and panels,
-and follow the [safe handoff](#safe-s8-handoff).
+[#323] checked protected loads on A–D and Editor-assisted Stop on 0.9.1 (184).
+The [physical refusal and recovery recheck on 0.9.2][#328], [clean-Mac check][#219]
+and [whole-set rehearsal][#221] are separate and pending.
 
-1. Run once for up to five minutes with the planned layout and mapping. Play and pause
-   each side. Compare deck response, PLAY LEDs, titles and progress on both physical
-   panels with djay and the live window.
-2. Stop immediately on startup failure, wrong deck, dark or stale panel, unexpected
-   LED, disconnect or lost control. Verify bridge exit and NI recovery, then reopen
-   Controller Editor and check labels and selectors on both sides.
-3. [Recover](app.md#start-stop-and-recover-dj-rig) before retrying. A forced interruption
-   needs separate approval after clean rollback. Leave templates, USB mode and firmware
-   alone. Record duration, recovery and MIDI, LED and panel results per side. Mark
-   anything not observed as untested.
+Check off-air with approval. Record build, signature, mapping and original setup. In **Live**,
+compare deck response, PLAY LEDs, titles and progress against djay on both sides.
+Stop for wrong output or lost control; verify NI recovery and leave firmware, USB
+mode and templates unchanged. Only mark what you observed.
+
+[#323]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323
+[#328]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328
+[#219]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/219
+[#221]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/221
 
 ## DJ Rig panels, pages and browsing
 
-These steps are for the DJ Rig V2 source preview ([#177]), not the V1 screens above.
-Try them on the Mac without **Start S8**. The changes have not been checked on the
-S8; keep V1 for sets.
-
-[#177]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/177
+These are DJ Rig pages, not the V1 screens above. Try them on the Mac without
+**Start S8** first. A Mac preview does not prove what appears on the S8.
 
 ### Pages
 
@@ -301,7 +293,7 @@ To switch pages with playback, open **Layout Studio → Page**, choose **Left** 
 **Right**, and enable **Automatic Deck / Coach** for that side. Choose a page for
 **When idle** and **When playing**, then **Apply**. In the panel's page menu, turn
 off **Pin page** and choose **Automatic** to clear a manual choice for the current
-deck. The rule needs a fresh, loaded deck with known play or pause; otherwise the
+deck. The rule needs a fresh, loaded deck with observed play or pause; otherwise the
 automatic page is **DECK**. A temporary view still takes priority until you close it.
 
 ### Browsing
@@ -336,7 +328,8 @@ tracks to revisit. Both panels share the lists, but djay does not receive them.
 Open the list's page and move to a row. In **Browser options**, use **Up** or **Down**
 to reorder it, **Remove** to delete it, or **Clear** to empty that list.
 
-For **NEXT UP**, start with a djaykit export. Run this command in djaykit:
+For **NEXT UP**, use djaykit's candidate exporter offline.
+The bundled receiver does not make this file:
 
 ```sh
 uv run python -m djaykit.candidates --input /path/to/djay.json \
@@ -359,11 +352,12 @@ With the S8 stopped and unlocked, open **Assignments → Browse knobs**. Keep bo
 knobs in djay (the default) or route just the left or right knob to DJ Rig for the next
 **Start S8**. Turning and pressing stay together, including with Shift.
 
-See [Browse load setup](exact-load-validation.md#protected-local-loading) for permissions,
-djay settings and how to [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
-Turn **BROWSE → Library** and check that djay's highlight follows. Press once.
-Only a confirmed paused load returns to **DECK**. Follow recovery steps off-air.
-**Previous load refused** describes the last press, not permission to load.
+Protected loads require Default r9, live data for A–D and a visible, confirmed empty
+target. See [Browse load setup](exact-load-validation.md#protected-local-loading) and
+[staging a spoken clip](exact-load-validation.md#stage-an-announcement). Turn the
+routed knob in independent **BROWSE → Library**, check both highlights, then press once.
+Only a confirmed exact, paused load returns that panel to **DECK**. Follow any recovery
+steps off-air. **Previous load refused** describes the last press, not permission to load.
 
 | Refusal                  | Fix                                        |
 | ------------------------ | ------------------------------------------ |
@@ -401,9 +395,9 @@ Without a prediction, look for a prompt like **Play B** or **Exit loop on A**.
 tempos, not live speeds. Even at matching tempos, **No fresh prediction** means Coach
 can't confirm the timing yet. Check by ear. The chip never authorizes a load.
 
-**DECK** shows saved cue points when djaykit can identify the track in your library.
-The bundled service recognises accented titles and artists. Small differences in track
-length are fine, but a different cut can hide the cues.
+**DECK** shows saved cue points for a resolved track. Small length differences are
+fine, but a different cut can hide the cues. Dashes for BPM or key mean no verified
+live value; do not substitute library tags for it ([#279](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/279)).
 
 A filled flag uses the saved colour. An outline means the colour is unknown,
 even if djay shows a colour for that cue number or song section. Changes can take
@@ -477,15 +471,15 @@ for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-
 
 ## Audience output
 
-Not yet on the S8. Display, receiver and midnight checks are still pending; don't rely
-on video for a set. See the [rehearsal plan](audience-rehearsal.md) and [notes](app.md#audience-output-178).
+This is Mac video, independent of the S8. The venue receiver and midnight checks are
+pending. See the [rehearsal plan](audience-rehearsal.md) before routing it to a TV.
 
 Open **Audience** in the sidebar or with its compact button. The separate borderless
 output shows only the scene and keeps running when you switch views.
 
-- **Display.** Choose an extended TV by name, not a mirror or primary display.
-  **Preview window** shows the scene on this Mac only. **Arm display** starts output.
-  Performance Lock blocks arming and schedule changes but never a cut, resume or stop.
+- **Display.** Blank the physical switcher first. Select an extended TV, not a mirror
+  or primary display. Choose **Safe / Fallback**, then **Arm display** and verify black.
+  **Preview window** is Mac-only. Lock blocks arming and schedule changes, not cuts or Stop.
 - **Blackout.** Cuts to black while the clock runs. **Resume scene** brings back the
   current scene. Check the actual picture, not just the laptop message.
 - **Visual.** Before arming, choose **Built-in** or **Metal · Aurora**. To show
@@ -496,9 +490,9 @@ output shows only the scene and keeps running when you switch views.
   reset the choice, so select the feed again before arming the venue display.
 - **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
   At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
-  **Rehearse 35 min** time-shifts it once from armed, without changing the Mac clock.
+  **Rehearse 35 min** runs from armed, unlocked and not manually cut, without changing the Mac clock.
 - **Now Playing.** Off until you enable **Show title and artist to the audience**;
   then only a fresh, confirmed playing track shows.
-- **Close / Stop**, sleep and display loss disarm output, revoke title sharing and
-  end rehearsal. After waking or reconnecting, check the destination and arm again.
-  Opt back in to share titles. **Resume scene** cannot reopen a disarmed output.
+- Blank the switcher before **Close / Stop** and on loss. Stop, sleep and display loss
+  disarm, revoke sharing and end rehearsal. After reconnection, arm deliberately;
+  **Resume scene** cannot reopen a disarmed output.

@@ -70,8 +70,8 @@ cargo build --release --example s8-input-diff
 
 Type a step label and press Enter **before** each control, for example `L-play`,
 then perform the motion. Labels are stamped into the log and printed as
-`=== step: <label> ===`. Use the step labels in the tables below so the log can
-be grouped later. Stop with Ctrl-C. Offline check of any log:
+`=== step: <label> ===`. Use the [checklist labels](capture-checklist.md#controls)
+so the log can be grouped later. Stop with Ctrl-C. To read a saved log offline:
 
 ```sh
 ./target/release/examples/s8-input-diff --replay /tmp/s8-capture-....jsonl --log /tmp/replay.jsonl
