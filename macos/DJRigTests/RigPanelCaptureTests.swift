@@ -290,6 +290,8 @@ private func readPipe(_ reader: FileHandle, upTo limit: Int) throws -> Data {
     let deadline = DispatchTime.now() + .seconds(5)
     var data = Data(count: limit)
     let received = try data.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+        guard limit > 0 else { return 0 }
+        let baseAddress = try XCTUnwrap(buffer.baseAddress)
         var offset = 0
         while offset < limit {
             var event = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
@@ -302,7 +304,7 @@ private func readPipe(_ reader: FileHandle, upTo limit: Int) throws -> Data {
             }
             guard ready != -1 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
             guard ready > 0 else { throw CaptureFailure("Timed out draining the PanelOutput pipe") }
-            let count = read(descriptor, buffer.baseAddress!.advanced(by: offset), limit - offset)
+            let count = read(descriptor, baseAddress.advanced(by: offset), limit - offset)
             if count == -1, errno == EINTR {
                 continue
             }

@@ -11,7 +11,10 @@ package final class LiveWaveformClient: @unchecked Sendable {
     private var retry = 0.25
 
     package init(port: UInt16) {
-        endpoint = URL(string: "ws://127.0.0.1:\(port)/v2")!
+        guard let endpoint = URL(string: "ws://127.0.0.1:\(port)/v2") else {
+            preconditionFailure("Invalid loopback waveform WebSocket URL")
+        }
+        self.endpoint = endpoint
     }
 
     deinit {

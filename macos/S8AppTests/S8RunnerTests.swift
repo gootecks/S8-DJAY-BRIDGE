@@ -3,20 +3,16 @@ import XCTest
 
 @MainActor
 final class S8RunnerTests: XCTestCase {
-    private var probe: FakeProbe!
-    private var agent: FakeAgent!
-    private var host: FakeHost!
-    private var folder: TestFolder!
-    private var defaults: UserDefaults!
+    private lazy var probe = FakeProbe()
+    private lazy var agent = FakeAgent()
+    private lazy var host = FakeHost()
+    private lazy var folder = TestFolder()
+    private var defaults: UserDefaults?
     private var prompts: [[String]] = []
     private var answer = true
 
     override func setUp() async throws {
-        probe = FakeProbe()
-        agent = FakeAgent()
-        host = FakeHost()
-        folder = TestFolder()
-        defaults = UserDefaults(suiteName: "S8RunnerTests-\(UUID().uuidString)")
+        defaults = try XCTUnwrap(UserDefaults(suiteName: "S8RunnerTests-\(UUID().uuidString)"))
         prompts = []
         answer = true
         let source = folder.folder("bundle")
@@ -33,6 +29,7 @@ final class S8RunnerTests: XCTestCase {
     }
 
     private func makeRunner() -> S8Runner {
+        guard let defaults else { preconditionFailure("Missing test user defaults") }
         let logs = folder.folder("logs")
         return S8Runner(
             probe: probe,
@@ -87,7 +84,7 @@ final class S8RunnerTests: XCTestCase {
         XCTAssertTrue(runner.detail.contains("r4 stays as rollback"))
         XCTAssertEqual(try Data(contentsOf: rollback), Data("edited".utf8))
 
-        host.running.onStop = { [host] in host?.onExit?(0) }
+        host.running.onStop = { [host] in host.onExit?(0) }
         await runner.stop()
         XCTAssertTrue(host.running.stopped)
         XCTAssertEqual(agent.events, ["stop", "restore"])

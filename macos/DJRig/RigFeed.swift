@@ -17,7 +17,10 @@ final class RigFeed: @unchecked Sendable {
     private var retryDelay = RigFeed.initialRetryDelay
 
     init(port: UInt16 = 10002) {
-        endpoint = URL(string: "ws://127.0.0.1:\(port)/v2")!
+        guard let endpoint = URL(string: "ws://127.0.0.1:\(port)/v2") else {
+            preconditionFailure("Invalid loopback rig feed WebSocket URL")
+        }
+        self.endpoint = endpoint
     }
 
     deinit {

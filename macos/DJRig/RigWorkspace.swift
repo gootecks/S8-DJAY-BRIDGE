@@ -230,7 +230,7 @@ final class RigWorkspace: ObservableObject {
         guard let saved = savedExpansion else { return }
         savedExpansion = nil
         for panel in [PanelSide.left, .right] {
-            update(panel) { $0.overlay = saved.overlays[panel] ?? nil }
+            update(panel) { $0.overlay = saved.overlays[panel].flatMap { $0 } }
         }
         left.restoreNavigation(saved.left)
         right.restoreNavigation(saved.right)
