@@ -16,8 +16,14 @@ final class AudienceManager: ObservableObject {
     static let latencyLimit = AudienceSchedule.maximumLatencyMilliseconds
 
     let output: AudienceOutput
-    /// Integration hook: true while Performance Lock forbids opening output.
-    @Published var locked = false
+    let relay: AudienceRelayController
+    @Published var locked = false {
+        didSet {
+            if locked {
+                relay.stop()
+            }
+        }
+    }
 
     @Published private(set) var armed = false
     @Published private(set) var cutActive = false
@@ -32,9 +38,23 @@ final class AudienceManager: ObservableObject {
     /// Private operator opt-in to show the confirmed fresh title and artist.
     /// Always off at start and revoked on disarm, loss and shutdown.
     @Published private(set) var shareTrack = false
-    @Published var mode: AudienceMode = .blackout
+    @Published var mode: AudienceMode = .blackout {
+        didSet {
+            if mode == .blackout {
+                relay.stop()
+            }
+        }
+    }
+
     /// nil means the windowed preview on this Mac, never a real audience feed.
-    @Published var display: UInt32?
+    @Published var display: UInt32? {
+        didSet {
+            if oldValue != display {
+                relay.stop()
+            }
+        }
+    }
+
     @Published var timeZoneText: String
     @Published var latencyText: String
 
@@ -53,9 +73,11 @@ final class AudienceManager: ObservableObject {
     init(
         now: @escaping () -> Date = Date.init,
         presenter custom: AudiencePresenter? = nil,
-        output audience: AudienceOutput? = nil
+        output audience: AudienceOutput? = nil,
+        relay customRelay: AudienceRelayController? = nil
     ) {
         self.now = now
+        relay = customRelay ?? AudienceRelayController()
         let audience = audience ?? AudienceOutput()
         output = audience
         presenter = custom ?? AudiencePresenter(
@@ -151,8 +173,8 @@ final class AudienceManager: ObservableObject {
         arm()
     }
 
-    /// Safe scene: plain black as the mode, manual cut cleared.
     func safe() {
+        relay.stop()
         rehearsalTarget = nil
         mode = .blackout
         cutActive = false
@@ -164,12 +186,14 @@ final class AudienceManager: ObservableObject {
 
     /// Always allowed, including under Performance Lock.
     func disarm() {
+        relay.stop()
         guard armed else { return }
         presenter.close()
         reset(message: "Disarmed. Output is closed.")
     }
 
     func shutdown() {
+        relay.stop()
         systemAudio.stop()
         savedAudioRefresh?.cancel()
         presenter.close()
@@ -180,6 +204,7 @@ final class AudienceManager: ObservableObject {
 
     /// Immediate blackout that wins over every mode until resumed.
     func cutToBlack() {
+        relay.stop()
         cutActive = true
         guard armed else { return }
         status = "Cut to black. Resume to return to the scene."
@@ -213,11 +238,21 @@ final class AudienceManager: ObservableObject {
             let worker = Task.detached(priority: .utility) { AudienceDjayAudio.read() }
             let saved = await worker.value
             guard !Task.isCancelled else { return }
-            self?.savedDjayAudio = saved
+            self?.recordSavedAudio(saved)
+        }
+    }
+
+    func recordSavedAudio(_ saved: AudienceDjayAudio) {
+        savedDjayAudio = saved
+        if let request = relay.request, request.sourceUID != saved.relaySourceUID {
+            relay.stop(fault: "djay’s saved S8 Main/Cue route changed or is unavailable.")
         }
     }
 
     func recordSystemAudio(_ device: AudienceAudioDevice?) {
+        if let request = relay.request, request.macOutput != device {
+            relay.stop(fault: "The Mac’s audio output changed. Check it before restarting.")
+        }
         if let previousUID = systemAudioDevice?.uid, previousUID != device?.uid, !systemAudioChanged {
             systemAudioChanged = true
         }
@@ -292,6 +327,7 @@ extension AudienceManager {
     }
 
     private func reset(message: String) {
+        relay.stop()
         stopTimer()
         clock.suspend()
         if rehearsalTarget != nil {

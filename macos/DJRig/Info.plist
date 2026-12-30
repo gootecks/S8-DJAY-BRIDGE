@@ -24,6 +24,8 @@
     <string>1</string>
     <key>DJRigCommit</key>
     <string>dev</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>DJ Rig needs audio access to send djay’s S8 master channels 1–2 to your selected AirPlay receiver. Audio is not saved.</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
 </dict>

@@ -2,19 +2,23 @@ import AudioToolbox
 import CoreAudio
 import Foundation
 
-struct AudienceDjayAudio: Equatable {
+struct AudienceDjayAudio: Equatable, Sendable {
     let main: String?
     let cue: String?
+    var relaySourceUID: String?
 
     private static let unknown = Self(main: nil, cue: nil)
 
     /// A fresh read of djay's last saved setup, not its in-memory or live signal route.
     /// CoreAudio is used only to resolve and validate those saved output ports.
-    static func read() -> Self {
+    static var preferences: URL {
         let domain = "com.algoriddim.djay-iphone-free"
-        let preferences = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
             "Library/Containers/\(domain)/Data/Library/Preferences/\(domain).plist"
         )
+    }
+
+    static func read() -> Self {
         guard let data = try? Data(contentsOf: preferences) else { return unknown }
         return decodeSaved(data, resolve: resolveOutput)
     }
@@ -32,15 +36,34 @@ struct AudienceDjayAudio: Equatable {
               !usesSplitOutput(latest["splitOutput"])
         else { return unknown }
 
-        return Self(
-            main: label(latest["masterDevicePort"], resolve: resolve),
-            cue: label(latest["monitorDevicePort"], resolve: resolve)
-        )
+        let main = port(latest["masterDevicePort"], resolve: resolve)
+        let cue = port(latest["monitorDevicePort"], resolve: resolve)
+        return Self(main: main?.label, cue: cue?.label, relaySourceUID: relayUID(main: main, cue: cue))
     }
 
-    private static func label(
+    private static func relayUID(main: Port?, cue: Port?) -> String? {
+        guard let main, let cue, main.uid == cue.uid,
+              main.channels == 4, cue.channels == 4,
+              main.name == "Traktor Kontrol S8", cue.name == main.name,
+              main.offset == 0, cue.offset == 2
+        else { return nil }
+        return main.uid
+    }
+
+    private struct Port {
+        let uid: String
+        let name: String
+        let channels: Int
+        let offset: Int
+
+        var label: String {
+            channels == 2 ? name : "\(name) ch \(offset + 1)–\(offset + 2)"
+        }
+    }
+
+    private static func port(
         _ value: Any?, resolve: (String) -> (name: String, channels: Int)?
-    ) -> String? {
+    ) -> Port? {
         guard let port = value as? [String: Any],
               let uid = port["device"] as? String, !uid.isEmpty,
               let offset = port["channelOffset"] == nil ? 0 : integer(port["channelOffset"]),
@@ -49,7 +72,7 @@ struct AudienceDjayAudio: Equatable {
               channels >= 2, offset <= channels - 2
         else { return nil }
 
-        return channels == 2 ? name : "\(name) ch \(offset + 1)–\(offset + 2)"
+        return Port(uid: uid, name: name, channels: channels, offset: offset)
     }
 
     private static func integer(_ value: Any?) -> Int? {
