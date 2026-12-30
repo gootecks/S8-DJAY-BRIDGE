@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Drives the off-main engine for one canvas. `image` is nil (black) until a frame for the *current*
-/// scene and size arrives; a late frame from an older scene, or a failed render, never reaches the screen.
+/// Drives the off-main engine for one canvas. Only countdown ticks keep the last
+/// picture while rendering. Scene changes, resizing and render failures go black.
 @MainActor
 final class AudienceArtModel: ObservableObject {
     static let frameMaxAge: TimeInterval = 1
@@ -26,7 +26,12 @@ final class AudienceArtModel: ObservableObject {
 
     func update(scene: PublicScene, points: CGSize, scale: CGFloat, frames: AudienceFrameMailbox?) {
         let size = AudienceArtRequest.pixelSize(points: points, scale: scale)
-        let changed = scene != self.scene || size?.width != pixels?.width || size?.height != pixels?.height
+        let resized = size?.width != pixels?.width || size?.height != pixels?.height
+        let changed = scene != self.scene || resized
+        let keepPicture = switch (self.scene, scene) {
+        case (.countdown, .countdown): !resized
+        default: false
+        }
         self.scene = scene
         pixels = size
         self.frames = frames
@@ -34,9 +39,11 @@ final class AudienceArtModel: ObservableObject {
             if timer == nil {
                 started = Date()
             }
-            // Anything already in flight belongs to the previous scene or size.
+            // Even when holding a displayed countdown, reject any older tick still rendering.
             barrier = (engine?.latestSequence ?? 0) + 1
-            image = nil
+            if !keepPicture {
+                image = nil
+            }
         }
         schedule()
         guard changed else { return }

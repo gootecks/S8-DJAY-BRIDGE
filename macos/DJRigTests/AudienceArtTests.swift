@@ -257,22 +257,67 @@ final class AudienceArtTests: XCTestCase {
     // MARK: Model fallback
 
     @MainActor
-    func testModelDropsFramesFromEarlierSceneAndFailureStaysBlack() throws {
+    func testModelClearsImmediatelyOnSceneChangeResizeBlackoutAndStop() throws {
         let model = AudienceArtModel(renderer: { _ in nil })
-        let size = CGSize(width: 320, height: 180)
-        model.update(scene: .countdown(5), points: size, scale: 1, frames: nil)
-        let late = try XCTUnwrap(solid(1))
-        model.accept(0, late)
-        XCTAssertNil(model.image, "frame older than the current scene is rejected")
-        model.update(scene: .blackout, points: size, scale: 1, frames: nil)
-        model.accept(10000, late)
-        XCTAssertNil(model.image, "blackout never shows a picture")
-        model.update(scene: .countdown(4), points: size, scale: 1, frames: nil)
-        model.accept(10000, late)
+        let size = CGSize(width: 64, height: 64)
+        let picture = try XCTUnwrap(solid(1))
+        let resized = try XCTUnwrap(solid(1, size: 128))
+        let title = PublicTrack(title: "Midnight City", artist: "M83")
+
+        model.update(scene: .nowPlaying(title), points: size, scale: 1, frames: nil)
+        model.accept(1, picture)
         XCTAssertNotNil(model.image)
-        model.update(scene: .countdown(3), points: size, scale: 1, frames: nil)
-        XCTAssertNil(model.image, "scene change clears the old picture at once")
+        model.update(scene: .countdown(5), points: size, scale: 1, frames: nil)
+        XCTAssertNil(model.image, "entering the countdown clears the track title immediately")
+        model.accept(1, picture)
+        XCTAssertNil(model.image, "late track art cannot reappear during the countdown")
+
+        model.accept(2, picture)
+        XCTAssertNotNil(model.image)
+        model.update(scene: .countdown(4), points: size, scale: 2, frames: nil)
+        XCTAssertNil(model.image, "a tick that changes pixel size clears the old picture")
+        model.accept(2, picture)
+        XCTAssertNil(model.image, "late art at the old size cannot reappear")
+
+        model.accept(3, resized)
+        XCTAssertNotNil(model.image)
+        model.update(scene: .blackout, points: size, scale: 2, frames: nil)
+        XCTAssertNil(model.image, "blackout clears immediately")
+        model.accept(4, resized)
+        XCTAssertNil(model.image, "blackout never shows a picture")
+
+        model.update(scene: .countdown(3), points: size, scale: 2, frames: nil)
+        model.accept(4, resized)
+        XCTAssertNotNil(model.image)
         model.stop()
-        XCTAssertNil(model.image)
+        XCTAssertNil(model.image, "stop clears immediately")
+        model.accept(5, resized)
+        XCTAssertNil(model.image, "stop cannot be undone by a late picture")
+    }
+
+    @MainActor
+    func testCountdownKeepsLastPictureUntilCurrentRenderCompletes() throws {
+        let model = AudienceArtModel(renderer: { _ in nil })
+        let size = CGSize(width: 64, height: 64)
+        let first = try XCTUnwrap(solid(0.25))
+        let stale = try XCTUnwrap(solid(0.5))
+        let current = try XCTUnwrap(solid(0.75))
+
+        model.update(scene: .countdown(5), points: size, scale: 1, frames: nil)
+        model.accept(1, first)
+        XCTAssertTrue(model.image === first)
+        model.update(scene: .countdown(4), points: size, scale: 1, frames: nil)
+        XCTAssertTrue(model.image === first, "the next tick does not blank the display")
+        model.update(scene: .countdown(3), points: size, scale: 1, frames: nil)
+        XCTAssertTrue(model.image === first, "another pending tick still shows the last picture")
+        model.accept(2, stale)
+        XCTAssertTrue(model.image === first, "the superseded tick cannot replace the picture")
+        model.accept(3, current)
+        XCTAssertTrue(model.image === current, "the current render replaces the held picture")
+
+        model.update(scene: .countdown(2), points: size, scale: 1, frames: nil)
+        XCTAssertTrue(model.image === current)
+        model.accept(4, nil)
+        XCTAssertNil(model.image, "failure of the current render clears the held picture")
     }
 }
