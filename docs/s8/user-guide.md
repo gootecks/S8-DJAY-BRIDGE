@@ -362,7 +362,8 @@ knobs in djay (the default) or route just the left or right knob to DJ Rig for t
 See [Browse load setup](exact-load-validation.md#protected-local-loading) for permissions,
 djay settings and how to [stage a spoken clip](exact-load-validation.md#stage-an-announcement).
 Turn **BROWSE → Library** and check that djay's highlight follows. Press once.
-Only a confirmed paused load returns to **DECK**. A refusal names the target deck.
+Only a confirmed paused load returns to **DECK**. Follow recovery steps off-air.
+**Previous load refused** describes the last press, not permission to load.
 
 | Refusal                  | Fix                                        |
 | ------------------------ | ------------------------------------------ |

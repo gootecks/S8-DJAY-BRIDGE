@@ -221,14 +221,19 @@ to djay loads djay's selection directly, without DJ Rig's checks.
 
 A refusal keeps the highlight. **Load unconfirmed** means the note may already
 have loaded a track. Check djay before pressing again. DJ Rig never retries or
-sends Play. These MIDI loads have not yet passed an attended check.
+sends Play. The [0.9.1 attended check](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323)
+covered protected loads on A–D. It did not test the new recovery display.
 
 **Unknown since restart** names decks for which djay has not reported a load or
 eject. Silence does not prove a deck empty. Off-air, check those decks in Four Decks.
 
 For each empty deck, load and eject a test track in djay. Never replace a playing
 track. For stale data, restore the feed and wait for fresh evidence on all four
-decks.
+decks. Traffic alone does not tell DJ Rig whether a deck holds a track.
+
+The panel and Mac mirror show the recovery step below the reason. Once the blocker clears,
+the previous refusal is not permission to load. Recheck the target and both
+highlights before a new press. Each press runs the checks again.
 
 **Play state unknown** names a loaded deck, not necessarily the target. djay
 reports play or pause only on load or eject, so for the other decks DJ Rig
