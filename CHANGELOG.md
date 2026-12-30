@@ -10,6 +10,11 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Audience output no longer flashes black between countdown seconds
+  ([#318](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/318)).
+
 ## [0.9.0] - 2026-12-29
 
 ### Added
