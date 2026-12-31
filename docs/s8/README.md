@@ -30,6 +30,8 @@ max-level: 2
   and djay’s Default crossfade curve. A continuous visualizer is still planned
   ([#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347),
   [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
+  The private Audience panel page and recovery diagnostics are not in the
+  0.9.2 download. See the [operator guide](user-guide.md#audience-output).
 - **S8 crossfader assignments from source:** Start leaves djay's assignments
   unchanged with either preset. This fix is not in the 0.9.2 download. See
   [crossfader setup](user-guide.md#controls-default-layout)
@@ -156,9 +158,24 @@ not let DJ Rig control it; see the [protected load setup](exact-load-validation.
 the S8 partner. The phrase chip explains why timing is unavailable, separately
 from audibility. Matching reported BPM doesn't guarantee a prediction.
 
-**NEXT UP** shows ranked suggestions from the offline `next-up.json`
-file. Verified C/D waveforms can scroll across adjacent sections of analysis.
-**Close / Stop**, display loss and Mac sleep disarm audience output. The
+**NEXT UP** shows ranked suggestions from the offline `next-up.json` file.
+In source builds, the private **Audience** page replaces it in the default panel
+cycle ([#356](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/356)). Saved choices,
+pins, replay and explicit `queue` bindings can still open the suggestions. The local
+**Up Next** queue and its button 7 shortcut are unchanged. See
+[default controls and compatibility](app.md#dj-rig-panels-177).
+
+**Close / Stop**, display loss and Mac sleep disarm audience output. Source builds
+explain when external arming is blocked
+([#354](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/354)) and log private
+deck evidence after reconnect
+([#355](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/355)).
+[Display recovery](app.md#audience-output-178) and
+[deck recovery](app.md#connect-live-deck-data) are separate checks. Local Preview
+does not verify MacBook relaunch recovery, Apple TV over AirPlay or the physical S8.
+Those checks are still outstanding for these changes.
+
+Verified C/D waveforms can scroll across adjacent sections of analysis. The
 [prior attended batch (#317)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/317)
 covered the deck monitor, Coach, lock and private-display checks across multiple
 builds. A private display check is not venue sign-off.

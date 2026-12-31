@@ -71,22 +71,43 @@ enum RigWorkspaceEvent: Equatable {
     }
 }
 
+/// Carries raw counts only for a continuous turn on one Audience encoder.
+@MainActor
+struct RigAudienceEncoder {
+    private var accumulator = EncoderAccumulator()
+    private var context: RigContext?
+    private var lastTurn: TimeInterval?
+
+    mutating func add(
+        _ delta: Int, on side: S8Views.PanelSide, encoder: Int, context: RigContext?, at now: TimeInterval
+    ) -> Int {
+        if self.context != context || lastTurn.map({ now - $0 >= 0.25 }) == true {
+            accumulator = EncoderAccumulator()
+        }
+        self.context = context
+        lastTurn = now
+        let limit = RigWorkspace.maxDetentsPerEvent * EncoderAccumulator.countsPerRow
+        return accumulator.add(side: side == .left ? .left : .right, encoder: encoder,
+                               delta: min(max(delta, -limit), limit))
+    }
+}
+
 extension RigWorkspace {
     /// Applies one bridge line. Unknown or malformed lines are ignored.
     ///
     /// Deck selection and display buttons are independent of Browse knob ownership.
-    /// Screen encoders are routed by `RigControls`, which scales only their list actions.
-    func handle(_ line: String) {
+    /// Explicit encoder assignments and list actions are handled upstream by `RigControls`.
+    func handle(_ line: String, at now: TimeInterval? = nil, audienceContext: RigContext? = nil) {
         guard let event = RigWorkspaceEvent(line) else { return }
         switch event {
         case let .deck(side, deck):
             physical(deck, on: side)
         case let .button(side, slot, down):
-            if down {
+            if !handleAudienceButton(slot, down: down, on: side), down {
                 pressButton(slot, on: side)
             }
-        case .encoder:
-            break
+        case let .encoder(side, encoder, delta):
+            handleAudienceEncoder(encoder, delta: delta, on: side, context: audienceContext, at: now)
         case let .browse(side, delta):
             if browseRoute.owns(side) {
                 browse(delta, on: side)
@@ -95,6 +116,37 @@ extension RigWorkspace {
             if browseRoute.owns(side) {
                 handleBrowsePress(down: down, on: side)
             }
+        }
+    }
+
+    func resetAudienceEncoders(on side: S8Views.PanelSide? = nil, encoder: Int? = nil) {
+        if let side, let encoder {
+            audienceEncoders[side]?.removeValue(forKey: encoder)
+        } else if let side {
+            audienceEncoders.removeValue(forKey: side)
+        } else {
+            audienceEncoders.removeAll(keepingCapacity: true)
+        }
+    }
+
+    private func handleAudienceButton(_ slot: Int, down: Bool, on side: S8Views.PanelSide) -> Bool {
+        guard page(side) == .audience, audience?.handleAudienceButton(slot, down: down) == true else { return false }
+        if down {
+            resetAudienceEncoders()
+        }
+        return true
+    }
+
+    private func handleAudienceEncoder(
+        _ encoder: Int, delta: Int, on side: S8Views.PanelSide, context: RigContext?, at now: TimeInterval?
+    ) {
+        guard page(side) == .audience, let audience, audience.armed, (1 ... 3).contains(encoder), delta != 0 else {
+            return
+        }
+        let rows = audienceEncoders[side, default: [:]][encoder, default: RigAudienceEncoder()]
+            .add(delta, on: side, encoder: encoder, context: context, at: now ?? ProcessInfo.processInfo.systemUptime)
+        if rows != 0 {
+            audience.handleAudienceTurn(encoder, clockwise: rows > 0)
         }
     }
 

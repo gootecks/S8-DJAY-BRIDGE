@@ -28,9 +28,10 @@ public enum RigPageRenderer {
             case .browser: RigPageContent.drawList(canvas, labeledBrowser(input), in: main, accent: accent)
             case .upNext, .requests, .parkingLot, .nextUp:
                 RigPageContent.drawList(canvas, input.list, in: main, accent: accent)
+            case .audience: RigAudiencePage.draw(canvas, input.audience, in: main)
             }
         }
-        if input.layout.footerModule != .hidden {
+        if input.page != .audience, input.layout.footerModule != .hidden {
             clipped(canvas, input.layout.footer) {
                 if input.layout.footerModule == .status {
                     drawStatusFooter(canvas, input.deck, in: input.layout.footer, mixFocus: input.page == .coach)
@@ -65,9 +66,9 @@ public enum RigPageRenderer {
     }
 
     private static func drawStrip(_ canvas: Canvas, current: RigPage, accent: RGB) {
-        let pages = RigPage.allCases
-        let slot = CGFloat(Metrics.width) / CGFloat(pages.count)
-        for (index, page) in pages.enumerated() {
+        let slot = CGFloat(Metrics.width) / CGFloat(RigPage.cycle.count)
+        for (index, standardPage) in RigPage.cycle.enumerated() {
+            let page = current == .nextUp && standardPage == .audience ? .nextUp : standardPage
             let rect = CGRect(x: CGFloat(index) * slot + 2, y: 3, width: slot - 4, height: stripHeight - 8)
             let selected = page == current
             if selected {

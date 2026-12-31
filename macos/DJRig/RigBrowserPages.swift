@@ -17,7 +17,7 @@ extension RigBrowser {
         case .browser: browserList()
         case .upNext, .requests, .parkingLot: queueList(page)
         case .nextUp: nextUpList()
-        case .coach, .deck: RigList(source: "", rows: [], selection: nil, message: nil)
+        case .coach, .deck, .audience: RigList(source: "", rows: [], selection: nil, message: nil)
         }
     }
 
@@ -41,7 +41,7 @@ extension RigBrowser {
             queueCursors[page, default: BrowserCursor()].move(delta, in: items.lazy.map(\.id), window: window)
         case .nextUp:
             moveNextUp(delta)
-        case .coach, .deck:
+        case .coach, .deck, .audience:
             break
         }
     }

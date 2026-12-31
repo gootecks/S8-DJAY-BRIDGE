@@ -1,7 +1,7 @@
 ---
-summary: "Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table."
+summary: Rehearse one wireless venue feed and check recovery off air.
 type: procedure
-issues: [178, 181, 187, 337, 340]
+issues: [178, 181, 187, 337, 340, 354, 355, 356]
 ---
 
 # Audience feed rehearsal (#187)
@@ -159,6 +159,60 @@ Pick two distinct local recordings with test-safe embedded covers and one withou
    Check that no old cover or wrong artist remains.
 6. Choose **Close / Stop**. Reopen the preview and confirm sharing is off. For the
    armed display, also confirm revocation after loss in the disconnect step.
+
+## Private recovery checks
+
+Use a source build on the MacBook with a private Apple TV set to extend the display.
+Keep the venue feed blanked and the wired master and cue routes unchanged. Use an
+approved, attended off-air run for any S8 output. Not yet on the S8.
+
+### Audience output recovery
+
+1. With **Visual** armed, let a track end while the Syphon sender keeps publishing.
+   In separate trials, let the sender go quiet and then quit it. Keep the display
+   connected. If frames stop, expect built-in graphics, not a disarm. Check **Blackout**,
+   **Resume scene**, another scene and **Close / Stop** with the S8 running and stopped.
+   Do not restart DJ Rig or the S8 to recover the picture.
+2. In a separate trial, disconnect the receiver, then reconnect it in macOS Displays.
+   Check that loss closes output, does not move a window to the Mac's primary display
+   and revokes title sharing. Output must stay off on reconnect. With the switcher
+   blanked, unlock, select the eligible extended display and explicitly arm. Check
+   black before choosing a different scene. Repeat after **Close / Stop**. If the
+   target changed, require reselection rather than silently using the replacement.
+3. Check that a missing, mirrored or invalid target cannot arm. Note the reason shown
+   and follow its next step. With Performance Lock on, check that arming and setup
+   stay blocked but Blackout, Resume and Close / Stop still work. Resume must not
+   rearm, and rearming must not restore sharing. Check playback, master and cue.
+
+### Deck recovery after relaunch
+
+1. Relaunch only DJ Rig with djay left open. Compare a plain relaunch with one after
+   an Audience failure, if observed. Repeat with loaded decks paused and with playback
+   in progress in a private mix. Note which decks are playing, paused or empty in djay.
+2. Compare each deck in the Mac readout and both panel mirrors before and after
+   **Start S8** and before and after rearming. Note any earlier **Deck state unknown**
+   or stale notice and when each deck first shows fresh data. One fresh deck does not
+   make another deck fresh. If evidence is missing, record the private reason and next
+   step. Keep UTC log times private and leave out track and library details.
+3. Browse may still navigate; that does not prove fresh telemetry or a successful load.
+   Do not restart djay or its OSC sender, reload or eject tracks, or bypass protected
+   loading. Playback should continue without interruption.
+
+### S8 Audience page and legacy queue
+
+1. From Parking, press 8 on each panel to reach **Audience**. Check destination
+   (including **Mac Preview**), lock, armed and cut status, selected scene and guidance.
+   The control map must stay private. With default controls on either panel, test 2 for
+   arm in black or stop and 3 for Blackout or Resume. Check the Mac and both panels agree.
+2. Turn E1, E2 or E3 clockwise for Visual, Countdown or Now Playing. Only one scene is
+   selected. Turn the active scene's encoder counterclockwise for Black. Changing scenes
+   while cut must not resume output or grant title sharing. Buttons 1 and 4 stay reserved
+   for NI. Check 5 Previous, 6 Browse, 7 local **Up Next** and 8 Next.
+3. Use an explicit `queue` assignment to open legacy **NEXT UP** on the right panel.
+   It is not local **UP NEXT** and no longer opens from Parking with button 8.
+   For [#298](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/298), repeat the
+   [220-N1 check](captures/batch-270/README-220.md#n1-live) by that explicit route.
+   The earlier Mac mirror result stands; the physical S8 check is still pending.
 
 ## Measurements (untested)
 

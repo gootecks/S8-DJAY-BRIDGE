@@ -18,6 +18,7 @@ struct RigMonitorUnavailable: View {
 
     private var content: some View {
         let readout = model.panels.readout
+        let selectedDecks = [workspace.deck(.left), workspace.deck(.right)]
         return VStack(spacing: 12) {
             Image(systemName: "waveform.badge.exclamationmark")
                 .font(.system(size: 48, weight: .medium))
@@ -26,7 +27,7 @@ struct RigMonitorUnavailable: View {
             Text(readout.isServiceConnected ? "Waiting for deck data" : "No djaykit connection")
                 .font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(connectionGuidance)
+            Text(readout.deckDataGuidance(for: selectedDecks) ?? service.status)
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -38,7 +39,7 @@ struct RigMonitorUnavailable: View {
                     .help(model.lockedGuidance ?? "Open a Mac-only example without an S8 or djaykit")
             }
             PerformanceServiceRetry(model: model)
-            ForEach([workspace.deck(.left), workspace.deck(.right)], id: \.self) { deck in
+            ForEach(selectedDecks, id: \.self) { deck in
                 if readout.decks[deck]?.notice != nil || readout.lastKnownTitles[deck] != nil {
                     VStack(spacing: 3) {
                         if let notice = readout.decks[deck]?.notice {
@@ -56,19 +57,5 @@ struct RigMonitorUnavailable: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-    }
-
-    private var connectionGuidance: String {
-        let readout = model.panels.readout
-        if [workspace.deck(.left), workspace.deck(.right)].allSatisfy({ deck in
-            guard let reading = readout.freshReading(deck) else { return false }
-            return !reading.loadUnknown && !reading.hasLoadedTrack
-        }) {
-            return "Load a track in djay to see it here."
-        }
-        if readout.isServiceConnected {
-            return "No fresh loaded deck has been verified. Check djay’s OSC destination: 127.0.0.1:10000."
-        }
-        return service.status
     }
 }

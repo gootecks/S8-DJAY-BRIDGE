@@ -31,24 +31,11 @@ struct AudienceView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear {
-            refreshDisplays()
+            manager.refreshDisplays()
             manager.refreshAudioRoutes()
         }
-        .onReceive(screenChanges) { _ in refreshDisplays() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             manager.refreshAudioRoutes()
-        }
-    }
-
-    private var selected: AudienceDestination? {
-        output.destinations.first { $0.id == manager.display }
-    }
-
-    private func refreshDisplays() {
-        output.refreshDestinations()
-        manager.checkRelayDisplay()
-        if !manager.armed, manager.display != nil, selected == nil {
-            manager.display = nil
         }
     }
 
@@ -140,9 +127,7 @@ extension AudienceView {
     private var sceneSetup: some View {
         RigSection {
             if !manager.armed {
-                AudienceDisplaySetup(
-                    issue: output.setupIssue, selected: selected, locked: manager.locked
-                )
+                AudienceDisplaySetup(blocker: manager.armBlocker, locked: manager.locked)
             }
             HStack(spacing: 8) {
                 displayPicker
@@ -171,7 +156,7 @@ extension AudienceView {
     private var armActions: some View {
         HStack(spacing: 8) {
             Button("Arm display", action: manager.armDisplay)
-                .disabled(!manager.canArm || selected == nil)
+                .disabled(manager.armBlocker != nil)
                 .operatorTarget("audience.armDisplay")
             Button("Preview on Mac", action: manager.armPreview)
                 .disabled(!manager.canArm)
@@ -179,10 +164,6 @@ extension AudienceView {
                 .operatorTarget("audience.preview")
         }
         .fixedSize()
-    }
-
-    private var screenChanges: NotificationCenter.Publisher {
-        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
     }
 
     private var displayPicker: some View {

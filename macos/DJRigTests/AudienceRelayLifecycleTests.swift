@@ -37,6 +37,36 @@ final class AudienceRelayLifecycleTests: XCTestCase {
         }
     }
 
+    func testPerformanceLockFromPreflightStopsRunningRelay() async throws {
+        let started = expectation(description: "native start")
+        let manager = makeRelayManager(backend: relayTestBackend(started: started))
+        defer { manager.shutdown() }
+        let preflight = RigPreflightMonitor(backend: InertMIDIBackend(), store: nil)
+        preflight.lock()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = RigModel(
+            defaults: makeWorkspaceDefaults(for: self),
+            shows: RigShows(store: ShowArchiveStore(directory: directory)),
+            preflight: preflight, audience: manager
+        )
+        XCTAssertTrue(model.audience.locked, "An already locked preflight must propagate during initialization")
+        model.preflight.unlock()
+        try manager.startRelay(confirmed: XCTUnwrap(manager.relayRequest))
+        await fulfillment(of: [started], timeout: 1)
+        await manager.relay.sample { manager.relayRequest }
+        XCTAssertEqual(manager.relay.state, .running(relayTestHealth))
+
+        let off = expectation(description: "native teardown after Performance Lock")
+        let observer = manager.relay.$state.first(where: { $0 == .off }).sink { _ in off.fulfill() }
+        defer { observer.cancel() }
+        model.preflight.lock()
+        XCTAssertNil(manager.relay.request, "Performance Lock must revoke the active relay immediately")
+        await fulfillment(of: [off], timeout: 1)
+        model.preflight.unlock()
+        XCTAssertEqual(manager.relay.state, .off, "Unlocking must not resume the relay")
+    }
+
     func testStaleConfirmationCannotStartAndAirPlayDefaultIsDenied() throws {
         let backend = relayTestBackend(start: { XCTFail("A stale confirmation started native audio"); return nil })
         let manager = makeRelayManager(backend: backend)

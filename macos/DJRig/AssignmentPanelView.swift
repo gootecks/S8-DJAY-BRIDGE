@@ -19,6 +19,7 @@ struct AssignmentPanelView: View {
     var body: some View {
         let preview = model.pendingEffective
         let overridden = Set(preview.bindings.map(\.control))
+        let page = workspace.page(side)
         return RigSection("S8 Display Buttons", systemImage: "rectangle.split.3x1") {
             Picker("Display", selection: $side) {
                 Text("Left Display").tag(PanelSide.left)
@@ -29,11 +30,11 @@ struct AssignmentPanelView: View {
             .fixedSize()
             .disabled(model.draft?.fixedControl != nil)
             HStack(alignment: .top, spacing: 16) {
-                edge("Left Edge", slots: 1 ... 4, overridden: overridden)
-                edge("Right Edge", slots: 5 ... 8, overridden: overridden)
+                edge("Left Edge", slots: 1 ... 4, page: page, overridden: overridden)
+                edge("Right Edge", slots: 5 ... 8, page: page, overridden: overridden)
             }
             Divider()
-            selection(in: preview)
+            selection(in: preview, page: page)
         }
         .onChange(of: model.draft?.fixedControl) { value in
             guard let value, let button = AssignmentCatalog.displayButton(value) else { return }
@@ -42,7 +43,7 @@ struct AssignmentPanelView: View {
         }
     }
 
-    private func edge(_ title: String, slots: ClosedRange<Int>, overridden: Set<String>) -> some View {
+    private func edge(_ title: String, slots: ClosedRange<Int>, page: RigPage, overridden: Set<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption)
@@ -50,7 +51,7 @@ struct AssignmentPanelView: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(slots, id: \.self) { number in
                 let overridden = overridden.contains("\(side.workspaceName).button.\(number)")
-                slotTile(number, overridden: overridden)
+                slotTile(number, page: page, overridden: overridden)
                     .frame(minHeight: 24, alignment: .leading)
             }
         }
@@ -62,14 +63,14 @@ struct AssignmentPanelView: View {
     }
 
     @ViewBuilder
-    private func slotTile(_ number: Int, overridden: Bool) -> some View {
-        if let action = RigControls.displayButtonActions[number] {
+    private func slotTile(_ number: Int, page: RigPage, overridden: Bool) -> some View {
+        if let defaults = AssignmentCatalog.displayButtonDefaultLabel(number, on: page) {
             Button {
                 slot = number
             } label: {
                 HStack(spacing: 6) {
                     slotNumber(number)
-                    Text(AssignmentCatalog.actionLabel(action))
+                    Text(defaults)
                     Spacer(minLength: 0)
                     if overridden {
                         Image(systemName: "slider.horizontal.3")
@@ -108,10 +109,8 @@ struct AssignmentPanelView: View {
     }
 
     @ViewBuilder
-    private func selection(in preview: ShowDocument) -> some View {
-        if let action = RigControls.displayButtonActions[slot] {
-            let defaults = AssignmentCatalog.actionLabel(action)
-            let page = workspace.page(side)
+    private func selection(in preview: ShowDocument, page: RigPage) -> some View {
+        if let defaults = AssignmentCatalog.displayButtonDefaultLabel(slot, on: page) {
             let live = resolved(in: shows.resolved, page: page)
             let staged = shows.staged.map { resolved(in: $0.effective, page: page) }
             let pending = resolved(in: preview, page: page)

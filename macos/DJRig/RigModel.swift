@@ -1,12 +1,17 @@
 import Combine
 import DjaySidebar
 import Foundation
+import OSLog
 import S8Views
 
 @MainActor
 final class RigModel: ObservableObject {
     enum Phase: Equatable {
         case recovering, ready, starting, stopping, quitting
+    }
+
+    private enum ReceiverConnection: String {
+        case disconnected, bundled, external
     }
 
     let hardware: RigHardware
@@ -16,7 +21,7 @@ final class RigModel: ObservableObject {
     let preflight: RigPreflightMonitor
     let shows: RigShows
     let controls: RigControls
-    let audience = AudienceManager()
+    let audience: AudienceManager
     @Published private(set) var panels: RigPanels
     @Published private(set) var replay: PracticeReplay?
     @Published private(set) var retryingService = false
@@ -29,6 +34,7 @@ final class RigModel: ObservableObject {
     private static let layoutKey = "DJRig.layout"
     private static let migratedKey = "DJRig.pinsMigrated"
     private static let automaticTitleRefreshKey = "DJRig.automaticTitleRefresh"
+    private static let receiverLogger = Logger(subsystem: "com.gootecks.dj-rig", category: "Receiver")
     private let defaults: UserDefaults
     private let session: RigSession
     private var monitor: Task<Void, Never>?
@@ -36,7 +42,9 @@ final class RigModel: ObservableObject {
     private var output = RigPageOutput()
     private var workspaceChanges: AnyCancellable?
     private var forwarding: [AnyCancellable] = []
-    private var pollScheduled = false
+    private var renderScheduled = false
+    private var receiverConnection: ReceiverConnection = .disconnected
+    private var lastLoggedRefreshWait: RigTitleRecovery.Blocker?
     private var serviceRetry: Task<Void, Never>?
     private var readoutUptime: TimeInterval?
     private var startupTitleRecovery = RigTitleRecovery()
@@ -45,21 +53,24 @@ final class RigModel: ObservableObject {
     init(
         defaults: UserDefaults = .standard,
         shows: RigShows? = nil, preflight: RigPreflightMonitor? = nil, controls: RigControls? = nil,
-        hardware: RigHardware? = nil, service: RigService? = nil, session: RigSession? = nil
+        hardware: RigHardware? = nil, service: RigService? = nil, session: RigSession? = nil,
+        audience audienceManager: AudienceManager? = nil
     ) {
         self.defaults = defaults
         self.hardware = hardware ?? RigHardware()
         self.service = service ?? RigService()
+        audience = audienceManager ?? AudienceManager()
         let controls = controls ?? RigControls()
         if let session {
             self.session = session
         } else {
-            let feed = RigFeed()
+            let feed = RigFeed(runLog: .shared)
             self.session = RigSession(feed: feed, savedCues: RigSavedCues())
             controls.requestMixTag = { [weak feed] in feed?.requestMixTag() }
         }
         workspace = RigWorkspace(defaults: defaults)
         panels = RigPanels()
+        workspace.audience = audience
         workspace.configureBrowse(ProofBrowse(send: self.hardware.sendLoad))
         workspace.browseReadout = self.session.liveBrowseReadout
         let preflight = preflight ?? RigPreflightMonitor()
@@ -73,14 +84,11 @@ final class RigModel: ObservableObject {
         restoreSelection()
         mirrorSelection()
         shows.isLocked = { [weak preflight] in preflight?.locked ?? false }
-        preflight.$locked.removeDuplicates().assign(to: &audience.$locked)
         controls.attach(workspace: workspace, shows: shows, preflight: preflight)
         controls.confirmedPlaying = { [weak self] deck in self?.confirmedPlaying(deck) }
         self.hardware.onControl = { [weak controls] line in controls?.handle(line) }
         self.hardware.onControlEnd = { [weak controls] in controls?.bridgeDidStop() }
-        workspaceChanges = workspace.objectWillChange.sink { [weak self] _ in self?.schedulePoll() }
-        // Re-render this model, and so the views that observe it, whenever the lock changes.
-        forwarding = [preflight.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }]
+        observePresentationChanges()
         // Only a promoted or restored show changes live state; staging and previews never do.
         shows.onPromote = { [weak self] document in self?.apply(layout: document.layout) }
         apply(layout: shows.resolved.layout)
@@ -93,7 +101,7 @@ final class RigModel: ObservableObject {
         service.start()
         monitor = Task { [weak self] in
             while !Task.isCancelled {
-                let routes = self?.needsAudienceMix == true ? await AudienceRoute.read() : [:]
+                let routes = self?.needsAudienceMix == true ? await AudienceRoute.read() : nil
                 guard !Task.isCancelled else { return }
                 self?.poll(routes: routes)
                 try? await Task.sleep(nanoseconds: self?.monitorDelayNanoseconds ?? 250_000_000)
@@ -251,6 +259,7 @@ extension RigModel {
             refreshFailure = nil
         }
         startupTitleRecovery.consume()
+        logRefreshWait()
     }
 
     func refreshTitlesConfirmed() {
@@ -261,21 +270,48 @@ extension RigModel {
             return
         }
         if let refusal = manualTitleRefreshRefusal {
-            logger.notice("Title refresh: \(refusal, privacy: .public)")
+            if refreshFailure != refusal {
+                logger.notice("Title refresh: operator request refused by safety checks")
+            }
             refreshFailure = refusal
             return
         }
         startupTitleRecovery.consume()
+        logRefreshWait()
         refreshTitles(automatically: false)
     }
 
     func deferRefresh(_ blocker: RigTitleRecovery.Blocker, forwarding: Bool) -> Bool {
-        guard !forwarding else { return blocker == .focus && forwardingRecovery.waitForFocus() }
-        return startupTitleRecovery.deferStartupReceiver(for: blocker)
+        let deferred = forwarding ? blocker == .focus && forwardingRecovery.waitForFocus()
+            : startupTitleRecovery.deferStartupReceiver(for: blocker)
+        logRefreshWait()
+        return deferred
     }
 
     private var refreshWait: RigTitleRecovery.Blocker? {
         forwardingRecovery.waitingForFocus ? .focus : startupTitleRecovery.blocker
+    }
+
+    private func logRefreshWait() {
+        let wait = refreshWait
+        guard wait != lastLoggedRefreshWait else { return }
+        lastLoggedRefreshWait = wait
+        switch wait {
+        case .focus: RigTitleRecovery.logger.notice("Title refresh: waiting for foreground focus")
+        case .editor: RigTitleRecovery.logger.notice("Title refresh: waiting for Controller Editor to quit")
+        case nil: RigTitleRecovery.logger.notice("Title refresh: guarded wait cleared")
+        }
+    }
+
+    private func logReceiverConnection(_ readout: RigReadout) {
+        let connection: ReceiverConnection = if !readout.isServiceConnected {
+            .disconnected
+        } else {
+            service.isUsingBundled ? .bundled : .external
+        }
+        guard connection != receiverConnection else { return }
+        receiverConnection = connection
+        Self.receiverLogger.notice("Receiver connection: \(connection.rawValue, privacy: .public)")
     }
 
     private func observeStartupTitles(at now: TimeInterval) {
@@ -316,12 +352,29 @@ extension RigModel {
         }
     }
 
-    private func schedulePoll() {
-        guard !pollScheduled else { return }
-        pollScheduled = true
+    private func observePresentationChanges() {
+        workspaceChanges = workspace.objectWillChange.sink { [weak self] _ in self?.scheduleRender() }
+        // Combine publishes before mutation. Rendering on the next main actor turn reads the final state.
+        let audienceChanges = audience.objectWillChange.merge(with: audience.output.objectWillChange)
+        forwarding = [
+            audience.$armed.removeDuplicates().sink { [weak self] _ in self?.workspace.resetAudienceEncoders() },
+            preflight.$locked.removeDuplicates().sink { [weak audience] in audience?.locked = $0 },
+            preflight.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            audienceChanges.sink { [weak self] _ in
+                guard let self, workspace.page(.left) == .audience || workspace.page(.right) == .audience else {
+                    return
+                }
+                scheduleRender()
+            }
+        ]
+    }
+
+    private func scheduleRender() {
+        guard !renderScheduled else { return }
+        renderScheduled = true
         Task { @MainActor [weak self] in
             guard let self else { return }
-            pollScheduled = false
+            renderScheduled = false
             if phase != .quitting {
                 render()
             }
@@ -332,7 +385,7 @@ extension RigModel {
         phase == .ready && !showingExample && replay == nil && audience.armed && audience.mode == .nowPlaying
     }
 
-    func poll(routes: [Int: AudienceRoute] = [:]) {
+    func poll(routes: [Int: AudienceRoute]? = nil) {
         mirrorSelection()
         let now = ProcessInfo.processInfo.systemUptime
         let running = phase == .ready && hardware.isRunning
@@ -359,6 +412,7 @@ extension RigModel {
             panels.readout = readout
             service.observe(readout)
         }
+        logReceiverConnection(readout)
         preflight.observeService(readout)
         observeStartupTitles(at: now)
         if !forwardingEligible {
@@ -371,10 +425,18 @@ extension RigModel {
         if previousWait != refreshWait, refreshFailure == previousWait?.rawValue {
             refreshFailure = refreshWait?.rawValue
         }
-        audience.update(needsAudienceMix ? AudienceFeed.selection(
-            readout: readout, sampledAt: now, now: now, routes: routes
-        ) : nil)
+        logRefreshWait()
+        updateAudienceMix(readout, routes: routes, at: now)
         render()
+    }
+
+    private func updateAudienceMix(_ readout: RigReadout, routes: [Int: AudienceRoute]?, at now: TimeInterval) {
+        if !needsAudienceMix {
+            audience.update(nil)
+        } else if let routes {
+            // A synchronous poll has no route sample. The live monitor owns route updates.
+            audience.update(AudienceFeed.selection(readout: readout, sampledAt: now, now: now, routes: routes))
+        }
     }
 
     /// Confirmed playback for a deck, or nil when the reading is stale, inferred or unknown.

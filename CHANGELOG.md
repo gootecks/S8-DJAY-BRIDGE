@@ -12,6 +12,10 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- Either S8 panel can open a private **Audience** page with output status, arming,
+  Blackout and scene controls. It replaces **NEXT UP** in the default page cycle.
+  An explicit queue assignment still opens **NEXT UP**; local **UP NEXT** is unchanged.
+  [#356](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/356). Not yet on the S8.
 - DJ Rig Audience Now Playing shows embedded cover art from the resolved local
   recording on each confirmed on-air deck. With djay’s Default curve, covers
   and shared text fade with the channel faders and crossfader assignments.
@@ -45,6 +49,14 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- DJ Rig Audience explains why **Arm display** is blocked and refreshes the display
+  choices after stop or display loss. Reconnect in macOS, select an eligible extended
+  display and arm it explicitly in black. A quiet Visual feed is not a display loss.
+  [#354](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/354). Not yet on the S8.
+- After DJ Rig relaunches with djay still open, fresh deck reports restore the private
+  readouts without reloading tracks. Missing or stale reports stay unverified;
+  Browse navigation does not change protected-load checks.
+  [#355](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/355). Not yet on the S8.
 - A ready startup title refresh waits for Controller Editor to close and for djay
   or DJ Rig to come to the front, then checks that playback is still stopped.
   [#344](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/344). Not yet on the S8.

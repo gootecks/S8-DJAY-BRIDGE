@@ -45,10 +45,25 @@ struct RigReadout: Equatable {
         (1 ... 4).contains { freshlyLoaded($0) && decks[$0]?.title == nil }
     }
 
+    /// Private recovery guidance covers every slot, not just decks that have sent a frame.
     var needsSenderRefresh: Bool {
-        isServiceConnected && (
-            !hasLiveDeckData || needsTitleRecovery || deckReadings.values.contains { $0.loadUnknown }
-        )
+        isServiceConnected && (1 ... 4).contains(where: needsRecovery)
+    }
+
+    private func needsRecovery(_ deck: Int) -> Bool {
+        guard let reading = freshReading(deck) else { return true }
+        return reading.loadUnknown || (reading.hasLoadedTrack && decks[deck]?.title == nil)
+    }
+
+    /// Only a truly cold receiver can reach the explicitly confirmed restart without four fresh readings.
+    var hasManualRefreshTrigger: Bool {
+        guard needsSenderRefresh, source?.state != .stale else { return false }
+        if deckReadings.isEmpty {
+            return true
+        }
+        return (1 ... 4).allSatisfy { deck in
+            freshReading(deck) != nil && decks[deck]?.notice != "Deck telemetry stale"
+        }
     }
 
     var playbackDetected: Bool {
@@ -76,33 +91,63 @@ struct RigReadout: Equatable {
         return missingTitle ? RigTitleRecovery.Evidence(session: session, decks: stopped) : nil
     }
 
+    func deckDataGuidance(for selectedDecks: some Collection<Int>) -> String? {
+        guard isServiceConnected, !selectedDecks.isEmpty else { return nil }
+        guard health == "Live", source?.state == .receiving else {
+            return "No live OSC. After the set, check djay’s Enable OSC setting and destination (127.0.0.1:10000)."
+        }
+        var unavailable = false
+        var unknown = false
+        var loaded = false
+        for deck in selectedDecks {
+            guard let reading = freshReading(deck), decks[deck]?.notice != "Deck telemetry stale" else {
+                unavailable = true
+                continue
+            }
+            unknown = unknown || reading.loadUnknown
+            loaded = loaded || reading.hasLoadedTrack
+        }
+        switch (unavailable, unknown, loaded) {
+        case (true, true, _):
+            return "OSC is live, but deck data is missing or unverified. Wait for fresh deck data."
+        case (true, false, _):
+            return "Deck data is missing or stale. Wait for fresh deck data."
+        case (false, true, _):
+            return "OSC is live, but deck loads aren’t verified. Compare with djay without changing tracks."
+        case (false, false, false):
+            return "Load a track in djay to see it here."
+        case (false, false, true):
+            return nil
+        }
+    }
+
     var recoveryInstructions: String {
         guard isServiceConnected else { return "Waiting for the djaykit connection." }
-        let unknown = (1 ... 4).filter {
-            guard let reading = freshReading($0) else { return true }
-            return reading.loadUnknown || (reading.hasLoadedTrack && decks[$0]?.title == nil)
-        }
-        let missing = unknown.isEmpty ? "" : "Unverified: " + unknown.map(Self.deckName).joined(separator: ", ") + ". "
+        guard needsSenderRefresh else { return "All four decks have current data." }
+        let unverified = (1 ... 4).filter(needsRecovery)
+        let missing = "Unverified: " + unverified.map(Self.deckName).joined(separator: ", ") + ". "
         if playbackDetected {
-            return missing + "Playback detected. Wait until the set ends. Restarting OSC interrupts all deck data."
+            return missing + "Playback detected. Wait until the set ends."
         }
-        if hasLiveDeckData, !needsTitleRecovery {
-            return missing + "Compare the Deck titles readings with djay. If data stays missing, check all four decks "
-                + "after the set, stop the S8 and use Refresh titles."
-        }
-        return missing + "Check all four decks first. Outside a set, with playback stopped, open djay → Settings "
-            + "→ Advanced → Enable OSC. Check 127.0.0.1:10000, then click Stop and Start under Status. "
-            + "Check Deck titles for fresh readings. "
-            + "Don't reload a playing deck."
+        let guidance = deckDataGuidance(for: unverified) ?? "Check the affected decks in djay without changing tracks."
+        return missing + guidance
     }
 
     func recoveryStatus(for deck: Int) -> String {
-        guard let reading = freshReading(deck), !reading.loadUnknown, let snapshot = decks[deck] else {
-            return "Waiting for deck data"
+        guard isServiceConnected else { return "Receiver not connected" }
+        guard let evidence = deckReadings[deck] else { return "No deck frame received" }
+        if source?.state == .stale {
+            return "Deck telemetry stale"
+        }
+        guard evidence.observationAgeMilliseconds != nil else { return "No live deck observation" }
+        guard let reading = freshReading(deck) else { return "Deck telemetry stale" }
+        let snapshot = decks[deck]
+        if reading.loadUnknown {
+            return snapshot?.notice == "Deck telemetry stale" ? "Deck telemetry stale" : "Deck state unknown"
         }
         guard reading.hasLoadedTrack else { return "No track loaded" }
-        guard let title = snapshot.title else { return "Waiting for title" }
-        return snapshot.artist.map { "\(title) — \($0)" } ?? title
+        guard let title = snapshot?.title else { return "Waiting for title" }
+        return snapshot?.artist.map { "\(title) — \($0)" } ?? title
     }
 
     private func freshlyLoaded(_ deck: Int) -> Bool {

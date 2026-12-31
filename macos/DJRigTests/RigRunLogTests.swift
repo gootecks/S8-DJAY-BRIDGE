@@ -144,6 +144,43 @@ final class RigRunLogTests: XCTestCase {
         }
     }
 
+    func testPrivateArmGateAndDeckFeedSchemasOmitIdentifiersAndFreeText() throws {
+        let directory = try logDirectory()
+        let log = RigRunLog(directory: directory, build: build)
+        log.start()
+        log.record(.armGate(
+            locked: false, armed: false, selected: 32_409_261, eligible: [32_409_262], reason: "stale_selection"
+        ))
+        log.record(.armGate(
+            locked: true, armed: false, selected: 32_409_262, eligible: [32_409_262], reason: "Display Name\ninjected"
+        ))
+        log.record(.deckFeed(.connection(.upgraded, session: nil)))
+        log.record(.deckFeed(.firstSource(
+            session: 1, sequence: 42, state: .receiving, transport: .under250, age: .under1000
+        )))
+        log.record(.deckFeed(.deckReadout(
+            session: 1, deck: 2, sequence: 43,
+            projection: .init(snapshot: .stale, freshReading: .unavailable, age: .expired)
+        )))
+        log.finish()
+
+        let contents = try readLatest(in: directory)
+        let events = contents.split(separator: "\n").compactMap { $0.split(separator: " ", maxSplits: 2).last }
+        XCTAssertEqual(Array(events.dropFirst().dropLast()), [
+            "audience-arm-gate locked=false armed=false selected=ineligible eligible_count=1 reason=stale_selection",
+            "audience-arm-gate locked=true armed=false selected=eligible eligible_count=1 reason=unknown",
+            "deck-feed-connection outcome=upgraded session=none",
+            """
+            deck-feed-first-source schema=deck-state/2 session=1 seq=42 state=receiving \
+            transport=lt250ms age=250to999ms
+            """,
+            "deck-feed-readout session=1 deck=2 seq=43 snapshot=stale fresh_reading=unavailable age=ge1000ms"
+        ])
+        for value in ["32409261", "32409262", "Display Name", "injected"] {
+            XCTAssertFalse(contents.contains(value))
+        }
+    }
+
     private func logDirectory() throws -> URL {
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false)

@@ -217,6 +217,43 @@ final class PerformanceFaultTests: XCTestCase {
         XCTAssertTrue(model.isLocked)
     }
 
+    func testMissingDeckBesideThreeFreshEmptyDecksRefusesConfirmedRefresh() async throws {
+        let rig = try makeRig()
+        let model = rig.model
+        let empty = RigDeckReading(
+            loadGeneration: 1, observationAgeMilliseconds: 0, hasLoadedTrack: false, observedPlaying: false
+        )
+        rig.feed.readout = RigReadout(
+            health: "Live",
+            decks: [2: DeckSnapshot(deck: 2), 3: DeckSnapshot(deck: 3), 4: DeckSnapshot(deck: 4)],
+            source: RigSourceReading(sessionId: rigSession, state: .receiving, observationAgeMilliseconds: 0),
+            deckReadings: [2: empty, 3: empty, 4: empty]
+        )
+        await ready(rig) { model.launch() }
+
+        XCTAssertTrue(model.panels.readout.needsSenderRefresh)
+        XCTAssertFalse(model.canRefreshTitles)
+        model.refreshTitlesConfirmed()
+        XCTAssertNil(model.titleRefresh)
+        XCTAssertTrue(model.refreshFailure?.contains("Waiting for deck frames") == true)
+    }
+
+    func testActiveSourceBecomingStaleRefusesConfirmedRefreshEvenWithoutDeckFrames() async throws {
+        let rig = try makeRig()
+        let model = rig.model
+        rig.feed.readout = provider(state: .receiving, age: 0)
+        await ready(rig) { model.launch() }
+        XCTAssertTrue(model.canRefreshTitles)
+
+        rig.feed.readout = provider(state: .stale, age: 2000)
+        model.poll()
+        XCTAssertTrue(model.panels.readout.isServiceConnected)
+        XCTAssertFalse(model.canRefreshTitles)
+        model.refreshTitlesConfirmed()
+        XCTAssertNil(model.titleRefresh)
+        XCTAssertTrue(model.refreshFailure?.contains("Waiting for deck frames") == true)
+    }
+
     func testConfirmedTitleRefreshWithColdReceiverReachesOwnershipCheck() async throws {
         let rig = try makeRig()
         let model = rig.model
@@ -224,7 +261,7 @@ final class PerformanceFaultTests: XCTestCase {
         await ready(rig) { model.launch() }
 
         for deck in 1 ... 4 {
-            XCTAssertEqual(model.panels.readout.recoveryStatus(for: deck), "Waiting for deck data")
+            XCTAssertEqual(model.panels.readout.recoveryStatus(for: deck), "No deck frame received")
         }
         XCTAssertNil(model.panels.readout.stoppedStartupEvidence)
         XCTAssertTrue(model.canRefreshTitles)

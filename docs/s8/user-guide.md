@@ -2,7 +2,30 @@
 summary: "Operating the Kontrol S8 with djay Pro: V1 setup and controls, plus DJ Rig setup, protected Browse, recovery and limits."
 type: procedure
 issues:
-  [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300, 340, 352]
+  [
+    19,
+    16,
+    101,
+    141,
+    146,
+    147,
+    149,
+    160,
+    162,
+    168,
+    176,
+    177,
+    178,
+    179,
+    186,
+    223,
+    300,
+    340,
+    352,
+    354,
+    355,
+    356,
+  ]
 ---
 
 # Kontrol S8 user guide
@@ -192,14 +215,13 @@ Open Run Log in the menu shows what happened in the current run.
 ## Trying DJ Rig
 
 [DJ Rig 0.9.2 (186)](https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.2)
-is signed for Apple Silicon with Apple Development, not notarized. Follow
-[installation and first open](app.md#build-transfer-and-open-dj-rig) and verify the build.
-This is not clearance for a set. Use **S8 Panels** for controller pages.
+is signed with Apple Development for Apple Silicon, not notarized. Follow the
+[install steps](app.md#build-transfer-and-open-dj-rig) and verify the build, then open
+**S8 Panels**. This is not clearance for a set.
 
-**Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
-**Audience** replace the right-pane monitor. Use the sidebar or **More** in the full
-window. Compact mode has its own Audience button. Resizing never unlocks the rig.
-Switching views asks before discarding drafts. Saved, staged or applied work stays.
+**Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and **Audience**
+replace the monitor. Use the sidebar, **More**, or the compact Audience button.
+Resizing never unlocks the rig. Switching views asks before discarding unsaved drafts.
 
 - **Show example** is Mac-only with the S8 off. **Back to live** does not refresh OSC.
   Use [Replay on Mac](rig-replay.md#private-practice) with forwarding stopped.
@@ -208,15 +230,8 @@ Switching views asks before discarding drafts. Saved, staged or applied work sta
   or pause was inferred. Missing telemetry does not stop MIDI or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`.
-- **Track Titles → Automatically refresh missing titles at startup** is off by default.
-  Use it off-air and unlocked, with Live, DJ Rig’s receiver and the S8 off. It checks A–D
-  for 30 seconds. If all are stopped or empty, it can wait for Controller Editor to quit
-  and djay or DJ Rig to front. Playback cancels. It rechecks decks before restarting OSC.
-- Still missing titles? Off-air, stop A–D and the S8. Unlock, then select **Refresh
-  titles… → All stopped — refresh** if offered. Verify fresh titles; never reload a
-  playing deck. See [Recover track titles](app.md#connect-live-deck-data) for other errors.
-- Open **Session Details** in the sidebar for all four decks or use the bottom
-  button for a quick check. A gap measures sampling, not display latency.
+- If **DECK** stays unknown after reopening, working Browse does not prove working OSC.
+  Compare all four decks in djay and see [safe title recovery](audience.md#recovery).
 - **Kontrol S8 off** means Mac only. For an approved run, open djay, quit other S8
   owners and follow the [safe handoff](#safe-s8-handoff). **Start S8** checks setup.
   Confirm to stop NI and start MIDI, LEDs and both panels. DJ Rig installs only missing
@@ -254,15 +269,11 @@ put **BROWSE** on just the other panel. **UP NEXT**, **REQUESTS** and **PARKING*
 your local lists. **NEXT UP** is a separate, browse-only view of djaykit's offline
 candidates, not your queue and not a live catalog.
 
-For an approved **Start S8** run, the default display buttons are the same on both
-panels. Count 1–4 down the left edge and 5–8 down the right.
+### Audience operator page
 
-| Button | Effect                                             |
-| ------ | -------------------------------------------------- |
-| 2, 3   | Open COACH or DECK                                 |
-| 6, 7   | Open BROWSE or UP NEXT                             |
-| 5, 8   | Step to the previous or next page, with wraparound |
-| 1, 4   | Reserved for Native Instruments                    |
+In source builds, pick **AUDIENCE** in the Mac page menu or cycle there with **5** and **8**.
+It is private and never arms the TV on entry. See the [panel map](audience.md#panel-controls).
+**7** still opens **UP NEXT**.
 
 ### Follow or pin
 
@@ -320,23 +331,7 @@ tracks to revisit. Both panels share the lists, but djay does not receive them.
 Open the list's page and move to a row. In **Browser options**, use **Up** or **Down**
 to reorder it, **Remove** to delete it, or **Clear** to empty that list.
 
-For **NEXT UP**, use djaykit's candidate exporter offline.
-The bundled receiver does not make this file:
-
-```sh
-uv run python -m djaykit.candidates --input /path/to/djay.json \
-  --output "$HOME/Library/Application Support/DJRig/next-up.json"
-```
-
-**NEXT UP** needs one fresh, identified playing deck with a match in the file.
-Both panels use its export rank, regardless of which deck they show. The source
-helps tell apart copies with the same title. Rows mark loaded, played, unknown
-and unavailable. Reasons appear only when known: **After ×N**, sound similarity,
-key step and intro bars.
-
-Each panel keeps its own highlight by recording when ranks change. Switching the
-reference clears past suggestions. Without a match, you get a status instead of
-rows. Candidates cannot be added to local lists, sent to djay or loaded here.
+See [legacy Next Up](audience.md#legacy-next-up) for offline suggestions and access.
 
 ### Browse knobs
 
@@ -463,37 +458,16 @@ See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lo
 
 ## Audience output
 
-[TV checks](audience-rehearsal.md) are pending. For shows use Finder, not automation.
+See [audience setup](audience.md#output) for Mac Preview and extended displays.
+Blank the feed first. The recovery changes and operator page are not in 0.9.2.
+Mac Preview does not verify the S8 or TV.
 
-1. Blank the feed. Note DJ audio routing. Click **Audience · AirPlay** (TV in 0.9.2).
-2. Click **Open Displays** (source builds) or open **System Settings → Displays**.
-3. Extend, never mirror. Keep the Mac primary and check DJ audio. Preview stays on the Mac.
-   Switching views keeps video running.
-4. Pick the TV, then **Safe / Fallback** → **Arm display**. Verify black privately.
+### If the picture stops
 
-- **Audio (source builds).** A Mac output warning does not mean djay moved. Refresh
-  saved routes and listen to both outputs. Test privately and monitor on the wired S8.
-  The [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off.
-- **Blackout** cuts to black while the clock runs. **Resume scene** restores the scene.
-  Both and **Close / Stop** work under Performance Lock. Unlock to arm or edit the schedule.
-- **Visual.** Pick **Built-in**, **Metal · Aurora** or **Find Syphon** before arming.
-  Preview only trusted feeds. Anything in the feed can go public. Rename duplicate sources.
-  Stalls or Metal failures show built-in art. Reselect after **Close / Stop** or display loss.
-- **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
-  At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
-  **Rehearse 35 min** needs an armed, unlocked display without blackout. The clock stays put.
-- **Now Playing (source builds).** Use djay’s **Default** crossfade curve. Tracks fade
-  with the channel fader and assigned crossfader side. **Through** follows the channel
-  alone. You can blend off-center. Cue alone does not count. DJ Rig hides tracks when it
-  cannot verify the mix or the track data is stale.
-- **Show title and artist to the audience** adds text even without a cover.
-  If djay omits a repeated artist, the library must confirm it. Sharing starts off.
-  Turning it off hides text at once but not lettering in art. Preview privately.
-- Blank before **Close / Stop**. Stop, sleep or loss disarms and revokes sharing. Repeat 1–4.
+Blank the feed and follow the private status on the Mac or S8. See
+[display and deck recovery](audience.md#recovery) before restarting anything.
 
-**Unexpected exit:** Match the [run log](app.md#audience-output-178) time to launchd in UTC:
+### Scene and audio controls
 
-```sh
-/usr/bin/log show --last 1h --info --timezone UTC --predicate 'process == "launchd" AND
-  subsystem CONTAINS "com.gootecks.dj-rig" AND eventMessage CONTAINS "exited due"'
-```
+See [scene and audio controls](audience.md#scene-and-audio-controls).
+[Private TV checks](audience-rehearsal.md) for the recovery changes are pending.

@@ -60,11 +60,10 @@ final class RigWorkspaceTests: XCTestCase {
         XCTAssertEqual(workspace.deck(.left), 3)
     }
 
-    func testDeckIsTheDefaultPageUntilChosenAndCoachStaysFirst() {
+    func testDeckIsTheDefaultPageUntilChosen() {
         let workspace = makeWorkspace()
         XCTAssertEqual(workspace.page(.left), .deck)
         XCTAssertEqual(workspace.page(.right), .deck)
-        XCTAssertEqual(RigPage.allCases.first, .coach)
     }
 
     func testPagesAreRememberedPerDeckAndSurviveTheOtherSide() {
@@ -118,13 +117,36 @@ final class RigWorkspaceTests: XCTestCase {
         workspace.handle("S8_CONTROL display_button left 2 down")
         XCTAssertEqual(workspace.page(.left), .coach)
         workspace.handle("S8_CONTROL display_button left 5 down")
-        XCTAssertEqual(workspace.page(.left), RigPage.allCases.last)
+        XCTAssertEqual(workspace.page(.left), .audience)
         workspace.handle("S8_CONTROL display_button left 8 down")
         XCTAssertEqual(workspace.page(.left), .coach)
+        workspace.show(.audience, on: .right)
         workspace.handle("S8_CONTROL display_button right 7 down")
-        XCTAssertEqual(workspace.page(.right), RigPage.allCases[3])
+        XCTAssertEqual(workspace.page(.right), .upNext, "Audience does not replace the local Up Next shortcut")
         XCTAssertEqual(workspace.page(.left), .coach)
-        XCTAssertEqual(RigPage.allCases.first, .coach)
+    }
+
+    func testLinkedArrowsCanLeaveTheLegacyQueuePinInEitherDirection() {
+        let workspace = makeWorkspace()
+        workspace.show(.nextUp, on: .left)
+        workspace.setPagePinned(true, on: .left)
+        workspace.physical(3, on: .left)
+        XCTAssertEqual(workspace.page(.left), .nextUp)
+        workspace.setLinked(true)
+
+        workspace.handle("S8_CONTROL display_button left 5 down")
+        XCTAssertEqual(workspace.pinnedPage(.left), .parkingLot)
+        XCTAssertEqual(workspace.page(.right), .parkingLot)
+        workspace.handle("S8_CONTROL display_button left 8 down")
+        XCTAssertEqual(workspace.pinnedPage(.left), .audience)
+        XCTAssertEqual(workspace.page(.right), .audience)
+
+        workspace.show(.nextUp, on: .left)
+        workspace.handle("S8_CONTROL display_button right 8 down")
+        XCTAssertEqual(workspace.pinnedPage(.left), .coach)
+        XCTAssertEqual(workspace.page(.right), .coach)
+        XCTAssertEqual(workspace.deck(.left), 3)
+        XCTAssertEqual(workspace.deck(.right), 2)
     }
 
     func testExpandSavesBothContextsAndRestoreReturnsThem() {

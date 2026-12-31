@@ -15,12 +15,14 @@ final class RigFeed: @unchecked Sendable {
     private var state = RigFeedState()
     private var mixTags = RigMixTags()
     private var retryDelay = RigFeed.initialRetryDelay
+    private var diagnostics: RigFeedDiagnostics?
 
-    init(port: UInt16 = 10002) {
+    init(port: UInt16 = 10002, runLog: RigRunLog? = nil) {
         guard let endpoint = URL(string: "ws://127.0.0.1:\(port)/v2") else {
             preconditionFailure("Invalid loopback rig feed WebSocket URL")
         }
         self.endpoint = endpoint
+        diagnostics = runLog.map { log in RigFeedDiagnostics { log.record(.deckFeed($0)) } }
     }
 
     deinit {
@@ -50,15 +52,21 @@ final class RigFeed: @unchecked Sendable {
 
     func stop() {
         queue.sync {
-            let stoppedSession = session
+            guard let stoppedSession = session else { return }
             session = nil
+            diagnostics?.connection(.stopped)
             clearConnection(phase: .offline)
-            stoppedSession?.invalidateAndCancel()
+            stoppedSession.invalidateAndCancel()
         }
     }
 
     func snapshot() -> RigReadout {
-        queue.sync { state.snapshot(at: RigMonotonicClock.now()) }
+        queue.sync {
+            let now = RigMonotonicClock.now()
+            let readout = state.snapshot(at: now)
+            diagnostics?.sample(readout, at: now)
+            return readout
+        }
     }
 
     func requestMixTag(didStore: @escaping @Sendable (UInt64) -> Void = RigMixTags.logConfirmation) {
@@ -87,6 +95,7 @@ final class RigFeed: @unchecked Sendable {
         queue.async { [weak self] in
             guard let self, self.socket === socket else { return }
             state = RigFeedState(phase: .open, requestedAt: socketRequestedAt, openedAt: RigMonotonicClock.now())
+            diagnostics?.connection(.upgraded)
             receive(on: socket)
         }
     }
@@ -102,7 +111,11 @@ final class RigFeed: @unchecked Sendable {
                         let data = Data(text.utf8)
                         if let frame = try? decoder.decode(HubFrame.self, from: data) {
                             let now = RigMonotonicClock.now()
-                            state.receive(frame, at: now)
+                            if state.receive(frame, at: now) {
+                                diagnostics?.accepted(frame, at: now)
+                            } else if case .incompatible = frame.payload, state.didUpgrade {
+                                diagnostics?.connection(.incompatible)
+                            }
                             mixTags.confirm(frame, sessionID: state.tagSessionID, at: now)
                             // A successful upgrade can still be an incompatible or silent service.
                             if retryDelay > Self.initialRetryDelay, state.hasBaseline {
@@ -129,6 +142,12 @@ final class RigFeed: @unchecked Sendable {
         queue.async { [weak self] in
             guard let self, self.socket === socket, let session else { return }
             let failedUpgrade = !state.didUpgrade && (rejectedRedirect || Self.failedUpgrade(socket.response, error))
+            let outcome: RigFeedDiagnostics.Connection = if state.didUpgrade {
+                .disconnected
+            } else {
+                failedUpgrade ? .upgradeFailed : .unavailable
+            }
+            diagnostics?.connection(outcome)
             clearConnection(phase: failedUpgrade ? .upgradeFailed : .offline)
             queue.asyncAfter(deadline: .now() + retryDelay) { [weak self, weak session] in
                 guard let self, let session, self.session === session else { return }
@@ -206,24 +225,30 @@ struct RigFeedState {
         source != nil
     }
 
-    mutating func receive(_ frame: HubFrame, at now: Double) {
-        guard phase == .open else { return }
+    /// Returns true only for a source or deck frame that passed the subscription's acceptance fences.
+    @discardableResult
+    mutating func receive(_ frame: HubFrame, at now: Double) -> Bool {
+        guard phase == .open else { return false }
         switch frame.payload {
-        case .tagAck, .ignored: break
-        case .incompatible: self = Self(phase: .incompatible)
-        case let .source(state, timing): receiveSource(state, timing: timing, at: now)
-        case let .deck(deck, timing): receiveDeck(deck, timing: timing, at: now)
+        case .tagAck, .ignored: return false
+        case .incompatible:
+            self = Self(phase: .incompatible)
+            return false
+        case let .source(state, timing): return receiveSource(state, timing: timing, at: now)
+        case let .deck(deck, timing): return receiveDeck(deck, timing: timing, at: now)
         }
     }
 
-    private mutating func receiveSource(_ state: HubFrame.SourceState, timing: HubFrame.Timing, at now: Double) {
-        guard now - timing.published >= -Self.futureTolerance else { return }
+    private mutating func receiveSource(
+        _ state: HubFrame.SourceState, timing: HubFrame.Timing, at now: Double
+    ) -> Bool {
+        guard now - timing.published >= -Self.futureTolerance else { return false }
         if let sourceTiming {
             if sourceTiming.sessionId == timing.sessionId {
-                guard precedes(sourceTiming, timing) else { return }
+                guard precedes(sourceTiming, timing) else { return false }
             } else {
                 // A replayed baseline can identify the protocol, but cannot lock out the actual new session.
-                guard !establishedSession, timing.published >= requestedAt else { return }
+                guard !establishedSession, timing.published >= requestedAt else { return false }
                 slots.removeAll()
             }
         }
@@ -240,22 +265,23 @@ struct RigFeedState {
             }
             slots[number]?.observation = nil
         }
+        return true
     }
 
-    private mutating func receiveDeck(_ deck: HubFrame.Deck, timing: HubFrame.Timing, at now: Double) {
+    private mutating func receiveDeck(_ deck: HubFrame.Deck, timing: HubFrame.Timing, at now: Double) -> Bool {
         // Ordering is per deck plus the source barrier: the producer may coalesce motion per deck.
         // The producer can announce source expiry before publishing stale deck frames.
         guard source == .receiving || (source == .stale && deck.state == .stale),
               let sourceTiming, sourceTiming.sessionId == timing.sessionId,
               precedes(sourceTiming, timing), timing.published >= requestedAt,
               now - timing.published >= -Self.futureTolerance
-        else { return }
+        else { return false }
         let previous = slots[deck.deck]
         guard previous.map({ precedes($0.timing, timing) && deck.loadGeneration >= $0.generation }) != false else {
-            return
+            return false
         }
         let alreadyEjected = previous.map { $0.generation == deck.loadGeneration && $0.ejected } == true
-        guard !alreadyEjected || deck.loaded != true else { return }
+        guard !alreadyEjected || deck.loaded != true else { return false }
         let timely = now - timing.published < Self.maxTransportLag
         establishedSession = establishedSession || timely
         // Delayed frames can revoke evidence (especially an eject/new load), but never establish it.
@@ -271,6 +297,7 @@ struct RigFeedState {
         next.recordIdentity(deck.resolvedTrackID)
         next.phraseBarrier = next.phraseBreak(after: previous) ? timing.sequence : previous?.phraseBarrier
         slots[deck.deck] = next
+        return true
     }
 
     private func observation(_ timing: HubFrame.Timing, at now: Double) -> Double? {

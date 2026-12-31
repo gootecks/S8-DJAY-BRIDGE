@@ -16,6 +16,13 @@ final class RigRunLog: @unchecked Sendable {
         case scene(Scene)
         case closed(CloseReason)
         case visual(AudienceVisualMetrics.Summary)
+        case armGate(locked: Bool, armed: Bool, selected: UInt32?, eligible: [UInt32], reason: String)
+        case deckFeed(RigFeedDiagnostics.Event)
+
+        private static let armGateReasons: Set<String> = [
+            "ready", "already_armed", "performance_locked", "choose_display", "stale_selection",
+            "no_extended_display", "mirrored", "asleep", "ambiguous", "primary", "open_failed", "display_lost"
+        ]
 
         fileprivate var line: String {
             switch self {
@@ -27,7 +34,20 @@ final class RigRunLog: @unchecked Sendable {
                 "audience-closed reason=\(reason.rawValue)"
             case let .visual(summary):
                 "visual \(summary.line)"
+            case let .armGate(locked, armed, selected, eligible, reason):
+                Self.armGateLine(locked: locked, armed: armed, selected: selected, eligible: eligible, reason: reason)
+            case let .deckFeed(event):
+                event.line
             }
+        }
+
+        private static func armGateLine(
+            locked: Bool, armed: Bool, selected: UInt32?, eligible: [UInt32], reason: String
+        ) -> String {
+            let selection = selected.map { eligible.contains($0) ? "eligible" : "ineligible" } ?? "none"
+            let code = armGateReasons.contains(reason) ? reason : "unknown"
+            return "audience-arm-gate locked=\(locked) armed=\(armed) selected=\(selection)"
+                + " eligible_count=\(eligible.count) reason=\(code)"
         }
     }
 
