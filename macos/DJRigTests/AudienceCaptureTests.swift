@@ -47,6 +47,42 @@ final class AudienceCaptureTests: XCTestCase {
         try output.finish()
     }
 
+    func testPublicVisualFitsLatestExternalFrameAndRevokesStalePixels() throws {
+        let clock = VisualCaptureClock()
+        let mailbox = AudienceFrameMailbox(now: { clock.now })
+        // A four-point stripe would be lost if the frame went through the 64 × 36 art raster.
+        let size = CGSize(width: 320, height: 180)
+        let canvas = PublicCanvas(scene: .visual, frames: mailbox).environment(\.displayScale, 0.2)
+        let host = OperatorHost(canvas, size: size)
+        defer { host.close() }
+        XCTAssertEqual(host.view.bounds.size, size)
+        let output = OperatorOutput()
+
+        let wide = try visualFixture(width: 320, height: 80, color: .yellow, centerStripe: true)
+        XCTAssertTrue(mailbox.offer(wide))
+        try waitForVisual(in: host, output: output, named: "wide", description: "intact stripe and black bars") {
+            self.matchesWideVisual($0)
+        }
+
+        let tall = try visualFixture(width: 80, height: 160, color: .cyan)
+        XCTAssertTrue(mailbox.offer(tall))
+        try waitForVisual(in: host, output: output, named: "tall", description: "replacement with black side bars") {
+            self.matchesTallVisual($0)
+        }
+
+        clock.advance(by: AudienceArtModel.frameMaxAge + 0.1)
+        try waitForVisual(
+            in: host, output: output, named: "stale-fallback",
+            description: "animated fallback replacing stale pixels", limit: AudienceArtModel.frameMaxAge + 0.5
+        ) { bitmap in
+            self.visualPixel(160, 90, in: bitmap, is: .black)
+                && !self.visualPixel(120, 90, in: bitmap, is: .cyan)
+                && !self.visualPixel(200, 90, in: bitmap, is: .cyan)
+                && OperatorHost.colorCount(bitmap) > 4
+        }
+        try output.finish()
+    }
+
     func testRehearsalPreviewFrameBlacksOutAndResumes() throws {
         _ = NSApplication.shared
         var preview: NSWindow?
@@ -268,6 +304,99 @@ final class AudienceCaptureTests: XCTestCase {
 }
 
 extension AudienceCaptureTests {
+    private final class VisualCaptureClock {
+        private let lock = NSLock()
+        private var date = Date(timeIntervalSince1970: 1_700_000_000)
+
+        var now: Date {
+            lock.withLock { date }
+        }
+
+        func advance(by interval: TimeInterval) {
+            lock.withLock { date.addTimeInterval(interval) }
+        }
+    }
+
+    private func visualFixture(width: Int, height: Int, color: NSColor, centerStripe: Bool = false) throws -> CGImage {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        try context.setFillColor(XCTUnwrap(color.usingColorSpace(.sRGB)).cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        if centerStripe {
+            try context.setFillColor(XCTUnwrap(NSColor.magenta.usingColorSpace(.sRGB)).cgColor)
+            context.fill(CGRect(x: width / 2 - 2, y: 0, width: 4, height: height))
+        }
+        return try XCTUnwrap(context.makeImage())
+    }
+
+    private func matchesWideVisual(_ bitmap: NSBitmapImageRep) -> Bool {
+        visualPixel(4, 90, in: bitmap, is: .yellow)
+            && visualPixel(316, 90, in: bitmap, is: .yellow)
+            && visualPixel(80, 46, in: bitmap, is: .black)
+            && visualPixel(80, 54, in: bitmap, is: .yellow)
+            && visualPixel(80, 126, in: bitmap, is: .yellow)
+            && visualPixel(80, 134, in: bitmap, is: .black)
+            && visualPixel(154, 90, in: bitmap, is: .yellow)
+            && visualPixel(160, 90, in: bitmap, is: .magenta)
+            && visualPixel(166, 90, in: bitmap, is: .yellow)
+    }
+
+    private func matchesTallVisual(_ bitmap: NSBitmapImageRep) -> Bool {
+        visualPixel(112, 90, in: bitmap, is: .black)
+            && visualPixel(120, 90, in: bitmap, is: .cyan)
+            && visualPixel(160, 4, in: bitmap, is: .cyan)
+            && visualPixel(160, 176, in: bitmap, is: .cyan)
+            && visualPixel(200, 90, in: bitmap, is: .cyan)
+            && visualPixel(208, 90, in: bitmap, is: .black)
+    }
+
+    private func visualColor(_ col: Int, _ row: Int, in bitmap: NSBitmapImageRep) -> NSColor? {
+        // The host is 320 × 180 points; the cached bitmap can be at a different backing scale.
+        bitmap.colorAt(x: col * bitmap.pixelsWide / 320, y: row * bitmap.pixelsHigh / 180)?.usingColorSpace(.sRGB)
+    }
+
+    private func visualPixel(_ col: Int, _ row: Int, in bitmap: NSBitmapImageRep, is expected: NSColor) -> Bool {
+        guard let actual = visualColor(col, row, in: bitmap), actual.alphaComponent > 0.99,
+              let expected = expected.usingColorSpace(.sRGB) else { return false }
+        // AppKit caches through the host display profile. Match the fixture hues, not device RGB.
+        if expected.brightnessComponent == 0 {
+            return actual.brightnessComponent < 0.08
+        }
+        return actual.brightnessComponent > 0.8 && actual.saturationComponent > 0.6
+            && abs(actual.hueComponent - expected.hueComponent) < 0.04
+    }
+
+    private func waitForVisual(
+        in host: OperatorHost, output: OperatorOutput, named name: String, description: String,
+        limit: TimeInterval = 0.5, matching matches: (NSBitmapImageRep) -> Bool
+    ) throws {
+        var lastBitmap: NSBitmapImageRep?
+        let matched = host.settle(limit: limit) {
+            guard let bitmap = try? publicFrame(in: host.window) else { return false }
+            lastBitmap = bitmap
+            return matches(bitmap)
+        }
+        let filename = "audience-visual-external-\(name)"
+        let bitmap = try XCTUnwrap(lastBitmap, "No bitmap for \(description); host bounds \(host.view.bounds)")
+        if !matched {
+            try? saveVisual(bitmap, to: output, named: "\(filename)-timeout")
+        }
+        let capture = try XCTUnwrap(matched ? bitmap : nil, """
+        Public Canvas did not show \(description); \(bitmap.pixelsWide) × \(bitmap.pixelsHigh) bitmap,
+        center \(visualColor(160, 90, in: bitmap)?.description ?? "unavailable")
+        """)
+        try saveVisual(capture, to: output, named: filename)
+    }
+
+    private func saveVisual(_ bitmap: NSBitmapImageRep, to output: OperatorOutput, named name: String) throws {
+        guard output.directory != nil else { return }
+        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        try output.save(OperatorImage(data: data, colors: OperatorHost.colorCount(bitmap)), named: name)
+    }
+
     func isBlack(_ image: OperatorImage) throws -> Bool {
         try isBlack(XCTUnwrap(NSBitmapImageRep(data: image.data)))
     }

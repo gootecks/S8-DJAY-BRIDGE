@@ -10,6 +10,12 @@ final class AudienceArtModel: ObservableObject {
 
     @Published private(set) var image: CGImage?
 
+    struct Picture {
+        let image: CGImage
+        let withheldDecks: Set<Int>
+        var externalFrames: AudienceFrameMailbox?
+    }
+
     private enum Transition {
         case clear
         case countdown
@@ -23,6 +29,7 @@ final class AudienceArtModel: ObservableObject {
     private var scene = PublicScene.blackout
     private var pixels: (width: Int, height: Int)?
     private var frames: AudienceFrameMailbox?
+    private var showingExternal = false
     private var timer: Timer?
     private var started = Date()
 
@@ -35,20 +42,36 @@ final class AudienceArtModel: ObservableObject {
     func update(scene: PublicScene, points: CGSize, scale: CGFloat, frames: AudienceFrameMailbox?) {
         let size = AudienceArtRequest.pixelSize(points: points, scale: scale)
         let resized = size?.width != pixels?.width || size?.height != pixels?.height
-        let changed = scene != self.scene || resized
-        let transition = changed && !resized ? Self.transition(from: self.scene, to: scene) : .clear
+        let activeFrames = scene == .visual && size != nil ? frames : nil
+        let feedChanged = activeFrames !== self.frames
+        let previous = self.scene
+        let sceneChanged = scene != previous
+        let changed = feedChanged || sceneChanged || resized
         self.scene = scene
         pixels = size
-        self.frames = frames
+        setFrames(activeFrames)
         if changed {
             if timer == nil {
                 started = Date()
             }
-            apply(transition)
+            // The source image is independent of the generated-art raster size.
+            if !showingExternal || sceneChanged || feedChanged {
+                apply(feedChanged || resized ? .clear : Self.transition(from: previous, to: scene))
+            }
         }
         schedule()
         guard changed else { return }
-        render()
+        refreshPicture()
+    }
+
+    private func setFrames(_ next: AudienceFrameMailbox?) {
+        guard next !== frames else { return }
+        let id = ObjectIdentifier(self)
+        frames?.removeObserver(id)
+        frames = next
+        next?.observe(id) { [weak self] in
+            self?.refreshPicture(renderFallback: false)
+        }
     }
 
     private func apply(_ transition: Transition) {
@@ -60,6 +83,7 @@ final class AudienceArtModel: ObservableObject {
         switch transition {
         case .clear:
             withheldDecks.removeAll()
+            showingExternal = false
             image = nil
         case let .withdraw(decks):
             objectWillChange.send()
@@ -99,24 +123,23 @@ final class AudienceArtModel: ObservableObject {
     }
 
     /// Select a safe picture even before SwiftUI's scene-change callback reaches the model.
-    func picture(for next: PublicScene) -> (image: CGImage, withheldDecks: Set<Int>)? {
+    func picture(for next: PublicScene) -> Picture? {
         guard let image else { return nil }
         if scene == next {
-            return (image, withheldDecks)
+            return Picture(image: image, withheldDecks: withheldDecks, externalFrames: showingExternal ? frames : nil)
         }
         switch Self.transition(from: scene, to: next) {
         case .clear: return nil
-        case let .withdraw(decks): return (image, withheldDecks.union(decks))
-        case .countdown, .gain: return (image, withheldDecks)
+        case let .withdraw(decks): return Picture(image: image, withheldDecks: withheldDecks.union(decks))
+        case .countdown, .gain: return Picture(image: image, withheldDecks: withheldDecks)
         }
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
-        barrier = (engine?.latestSequence ?? 0) + 1
-        image = nil
-        withheldDecks.removeAll()
+        setFrames(nil)
+        apply(.clear)
         scene = .blackout
         pixels = nil
     }
@@ -141,32 +164,47 @@ final class AudienceArtModel: ObservableObject {
                     tick.invalidate()
                     return
                 }
-                self.render()
+                guard self.timer === tick else { return }
+                self.refreshPicture()
             }
         }
     }
 
-    private func render() {
-        guard let pixels, scene != .blackout, let engine else {
-            image = nil
+    private func refreshPicture(renderFallback: Bool = true) {
+        if publishExternal() {
             return
         }
-        let frame: CGImage? = if case .visual = scene {
-            frames?.latest(maxAge: Self.frameMaxAge)
-        } else {
-            nil
+        let fellBack = showingExternal
+        if fellBack {
+            showingExternal = false
+            image = nil
+            frames?.metrics?.fallback()
         }
-        engine.submit(AudienceArtRequest(
+        guard renderFallback || fellBack, let pixels, scene != .blackout else { return }
+        engine?.submit(AudienceArtRequest(
             scene: scene,
             width: pixels.width,
             height: pixels.height,
             phase: Date().timeIntervalSince(started),
-            frame: frame
+            frame: nil
         ))
     }
 
+    private func publishExternal() -> Bool {
+        guard let frames, let latest = frames.latest(maxAge: Self.frameMaxAge) else { return false }
+        guard !showingExternal || image !== latest else { return true }
+        if !showingExternal {
+            // An in-flight generated frame must not overwrite the live feed.
+            barrier = (engine?.latestSequence ?? 0) + 1
+            showingExternal = true
+        }
+        image = latest
+        frames.metrics?.published()
+        return true
+    }
+
     func accept(_ sequence: UInt64, _ picture: CGImage?) {
-        guard sequence >= barrier, scene != .blackout else { return }
+        guard sequence >= barrier, scene != .blackout, !publishExternal() else { return }
         barrier = sequence + 1
         image = picture
         withheldDecks.removeAll()

@@ -25,6 +25,7 @@ final class AudienceOutput: ObservableObject {
     private var window: NSWindow?
     private var host: NSHostingView<PublicCanvas>?
     private var target: UInt32?
+    private var loggedScene: RigRunLog.Scene?
     private var observers: [NSObjectProtocol] = []
     private var sleepObserver: NSObjectProtocol?
     private let displaySnapshot: @MainActor () -> [AudienceDisplay]
@@ -83,7 +84,10 @@ final class AudienceOutput: ObservableObject {
             window.displayIfNeeded()
             host = nil
         }
-        guard next != .blackout else { return }
+        guard next != .blackout else {
+            recordScene(.blackout)
+            return
+        }
         if next == .visual, visualSource != .local {
             guard visuals == nil else { return }
             let feed = AudienceVisuals(source: visualSource)
@@ -98,11 +102,12 @@ final class AudienceOutput: ObservableObject {
             host = view
             window.contentView = view
         }
+        recordScene(logKind(for: next))
     }
 
-    /// Operator-initiated close; does not report a loss.
-    func close() {
-        teardown(notify: false, message: "Audience output is off.")
+    /// Explicit close; does not report a loss.
+    func close(reason: RigRunLog.CloseReason = .operatorStop) {
+        teardown(reason: reason, notify: false, message: "Audience output is off.")
     }
 
     func refreshDestinations() {
@@ -132,12 +137,45 @@ final class AudienceOutput: ObservableObject {
         } else {
             newWindow.collectionBehavior = [.fullScreenNone, .ignoresCycle]
         }
-        newWindow.contentView = AudienceBlackView()
+        let blackView = AudienceBlackView()
+        newWindow.contentView = blackView
         newWindow.setFrame(frame, display: true)
         orderWindow(newWindow)
         window = newWindow
         active = true
         observe(newWindow)
+        recordOpen(blackView, on: newWindow.screen ?? screen, preview: !venue)
+    }
+
+    private func recordOpen(_ view: NSView, on screen: NSScreen, preview: Bool) {
+        let pixels = view.convertToBacking(view.bounds).integral.size
+        let refreshRate = Self.displayID(screen).flatMap(CGDisplayCopyDisplayMode)?.refreshRate ?? 0
+        RigRunLog.shared.record(.opened(
+            preview: preview, width: Int(pixels.width), height: Int(pixels.height),
+            hertz: Int(refreshRate.rounded())
+        ))
+        recordScene(.blackout)
+    }
+
+    private func recordScene(_ kind: RigRunLog.Scene) {
+        guard loggedScene != kind else { return }
+        loggedScene = kind
+        RigRunLog.shared.record(.scene(kind))
+    }
+
+    private func logKind(for scene: PublicScene) -> RigRunLog.Scene {
+        switch scene {
+        case .blackout: .blackout
+        case .nowPlaying: .nowPlaying
+        case .countdown: .countdown
+        case .celebration: .celebration
+        case .visual:
+            switch visualSource {
+            case .local: .visual
+            case .metal: .metal
+            case .syphon: .syphon
+            }
+        }
     }
 
     private func observe(_ shown: NSWindow) {
@@ -190,17 +228,17 @@ final class AudienceOutput: ObservableObject {
             let policy = AudienceDisplayPolicy(displaySnapshot())
             setup = policy.setup()
             guard let display = target, !stillCovers(display, policy: policy) else { return }
-            teardown(notify: true, message: "Display lost; audience output closed.")
+            teardown(reason: .topology, notify: true, message: "Display lost; audience output closed.")
         case .quit:
-            teardown(notify: true, message: "Audience output is off.")
+            teardown(reason: .quit, notify: true, message: "Audience output is off.")
         case .closed:
-            teardown(notify: true, message: "Audience window closed.")
+            teardown(reason: .closed, notify: true, message: "Audience window closed.")
         case .sleep:
-            teardown(notify: true, message: "Mac sleeping; audience output closed.")
+            teardown(reason: .sleep, notify: true, message: "Mac sleeping; audience output closed.")
         }
     }
 
-    private func teardown(notify: Bool, message: String) {
+    private func teardown(reason: RigRunLog.CloseReason, notify: Bool, message: String) {
         for token in observers {
             NotificationCenter.default.removeObserver(token)
         }
@@ -220,8 +258,12 @@ final class AudienceOutput: ObservableObject {
         active = false
         isPreview = false
         status = message
-        if notify, wasActive {
-            onLoss?()
+        if wasActive {
+            RigRunLog.shared.record(.closed(reason))
+            loggedScene = nil
+            if notify {
+                onLoss?()
+            }
         }
     }
 

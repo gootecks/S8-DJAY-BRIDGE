@@ -6,6 +6,8 @@ import SwiftUI
 enum RigApp {
     @MainActor
     static func main() {
+        RigRunLog.shared.start()
+        defer { RigRunLog.shared.finish() }
         let app = NSApplication.shared
         let delegate = RigAppDelegate()
         app.delegate = delegate
@@ -126,6 +128,10 @@ private final class RigAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
             finishQuit()
         }
         return .terminateLater
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        RigRunLog.shared.finish()
     }
 
     @objc private func finishQuit() {

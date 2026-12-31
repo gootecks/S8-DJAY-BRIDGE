@@ -37,13 +37,57 @@ struct AudienceArtRequest: @unchecked Sendable {
 final class AudienceFrameMailbox: @unchecked Sendable {
     static let maxDimension = 4096
 
+    let metrics: AudienceVisualMetrics?
     private let lock = NSLock()
     private let now: () -> Date
     private var frame: CGImage?
     private var offered = Date.distantPast
+    private var retired = false
+    private var observer: (id: ObjectIdentifier, wake: @MainActor () -> Void)?
+    private var wakePending = false
+    private var wakeQueued = false
 
-    init(now: @escaping () -> Date = Date.init) {
+    init(metrics: AudienceVisualMetrics? = nil, now: @escaping () -> Date = Date.init) {
+        self.metrics = metrics
         self.now = now
+    }
+
+    @MainActor
+    func observe(_ id: ObjectIdentifier, wake: @escaping @MainActor () -> Void) {
+        lock.lock()
+        observer = (id, wake)
+        wakePending = false
+        lock.unlock()
+    }
+
+    @MainActor
+    func removeObserver(_ id: ObjectIdentifier) {
+        lock.lock()
+        if observer?.id == id {
+            observer = nil
+            wakePending = false
+        }
+        lock.unlock()
+    }
+
+    /// Called with the slot locked. The task carries no frame or subscriber: a
+    /// burst wakes the canvas once, and a detached subscriber is never called.
+    private func queueWake() {
+        guard observer != nil else { return }
+        wakePending = true
+        guard !wakeQueued else { return }
+        wakeQueued = true
+        Task { @MainActor [weak self] in self?.deliverWake() }
+    }
+
+    @MainActor
+    private func deliverWake() {
+        lock.lock()
+        let wake = wakePending ? observer?.wake : nil
+        wakePending = false
+        wakeQueued = false
+        lock.unlock()
+        wake?()
     }
 
     /// Replaces the held frame. Returns false and keeps nothing new when the size is unusable.
@@ -53,16 +97,32 @@ final class AudienceFrameMailbox: @unchecked Sendable {
               (AudienceArtRequest.minDimension ... Self.maxDimension).contains(image.height) else { return false }
         let stamp = now()
         lock.lock()
+        defer { lock.unlock() }
+        guard !retired else { return false }
         frame = image
         offered = stamp
-        lock.unlock()
+        queueWake()
         return true
     }
 
     func clear() {
         lock.lock()
-        frame = nil
+        clearFrame()
         lock.unlock()
+    }
+
+    /// A producer that returns after its session stopped may no longer fill this slot.
+    func retire() {
+        lock.lock()
+        retired = true
+        clearFrame()
+        lock.unlock()
+    }
+
+    private func clearFrame() {
+        guard frame != nil else { return }
+        frame = nil
+        queueWake()
     }
 
     /// The held frame if it was offered within `maxAge` seconds; a clock that moved backwards counts as stale.
