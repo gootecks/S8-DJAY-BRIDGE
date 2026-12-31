@@ -70,7 +70,7 @@ extension AudienceManager {
                 armDisplay()
             }
         case 3:
-            guard down else { return true }
+            guard down, armed else { return true }
             if cutActive {
                 resume()
             } else {

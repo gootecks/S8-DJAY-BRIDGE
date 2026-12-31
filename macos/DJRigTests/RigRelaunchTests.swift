@@ -44,6 +44,10 @@ final class RigRelaunchTests: XCTestCase {
         XCTAssertFalse(missing.hasManualRefreshTrigger, "A sparse report must not loosen the manual restart gate")
         XCTAssertTrue(missing.recoveryInstructions.contains("Unverified: Deck A."))
         XCTAssertTrue(missing.recoveryInstructions.contains("Wait for fresh deck data"))
+        XCTAssertEqual(
+            missing.deckDataGuidance(for: [1, 2]), "Deck data is missing or stale. Wait for fresh deck data."
+        )
+        XCTAssertNil(missing.deckDataGuidance(for: [2, 3]), "A missing unselected deck is not a monitor problem")
         XCTAssertNil(missing.stoppedStartupEvidence)
 
         try assertStaleSideRecovers(in: &state, feed: feed, session: session, selection: selection)
@@ -51,8 +55,13 @@ final class RigRelaunchTests: XCTestCase {
 
     func testColdReceiverDistinguishesMissingUnobservedAndUnknownDecks() throws {
         var state = RigFeedState(phase: .open, requestedAt: 6000)
-        XCTAssertEqual(state.snapshot(at: 6000).recoveryStatus(for: 1), "Receiver not connected")
+        let disconnected = state.snapshot(at: 6000)
+        XCTAssertEqual(disconnected.recoveryStatus(for: 1), "Receiver not connected")
+        XCTAssertNil(disconnected.deckDataGuidance(for: [1, 2]))
         try receive(rigSource(1, at: 6000, session: otherRigSession), in: &state, at: 6000)
+        let cold = state.snapshot(at: 6000)
+        XCTAssertTrue(cold.deckDataGuidance(for: [1, 2])?.contains("Wait for fresh deck data") == true)
+        XCTAssertTrue(cold.hasManualRefreshTrigger, "The confirmed cold path is still available")
         let unknown: [String: Any] = [
             "session_id": otherRigSession, "state": "unknown", "loaded": NSNull(), "title": "Unverified",
             "playing": NSNull(), "playing_source": NSNull()
@@ -82,7 +91,40 @@ final class RigRelaunchTests: XCTestCase {
 
         let stale = unknown.merging(["state": "stale"]) { _, state in state }
         try receive(rigDeck(7, at: 6040, deck: 3, with: stale), in: &state, at: 6040)
-        XCTAssertFalse(state.snapshot(at: 6040).hasManualRefreshTrigger, "A recent stale frame is not fresh evidence")
+        let staleDeck = state.snapshot(at: 6040)
+        XCTAssertFalse(staleDeck.hasManualRefreshTrigger, "A recent stale frame is not fresh evidence")
+        XCTAssertEqual(
+            staleDeck.deckDataGuidance(for: [3, 4]), "Deck data is missing or stale. Wait for fresh deck data."
+        )
+    }
+
+    func testLiveUnknownDecksDoNotSuggestRepairingTheOSCConnection() throws {
+        var state = RigFeedState(phase: .open, requestedAt: 6000)
+        try receive(rigSource(1, at: 6000, session: otherRigSession), in: &state, at: 6000)
+        let unknown: [String: Any] = [
+            "session_id": otherRigSession, "state": "unknown", "loaded": NSNull(), "title": NSNull(),
+            "playing": NSNull(), "playing_source": NSNull()
+        ]
+        for deck in 1 ... 4 {
+            try receive(rigDeck(UInt64(deck + 1), at: 6010, deck: deck, with: unknown), in: &state, at: 6010)
+        }
+
+        let live = state.snapshot(at: 6010)
+        let guidance = try XCTUnwrap(live.deckDataGuidance(for: [1, 2]))
+        XCTAssertTrue(guidance.contains("OSC is live, but deck loads aren’t verified"))
+        XCTAssertTrue(guidance.contains("without changing tracks"))
+        let recovery = live.recoveryInstructions
+        XCTAssertTrue(recovery.contains(guidance))
+        XCTAssertFalse(recovery.contains("127.0.0.1"))
+        XCTAssertFalse(recovery.contains("Refresh titles"))
+        XCTAssertFalse(live.hasLiveDeckData)
+        XCTAssertNil(live.resolvedLoad(for: 1))
+
+        try receive(empty(6, at: 6020, deck: 3), in: &state, at: 6020)
+        try receive(empty(7, at: 6020, deck: 4), in: &state, at: 6020)
+        let mixed = state.snapshot(at: 6020)
+        XCTAssertEqual(mixed.deckDataGuidance(for: [3, 4]), "Load a track in djay to see it here.")
+        XCTAssertEqual(mixed.deckDataGuidance(for: [1, 2]), guidance)
     }
 
     func testAllFourFreshEmptyDecksNeedNoRefreshAfterRelaunch() throws {
@@ -105,6 +147,7 @@ final class RigRelaunchTests: XCTestCase {
         let expired = state.snapshot(at: 7010)
         XCTAssertTrue(expired.needsSenderRefresh)
         XCTAssertEqual(expired.recoveryStatus(for: 1), "Deck telemetry stale")
+        XCTAssertTrue(expired.deckDataGuidance(for: [1, 2])?.contains("After the set, check djay’s Enable OSC") == true)
     }
 
     func testRelaunchRefreshRequiresStoppedEvidenceAndRevokesOnPlayback() throws {

@@ -61,6 +61,39 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         XCTAssertEqual(fixture.recorder.opens, [nil], "Stopping Preview must not open the venue display")
     }
 
+    func testDisarmedPanelIgnoresCutAndMacRearmClearsPartialTurns() {
+        let fixture = Fixture(test: self)
+        let model = fixture.model
+        let audience = model.audience
+        defer { audience.shutdown() }
+        audience.display = Fixture.target.id
+
+        let status = audience.status
+        for side in [PanelSide.left, .right] {
+            fixture.press(3, on: side)
+            XCTAssertEqual(model.workspace.page(side), .audience, "Disarmed button 3 must not fall through to Deck")
+        }
+        XCTAssertFalse(audience.cutActive)
+        XCTAssertEqual(audience.status, status)
+
+        model.controls.handle("S8_CONTROL screen_encoder left 1 50")
+        XCTAssertEqual(audience.mode, .blackout)
+        XCTAssertTrue(fixture.recorder.scenes.isEmpty)
+        model.controls.handle("S8_CONTROL screen_encoder right 1 49")
+        audience.arm()
+        model.controls.handle("S8_CONTROL screen_encoder right 1 1")
+        XCTAssertEqual(fixture.recorder.scenes, [.blackout])
+
+        model.controls.handle("S8_CONTROL screen_encoder left 1 49")
+        audience.disarm()
+        audience.arm()
+        model.controls.handle("S8_CONTROL screen_encoder left 1 1")
+        XCTAssertEqual(fixture.recorder.scenes, [.blackout, .blackout])
+
+        model.controls.handle("S8_CONTROL screen_encoder left 1 49")
+        XCTAssertEqual(fixture.recorder.scenes, [.blackout, .blackout, .visual])
+    }
+
     func testPromotedBindingsReplaceAudienceLegendsOnlyOnTheirPanel() throws {
         let fixture = Fixture(test: self)
         let model = fixture.model
@@ -136,7 +169,8 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
             model = RigModel(
                 defaults: makeWorkspaceDefaults(for: test),
                 shows: RigShows(store: ShowArchiveStore(directory: directory)),
-                preflight: RigPreflightMonitor(backend: InertMIDIBackend(), store: nil), audience: manager
+                preflight: RigPreflightMonitor(backend: InertMIDIBackend(), store: nil),
+                controls: RigControls(uptime: { 1 }), audience: manager
             )
             model.workspace.show(.audience, on: .left)
             model.workspace.show(.audience, on: .right)

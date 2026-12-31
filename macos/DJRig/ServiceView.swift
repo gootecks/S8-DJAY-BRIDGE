@@ -58,8 +58,8 @@ struct ServiceView: View {
             Text(service.status)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            if connected, !(1 ... 4).contains(where: { readout.freshReading($0) != nil }) {
-                Text("No fresh deck data. Check djay’s OSC destination: 127.0.0.1:10000.")
+            if readout.needsSenderRefresh, let guidance = readout.deckDataGuidance(for: 1 ... 4) {
+                Text(guidance)
                     .textSelection(.enabled)
             }
             if canRequestRefresh, let refusal = refreshRefusal(readout), refusal != model.refreshFailure {

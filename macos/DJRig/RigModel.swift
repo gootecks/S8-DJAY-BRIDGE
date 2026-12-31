@@ -357,6 +357,7 @@ extension RigModel {
         // Combine publishes before mutation. Rendering on the next main actor turn reads the final state.
         let audienceChanges = audience.objectWillChange.merge(with: audience.output.objectWillChange)
         forwarding = [
+            audience.$armed.removeDuplicates().sink { [weak self] _ in self?.workspace.resetAudienceEncoders() },
             preflight.$locked.removeDuplicates().sink { [weak audience] in audience?.locked = $0 },
             preflight.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
             audienceChanges.sink { [weak self] _ in

@@ -140,7 +140,9 @@ extension RigWorkspace {
     private func handleAudienceEncoder(
         _ encoder: Int, delta: Int, on side: S8Views.PanelSide, context: RigContext?, at now: TimeInterval?
     ) {
-        guard page(side) == .audience, let audience, (1 ... 3).contains(encoder), delta != 0 else { return }
+        guard page(side) == .audience, let audience, audience.armed, (1 ... 3).contains(encoder), delta != 0 else {
+            return
+        }
         let rows = audienceEncoders[side, default: [:]][encoder, default: RigAudienceEncoder()]
             .add(delta, on: side, encoder: encoder, context: context, at: now ?? ProcessInfo.processInfo.systemUptime)
         if rows != 0 {

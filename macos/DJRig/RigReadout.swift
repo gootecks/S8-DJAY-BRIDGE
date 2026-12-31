@@ -91,21 +91,46 @@ struct RigReadout: Equatable {
         return missingTitle ? RigTitleRecovery.Evidence(session: session, decks: stopped) : nil
     }
 
+    func deckDataGuidance(for selectedDecks: some Collection<Int>) -> String? {
+        guard isServiceConnected, !selectedDecks.isEmpty else { return nil }
+        guard health == "Live", source?.state == .receiving else {
+            return "No live OSC. After the set, check djay’s Enable OSC setting and destination (127.0.0.1:10000)."
+        }
+        var unavailable = false
+        var unknown = false
+        var loaded = false
+        for deck in selectedDecks {
+            guard let reading = freshReading(deck), decks[deck]?.notice != "Deck telemetry stale" else {
+                unavailable = true
+                continue
+            }
+            unknown = unknown || reading.loadUnknown
+            loaded = loaded || reading.hasLoadedTrack
+        }
+        switch (unavailable, unknown, loaded) {
+        case (true, true, _):
+            return "OSC is live, but deck data is missing or unverified. Wait for fresh deck data."
+        case (true, false, _):
+            return "Deck data is missing or stale. Wait for fresh deck data."
+        case (false, true, _):
+            return "OSC is live, but deck loads aren’t verified. Compare with djay without changing tracks."
+        case (false, false, false):
+            return "Load a track in djay to see it here."
+        case (false, false, true):
+            return nil
+        }
+    }
+
     var recoveryInstructions: String {
         guard isServiceConnected else { return "Waiting for the djaykit connection." }
         guard needsSenderRefresh else { return "All four decks have current data." }
         let unverified = (1 ... 4).filter(needsRecovery)
         let missing = "Unverified: " + unverified.map(Self.deckName).joined(separator: ", ") + ". "
         if playbackDetected {
-            return missing + "Playback detected. Wait until the set ends. Restarting OSC interrupts all deck data."
+            return missing + "Playback detected. Wait until the set ends."
         }
-        let compare = "Compare the affected decks with djay without loading or ejecting tracks. "
-        let checkOSC = "After the set, check djay → Settings → Advanced → Enable OSC and 127.0.0.1:10000. "
-        if !hasManualRefreshTrigger {
-            return missing + compare + "Wait for fresh deck data. " + checkOSC
-        }
-        return missing + compare + checkOSC + "Only use Refresh titles outside a set, with the S8 stopped, "
-            + "after checking all four decks are stopped or empty."
+        let guidance = deckDataGuidance(for: unverified) ?? "Check the affected decks in djay without changing tracks."
+        return missing + guidance
     }
 
     func recoveryStatus(for deck: Int) -> String {
