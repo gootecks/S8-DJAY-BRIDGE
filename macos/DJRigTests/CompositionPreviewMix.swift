@@ -45,13 +45,14 @@ enum CompositionPreviewCover: Int, CaseIterable, Sendable {
     }
 
     func matches(red: Int, green: Int, blue: Int) -> Bool {
-        switch self {
-        case .coral: red > green + 65 && red > blue + 65
-        case .lime: green > red + 65 && green > blue + 65
-        case .blue: blue > red + 65 && blue > green + 50
-        case .magenta: min(red, blue) > green + 65 && abs(red - blue) < 48
-        case .yellow: min(red, green) > blue + 65 && abs(red - green) < 48
-        }
+        // Match the fixture's bright interior under deck opacity, not arbitrary hues in dimmed video.
+        let peak = Double(max(red, green, blue))
+        guard peak >= 140 else { return false }
+        let color = rgb
+        let scale = peak / color.max()
+        return abs(Double(red) - color.x * scale) <= 20
+            && abs(Double(green) - color.y * scale) <= 20
+            && abs(Double(blue) - color.z * scale) <= 20
     }
 }
 
@@ -101,9 +102,9 @@ final class CompositionPreviewMix {
 
     func update(
         _ manager: AudienceManager, covers: [CompositionPreviewCover],
-        firstFader: Double = 1, rank: Rank = .forward, expiringLast: Bool = false
+        firstFader: Double = 1, rank: Rank = .forward,
+        checkedAt: TimeInterval = ProcessInfo.processInfo.systemUptime, lastExpiresAt: TimeInterval = .infinity
     ) {
-        let now = ProcessInfo.processInfo.systemUptime
         let weights = rank.weights
         let faders = [firstFader, 0.82, 0.60, 0.94]
         let layers = covers.enumerated().map { index, cover in
@@ -113,9 +114,9 @@ final class CompositionPreviewMix {
                 deck: deck, lineFader: faders[index]
             )
             let load = RigReadout.ResolvedLoad(session: "preview-fixture", generation: 1, track: cover.identifier)
-            let expiry = expiringLast && deck == covers.count ? now.nextUp : .infinity
+            let expiry = deck == covers.count ? lastExpiresAt : .infinity
             return AudienceFeed.Layer(track: track, recording: .init(deck: deck, load: load), expiresAt: expiry)
         }
-        manager.update(.init(layers: layers, checkedAt: now))
+        manager.update(.init(layers: layers, checkedAt: checkedAt))
     }
 }

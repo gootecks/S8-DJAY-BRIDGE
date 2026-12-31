@@ -3,8 +3,32 @@ import Foundation
 
 /// A fixed-schema, best-effort log. Only the app entry point enables the shared instance.
 final class RigRunLog: @unchecked Sendable {
-    enum Scene: String, Sendable {
-        case blackout, visual, metal, syphon, nowPlaying, countdown, celebration
+    enum SceneVisual: String, Sendable {
+        case visual, metal, syphon
+    }
+
+    enum SceneClock: String, Sendable {
+        case countdown, celebration
+    }
+
+    struct Scene: Equatable, Sendable {
+        var visual: SceneVisual?
+        var clock: SceneClock?
+        var nowPlaying = false
+
+        static let blackout = Scene()
+
+        fileprivate var fields: String {
+            switch (visual, clock, nowPlaying) {
+            case (nil, nil, false): "scene=blackout"
+            case let (visual?, nil, false): "scene=\(visual.rawValue)"
+            case let (nil, clock?, false): "scene=\(clock.rawValue)"
+            case (nil, nil, true): "scene=nowPlaying"
+            default:
+                "scene=composition visual=\(visual?.rawValue ?? "off") "
+                    + "clock=\(clock?.rawValue ?? "off") now_playing=\(nowPlaying)"
+            }
+        }
     }
 
     enum CloseReason: String, Sendable {
@@ -29,7 +53,7 @@ final class RigRunLog: @unchecked Sendable {
             case let .opened(preview, width, height, hertz):
                 "audience-opened preview=\(preview) width=\(width) height=\(height) hertz=\(hertz)"
             case let .scene(scene):
-                "audience-scene scene=\(scene.rawValue)"
+                "audience-scene \(scene.fields)"
             case let .closed(reason):
                 "audience-closed reason=\(reason.rawValue)"
             case let .visual(summary):

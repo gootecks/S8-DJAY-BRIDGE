@@ -13,7 +13,8 @@ final class AudienceLayoutManagerTests: XCTestCase {
             try? FileManager.default.removeItem(at: directory)
         }
         let shows = RigShows(store: ShowArchiveStore(directory: directory))
-        let rig = RigModel(defaults: defaults, shows: shows)
+        let audience = AudienceManager(presenter: AudienceRecorder().presenter)
+        let rig = RigModel(defaults: defaults, shows: shows, audience: audience)
         defer { rig.audience.shutdown() }
         XCTAssertEqual(rig.audience.layout, .fixed)
         rig.audience.selectLayout(.split)
@@ -24,13 +25,15 @@ final class AudienceLayoutManagerTests: XCTestCase {
 
         rig.audience.selectLayout(.follow)
         rig.audience.setTitle(false)
-        rig.audience.setVisualBackdrop(true)
+        rig.audience.armPreview()
+        rig.audience.setLayer(.visual, enabled: true)
+        XCTAssertEqual(rig.audience.visibleLayers, .visual)
         rig.audience.setShareTrack(true)
         let reopened = AudienceManager()
         try reopened.configureLayout(defaults: defaults, revision: XCTUnwrap(shows.liveRevision))
         XCTAssertEqual(reopened.layout, .follow)
         XCTAssertTrue(reopened.showsTitle)
-        XCTAssertFalse(reopened.visualBackdrop)
+        XCTAssertTrue(reopened.layers.isEmpty)
         XCTAssertFalse(reopened.shareTrack)
 
         let previous = try XCTUnwrap(shows.revisions.first?.id)
@@ -53,7 +56,7 @@ final class AudienceLayoutManagerTests: XCTestCase {
         defer { manager.shutdown() }
         let track = try PublicTrack(title: "Solstice", artist: "Lagoon", artwork: cover(), deck: 1)
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.update(.text(track))
         XCTAssertEqual(manager.scene, .nowPlaying(track.artworkOnly))
         manager.setShareTrack(true)
@@ -72,18 +75,18 @@ final class AudienceLayoutManagerTests: XCTestCase {
         XCTAssertEqual(manager.scene.publicTrack, PublicTrack(title: "Solstice", artist: "", deck: 1))
     }
 
-    func testNoTrackUsesGeneratedArtworkOnlyWhenAllowedAndNoBackdropIsEnabled() {
+    func testNoTrackUsesGeneratedArtworkOnlyWhenAllowedAndVisualIsDisabled() {
         let manager = AudienceManager(presenter: AudienceRecorder().presenter)
         defer { manager.shutdown() }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.selectLayout(.split)
         manager.setTitle(false)
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
 
         manager.setArtwork(false)
         XCTAssertEqual(manager.scene, .blackout)
-        manager.setVisualBackdrop(true)
+        manager.setLayer(.visual, enabled: true)
         XCTAssertEqual(manager.scene, .visual)
         manager.setArtwork(true)
         XCTAssertEqual(manager.scene, .visual)
@@ -96,9 +99,8 @@ final class AudienceLayoutManagerTests: XCTestCase {
         defer { manager.shutdown() }
         let track = PublicTrack(title: "Solstice", artist: "Lagoon", deck: 1)
         manager.armPreview()
-        manager.selectMode(.visual)
-        manager.setVisualBackdrop(true)
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.visual, enabled: true)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         manager.update(selection([track], expiresAt: 12))
         let composite = PublicScene.composition(AudienceComposition(visual: true, track: track, layout: .fixed))
@@ -113,7 +115,6 @@ final class AudienceLayoutManagerTests: XCTestCase {
         manager.setArtwork(false)
         manager.setTitle(false)
         manager.setArtist(false)
-        manager.setVisualBackdrop(false)
         XCTAssertEqual(manager.scene, composite)
         manager.setShareTrack(false)
         manager.setShareTrack(true)
@@ -133,7 +134,7 @@ final class AudienceLayoutManagerTests: XCTestCase {
             PublicTrack(title: "Track \(deck)", artist: "Artist", weight: weight, deck: deck, lineFader: 0.9)
         }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.selectLayout(.dominant)
         manager.setShareTrack(true)
         manager.update(selection([track(2, 0.5), track(1, 0.5), track(4, 0.4), track(3, 0.3)]))
@@ -156,9 +157,9 @@ final class AudienceLayoutManagerTests: XCTestCase {
         defer { manager.shutdown() }
         let track = try PublicTrack(title: "Solstice", artist: "Lagoon", artwork: cover(), deck: 1)
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.selectLayout(.follow)
-        manager.setVisualBackdrop(true)
+        manager.setLayer(.visual, enabled: true)
         manager.setShareTrack(true)
         manager.update(.text(track))
         XCTAssertEqual(manager.scene.publicTrack, track)
@@ -168,6 +169,8 @@ final class AudienceLayoutManagerTests: XCTestCase {
         XCTAssertFalse(manager.shareTrack)
         XCTAssertEqual(manager.scene, .blackout)
         manager.armPreview()
+        manager.setLayer(.visual, enabled: true)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         XCTAssertEqual(manager.scene, .visual)
     }

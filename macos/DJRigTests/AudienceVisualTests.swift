@@ -113,12 +113,16 @@ final class AudienceVisualTests: XCTestCase {
     func testBlackoutResumeSleepAndRearmNeverReuseAFeed() throws {
         _ = NSApplication.shared
         var preview: NSWindow?
-        let output = AudienceOutput { preview = $0 } // Never order the window onto any screen.
-        let manager = AudienceManager(output: output)
+        let output = AudienceOutput(orderWindow: { preview = $0 }) // Never order the window onto any screen.
+        let cue = Date(timeIntervalSince1970: 1_798_761_600)
+        var now = cue.addingTimeInterval(-10)
+        let manager = AudienceManager(now: { now }, output: output)
         defer { manager.shutdown() }
+        manager.timeZoneText = "UTC"
+        manager.applySchedule()
         output.visualSource = .metal
-        manager.selectMode(.visual)
         manager.armPreview()
+        manager.setLayer(.visual, enabled: true)
         let first = try XCTUnwrap(output.visuals)
         manager.cutToBlack()
         XCTAssertNil(output.visuals)
@@ -127,9 +131,25 @@ final class AudienceVisualTests: XCTestCase {
         manager.resume()
         let resumed = try XCTUnwrap(output.visuals)
         XCTAssertFalse(first.frames === resumed.frames)
-        manager.selectMode(.nowPlaying)
+        manager.setShareTrack(true)
+        manager.update(.text(PublicTrack(title: "Approved title", artist: "Approved artist")))
+        manager.setLayer(.nowPlaying, enabled: true)
+        XCTAssertEqual(manager.visibleLayers, [.visual, .nowPlaying])
+        XCTAssertTrue(output.visuals?.frames === resumed.frames, "adding an overlay must not restart Visual")
+        manager.setLayer(.nowPlaying, enabled: false)
+        XCTAssertTrue(output.visuals?.frames === resumed.frames, "removing an overlay must not restart Visual")
+        manager.setLayer(.countdown, enabled: true)
+        XCTAssertEqual(manager.visibleLayers, [.visual, .countdown])
+        XCTAssertTrue(output.visuals?.frames === resumed.frames)
+        now = cue
+        manager.tick()
+        XCTAssertTrue(output.visuals?.frames === resumed.frames, "celebration must retain the visible producer")
+        manager.setLayer(.countdown, enabled: false)
+        manager.setLayer(.visual, enabled: false)
         XCTAssertNil(output.visuals)
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
+        let reenabled = try XCTUnwrap(output.visuals)
+        XCTAssertFalse(reenabled.frames === resumed.frames)
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
         XCTAssertFalse(manager.armed)
         XCTAssertNil(output.visuals)

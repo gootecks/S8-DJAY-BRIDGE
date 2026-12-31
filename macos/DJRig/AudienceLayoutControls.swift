@@ -16,6 +16,12 @@ struct AudienceLayoutControls: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
+            if !manager.layers.contains(.nowPlaying) {
+                Text("Now Playing is off. These settings apply when you enable it.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             presentationSettings
             Toggle(
                 "Show title and artist to the audience",
@@ -23,10 +29,13 @@ struct AudienceLayoutControls: View {
             )
             .disabled(manager.locked && !manager.shareTrack)
             .operatorTarget("audience.shareTrack")
-            Text("Title and artist require this permission and a fresh, verified track.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Title and artist require this permission and a fresh, verified track. "
+                    + "Turning on Now Playing does not grant sharing."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             Text("Embedded artwork may contain lettering even when title and artist sharing is off.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -56,15 +65,6 @@ struct AudienceLayoutControls: View {
                 .accessibilityAddTraits(.isHeader)
             fields
                 .toggleStyle(.checkbox)
-            Toggle(
-                "Visual backdrop",
-                isOn: Binding(get: { manager.visualBackdrop }, set: manager.setVisualBackdrop)
-            )
-            .operatorTarget("audience.backdrop")
-            Text("Keep Visual running behind Now Playing, even when no track can be shown.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .disabled(manager.locked)
     }

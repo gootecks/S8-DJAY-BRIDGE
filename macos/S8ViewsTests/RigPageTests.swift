@@ -82,28 +82,51 @@ final class RigPageTests: XCTestCase {
 
     func testNarrowAudiencePageShowsStateAndSecondLineOfGuidance() {
         let layout = narrowAudienceLayout
-        let notice = "Reconnect the extended display and open Audience."
+        let notice = "Reconnect the extended display, then open Displays."
         let status = audienceStatus(guidance: notice + " Choose it.")
         let initial = RigPageRenderer.render(audienceInput(status, layout: layout))
         let variants = [
             audienceStatus(destination: "Mac Preview", guidance: status.guidance),
             audienceStatus(armed: false, guidance: status.guidance),
             audienceStatus(cut: false, guidance: status.guidance),
-            audienceStatus(locked: false, guidance: status.guidance),
-            audienceStatus(scene: "Countdown", guidance: status.guidance)
+            audienceStatus(locked: false, guidance: status.guidance)
         ]
         for variant in variants {
             XCTAssertNotEqual(initial, RigPageRenderer.render(audienceInput(variant, layout: layout)))
         }
         let changedGuidance = audienceStatus(guidance: notice + " Select it.")
         let updated = RigPageRenderer.render(audienceInput(changedGuidance, layout: layout))
-        XCTAssertTrue(pixelsDiffer(initial, updated, in: CGRect(x: 4, y: 79, width: 200, height: 11)))
+        XCTAssertTrue(pixelsDiffer(initial, updated, in: CGRect(x: 4, y: 74, width: 200, height: 10)))
         let background = initial.pixel(column: 204, row: 130)
         XCTAssertEqual(initial.pixel(column: 202, row: 132), background)
         let card = initial.pixel(column: 12, row: 121)
+        XCTAssertTrue((114 ..< 121).contains { row in
+            (92 ..< 116).contains { column in initial.pixel(column: column, row: row) != card }
+        }, "The NI legend has its own position between the arm and cut buttons")
         XCTAssertTrue((123 ..< 131).contains { row in
-            (145 ..< 196).contains { column in initial.pixel(column: column, row: row) != card }
-        }, "The right-hand navigation labels fit at the bottom of the minimum-height card")
+            (147 ..< 180).contains { column in initial.pixel(column: column, row: row) != card }
+        }, "The last transport legend fits on the bottom line")
+    }
+
+    func testNarrowAudienceShowsIndependentLayerStateAndPerEncoderCustomLegends() {
+        let layout = narrowAudienceLayout
+        func frame(_ status: RigAudienceStatus) -> Bitmap {
+            RigPageRenderer.render(audienceInput(status, layout: layout))
+        }
+        let initial = frame(audienceStatus())
+        let variants = [
+            frame(audienceStatus(visual: .visible, overrides: [.visual])),
+            frame(audienceStatus(countdown: .hidden, overrides: [.countdown])),
+            frame(audienceStatus(nowPlaying: .off, overrides: [.nowPlaying]))
+        ]
+        for (index, variant) in variants.enumerated() {
+            for (layer, row) in [84, 93, 103].enumerated() {
+                let legend = CGRect(x: 12, y: row, width: 113, height: 9)
+                let state = CGRect(x: 128, y: row, width: 68, height: 9)
+                XCTAssertEqual(pixelsDiffer(initial, variant, in: legend), layer == index)
+                XCTAssertEqual(pixelsDiffer(initial, variant, in: state), layer == index)
+            }
+        }
     }
 
     func testListWindowKeepsSelectionVisible() {
@@ -151,7 +174,9 @@ final class RigPageTests: XCTestCase {
             ("deck-empty", input(.deck, DeckSnapshot(deck: 3))),
             ("audience-cut", audienceInput()),
             ("audience-blocked-narrow", audienceInput(
-                audienceStatus(armed: false, cut: false, scene: "Black", guidance: "Unlock Performance Lock to arm"),
+                audienceStatus(
+                    armed: false, cut: false, visual: .off, nowPlaying: .off, guidance: "Unlock Performance Lock to arm"
+                ),
                 layout: narrowAudienceLayout
             )),
             ("audience-preview", audienceInput(audienceStatus(destination: "Mac Preview", cut: false, locked: false)))
@@ -180,11 +205,14 @@ final class RigPageTests: XCTestCase {
     }
 
     private func audienceStatus(
-        destination: String = "Studio TV", armed: Bool = true, cut: Bool = true,
-        locked: Bool = true, scene: String = "Now Playing", guidance: String = "Blackout active · press 3 to resume"
+        destination: String = "Studio TV", armed: Bool = true, cut: Bool = true, locked: Bool = true,
+        visual: RigAudienceStatus.LayerState = .hidden, countdown: RigAudienceStatus.LayerState = .off,
+        nowPlaying: RigAudienceStatus.LayerState = .hidden, guidance: String = "Blackout active · press 3 to resume",
+        overrides: RigAudienceStatus.Overrides = []
     ) -> RigAudienceStatus {
         RigAudienceStatus(
-            destination: destination, armed: armed, cut: cut, locked: locked, scene: scene, guidance: guidance
+            destination: destination, armed: armed, cut: cut, locked: locked,
+            visual: visual, countdown: countdown, nowPlaying: nowPlaying, guidance: guidance, overrides: overrides
         )
     }
 

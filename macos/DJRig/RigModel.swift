@@ -398,7 +398,7 @@ extension RigModel {
     }
 
     var needsAudienceMix: Bool {
-        phase == .ready && !showingExample && replay == nil && audience.armed && audience.mode == .nowPlaying
+        phase == .ready && !showingExample && replay == nil && audience.armed && audience.layers.contains(.nowPlaying)
     }
 
     func poll(routes: [Int: AudienceRoute]? = nil) {

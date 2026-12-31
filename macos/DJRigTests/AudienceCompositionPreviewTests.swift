@@ -18,8 +18,8 @@ final class AudienceCompositionPreviewTests: XCTestCase {
         }
         XCTAssertEqual(preview.window.contentView?.bounds.size, CGSize(width: 640, height: 360))
         preview.output.visualSource = source
-        manager.setVisualBackdrop(true)
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.visual, enabled: true)
+        manager.setLayer(.nowPlaying, enabled: true)
 
         let live = try XCTUnwrap(preview.output.visuals?.frames)
         let probe = CompositionPreviewProbe(preview, mailbox: live, artifacts: artifacts)
@@ -126,7 +126,8 @@ final class AudienceCompositionPreviewTests: XCTestCase {
         let replaced = try probe.capture("replacement", covers: changed)
 
         // Refresh the same mix with an expiring D, then let the production tick withdraw just D.
-        mix.update(manager, covers: changed, expiringLast: true)
+        let checkedAt = ProcessInfo.processInfo.systemUptime
+        mix.update(manager, covers: changed, checkedAt: checkedAt, lastExpiresAt: checkedAt.nextUp)
         manager.tick()
         try probe.assertImmediatelyWithdrawn(.magenta, from: replaced, stage: "expired")
         let remaining = Array(changed.dropLast())

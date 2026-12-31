@@ -16,15 +16,20 @@ their detailed notes stay in `docs/release-*.md`.
   Now Playing. Older shows keep Fixed. Follow Faders changes placement and size as the
   channel fader moves. The crossfader still affects mix weight, not placement in that layout.
   [#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357).
-- Now Playing can keep Visual running behind it. Artwork, title and artist have
-  separate settings; the title and artist still require sharing to be enabled.
+- Artwork, title and artist have separate Now Playing settings. The title and
+  artist still require sharing to be enabled.
   [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348).
-  Attended Mac Preview and private TV comparisons are pending for both changes.
-  Not yet on the S8 or the venue feed.
 - Either S8 panel can open a private **Audience** page with output status, arming,
-  Blackout and scene controls. It replaces **NEXT UP** in the default page cycle.
+  Blackout and layer controls. It replaces **NEXT UP** in the default page cycle.
   An explicit queue assignment still opens **NEXT UP**; local **UP NEXT** is unchanged.
   [#356](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/356). Not yet on the S8.
+- DJ Rig Audience can combine Visual, Countdown and Now Playing. The Mac and both
+  S8 panels share independent switches and show which layers are actually visible.
+  Countdown has its own space; the celebration takes priority over deck cards
+  without stopping Visual. All off stays armed in black. Blackout cuts all layers,
+  and enabling a layer never grants text sharing or changes audio routing.
+  [#358](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/358).
+  Private TV and venue checks are pending. Not yet on the S8.
 - DJ Rig Audience Now Playing shows embedded cover art from the resolved local
   recording on each confirmed on-air deck. With djay’s Default curve, covers
   and shared text fade with the channel faders and crossfader assignments.

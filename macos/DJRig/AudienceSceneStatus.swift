@@ -1,4 +1,4 @@
-/// Status of the presented scene, not just the selected mode or the enabled backdrop.
+/// Status of the presented scene, distinct from which layers are enabled.
 enum AudienceSceneStatus {
     @MainActor
     static func label(for manager: AudienceManager, includesLayout: Bool = false) -> String {
@@ -7,11 +7,11 @@ enum AudienceSceneStatus {
         }
         return switch manager.scene {
         case .blackout:
-            manager.mode == .nowPlaying ? "Black · no Now Playing content" : "Showing black"
+            manager.layers.isEmpty ? "Showing black · No layers on" : "Showing black · Enabled layers not visible"
         case .visual:
-            manager.mode == .nowPlaying ? "Visual · no Now Playing content" : "Showing Visual scene"
+            "Showing Visual"
         case let .nowPlaying(track):
-            track == nil ? "Now Playing · generated artwork only" : "Showing Now Playing"
+            track == nil ? "Generated art · No track visible" : "Showing Now Playing"
         case .countdown:
             "Showing countdown"
         case .celebration:
@@ -19,6 +19,15 @@ enum AudienceSceneStatus {
         case let .composition(composition):
             compositionLabel(composition, includesLayout: includesLayout)
         }
+    }
+
+    @MainActor
+    static func layerLabel(_ layer: AudienceLayers, for manager: AudienceManager) -> String {
+        guard manager.layers.contains(layer) else { return "Off" }
+        if layer == .nowPlaying, manager.scene == .nowPlaying(nil) {
+            return "On · Generated art"
+        }
+        return manager.visibleLayers.contains(layer) ? "On · Visible" : "On · Not visible"
     }
 
     /// Describe approved field types without exposing their values in operator captures.
@@ -42,10 +51,20 @@ enum AudienceSceneStatus {
     }
 
     private static func compositionLabel(_ composition: AudienceComposition, includesLayout: Bool) -> String {
-        guard composition.track != nil else {
-            return composition.visual ? "Visual · no Now Playing content" : "Black · no Now Playing content"
+        var content = composition.visual ? "Visual" : ""
+        if composition.celebrating {
+            content += content.isEmpty ? "celebration" : " + celebration"
+        } else {
+            if composition.countdown != nil {
+                content += content.isEmpty ? "countdown" : " + countdown"
+            }
+            if composition.track != nil {
+                content += content.isEmpty ? "Now Playing" : " + Now Playing"
+                if includesLayout {
+                    content += " · \(composition.layout.label)"
+                }
+            }
         }
-        let content = composition.visual ? "Now Playing over Visual" : "Showing Now Playing"
-        return includesLayout ? "\(content) · \(composition.layout.label)" : content
+        return content.isEmpty ? "Showing black" : "Showing \(content)"
     }
 }

@@ -2,16 +2,36 @@
 summary: "Set up DJ Rig audience output, use the S8 controls and recover safely."
 type: reference
 issues:
-  [177, 178, 179, 187, 223, 249, 271, 288, 298, 333, 334, 335, 340, 348, 352, 354, 355, 356, 357]
+  [
+    177,
+    178,
+    179,
+    187,
+    223,
+    249,
+    271,
+    288,
+    298,
+    333,
+    334,
+    335,
+    340,
+    348,
+    352,
+    354,
+    355,
+    356,
+    357,
+    358,
+  ]
 ---
 
 # DJ Rig audience output
 
-These instructions are for DJ Rig, not Kontrol S8 Bridge V1. The **AUDIENCE** operator
-page, recovery changes and Now Playing layouts are in source builds, not the 0.9.2
-download. Check the new layouts in Mac Preview only. The
-[private TV rehearsal](audience-rehearsal.md) is pending for these changes.
-Mac Preview does not verify a TV or physical S8. Get approval before sending output to the S8.
+These instructions are for DJ Rig, not Kontrol S8 Bridge V1. The **AUDIENCE** page,
+independent layers, recovery changes and Now Playing layouts are in source builds,
+not the 0.9.2 download. Start in Mac Preview; it does not verify a TV or physical S8.
+The [off-air rehearsal](audience-rehearsal.md) is pending. Get approval before any S8 output.
 
 <?toc
 max-level: 2
@@ -32,37 +52,73 @@ max-level: 2
    receiver and make it an extended display, never a mirror. Keep the Mac as the
    single main display. DJ Rig does not discover AirPlay receivers or connect them for you.
 3. While unlocked, select the awake extended display in DJ Rig and choose **Arm display**.
-   Source builds arm in black, regardless of the previous scene. In 0.9.2, choose
-   **Safe / Fallback** before arming. Verify black on the actual display before
-   unblanking the feed or choosing a scene.
+   Source builds arm in black with every layer off. In 0.9.2, choose **Safe / Fallback**
+   before arming. Verify black on the actual display before unblanking or adding layers.
 4. For a local check, use **Preview on Mac** (**Preview window** in 0.9.2) instead.
-   It does not arm a TV. Use **Close / Stop** before selecting and arming an external
-   display. Nothing opens at launch, and switching views leaves output running.
+   It opens locally in black with all layers off. Use **Close / Stop** before
+   selecting and arming an external display. Nothing opens at launch, and
+   switching views leaves output running.
 
 Keep controls and diagnostics on the Mac or S8, not the TV. Audience output is
 independent of the panels, control assignments and show files. You can play without a TV.
 
-### Scene and audio controls
+### Layer and audio controls
 
-- **Blackout** overrides every scene while the clock runs. **Resume scene** returns to
-  the selected scene using current permissions and deck data. **Safe / Fallback** selects
-  **Black** instead. These controls and **Close / Stop** work under Performance Lock.
-  Unlock to arm or edit the schedule. Blank at the switcher before closing.
-- **Visual.** Pick **Built-in**, **Metal · Aurora** or **Find Syphon** before arming.
-  Preview only trusted feeds privately; anything in the feed can go public. Rename
-  duplicate sources. Stalls or Metal failures fall back to built-in art.
-- **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
-  At local midnight on 1 January 2027 it celebrates once, then goes black. An invalid
-  time zone gives black. Select Countdown for **Rehearse 35 min** on an armed, unlocked
-  display without blackout. The Mac clock is unchanged. The rehearsal ends black
-  after one celebration, display loss or cancellation. Start a new rehearsal after delay edits.
-- **Now Playing (source builds).** See [layouts and privacy](#now-playing-layouts).
-  These settings do not change djay’s mix or audio routing.
-- **Audio (source builds).** A Mac output warning does not mean djay's routing moved.
-  Refresh the saved routing and listen to both master and cue. DJ Rig does not
-  change either route when arming or switching scenes. Keep monitoring on the wired S8.
-  The optional [AirPlay master send](audience-rehearsal.md#private-master-audio) is off
-  by default and needs a separate private check.
+With output open, use the Mac's **Audience layers** switches or the
+[S8 encoders](#panel-controls). Layer controls have no effect while disarmed.
+**Visual**, **Countdown** and **Now Playing** are independent. A change on the Mac
+or either S8 panel updates the same controls without changing the other layers.
+
+The Mac shows **Off**, **On · Visible** or **On · Not visible**. Now Playing can
+also show **On · Generated art** when only its placeholder is on screen.
+The S8 shows **OFF**, **ON · VISIBLE** or **ON · HIDDEN**.
+
+| Enabled                 | Picture when Countdown is due and track fields are eligible |
+| ----------------------- | ----------------------------------------------------------- |
+| None                    | Black; output stays armed                                   |
+| Visual                  | Visual alone                                                |
+| Countdown               | Countdown on black                                          |
+| Now Playing             | Deck cards on black                                         |
+| Visual + Countdown      | Countdown over Visual                                       |
+| Visual + Now Playing    | Deck cards over Visual                                      |
+| Countdown + Now Playing | Countdown and deck cards in separate areas                  |
+| All three               | Countdown and deck cards in separate areas over Visual      |
+
+This table shows the regular countdown, not the celebration. The countdown gets
+its own legible area, leaving less room for cards. During the 30-second celebration
+the cards are hidden, not switched off. Visual continues underneath if enabled.
+When the real countdown or celebration is over, the other layers follow their usual
+visibility rules, including the [Now Playing fallback](#track-privacy).
+
+- **Visual.** Pick **Built-in**, **Metal · Aurora** or **Find Syphon** while unlocked.
+  Preview only trusted feeds; anything in them can go public. Rename duplicate sources.
+  A missing or stalled sender or a Metal failure falls back to Built-in without disarming.
+  Changing Countdown, Now Playing or track data does not restart a running Visual feed.
+- **Countdown.** In **Schedule settings**, choose the venue zone and measured display
+  delay (0–10,000 ms). The cue is local midnight on 1 January 2027, advanced by that delay.
+  The countdown shows in the last seven days. An invalid zone, a first entry at least
+  two seconds late, or a finished cue leaves this layer hidden. A finished or interrupted
+  celebration does not replay. No change to the Mac clock is needed.
+- **Rehearse 35 min.** Enable Countdown, arm output and unlock with no cut active.
+  Changing Visual or Now Playing does not reset or end the rehearsal. The rehearsal
+  ends in black with all layers off after one celebration, **End rehearsal** or display
+  loss. End the pass before editing delay, then start a new one.
+- **Now Playing.** Only confirmed audible decks with current, permitted fields can
+  show cards. See [layouts and privacy](#now-playing-layouts).
+- **Audio.** A Mac output warning does not mean djay's routing moved. Refresh the
+  saved routing and listen to both master and cue. Arming and layer changes do not
+  change these routes. Keep monitoring on the wired S8. The optional
+  [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off and needs
+  a separate private check. All layers off, Blackout, disarm or display loss stop it.
+
+**Blackout** cuts every layer immediately without changing the switches or stopping
+the clock. Changing switches while cut never resumes the picture. **Resume output**
+shows only current, eligible content; it cannot re-arm or restore revoked sharing.
+Turning all layers off is black, not a cut or a disarm.
+
+With **Performance Lock** on, you can change layers, cut, resume, close output or
+revoke text sharing. Unlock to arm, start a rehearsal, grant sharing or change
+schedule, layout or other setup. Blank the physical switcher before closing output.
 
 ### Now Playing layouts
 
@@ -85,15 +141,16 @@ move or resize a Follow Faders card. Headphone cue or deck motion alone does not
 
 DJ Rig remembers the layout on this Mac for the live show revision. Promoting or
 restoring a revision loads its own choice. A show without a saved choice opens in
-**Fixed**. The backdrop and field switches last only until you quit DJ Rig.
-They are not saved in show files, and neither is permission to share text.
+**Fixed**. Field switches last only until you quit DJ Rig. Show files do not store
+field switches or permission to share text.
 
-#### Track privacy and backdrop
+#### Track privacy
 
 Under **Fields to show**, switch **Artwork**, **Title** and **Artist** independently.
 All three start on, but do not grant permission. **Show title and artist to the
-audience** is separate and starts off. Unlock to start sharing or change the
-layout, backdrop or fields. You can turn sharing off even under Performance Lock.
+audience** is separate and starts off. Enabling Now Playing does not grant sharing.
+Unlock to start sharing or change the layout or fields. You can turn sharing off
+even under Performance Lock.
 
 DJ Rig uses embedded covers from confirmed local recordings, with no network lookup.
 Covers can contain lettering even with sharing off. Turn **Artwork** off to hide
@@ -101,35 +158,33 @@ them. Shared text can appear without a cover. If djay omits a repeated artist, t
 library must confirm it. Deck letters, musical keys, file details and private
 status stay off the public picture.
 
-**Visual backdrop** starts off. Turn it on to keep the chosen visual running behind
-Now Playing even when no track can be shown. With the backdrop off and no eligible
-track, DJ Rig shows neutral artwork if **Artwork** is on, or black if it is off.
-If the field switches hide everything on an eligible track, the picture is also black
-without a backdrop. **Visual** shows the visual alone. **Countdown** and its
-celebration are separate from both scenes.
+Enable **Visual** to keep it running behind Now Playing. If **Now Playing** and **Artwork**
+are on but there's no eligible track content, neutral artwork appears only when neither
+Visual nor an active countdown or celebration is visible. That includes a Countdown
+that's on but not yet due. The placeholder neither counts as visible Now Playing nor
+makes the master send available. With no visible content or placeholder, output is black.
 
 Revoked text, stale or unverified deck data, muted tracks and replaced recordings
 do not linger or fade out. **Close / Stop**, sleep or display loss revokes sharing.
-Reopening or arming does not restore permission. Recheck the field switches and
-backdrop before selecting Now Playing again.
+Reopening or arming does not restore permission.
 
 #### Compare layouts off-air
 
 1. Keep the venue feed blanked. With output closed, unlock and pick a trusted
-   visual source. Open **Preview on Mac**, then select **Now Playing**.
+   visual source. Open **Preview on Mac**, then enable **Now Playing**.
 2. Use test-safe covers and text. Compare layouts with the same mix. Sweep each
    channel and the crossfader separately. Try one deck, off-center blends, ties,
    all four decks and quick cuts. Check card legibility and cover proportions.
 3. In Preview, opt in to sharing and try a track without a cover. Switch each field
-   and sharing off in turn. Try both backdrop settings, then mute or stop a deck.
-   Check its card disappears without taking the backdrop with it.
-4. Check **Blackout**, then **Resume scene**. End with **Close / Stop**. Reopen
+   and sharing off in turn. Try with Visual both on and off, then mute or stop a deck.
+   Check its card disappears without interrupting Visual.
+4. Check **Blackout**, then **Resume output**. End with **Close / Stop**. Reopen
    Preview privately to check that text sharing is off. Close Preview when finished.
 
 ## Panel controls
 
 The private **AUDIENCE** page is available on either panel. It shows the destination,
-armed or cut state, Performance Lock, the selected scene and what to do next.
+armed or cut state, Performance Lock, each layer's enabled and visible state and next steps.
 **Mac Preview** is local, not a connected audience display. Entering or leaving the
 page does not change the feed. [Linking panels](user-guide.md#follow-or-pin) mirrors
 page choices, not deck choices.
@@ -148,21 +203,21 @@ edge, 5–8 down the right edge, and E1–E4 left to right below each screen.
 | 6       | BROWSE                          | BROWSE             |
 | 7       | UP NEXT (local list)            | UP NEXT            |
 | 8       | Next page                       | Next page          |
-| E1      | Visual                          | No Audience action |
-| E2      | Countdown                       | No Audience action |
-| E3      | Now Playing                     | No Audience action |
+| E1      | Visual on / off                 | No Audience action |
+| E2      | Countdown on / off              | No Audience action |
+| E3      | Now Playing on / off            | No Audience action |
 | E4      | No Audience action              | No Audience action |
 
-Turn E1, E2 or E3 at least 50 encoder counts in one direction. Clockwise selects
-the scene; counterclockwise turns it off if it is selected. Turning an encoder while
-cut does not resume the feed or grant sharing. Press **3** to resume. Button **2**
-arms only the eligible external display already selected on the Mac; it never opens
-Mac Preview.
+Turn E1, E2 or E3 at least 50 encoder counts in one direction. Clockwise enables
+that layer; counterclockwise disables it. Other switches, pages and decks stay put.
+Turning an encoder while cut does not resume the feed or grant sharing. Press **3**
+to resume. Button **2** arms only the eligible external display already selected
+on the Mac; it never opens Mac Preview.
 
 Explicit assignments take priority over these defaults. Only the panel showing
 **AUDIENCE** gets Audience defaults. Check the live show before relying on the map;
-use the Mac controls if an assignment takes over a button. Lock blocks arming and
-setup changes, not scene selection, Blackout, Resume or Close / Stop.
+use the Mac controls if an assignment takes over a control. Lock blocks arming and
+setup changes, not layer changes, Blackout, Resume or Close / Stop.
 
 ### Legacy Next Up
 
@@ -170,7 +225,9 @@ setup changes, not scene selection, Blackout, Resume or Close / Stop.
 choices, explicit Queue page bindings (`queue`) and replay references to `nextUp`
 still open offline suggestions. They are not the djay sidebar Queue or the local
 **UP NEXT** list (`upNext`). Button **7** still opens the local list. From legacy
-**NEXT UP**, **5** takes you to **PARKING** and **8** to **COACH**.
+**NEXT UP**, **5** takes you to **PARKING** and **8** to **COACH**. For the pending
+[#298](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/298) check, use an explicit
+`queue` assignment on the right panel rather than cycling forward from Parking.
 
 Generate suggestions offline with djaykit's candidate exporter; the bundled receiver
 does not write the file:
@@ -195,15 +252,15 @@ of rows. Candidates cannot be added to local lists, sent to djay or loaded here.
 ### Visual stalls or Arm display is unavailable
 
 A stalled sender can fall back to Built-in while the display is still armed. Cut to
-black as needed, then select another scene or use **Close / Stop**. A track ending
+black as needed, then adjust layers or use **Close / Stop**. A track ending
 around the stall does not establish an AirPlay fault. Keep the feed blanked if the
 status or picture does not match what you expect.
 
 If the display drops, blank it at the switcher. DJ Rig blanks and closes the window,
-revokes sharing and clears the lost selection rather than moving output to the Mac.
-Reconnect or wake the receiver in Displays, confirm it is extended and select it
-again in DJ Rig. Reconnect never picks a replacement or arms it. Verify black again
-before choosing a scene; **Resume scene** cannot re-arm.
+revokes sharing, turns off the layers and clears the lost selection rather than
+moving output to the Mac. Reconnect or wake the receiver in Displays, confirm it
+is extended and select it again in DJ Rig. Reconnect never picks a replacement or
+arms it. Verify black after explicit re-arm before enabling any layer.
 
 If **Arm display** stays disabled, follow the reason in the private Mac pane or
 on **AUDIENCE**. Close any open output or preview, then unlock if prompted. If the

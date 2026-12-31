@@ -25,7 +25,7 @@ final class AudienceOutput: ObservableObject {
     private var host: NSHostingView<PublicCanvas>?
     private var backdrop = PublicScene.blackout
     private var overlay: NSHostingView<AudienceOverlay>?
-    private var composition: AudienceComposition?
+    private var overlayModel: AudienceOverlay.Model?
     private var target: UInt32?
     private var loggedScene: RigRunLog.Scene?
     private var observers: [NSObjectProtocol] = []
@@ -82,20 +82,28 @@ final class AudienceOutput: ObservableObject {
         guard let window, let surface = window.contentView as? AudienceBlackView else { return }
         let composed: AudienceComposition?
         let backing: PublicScene
-        if case let .composition(value) = next {
+        switch next {
+        case let .composition(value):
             composed = value
             backing = value.visual ? .visual : .blackout
-        } else {
+        case let .countdown(seconds):
+            composed = AudienceComposition(visual: false, track: nil, layout: .fixed, countdown: seconds)
+            backing = .blackout
+        case .celebration:
+            composed = AudienceComposition(visual: false, track: nil, layout: .fixed, celebrating: true)
+            backing = .blackout
+        default:
             composed = nil
             backing = next
         }
         let withdrew = withdrawOverlay(for: composed)
-        presentBackdrop(backing, in: surface)
+        let withdrewBackdrop = presentBackdrop(backing, in: surface)
         presentOverlay(composed, in: surface, replacing: withdrew)
-        if withdrew || next == .blackout {
+        if withdrewBackdrop || withdrew {
+            surface.needsDisplay = true
             window.displayIfNeeded()
         }
-        recordScene(backing == .blackout && overlay != nil ? .nowPlaying : logKind(for: backing))
+        recordScene(logKind(for: next, overlay: composed))
     }
 
     /// Close on the caller's behalf without invoking the output's loss callback.
@@ -156,19 +164,25 @@ final class AudienceOutput: ObservableObject {
         RigRunLog.shared.record(.scene(kind))
     }
 
-    private func logKind(for scene: PublicScene) -> RigRunLog.Scene {
-        switch scene {
-        case .blackout: .blackout
-        case .nowPlaying: .nowPlaying
-        case .countdown: .countdown
-        case .celebration: .celebration
-        case .composition: .blackout
-        case .visual:
-            switch visualSource {
-            case .local: .visual
-            case .metal: .metal
-            case .syphon: .syphon
-            }
+    private func logKind(for scene: PublicScene, overlay: AudienceComposition?) -> RigRunLog.Scene {
+        let clock: RigRunLog.SceneClock? = if overlay?.celebrating == true {
+            .celebration
+        } else if overlay?.countdown != nil {
+            .countdown
+        } else {
+            nil
+        }
+        let track = scene.publicTrack
+        let nowPlaying = clock != .celebration
+            && ((track?.opacity ?? 0) > 0 || track?.companions.contains { $0.opacity > 0 } == true)
+        return RigRunLog.Scene(visual: scene.hasVisual ? visualLogKind : nil, clock: clock, nowPlaying: nowPlaying)
+    }
+
+    private var visualLogKind: RigRunLog.SceneVisual {
+        switch visualSource {
+        case .local: .visual
+        case .metal: .metal
+        case .syphon: .syphon
         }
     }
 
@@ -281,17 +295,19 @@ final class AudienceOutput: ObservableObject {
 }
 
 private extension AudienceOutput {
-    func presentBackdrop(_ next: PublicScene, in surface: NSView) {
-        guard next != backdrop else { return }
+    func presentBackdrop(_ next: PublicScene, in surface: NSView) -> Bool {
+        guard next != backdrop else { return false }
         let changesVisual = (backdrop == .visual) != (next == .visual)
+        var withdrew = false
         if changesVisual || next == .blackout || AudienceArtModel.needsBlackout(from: backdrop, to: next) {
+            withdrew = host != nil
             host?.removeFromSuperview()
             host = nil
             visuals?.stop()
             visuals = nil
         }
         backdrop = next
-        guard next != .blackout else { return }
+        guard next != .blackout else { return withdrew }
         if next == .visual, visualSource != .local {
             visuals = AudienceVisuals(source: visualSource)
         }
@@ -304,42 +320,48 @@ private extension AudienceOutput {
             surface.addSubview(view, positioned: .below, relativeTo: overlay)
             host = view
         }
+        return withdrew
     }
 
     /// Detach public pixels synchronously when permission, content or slot assignment changes.
     /// Keep authorized gain changes in the same host so the overlay's layout state can settle.
     func withdrawOverlay(for next: AudienceComposition?) -> Bool {
-        guard let overlay, let composition, composition != next else { return false }
-        let before = composition.track?.visibleLayers ?? []
-        let after = next?.track?.visibleLayers ?? []
-        guard composition.layout != next?.layout || before.contains(where: { layer in
-            !after.contains { layer.matchesContent(of: $0) }
-        }) else { return false }
+        guard let overlay, let before = overlayModel?.composition, before != next else { return false }
+        let clockWithdrawn = before.celebrating
+            ? next?.celebrating != true : before.countdown != nil && next?.countdown == nil
+        let oldDecks = before.celebrating ? [] : before.track?.visibleLayers ?? []
+        let newDecks = next?.celebrating == true ? [] : next?.track?.visibleLayers ?? []
+        let decksWithdrawn = !oldDecks.isEmpty && (before.layout != next?.layout || oldDecks.contains { layer in
+            !newDecks.contains { layer.matchesContent(of: $0) }
+        })
+        guard next == nil || clockWithdrawn || decksWithdrawn else { return false }
         overlay.removeFromSuperview()
         self.overlay = nil
-        self.composition = nil
+        overlayModel = nil
         return true
     }
 
     func presentOverlay(_ next: AudienceComposition?, in surface: NSView, replacing: Bool) {
-        guard let next, next != composition, next.track?.visibleLayers.isEmpty == false else { return }
-        let content = AudienceOverlay(composition: next)
-        if let overlay {
-            overlay.rootView = content
-        } else {
-            let view = NSHostingView(rootView: content)
-            fit(view, in: surface)
-            surface.addSubview(view)
-            if replacing {
-                // Resolve the replacement in the same display pass as the removal.
-                // In particular, a muted deck must not blank a companion for a frame.
-                view.layoutSubtreeIfNeeded()
-                view.needsDisplay = true
-                view.displayIfNeeded()
-            }
-            overlay = view
+        guard let next, next != overlayModel?.composition,
+              next.celebrating || next.countdown != nil || next.track?.visibleLayers.isEmpty == false
+        else { return }
+        if let overlayModel {
+            overlayModel.composition = next
+            return
         }
-        composition = next
+        let model = AudienceOverlay.Model(next)
+        let view = NSHostingView(rootView: AudienceOverlay(model: model))
+        fit(view, in: surface)
+        surface.addSubview(view)
+        if replacing {
+            // Resolve the replacement in the same display pass as the removal.
+            // In particular, a muted deck must not blank a companion for a frame.
+            view.layoutSubtreeIfNeeded()
+            view.needsDisplay = true
+            view.displayIfNeeded()
+        }
+        overlay = view
+        overlayModel = model
     }
 
     func fit(_ view: NSView, in surface: NSView) {

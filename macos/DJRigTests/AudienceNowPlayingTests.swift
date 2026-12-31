@@ -105,7 +105,7 @@ extension AudienceCaptureTests {
         let manager = AudienceManager(output: previewOutput { preview = $0 })
         defer { manager.shutdown() }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         let window = try XCTUnwrap(preview)
 
@@ -154,7 +154,7 @@ extension AudienceCaptureTests {
         let manager = AudienceManager(output: previewOutput { preview = $0 }, playback: playback)
         defer { manager.shutdown() }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         let window = try XCTUnwrap(preview)
         let captures = OperatorOutput()
         var previous: Data?
@@ -210,7 +210,7 @@ extension AudienceCaptureTests {
         let manager = AudienceManager(output: previewOutput { preview = $0 }, playback: playback)
         defer { manager.shutdown() }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         let window = try XCTUnwrap(preview)
 
@@ -257,22 +257,27 @@ extension AudienceCaptureTests {
         try captures.finish()
     }
 
-    func testStaleEvidenceRevokesArtworkAndText() async throws {
+    func testStaleEvidenceRevokesArtworkAndTextWithoutDisablingTheLayer() async throws {
         let playback = fixturePlayback()
-        let manager = AudienceManager(presenter: AudienceRecorder().presenter, playback: playback)
+        let live = try selection(onAir: 1)
+        var uptime = live.checkedAt
+        let manager = AudienceManager(
+            presenter: AudienceRecorder().presenter, playback: playback, uptime: { uptime }
+        )
         defer { manager.shutdown() }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
-        let live = try selection(onAir: 1)
         manager.update(live)
         await playback.pending(for: 1)?.value
         manager.tick()
-        XCTAssertNotNil(playback.current(sharing: true)?.artwork)
-        let deadline = try XCTUnwrap(live.layers.first?.expiresAt)
-        XCTAssertNil(playback.current(sharing: true, at: deadline))
+        XCTAssertNotNil(manager.scene.publicTrack?.artwork)
+        XCTAssertEqual(manager.visibleLayers, .nowPlaying)
+        uptime = try XCTUnwrap(live.layers.first?.expiresAt)
         manager.tick()
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
+        XCTAssertEqual(manager.layers, .nowPlaying)
+        XCTAssertTrue(manager.visibleLayers.isEmpty)
     }
 
     func testBlendPreservesArtworkAndWeightsIndependentlyOfSharingAndExpiry() async throws {

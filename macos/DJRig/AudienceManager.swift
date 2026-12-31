@@ -6,6 +6,8 @@ import Foundation
 @MainActor
 final class AudienceManager: ObservableObject {
     static let latencyLimit = AudienceSchedule.maximumLatencyMilliseconds
+    private static let rehearsalStatus = "Rehearsing for 35 minutes. The real midnight cue is suspended. "
+        + "All layers will turn off when rehearsal ends."
 
     let output: AudienceOutput
     let relay: AudienceRelayController
@@ -22,6 +24,7 @@ final class AudienceManager: ObservableObject {
     @Published private(set) var cutActive = false
     @Published private(set) var scene: PublicScene = .blackout
     @Published private(set) var status = "Audience output is off."
+    @Published private(set) var openFailed = false
     @Published private(set) var schedule: AudienceSchedule
     @Published private(set) var scheduleError: String?
     @Published private(set) var remainingSeconds: Int?
@@ -35,22 +38,19 @@ final class AudienceManager: ObservableObject {
     @Published private(set) var showsArtwork = true
     @Published private(set) var showsTitle = true
     @Published private(set) var showsArtist = true
-    @Published private(set) var visualBackdrop = false
+    @Published private(set) var layers: AudienceLayers = []
     private var layoutStorage: (defaults: UserDefaults, key: String)?
     private var dominantDeck: Int?
-    @Published var mode: AudienceMode = .blackout {
-        didSet {
-            if mode == .blackout {
-                relay.stop()
-            }
-        }
-    }
 
     /// nil means the windowed preview on this Mac, never a real audience feed.
     @Published var display: UInt32? {
         didSet {
             if oldValue != display {
                 relay.stop()
+                if openFailed {
+                    openFailed = false
+                    status = "Audience output is off."
+                }
                 recordArmGate()
             }
         }
@@ -121,11 +121,15 @@ final class AudienceManager: ObservableObject {
 
     func safe() {
         relay.stop()
-        rehearsalTarget = nil
-        mode = .blackout
-        cutActive = false
+        if rehearsalTarget != nil {
+            finishRehearsal()
+        } else {
+            layers = []
+            if armed, !cutActive {
+                status = "Safe output: black."
+            }
+        }
         if armed {
-            status = "Safe output: black."
             publish(force: true)
         }
     }
@@ -133,12 +137,11 @@ final class AudienceManager: ObservableObject {
     /// Always allowed, including under Performance Lock.
     func disarm() {
         relay.stop()
+        let message = armed || openFailed ? "Disarmed. Output is closed." : status
         if armed {
             presenter.close()
-            reset(message: "Disarmed. Output is closed.")
-        } else {
-            revokeTrack()
         }
+        reset(message: message)
         refreshDisplays()
     }
 
@@ -153,12 +156,12 @@ final class AudienceManager: ObservableObject {
 
     // MARK: Manual override
 
-    /// Immediate blackout that wins over every mode until resumed.
+    /// Immediate blackout that wins over all layers until resumed.
     func cutToBlack() {
         relay.stop()
         cutActive = true
         guard armed else { return }
-        status = "Cut to black. Resume to return to the scene."
+        status = "Cut to black. Resume output to restore eligible layers."
         publish(force: true)
     }
 
@@ -166,17 +169,18 @@ final class AudienceManager: ObservableObject {
         guard cutActive else { return }
         cutActive = false
         if armed {
-            status = "Scene resumed."
+            status = rehearsalTarget == nil ? "Output resumed." : Self.rehearsalStatus
             publish(force: true)
         }
     }
 
-    func selectMode(_ newMode: AudienceMode) {
-        if rehearsalTarget != nil, newMode != .countdown {
-            rehearsalTarget = nil
-            status = "Rehearsal ended. Manual scene selected."
+    func setLayer(_ layer: AudienceLayers, enabled: Bool) {
+        guard armed, layer == .visual || layer == .countdown || layer == .nowPlaying,
+              layers.contains(layer) != enabled else { return }
+        layers = enabled ? layers.union(layer) : layers.subtracting(layer)
+        if !cutActive, rehearsalTarget == nil, status != "Audience layers updated." {
+            status = "Audience layers updated."
         }
-        mode = newMode
         publish(force: false)
     }
 
@@ -252,10 +256,6 @@ final class AudienceManager: ObservableObject {
 
     func setArtist(_ enabled: Bool) {
         editVisibility(\.showsArtist, enabled)
-    }
-
-    func setVisualBackdrop(_ enabled: Bool) {
-        editVisibility(\.visualBackdrop, enabled)
     }
 
     private func editVisibility(_ property: ReferenceWritableKeyPath<AudienceManager, Bool>, _ enabled: Bool) {
@@ -349,21 +349,23 @@ extension AudienceManager {
         guard presenter.open(destination) else {
             let failure = presenter.failure()
             refreshDisplays()
+            openFailed = true
             status = "Output did not open: \(failure)"
             recordArmGate(reason: .openFailed)
             return
         }
+        openFailed = false
         if destination == nil {
             display = nil
         } else {
-            mode = .blackout
-            shareTrack = false
+            layers = []
+            revokeTrack()
         }
         armed = true
         cutActive = false
         status = isPreview
             ? "Use Close / Stop before setting up an audience display."
-            : "Verify black on the display, then select a scene."
+            : "Verify black on the display, then enable a layer."
         recordArmGate()
         startTimer()
         publish(force: true)
@@ -389,9 +391,19 @@ extension AudienceManager {
         clock.suspend()
         rehearsalClock = AudienceClock()
         rehearsalTarget = current.addingTimeInterval(35 * 60)
-        status = "Rehearsing for 35 minutes. The real midnight cue is suspended."
-        mode = .countdown
+        status = Self.rehearsalStatus
+        if !layers.contains(.countdown) {
+            layers.insert(.countdown)
+        }
         publish(force: false, at: current)
+    }
+
+    private func finishRehearsal() {
+        rehearsalTarget = nil
+        layers = []
+        status = cutActive
+            ? "Rehearsal ended. All layers are off; Blackout is still active."
+            : "Rehearsal ended. All layers are off."
     }
 
     func tick() {
@@ -415,11 +427,10 @@ extension AudienceManager {
         relay.stop()
         stopTimer()
         clock.suspend()
-        if rehearsalTarget != nil {
-            rehearsalTarget = nil
-            mode = .blackout
-        }
+        openFailed = false
+        rehearsalTarget = nil
         armed = false
+        layers = []
         cutActive = false
         revokeTrack()
         scene = .blackout
@@ -438,10 +449,7 @@ extension AudienceManager {
         let latency = schedule.latency
         let rehearsalCue = rehearsalTarget?.addingTimeInterval(-latency)
         if let rehearsalCue, current.timeIntervalSince(rehearsalCue) >= AudienceClock.celebrationSeconds {
-            rehearsalTarget = nil
-            mode = .blackout
-            cutActive = false
-            status = "Rehearsal ended. Output is black."
+            finishRehearsal()
         }
         let target = rehearsalTarget ?? schedule.target
         let remaining = computeRemaining(to: target, at: current)
@@ -449,16 +457,18 @@ extension AudienceManager {
             remainingSeconds = remaining
         }
         guard armed else { return }
-        let effectiveMode = cutActive ? .blackout : mode
-        let base: PublicScene = if rehearsalTarget != nil {
-            rehearsalClock.scene(at: current, target: target, latency: latency, mode: effectiveMode, track: nil)
+        let countdownEnabled = !cutActive && layers.contains(.countdown)
+        let clockScene = if rehearsalTarget != nil {
+            rehearsalClock.countdownScene(at: current, target: target, latency: latency, visible: countdownEnabled)
         } else {
-            clock.scene(
-                at: current, target: target, latency: latency, mode: effectiveMode,
-                track: effectiveMode == .nowPlaying ? playback.current(sharing: shareTrack, at: uptime()) : nil
-            )
+            clock.countdownScene(at: current, target: target, latency: latency, visible: countdownEnabled)
         }
-        let next = audiencePresentation(base, dominantDeck: &dominantDeck)
+        let track = !cutActive && clockScene != .celebration && layers.contains(.nowPlaying)
+            ? playback.current(sharing: shareTrack, at: uptime()) : nil
+        let next = audiencePresentation(clockScene: clockScene, track: track, dominantDeck: &dominantDeck)
+        if relay.request != nil, Self.visibility(of: next).isEmpty {
+            relay.stop()
+        }
         guard force || next != scene else { return }
         if Self.needsLegacyBlackout(from: scene, to: next) {
             presenter.present(.blackout)

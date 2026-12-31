@@ -1,7 +1,7 @@
 ---
 summary: Rehearse one wireless venue feed and check recovery off air.
 type: procedure
-issues: [178, 181, 187, 337, 340, 348, 354, 355, 356, 357]
+issues: [178, 181, 187, 298, 337, 340, 348, 354, 355, 356, 357, 358]
 ---
 
 # Audience feed rehearsal (#187)
@@ -10,6 +10,24 @@ This plan checks one wireless feed from the Mac to the venue splitter before a s
 It covers [DJ Rig's audience output](app.md#audience-output-178), independent of the
 S8. The 0.9.2 release does not qualify the venue feed. Every measurement below is
 untested; record only what you observe on the venue setup. Do not depend on video to perform.
+The independent layer and S8 controls below require a source build.
+
+<?toc
+max-level: 2
+?>
+
+- [Scope and assumptions](#scope-and-assumptions)
+- [Private master audio](#private-master-audio)
+- [Safety rules](#safety-rules)
+- [Before the rehearsal](#before-the-rehearsal)
+- [Procedure](#procedure)
+- [Private Now Playing checks](#private-now-playing-checks)
+- [Private layout comparison](#private-layout-comparison)
+- [Private recovery checks](#private-recovery-checks)
+- [Measurements](#measurements)
+- [After the rehearsal](#after-the-rehearsal)
+
+<?/toc?>
 
 ## Scope and assumptions
 
@@ -37,14 +55,15 @@ on a private display before considering it for a show. The send starts off.
 2. In djay use the S8 at 48 kHz with internal mixing, Main on 1–2 and Cue on 3–4.
    Check both live outputs by ear. If the saved routes show **Unknown**, allow
    DJ Rig to read djay’s data when macOS asks, then choose **Refresh audio**.
-3. Arm the extended AirPlay display. Choose **Visual**, unlock and start the send.
+3. Unlock and arm the extended AirPlay display. Enable **Visual** and start the send.
    Confirm the routes and allow system audio capture if asked. The S8 exposes
    four channels together. DJ Rig sends only the first pair and saves no audio.
    Stop before changing assignments: saved settings cannot prove the live mix.
 4. Keep monitoring on the wired S8. Check a private cue stays off the TV, then
    mix between two tracks. The sender estimate does not measure TV delay.
-5. Blackout or stopping the display stops the send. Buffered sound may still play.
-   Reconnecting never restarts audio. Check both routes before starting again.
+5. Check that turning all layers off, Blackout, Close / Stop and display loss stop the
+   send. Buffered sound may still play. Reconnecting never restarts audio.
+   Check both routes before starting again.
 
 ## Safety rules
 
@@ -57,27 +76,28 @@ on a private display before considering it for a show. The send starts off.
    macOS Displays; do not work around the refusal.
 4. Blank the feed at the physical switcher before enabling the Mac display, before
    closing or stopping output, and on any loss. A closed window can expose the desktop.
-   Unblank only after arming in **Black** and checking the picture.
+   Unblank only after arming and checking that the destination is black.
    Keep **Blackout** one click away for the whole show.
-5. Show only public scenes. In source builds, **Now Playing** can show embedded
+5. Show only public content. **Now Playing** can show embedded
    cover art from a resolved local recording even when **Show title and artist to the
    audience** is off. That switch controls separate text only, not lettering printed
    on the cover. Preview the cover privately before opening the feed. If the cover
-   isn't suitable, choose another scene or use **Blackout**. **Close / Stop** or
+   isn't suitable, disable Artwork or use **Blackout**. **Close / Stop** or
    display loss revokes the opt-in.
 6. If the receiver drops, blank at the switcher at once. DJ Rig blanks and closes the
    audience window and does not reconnect on its own. Reconnect in macOS, then arm the
    display again on purpose, with the switcher still blank.
 7. If anything looks wrong, blank at the switcher, choose **Blackout**, then **Close / Stop**.
-   Performance Lock blocks arming and schedule changes but not Blackout, **Resume scene**
-   or **Close / Stop**. These audience controls do not touch the decks.
+   Performance Lock permits layer changes, Blackout, **Resume output**, **Close / Stop**
+   and revoking sharing. It blocks arming, setup changes, new sharing and rehearsal start.
+   These audience controls do not touch the decks or change djay's audio routing.
 
 ## Before the rehearsal
 
 1. Note the build under test: version, build number and release or commit.
 2. Unlock to set the schedule time zone to the venue's and the latency to 0 ms.
-   Use **Safe / Fallback** to select black before arming. A manual **Blackout** cut is
-   different: it overrides the scene while armed and is cleared by arming.
+   Source builds arm with all layers off, in black. On 0.9.2 only, choose **Safe / Fallback**
+   before arming. A manual **Blackout** cut is different: it overrides all layers.
 3. In macOS Displays, confirm the receiver is a separate display and not mirroring.
    Record the receiver model, firmware, output resolution and refresh rate.
 4. Note the audio route currently in use. Do not change it.
@@ -90,22 +110,23 @@ Run each step in order. Write the result on paper or in the table below as it ha
 
 1. **Windowed preview first.** With the switcher blank, choose **Preview on Mac**
    (**Preview window** in 0.9.2).
-   Confirm the label says it is a Mac preview, not audience output. For source builds,
-   run the [private Now Playing checks](#private-now-playing-checks) and
-   [layout comparison](#private-layout-comparison) in Preview first. If testing a
-   Visual source, check it in preview before going public. Choose **Close / Stop**.
+   Confirm the label says it is a Mac preview, not audience output. In source builds,
+   Preview starts black with all layers off, and layer controls have no effect while
+   output is closed. Run the [private Now Playing checks](#private-now-playing-checks) and
+   [layer and layout comparison](#private-layout-comparison) in Preview first.
+   Check the Visual source privately before going public. Choose **Close / Stop**.
 2. **Compatibility.** With the switcher blank, connect the receiver in macOS Displays
-   as an extended display. In **Audience**, select it, choose **Safe / Fallback** and
-   **Arm display**. Check black on the armed destination before unblanking. Record
-   whether the window fills the screen without desktop, chrome, menu bar or Dock.
-3. **Scenes.** On the receiver, step through Black, Countdown, Now Playing and Visual.
-   Verify title sharing is off unless opted in for this check. Record any clipped,
-   unreadable or private content. Do not score an unseen source or scene.
+   as an extended display. In **Audience**, select it and choose **Arm display**.
+   Check black on the armed destination before unblanking. Record whether the window
+   fills the screen without desktop, chrome, menu bar or Dock.
+3. **Layers.** Use the [eight combinations](audience.md#layer-and-audio-controls).
+   Verify title sharing is off unless you opt in for this check. Record any clipped,
+   unreadable or private content. Do not score any combination you did not observe.
 4. **Visible delay.** The real target is local midnight on 1 January 2027 and the real
    countdown number shows only in the last 7 days. Earlier, use the private
-   **Rehearse 35 min** button: with output armed, unlocked and no manual cut active,
-   it switches to a rehearsal countdown without changing the Mac clock. It ends black
-   after one celebration, display loss or **End rehearsal**. Film the
+   **Rehearse 35 min** button with Countdown enabled, output armed, unlocked and no
+   manual cut active. It does not change the Mac clock and ends black with all layers
+   off after one celebration, display loss or **End rehearsal**. Film the
    laptop and the TV together and compare the countdown number and the celebration
    at several moments. Blackout and Resume timing can be compared the same way.
 5. **Latency setting.** Enter the measured average, 0 to 10000 ms, as the latency in the
@@ -116,14 +137,15 @@ Run each step in order. Write the result on paper or in the table below as it ha
 7. **Audio routing.** Record which output carries music to the venue, whether the
    receiver also carries audio, and whether audio and picture drift apart. Record only
    what you observe.
-8. **Manual cut.** Choose **Blackout** during a scene and time how long the TV takes
-   to go black, then choose **Resume scene**. Repeat during a **Rehearse 35 min** pass.
+8. **Manual cut.** Choose **Blackout** with all layers visible and time the cut to black.
+   Change a layer while cut; it must stay black. Choose **Resume output** and check that
+   only currently eligible content returns. Repeat during a **Rehearse 35 min** pass.
 9. **Disconnect.** Blank at the switcher and turn on Now Playing title sharing.
    Cut the receiver's power or Wi-Fi once and restore it. Record whether DJ Rig
    blanked and closed, whether the laptop stayed intact, whether anything moved to the
    primary display and whether title sharing was revoked.
    With the switcher still blank, reselect the safe destination and arm it again on
-   purpose. Record how long it took. **Resume scene** does not rearm.
+   purpose. Record how long it took. **Resume output** does not re-arm.
 10. **Other Mac events.** Put the Mac to sleep and wake it, then change display
     arrangement, with the switcher blank for each change. Record the results; do not
     repeat a failing step during a show.
@@ -137,8 +159,8 @@ primary display or a loss of control. Do not retry until the cause is understood
 
 ## Private Now Playing checks
 
-Use **Preview on Mac** and select **Now Playing**, with the physical feed blanked.
-Start with **Fixed**, **Visual backdrop** off and all three fields enabled.
+Use **Preview on Mac** and enable only **Now Playing**, with the physical feed blanked.
+Start with **Fixed** and all three fields enabled.
 Pick two distinct local recordings with test-safe embedded covers and one without.
 
 1. With sharing off, play one covered track with its channel fader up and the
@@ -164,12 +186,11 @@ Pick two distinct local recordings with test-safe embedded covers and one withou
 
 ## Private layout comparison
 
-For [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348) and
-[#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357), reuse the private Now Playing
-setup above with test-safe recordings. Compare the same mix in **Preview on Mac** and then
-on a private TV connected as an extended display. Keep the venue feed blanked throughout.
-Use the existing wired audio route and leave the optional master send off. Do not change
-routing to make a check pass. Not yet on the S8.
+For [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348),
+[#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357) and
+[#358](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/358), reuse the private Now Playing
+setup with test-safe recordings. Compare **Preview on Mac** and a private extended TV.
+Keep the venue feed blanked, the wired audio route unchanged and the master send off.
 
 1. Open an older show with no saved layout. Check **Fixed** matches the original deck
    positions. With setup unlocked, select each alternative and repeat the same mix.
@@ -186,18 +207,27 @@ routing to make a check pass. Not yet on the S8.
    channel continuously within its slot. With channel faders held fixed, confirm
    the crossfader changes opacity, not size or position. Check djay's Default curve
    and a Through assignment; the crossfader must not fade a Through deck.
-4. Turn on **Visual backdrop** and compare bright and dark frames. Under **Fields to show**,
-   toggle **Artwork**, **Title** and **Artist** separately while sharing is on. Check that
-   disabling one field leaves other authorized fields visible. Use a long test title and
-   a track with no cover. During fades and cuts, compare stills and transitions for
-   readability, cropped or stretched artwork, jitter and black flashes.
-   Leave Visual running and confirm it does not restart when track content changes.
+4. Enable **Visual** alongside Now Playing and compare bright and dark frames.
+   Under **Fields to show**, toggle **Artwork**, **Title** and **Artist** separately
+   while sharing is on. Check that disabling one field leaves other authorized fields
+   visible. Use a long test title and a track with no cover. Watch for poor legibility,
+   cropped or stretched art, jitter and black flashes.
 5. Check cue-only, muted, stale and replaced decks: no old or unauthorized content
    may linger. Revoke sharing while the track is visible and check the title and
-   artist disappear at once. With no eligible deck, expect only Visual when the
-   backdrop is enabled and black when it is off. Check **Blackout**, **Close / Stop**
-   and display loss. No overlay may linger or reopen by itself. After reconnect
-   and explicit rearm in black, check that sharing is still off.
+   artist disappear at once. With no eligible track content, leave Now Playing on and turn
+   Visual off. If Artwork is on, expect neutral artwork when no countdown or celebration
+   is visible, even if Countdown is on but not yet due. The placeholder must not count as
+   visible Now Playing or enable the master send. Check **Blackout**, **Close / Stop** and
+   loss. No overlay may linger or reopen by itself.
+6. From the Mac, try all [eight combinations](audience.md#layer-and-audio-controls).
+   Confirm each switch leaves the other two enabled states alone. Test quick changes
+   with Visual running, a due and a not-yet-due Countdown, and missing or stale deck proof.
+   Verify the private visible indicators follow the picture, not just the switches.
+7. With all three enabled, check a regular countdown stays legible beside the deck cards.
+   Run a celebration and check cards hide while Visual keeps moving. Toggle Visual
+   and Now Playing in a rehearsal; check the clock doesn't reset and the cue doesn't replay.
+   Check that rehearsal completion clears all three switches and leaves black. For the
+   real cue, verify the other enabled layers return to their usual visibility rules.
 
 Record the build, destination, layout and transition for each result. A Mac preview
 does not score the private TV, physical S8 or venue rows. Keep captures private and
@@ -211,21 +241,21 @@ approved, attended off-air run for any S8 output. Not yet on the S8.
 
 ### Audience output recovery
 
-1. With **Visual** armed, let a track end while the Syphon sender keeps publishing.
+1. With **Visual** enabled, let a track end while the Syphon sender keeps publishing.
    In separate trials, let the sender go quiet and then quit it. Keep the display
    connected. If frames stop, expect built-in graphics, not a disarm. Check **Blackout**,
-   **Resume scene**, another scene and **Close / Stop** with the S8 running and stopped.
+   **Resume output**, layer changes and **Close / Stop** with the S8 running and stopped.
    Do not restart DJ Rig or the S8 to recover the picture.
 2. In a separate trial, disconnect the receiver, then reconnect it in macOS Displays.
    Check that loss closes output, does not move a window to the Mac's primary display
    and revokes title sharing. Output must stay off on reconnect. With the switcher
    blanked, unlock, select the eligible extended display and explicitly arm. Check
-   black before choosing a different scene. Repeat after **Close / Stop**. If the
+   black before enabling any layer. Repeat after **Close / Stop**. If the
    target changed, require reselection rather than silently using the replacement.
 3. Check that a missing, mirrored or invalid target cannot arm. Note the reason shown
-   and follow its next step. With Performance Lock on, check that arming and setup
-   stay blocked but Blackout, Resume and Close / Stop still work. Resume must not
-   rearm, and rearming must not restore sharing. Check playback, master and cue.
+   and follow its next step. With Performance Lock on, check the arming, setup,
+   sharing and rehearsal gates in the [safety rules](#safety-rules).
+   Resume must not re-arm, and re-arming must not restore sharing. Check master and cue.
 
 ### Deck recovery after relaunch
 
@@ -243,15 +273,20 @@ approved, attended off-air run for any S8 output. Not yet on the S8.
 
 ### S8 Audience page and legacy queue
 
-1. From Parking, press 8 on each panel to reach **Audience**. Check destination
-   (including **Mac Preview**), lock, armed and cut status, selected scene and guidance.
-   The control map must stay private. With default controls on either panel, test 2 for
-   arm in black or stop and 3 for Blackout or Resume. Check the Mac and both panels agree.
-2. Turn E1, E2 or E3 clockwise for Visual, Countdown or Now Playing. Only one scene is
-   selected. Turn the active scene's encoder counterclockwise for Black. Changing scenes
-   while cut must not resume output or grant title sharing. Buttons 1 and 4 stay reserved
-   for NI. Check 5 Previous, 6 Browse, 7 local **Up Next** and 8 Next.
-3. Use an explicit `queue` assignment to open legacy **NEXT UP** on the right panel.
+Attach rendered left and right panel previews with test-safe data before requesting
+approval for physical checks. Keep the venue feed blanked; panel previews are not S8 evidence.
+
+1. From Parking, press 8 on each panel to reach **Audience**. Check the destination
+   (including **Mac Preview**), lock, armed and cut status, layer states and guidance.
+   The map must stay private. Check 2 arms in black or stops, and 3 cuts or resumes.
+2. Repeat all eight layer combinations from each panel. Turn E1, E2 or E3 at least 50
+   counts clockwise to enable Visual, Countdown or Now Playing; counterclockwise disables.
+   Check the Mac and both panels agree immediately, even when an enabled layer is hidden.
+   All off must stay armed and black. Changes while cut must not resume output or grant
+   text sharing. Repeat quick changes and check overlays don't restart the moving Visual.
+3. Check buttons 1 and 4 stay with NI, 5 is Previous, 6 is Browse, 7 opens local **UP NEXT**
+   and 8 is Next. Confirm an explicit assignment takes priority over Audience defaults.
+4. Use an explicit `queue` assignment to open legacy **NEXT UP** on the right panel.
    It is not local **UP NEXT** and no longer opens from Parking with button 8.
    For [#298](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/298), repeat the
    [220-N1 check](captures/batch-270/README-220.md#n1-live) by that explicit route.
@@ -259,8 +294,8 @@ approved, attended off-air run for any S8 output. Not yet on the S8.
 
 ## Measurements
 
-Replace pending or untested results only with a dated observation, including measured values.
-The layout and backdrop comparisons need an attended run.
+Replace pending or untested results only with a dated observation from the listed setup.
+Do not carry over prior builds' results. The layer and layout comparisons need an attended run.
 
 | Item                                   | Dated observation |
 | -------------------------------------- | ----------------- |
@@ -268,13 +303,15 @@ The layout and backdrop comparisons need an attended run.
 | Separate display (not mirrored)        | untested          |
 | Full-screen, no chrome or desktop      | untested          |
 | Windowed preview labelled              | untested          |
-| Scenes readable and public only        | untested          |
+| Layers readable and public only        | untested          |
 | Now Playing cover, text and revocation | untested          |
-| Layout and backdrop on Mac Preview     | pending           |
-| Layout and backdrop on private TV      | pending           |
-| Layout and backdrop at the venue       | untested          |
+| Eight combinations in Mac Preview      | pending           |
+| Private TV legibility and continuity   | pending           |
+| Left S8 panel: eight combinations      | pending           |
+| Right S8 panel: eight combinations     | pending           |
+| Layer and layout check at the venue    | untested          |
 | Visible delay, mean and range (ms)     | untested          |
-| Drift over 30 minutes                  | untested          |
+| Drift through 35-minute rehearsal      | untested          |
 | Audio route and picture offset         | untested          |
 | Manual Blackout cut time               | untested          |
 | Disconnect: blank, close, no migration | untested          |

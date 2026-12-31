@@ -27,6 +27,7 @@ issues:
     355,
     356,
     357,
+    358,
   ]
 ---
 
@@ -274,8 +275,11 @@ candidates, not your queue and not a live catalog.
 ### Audience operator page
 
 In source builds, pick **AUDIENCE** in the Mac page menu or cycle there with **5** and **8**.
-It is private and never arms the TV on entry. See the [panel map](audience.md#panel-controls).
-**7** still opens **UP NEXT**.
+It is private and never arms the TV on entry. **E1**, **E2** and **E3** change Visual,
+Countdown and Now Playing independently. Clockwise enables; counterclockwise disables.
+The Mac and both panels agree on what's enabled and what's visible. See the
+[panel map](audience.md#panel-controls) for arming and Blackout.
+**7** still opens local **UP NEXT**; an explicit `queue` assignment opens legacy **NEXT UP**.
 
 ### Follow or pin
 
@@ -461,19 +465,24 @@ See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lo
 ## Audience output
 
 See [audience setup](audience.md#output) for Mac Preview and extended displays.
-Blank the feed first. The recovery changes, operator page and Now Playing layouts
-are not in 0.9.2. Mac Preview does not verify the S8 or TV.
+Blank the feed first. The independent layers, recovery changes, operator page and
+Now Playing layouts are not in 0.9.2. Mac Preview does not verify the S8 or TV.
 
 ### If the picture stops
 
 Blank the feed and follow the private status on the Mac or S8. See
 [display and deck recovery](audience.md#recovery) before restarting anything.
 
-### Scene and audio controls
+### Layer and audio controls
 
-See [scene and audio controls](audience.md#scene-and-audio-controls). In source
-builds, compare [Now Playing layouts and privacy settings](audience.md#now-playing-layouts)
-in Mac Preview. The layout picker, visual backdrop and field switches are Mac
-controls; the S8 assignments do not change.
+See [layer and audio controls](audience.md#layer-and-audio-controls) for all eight
+combinations, timing and audio. All layers off stays armed in black. **Blackout**
+cuts every layer; **Resume output** never re-arms or restores revoked sharing.
+Display loss disarms, and re-arming starts black. No layer change reroutes audio.
 
-[Private TV checks](audience-rehearsal.md) are pending.
+Use Mac Preview to compare [Now Playing layouts and privacy](audience.md#now-playing-layouts).
+Layout and fields are Mac setup controls. Performance Lock allows layer changes,
+Blackout, Resume output, Close / Stop and revoking sharing, but not arming, granting
+sharing, changing setup or starting a rehearsal. Switching on Now Playing never grants sharing.
+
+[Private TV and attended S8 checks](audience-rehearsal.md) are pending.

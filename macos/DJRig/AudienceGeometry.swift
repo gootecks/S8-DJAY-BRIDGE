@@ -23,22 +23,43 @@ struct AudienceGeometry {
         titleSafeFrame = stage.insetBy(dx: width * 0.05, dy: height * 0.05)
     }
 
+    func clockFrame(for composition: AudienceComposition, alongsideDecks: Bool) -> CGRect? {
+        let stage = titleSafeFrame
+        guard !stage.isEmpty else { return nil }
+        if composition.celebrating {
+            return stage
+        }
+        guard composition.countdown != nil else { return nil }
+        if alongsideDecks {
+            return CGRect(
+                x: stage.minX + stage.width * 0.22, y: stage.minY,
+                width: stage.width * 0.56, height: stage.height * 0.29
+            )
+        }
+        return stage.insetBy(dx: stage.width * 0.19, dy: stage.height * 0.09)
+    }
+
     func placements(for composition: AudienceComposition) -> [Placement] {
-        guard !titleSafeFrame.isEmpty, let track = composition.track else { return [] }
+        guard !titleSafeFrame.isEmpty, !composition.celebrating, let track = composition.track else { return [] }
+        // The clock occupies the first 29%; leave a gap before laying out the deck stage.
+        let stage = composition.countdown == nil ? titleSafeFrame : titleSafeFrame.divided(
+            atDistance: titleSafeFrame.height * 0.34, from: .minYEdge
+        ).remainder
         if composition.layout == .dominant {
             // The manager has already resolved ties and retained the winner across small mix changes.
             guard track.opacity > 0, hasContent(track) else { return [] }
-            return [centered(track)]
+            return [centered(track, in: stage)]
         }
 
         let layers = track.visibleLayers
         if composition.layout == .fixed, layers.count == 1, let solo = layers.first, solo.deck == nil {
-            return hasContent(solo) ? [centered(solo)] : []
+            return hasContent(solo) ? [centered(solo, in: stage)] : []
         }
         return layers.enumerated().compactMap { index, layer in
             let deck = layer.deck ?? index + 1
             guard (1 ... 4).contains(deck), hasContent(layer) else { return nil }
-            return Placement(id: deck, frame: frame(for: deck, layout: composition.layout, track: layer), track: layer)
+            let frame = frame(for: deck, layout: composition.layout, track: layer, in: stage)
+            return Placement(id: deck, frame: frame, track: layer)
         }
     }
 
@@ -46,16 +67,13 @@ struct AudienceGeometry {
         track.artwork != nil || !track.title.isEmpty || !track.artist.isEmpty
     }
 
-    private func centered(_ track: PublicTrack) -> Placement {
+    private func centered(_ track: PublicTrack, in stage: CGRect) -> Placement {
         Placement(
-            id: track.deck ?? 0,
-            frame: titleSafeFrame.insetBy(dx: titleSafeFrame.width * 0.09, dy: titleSafeFrame.height * 0.18),
-            track: track
+            id: track.deck ?? 0, frame: stage.insetBy(dx: stage.width * 0.09, dy: stage.height * 0.18), track: track
         )
     }
 
-    private func frame(for deck: Int, layout: AudienceLayout, track: PublicTrack) -> CGRect {
-        let stage = titleSafeFrame
+    private func frame(for deck: Int, layout: AudienceLayout, track: PublicTrack, in stage: CGRect) -> CGRect {
         let width = stage.width / 2
         let height = stage.height / 2
         let leading = !deck.isMultiple(of: 2)
@@ -77,7 +95,7 @@ struct AudienceGeometry {
         case .follow:
             return following(slot, leading: leading, upper: upper, level: track.lineFader)
         case .dominant:
-            return centered(track).frame
+            return centered(track, in: stage).frame
         }
     }
 
