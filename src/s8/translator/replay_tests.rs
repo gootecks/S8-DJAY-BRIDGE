@@ -164,6 +164,27 @@ fn a_captured_strip_touch_is_bracketed_by_its_touch_note() -> anyhow::Result<()>
 }
 
 #[test]
+fn captured_loop_start_does_not_assign_all_decks_through() -> anyhow::Result<()> {
+    use super::{Layout, RigBrowse, tests::report};
+
+    for layout in [Layout::Default, Layout::Evan] {
+        let mut translator = Translator::with_layout(layout);
+        translator.enable_native_rig(RigBrowse::Left);
+        let mut messages = Vec::new();
+        visit_reports("L-loop", |events, resting| {
+            messages.extend(report(&mut translator, resting, events));
+        })?;
+        assert!(
+            !messages.iter().any(|&[status, note, _]| {
+                matches!(status, 0x94 | 0x84) && (80..=91).contains(&note)
+            }),
+            "{layout:?}: {messages:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn a_captured_crossfader_assign_move_pulses_left_then_ends_in_the_middle() -> anyhow::Result<()> {
     let out = replay("M-A-xf-left")?;
     let pulses: Vec<u8> = out
