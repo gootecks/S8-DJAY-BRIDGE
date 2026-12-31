@@ -69,6 +69,14 @@ final class AudienceArtModel: ObservableObject {
         }
     }
 
+    /// Keep the canvas for gain changes and partial withdrawals: it can mask individual deck slots.
+    /// If no authorized layer survives, remove the old canvas before the next SwiftUI update.
+    static func needsBlackout(from previous: PublicScene, to next: PublicScene) -> Bool {
+        guard case .nowPlaying(.some) = previous, next != .blackout,
+              case .clear = transition(from: previous, to: next) else { return false }
+        return true
+    }
+
     private static func transition(from previous: PublicScene, to next: PublicScene) -> Transition {
         switch (previous, next) {
         case (.countdown, .countdown):

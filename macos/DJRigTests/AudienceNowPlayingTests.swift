@@ -99,6 +99,54 @@ extension AudienceCaptureTests {
         )
     }
 
+    func testRidingFadersKeepsTheOtherDeckVisibleUntilTheNextFrame() throws {
+        _ = NSApplication.shared
+        var preview: NSWindow?
+        let manager = AudienceManager(output: previewOutput { preview = $0 })
+        defer { manager.shutdown() }
+        manager.armPreview()
+        manager.selectMode(.nowPlaying)
+        manager.setShareTrack(true)
+        let window = try XCTUnwrap(preview)
+
+        func mix(_ left: Double, _ right: Double) {
+            let layers = [left, right].enumerated().compactMap { index, weight -> AudienceFeed.Layer? in
+                guard weight > 0 else { return nil }
+                let track = PublicTrack(title: "Song \(index)", artist: "Test", weight: weight, deck: index + 1)
+                return AudienceFeed.Layer(track: track, recording: nil, expiresAt: .infinity)
+            }
+            manager.update(AudienceFeed.Selection(layers: layers, checkedAt: 0))
+        }
+
+        mix(1, 1)
+        let full = try XCTUnwrap(waitForPublicFrame(in: window))
+        for left in [true, false] {
+            var previous = full
+            for level in [0.8, 0.3, 0.0, 1.0] {
+                mix(left ? level : 1, left ? 1 : level)
+                // Inspect the swap synchronously: waiting for the renderer would miss the flash.
+                let frame = try publicFrame(in: window)
+                let steady = try coverBrightness(frame, left: !left)
+                XCTAssertGreaterThan(steady, 0.1, "the steady deck went black at \(level)")
+                if level == 0 {
+                    XCTAssertEqual(try coverBrightness(frame, left: left), 0)
+                }
+                previous = try XCTUnwrap(waitForPublicFrame(in: window, differentFrom: previous))
+                let settled = try XCTUnwrap(NSBitmapImageRep(data: previous))
+                XCTAssertEqual(try coverBrightness(settled, left: !left), steady, accuracy: 0.01)
+            }
+            XCTAssertEqual(previous, full)
+        }
+        manager.setShareTrack(false)
+        XCTAssertTrue(try isBlack(publicFrame(in: window)), "revocation cannot wait for a render")
+    }
+
+    private func coverBrightness(_ frame: NSBitmapImageRep, left: Bool) throws -> CGFloat {
+        let column = frame.pixelsWide * (left ? 1 : 6) / 10
+        let pixel = try XCTUnwrap(frame.colorAt(x: column, y: frame.pixelsHigh / 4))
+        return try XCTUnwrap(pixel.usingColorSpace(.deviceRGB)).brightnessComponent
+    }
+
     func testNowPlayingPreviewSwitchesArtAndWithdrawsText() async throws {
         _ = NSApplication.shared
         var preview: NSWindow?
