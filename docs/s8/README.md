@@ -26,8 +26,8 @@ max-level: 2
 
 - **[DJ Rig V2](#dj-rig-v2):** 0.9.2 is available as an Apple Silicon preview download.
   Keep V1 for sets and rollback.
-- **Audience from source:** Now Playing shows one confirmed on-air deck at a time.
-  Fading both decks over a continuous visualizer is planned, not available yet
+- **Audience from source:** Now Playing fades each track with its channel fader
+  and djay’s Default crossfade curve. A continuous visualizer is still planned
   ([#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347),
   [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
 - **S8 crossfader assignments from source:** Start leaves djay's assignments
