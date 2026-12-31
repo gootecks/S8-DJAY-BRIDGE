@@ -57,15 +57,13 @@ Before playing:
 
 1. Connect the S8, open djay Pro and follow the [safe S8 handoff](#safe-s8-handoff).
 2. Choose Start in the app's menu. The menu shows Running and names the mapping to use.
-3. Move each fader and knob once. The first movement after start only tells the bridge
-   where the control is.
+3. Check faders and knobs off-air. Mixer controls send their positions without pickup.
 
 When finished, choose Stop or Quit and [verify the NI setup returned](#safe-s8-handoff).
 
-Settings in the menu change only while stopped:
+Change these menu settings only while stopped:
 
-- **Layout:** Default, or Evan for Evan's Hotcues and Slicer layout. Each layout has its
-  own mapping in djay; pick the one the menu names.
+- **Layout:** Default or Evan (different Hotcues and Slicer). Use the named djay mapping.
 - **Deck LEDs:** the S8's lights follow djay. On by default.
 - **Panels:** the two screens show djay's library and track data. On by default.
 - **Right Panel:** what the right screen shows: the selected track (Library) or one deck.
@@ -98,8 +96,7 @@ retrying. They do not replace your configuration with the backup.
 
 ## Controls (Default layout)
 
-Each side controls one deck at a time. DECK switches the left side between A and C and
-the right side between B and D. Hold SHIFT for the second function.
+DECK switches A/C on the left and B/D on the right. Hold SHIFT for the second function.
 
 | Control        | Function                                | With SHIFT                     |
 | -------------- | --------------------------------------- | ------------------------------ |
@@ -128,6 +125,11 @@ Mixer: gain, EQ, filter, channel faders, crossfader and the mixer CUE buttons wo
 djay. The tempo encoder changes the selected deck's tempo; pressing it resets it.
 QUANTIZE toggles quantize. MAIN, BOOTH and the headphone controls set the S8's own audio
 outputs.
+
+Source builds (not the 0.9.2 download) preserve djay's crossfader assignments at startup
+with Default r9 and Evan r5. To apply a parked switch off-air, move it away and back
+after the first button input. If djay warns of a change, **Keep** retains custom routes.
+**Restore** resets all decks to defaults. You don't need it to start.
 
 See [all MIDI addresses](mapping.md). In [Evan r5](mapping-evan.md#capture),
 press CAPTURE to set the downbeat on deck A or B. Only the selected deck changes.
@@ -225,6 +227,7 @@ Discarding does not undo saved, staged or applied changes.
   DJ Rig installs only missing mappings. In **Configuration**, **Bridge preset** chooses what
   the bridge sends. It does not change what djay has selected. In djay, choose
   `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r5.
+  See [crossfader setup](#controls-default-layout) before changing assignments.
 - Unlock if needed, then choose **Stop**. After an interruption, reopen DJ Rig and
   [recover](app.md#start-stop-and-recover-dj-rig) first. Follow the
   [safe handoff](#safe-s8-handoff) before switching to V1 or NI.

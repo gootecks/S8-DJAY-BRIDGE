@@ -98,8 +98,7 @@ pub struct Translator {
     filter_on: [bool; 4],
     filter_value: [Option<u8>; 4],
     assign: [Assign; 4],
-    assign_sent: [Option<Position>; 4],
-    assign_changed: bool,
+    assign_before_report: Option<[Assign; 4]>,
     strips: [Strip; 2],
     strip_position: [Option<u8>; 2],
     rig: rig::Rig,
@@ -130,8 +129,7 @@ impl Translator {
             filter_on: [true; 4],
             filter_value: [None; 4],
             assign: [Assign::default(); 4],
-            assign_sent: [None; 4],
-            assign_changed: false,
+            assign_before_report: None,
             strips: [Strip::default(), Strip::default()],
             strip_position: [None; 2],
             rig: rig::Rig::default(),
@@ -230,16 +228,14 @@ impl Translator {
 
     /// Settles what a whole report decided. Call it after the report's events.
     pub fn end_report(&mut self, out: &mut Vec<[u8; 3]>) {
-        if !self.assign_changed {
+        let Some(before) = self.assign_before_report.take() else {
             return;
-        }
-        self.assign_changed = false;
+        };
         for (channel, switch) in self.assign.iter().enumerate() {
             let position = switch.position();
-            if self.assign_sent[channel] == Some(position) {
+            if before[channel].position() == position {
                 continue;
             }
-            self.assign_sent[channel] = Some(position);
             let index = match position {
                 Position::Left => 0,
                 Position::Middle => 1,
@@ -264,12 +260,16 @@ impl Translator {
             return;
         }
         if let Some((channel, bit)) = lookup::assign_position(name) {
+            // Resting switches establish a baseline, not a request to reroute djay.
+            // A move can change both bits; compare only after the complete report.
+            if !resting && self.assign_before_report.is_none() {
+                self.assign_before_report = Some(self.assign);
+            }
             let switch = &mut self.assign[channel];
             match bit {
                 AssignBit::Left => switch.left = pressed,
                 AssignBit::Middle => switch.middle = pressed,
             }
-            self.assign_changed = true;
             return;
         }
         if let Some((side, "shift")) = lookup::side(name) {

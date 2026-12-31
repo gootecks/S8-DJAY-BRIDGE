@@ -15,18 +15,9 @@ fn crossfader_assign_sends_one_pulse_per_changed_channel_per_report() {
             button("xfader_assign_middle_d", true),
         ],
     );
-    assert_eq!(
-        resting,
-        [
-            [0x94, 81, 127],
-            [0x84, 81, 0],
-            [0x94, 84, 127],
-            [0x84, 84, 0],
-            [0x94, 87, 127],
-            [0x84, 87, 0],
-            [0x94, 90, 127],
-            [0x84, 90, 0],
-        ]
+    assert!(
+        resting.is_empty(),
+        "unexpected assignment MIDI: {resting:?}"
     );
 
     let to_left = run(
@@ -58,6 +49,36 @@ fn crossfader_assign_sends_one_pulse_per_changed_channel_per_report() {
     assert!(unchanged.is_empty());
     assert_eq!(run(&mut translator, &[slider("crossfader", 0.0)]).len(), 1);
     assert!(run(&mut translator, &[]).is_empty());
+}
+
+#[test]
+fn first_move_from_all_right_does_not_assign_the_other_three_channels() {
+    // Right sets neither bit, so the initial buttons report has no assign events.
+    let mut translator = Translator::new();
+    report(&mut translator, true, &[button("left_loop", true)]);
+    assert_eq!(
+        run(&mut translator, &[button("xfader_assign_middle_d", true)]),
+        [[0x94, 90, 127], [0x84, 90, 0]]
+    );
+}
+
+#[test]
+fn crossfader_position_sync_is_independent_of_parked_assignments() {
+    for (value, cc) in [(0.5, 64), (0.25, 32), (0.75, 95)] {
+        let mut translator = Translator::new();
+        let fader = [slider("crossfader", value)];
+        assert_eq!(report(&mut translator, true, &fader), [[0xb4, 20, cc]]);
+        let switches = [
+            button("xfader_assign_left_a", true),
+            button("xfader_assign_middle_b", true),
+        ];
+        assert!(report(&mut translator, true, &switches).is_empty());
+        assert!(run(&mut translator, &fader).is_empty());
+        assert_eq!(
+            run(&mut translator, &[button("xfader_assign_left_a", false)]),
+            [[0x94, 82, 127], [0x84, 82, 0]]
+        );
+    }
 }
 
 #[test]

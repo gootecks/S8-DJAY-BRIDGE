@@ -122,7 +122,7 @@ footer: "\n"
 - [`docs/s8/screen-stream-expected.md`](docs/s8/screen-stream-expected.md): Pictures of what each phase 5 step should show, decoded from the frames the tool sends (mise run s8:phase5-images). [#43](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/43)
 - [`docs/s8/screen-stream-validation.md`](docs/s8/screen-stream-validation.md): Phase 5: repeated frames with a held claim, the transfer ceiling, partial updates and the exit state (screen-stream-check.sh, shared helpers in screen-lib.sh). [#43](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/43)
 - [`docs/s8/screen-transport-validation.md`](docs/s8/screen-transport-validation.md): The attended check of the screen transport on the S8. [#44](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/44)
-- [`docs/s8/translator-validation.md`](docs/s8/translator-validation.md): What the input-to-MIDI translator tests cover, their limits, and the attended checks of 2026-11-10. [#15](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/15)
+- [`docs/s8/translator-validation.md`](docs/s8/translator-validation.md): What the input-to-MIDI translator tests cover, their limits, and the attended checks of 2026-11-10. [#15](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/15) [#346](https://github.com/gootecks/S4MK3-HID-MIDI-BRIDGE/issues/346)
 
 <?/catalog?>
 
