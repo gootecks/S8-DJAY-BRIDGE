@@ -1,19 +1,8 @@
 import Combine
 import Foundation
 
-/// Replaceable surface so tests never open a window. `open` returns success.
-struct AudiencePresenter {
-    var open: (UInt32?) -> Bool
-    var present: (PublicScene) -> Void
-    var close: () -> Void
-    var failure: () -> String
-    var closeForQuit: (() -> Void)?
-    var closeForLoss: (() -> Void)?
-}
-
 /// Private operator model for the audience surface. Owns the arm state, the
-/// scene schedule and the manual override. Time comes only from the wall clock,
-/// never from djay, the session monitor or the network. Nothing is persisted.
+/// wall-clock schedule and the manual override. Only the layout is persisted.
 @MainActor
 final class AudienceManager: ObservableObject {
     static let latencyLimit = AudienceSchedule.maximumLatencyMilliseconds
@@ -42,6 +31,13 @@ final class AudienceManager: ObservableObject {
     /// Private operator opt-in to show the confirmed fresh title and artist.
     /// Always off at start and revoked on disarm, loss and shutdown.
     @Published private(set) var shareTrack = false
+    @Published private(set) var layout: AudienceLayout = .fixed
+    @Published private(set) var showsArtwork = true
+    @Published private(set) var showsTitle = true
+    @Published private(set) var showsArtist = true
+    @Published private(set) var visualBackdrop = false
+    private var layoutStorage: (defaults: UserDefaults, key: String)?
+    private var dominantDeck: Int?
     @Published var mode: AudienceMode = .blackout {
         didSet {
             if mode == .blackout {
@@ -71,6 +67,7 @@ final class AudienceManager: ObservableObject {
     private let playback: AudiencePlayback
     private var timer: Timer?
     private let now: () -> Date
+    private let uptime: () -> TimeInterval
     private let presenter: AudiencePresenter
     private let systemAudio = AudienceSystemAudio()
     private var savedAudioRefresh: Task<Void, Never>?
@@ -83,10 +80,12 @@ final class AudienceManager: ObservableObject {
         output audience: AudienceOutput? = nil,
         relay customRelay: AudienceRelayController? = nil,
         playback: AudiencePlayback? = nil,
-        displayNotifications: NotificationCenter = .default
+        displayNotifications: NotificationCenter = .default,
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.playback = playback ?? AudiencePlayback()
         self.now = now
+        self.uptime = uptime
         relay = customRelay ?? AudienceRelayController()
         let audience = audience ?? AudienceOutput()
         output = audience
@@ -120,36 +119,6 @@ final class AudienceManager: ObservableObject {
 
     deinit { timer?.invalidate() }
 
-    /// True when the armed output is the windowed preview, not a real display.
-    var isPreview: Bool {
-        armed && display == nil
-    }
-
-    var canArm: Bool {
-        !armed && !locked
-    }
-
-    /// Time zone and latency are frozen while Performance Lock is on.
-    var scheduleEditable: Bool {
-        !locked && rehearsalTarget == nil
-    }
-
-    var outputLabel: String {
-        guard armed else { return "OFF" }
-        if display == nil {
-            return "PREVIEW WINDOW on this Mac. Not the audience output."
-        }
-        let name = output.destinations.first { $0.id == display }?.name ?? "secondary display"
-        return "LIVE on \(name)"
-    }
-
-    var targetDescription: String {
-        guard let target = rehearsalTarget ?? schedule.target else { return "No valid target. Fix time zone." }
-        var style = Date.FormatStyle(date: .abbreviated, time: .standard)
-        style.timeZone = TimeZone(identifier: schedule.timeZoneID) ?? .current
-        return target.formatted(style)
-    }
-
     func safe() {
         relay.stop()
         rehearsalTarget = nil
@@ -167,6 +136,8 @@ final class AudienceManager: ObservableObject {
         if armed {
             presenter.close()
             reset(message: "Disarmed. Output is closed.")
+        } else {
+            revokeTrack()
         }
         refreshDisplays()
     }
@@ -247,8 +218,49 @@ final class AudienceManager: ObservableObject {
     }
 
     func setShareTrack(_ share: Bool) {
-        guard share != shareTrack else { return }
+        guard share != shareTrack, !share || !locked else { return }
         shareTrack = share
+        publish(force: false)
+    }
+
+    func configureLayout(defaults: UserDefaults, revision: String?) {
+        let key = Self.liveLayoutKey(revision: revision)
+        layoutStorage = (defaults, key)
+        let stored = defaults.string(forKey: key).flatMap(AudienceLayout.init(rawValue:)) ?? .fixed
+        if layout != stored {
+            layout = stored
+            publish(force: false)
+        }
+    }
+
+    func selectLayout(_ value: AudienceLayout) {
+        guard !locked, layout != value else { return }
+        layout = value
+        if let layoutStorage {
+            layoutStorage.defaults.set(value.rawValue, forKey: layoutStorage.key)
+        }
+        publish(force: false)
+    }
+
+    func setArtwork(_ enabled: Bool) {
+        editVisibility(\.showsArtwork, enabled)
+    }
+
+    func setTitle(_ enabled: Bool) {
+        editVisibility(\.showsTitle, enabled)
+    }
+
+    func setArtist(_ enabled: Bool) {
+        editVisibility(\.showsArtist, enabled)
+    }
+
+    func setVisualBackdrop(_ enabled: Bool) {
+        editVisibility(\.visualBackdrop, enabled)
+    }
+
+    private func editVisibility(_ property: ReferenceWritableKeyPath<AudienceManager, Bool>, _ enabled: Bool) {
+        guard !locked, self[keyPath: property] != enabled else { return }
+        self[keyPath: property] = enabled
         publish(force: false)
     }
 
@@ -278,31 +290,6 @@ final class AudienceManager: ObservableObject {
 }
 
 extension AudienceManager {
-    var armBlocker: String? {
-        armDenial?.message
-    }
-
-    private var selectionIsStale: Bool {
-        guard let display else { return false }
-        return !output.destinations.contains { $0.id == display }
-    }
-
-    private var armDenial: AudienceArmGate.Reason? {
-        if armed {
-            return .alreadyArmed
-        }
-        if locked {
-            return .locked
-        }
-        if display != nil, !selectionIsStale {
-            return nil
-        }
-        if !output.destinations.isEmpty {
-            return display == nil ? .chooseDisplay : .staleSelection
-        }
-        return AudienceArmGate.Reason(rejection: output.setupIssue)
-    }
-
     func refreshDisplays() {
         output.refreshDestinations()
         checkRelayDisplay()
@@ -434,17 +421,16 @@ extension AudienceManager {
         }
         armed = false
         cutActive = false
-        shareTrack = false
-        playback.update(nil)
+        revokeTrack()
         scene = .blackout
         status = message
         remainingSeconds = computeRemaining(to: schedule.target, at: now())
     }
 
-    private func computeRemaining(to target: Date?, at current: Date) -> Int? {
-        guard let target else { return nil }
-        let cue = target.addingTimeInterval(-schedule.latency)
-        return max(0, Int(cue.timeIntervalSince(current).rounded(.up)))
+    private func revokeTrack() {
+        shareTrack = false
+        dominantDeck = nil
+        playback.update(nil)
     }
 
     private func publish(force: Bool, at current: Date? = nil) {
@@ -464,16 +450,17 @@ extension AudienceManager {
         }
         guard armed else { return }
         let effectiveMode = cutActive ? .blackout : mode
-        let next: PublicScene = if rehearsalTarget != nil {
+        let base: PublicScene = if rehearsalTarget != nil {
             rehearsalClock.scene(at: current, target: target, latency: latency, mode: effectiveMode, track: nil)
         } else {
             clock.scene(
                 at: current, target: target, latency: latency, mode: effectiveMode,
-                track: playback.current(sharing: shareTrack)
+                track: effectiveMode == .nowPlaying ? playback.current(sharing: shareTrack, at: uptime()) : nil
             )
         }
+        let next = audiencePresentation(base, dominantDeck: &dominantDeck)
         guard force || next != scene else { return }
-        if AudienceArtModel.needsBlackout(from: scene, to: next) {
+        if Self.needsLegacyBlackout(from: scene, to: next) {
             presenter.present(.blackout)
         }
         scene = next

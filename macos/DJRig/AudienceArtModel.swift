@@ -18,7 +18,7 @@ final class AudienceArtModel: ObservableObject {
 
     private enum Transition {
         case clear
-        case countdown
+        case retain
         case gain
         case withdraw(Set<Int>)
     }
@@ -30,6 +30,8 @@ final class AudienceArtModel: ObservableObject {
     private var pixels: (width: Int, height: Int)?
     private var frames: AudienceFrameMailbox?
     private var showingExternal = false
+    private var localFallback: CGImage?
+    private var requestedFallback = false
     private var timer: Timer?
     private var started = Date()
 
@@ -56,7 +58,12 @@ final class AudienceArtModel: ObservableObject {
             }
             // The source image is independent of the generated-art raster size.
             if !showingExternal || sceneChanged || feedChanged {
-                apply(feedChanged || resized ? .clear : Self.transition(from: previous, to: scene))
+                if scene == .visual, !sceneChanged, !feedChanged, size != nil {
+                    // A resized visual can stretch its last valid raster while the new one renders.
+                    apply(.retain)
+                } else {
+                    apply(feedChanged || resized ? .clear : Self.transition(from: previous, to: scene))
+                }
             }
         }
         schedule()
@@ -84,11 +91,16 @@ final class AudienceArtModel: ObservableObject {
         case .clear:
             withheldDecks.removeAll()
             showingExternal = false
+            localFallback = nil
+            requestedFallback = false
             image = nil
         case let .withdraw(decks):
             objectWillChange.send()
             withheldDecks.formUnion(decks)
-        case .countdown, .gain:
+        case .retain:
+            // A render for the previous raster size may be behind the barrier.
+            requestedFallback = localFallback != nil
+        case .gain:
             break
         }
     }
@@ -96,6 +108,9 @@ final class AudienceArtModel: ObservableObject {
     /// Keep the canvas for gain changes and partial withdrawals: it can mask individual deck slots.
     /// If no authorized layer survives, remove the old canvas before the next SwiftUI update.
     static func needsBlackout(from previous: PublicScene, to next: PublicScene) -> Bool {
+        if case .composition = next {
+            return false
+        }
         guard case .nowPlaying(.some) = previous, next != .blackout,
               case .clear = transition(from: previous, to: next) else { return false }
         return true
@@ -104,7 +119,7 @@ final class AudienceArtModel: ObservableObject {
     private static func transition(from previous: PublicScene, to next: PublicScene) -> Transition {
         switch (previous, next) {
         case (.countdown, .countdown):
-            return .countdown
+            return .retain
         case let (.nowPlaying(old?), .nowPlaying(new?)):
             let before = old.visibleLayers
             let after = new.visibleLayers
@@ -131,7 +146,7 @@ final class AudienceArtModel: ObservableObject {
         switch Self.transition(from: scene, to: next) {
         case .clear: return nil
         case let .withdraw(decks): return Picture(image: image, withheldDecks: withheldDecks.union(decks))
-        case .countdown, .gain: return Picture(image: image, withheldDecks: withheldDecks)
+        case .retain, .gain: return Picture(image: image, withheldDecks: withheldDecks)
         }
     }
 
@@ -147,7 +162,14 @@ final class AudienceArtModel: ObservableObject {
     private var animated: Bool {
         switch scene {
         case .visual, .celebration: true
-        case .blackout, .nowPlaying, .countdown: false
+        case .blackout, .nowPlaying, .countdown, .composition: false
+        }
+    }
+
+    private var drawable: Bool {
+        switch scene {
+        case .blackout, .composition: false
+        default: true
         }
     }
 
@@ -172,15 +194,29 @@ final class AudienceArtModel: ObservableObject {
 
     private func refreshPicture(renderFallback: Bool = true) {
         if publishExternal() {
+            // Keep one generated frame ready, not a second animated stream.
+            if !requestedFallback, let pixels {
+                render(pixels)
+            }
             return
         }
-        let fellBack = showingExternal
+        let fellBack = leaveExternal()
         if fellBack {
-            showingExternal = false
-            image = nil
-            frames?.metrics?.fallback()
+            image = localFallback
         }
-        guard renderFallback || fellBack, let pixels, scene != .blackout else { return }
+        guard renderFallback || fellBack, let pixels, drawable else { return }
+        render(pixels)
+    }
+
+    private func leaveExternal() -> Bool {
+        guard showingExternal else { return false }
+        showingExternal = false
+        frames?.metrics?.fallback()
+        return true
+    }
+
+    private func render(_ pixels: (width: Int, height: Int)) {
+        requestedFallback = frames != nil
         engine?.submit(AudienceArtRequest(
             scene: scene,
             width: pixels.width,
@@ -193,20 +229,21 @@ final class AudienceArtModel: ObservableObject {
     private func publishExternal() -> Bool {
         guard let frames, let latest = frames.latest(maxAge: Self.frameMaxAge) else { return false }
         guard !showingExternal || image !== latest else { return true }
-        if !showingExternal {
-            // An in-flight generated frame must not overwrite the live feed.
-            barrier = (engine?.latestSequence ?? 0) + 1
-            showingExternal = true
-        }
+        showingExternal = true
         image = latest
         frames.metrics?.published()
         return true
     }
 
     func accept(_ sequence: UInt64, _ picture: CGImage?) {
-        guard sequence >= barrier, scene != .blackout, !publishExternal() else { return }
+        guard sequence >= barrier, drawable else { return }
         barrier = sequence + 1
-        image = picture
+        if frames != nil, let picture {
+            localFallback = picture
+        }
+        guard !publishExternal() else { return }
+        _ = leaveExternal()
+        image = picture ?? localFallback
         withheldDecks.removeAll()
     }
 }

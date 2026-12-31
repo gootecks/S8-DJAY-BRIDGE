@@ -33,6 +33,9 @@ final class RigShows: ObservableObject {
     var isLocked: () -> Bool = { false }
     /// Logical equipment roles package slots can be mapped onto.
     var knownEquipment: Set<String> = ShowDocument.builtInRoles
+    /// Called after a successful live write, with the outgoing snapshot and optionally the restored revision.
+    /// The current live revision and the history being restored are still available at this point.
+    var onSaveRevision: ((_ snapshot: String, _ restored: String?) -> Void)?
     /// Called with the resolved live show after it changes. Never called for staging.
     var onPromote: ((ShowDocument) -> Void)?
 
@@ -213,10 +216,12 @@ final class RigShows: ObservableObject {
     func restore(revision id: String) throws {
         try guardUnlocked()
         let document = try revisionDocument(id)
-        try install(document, before: "Before restoring revision \(id)")
+        try install(document, before: "Before restoring revision \(id)", restoring: id)
     }
 
-    private func install(_ document: ShowDocument, before note: String, unresolved: [String] = []) throws {
+    private func install(
+        _ document: ShowDocument, before note: String, unresolved: [String] = [], restoring: String? = nil
+    ) throws {
         let found = document.problems()
         guard found.isEmpty else { throw ShowError.invalid(found) }
         let open = Set(unresolved).union(ShowArchive.openSlots(document, known: knownEquipment)).sorted()
@@ -231,6 +236,7 @@ final class RigShows: ObservableObject {
             store.deleteRevision(saved.id)
             throw error
         }
+        onSaveRevision?(saved.id, restoring)
         store.pruneRevisions()
         liveRevision = saved.id
         active = document

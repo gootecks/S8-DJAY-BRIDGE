@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Audience window content. Takes only public scene data and an optional frame mailbox; it has no
-/// access to the private model, diagnostics or controls. Black until a picture for this scene exists,
-/// and black again if rendering fails or the scene is blackout.
+/// Draws a standalone public scene or the visual backdrop of a composition. Takes only public
+/// scene data and an optional frame mailbox. Black until a safe picture exists for this canvas.
 struct PublicCanvas: View {
     let scene: PublicScene
     let frames: AudienceFrameMailbox?

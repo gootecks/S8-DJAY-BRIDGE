@@ -8,40 +8,29 @@ import XCTest
 @MainActor
 final class AudienceLocalPreviewTests: XCTestCase {
     func testExternalVisualChangesAndCutsImmediatelyInMacPreview() throws {
-        let environment = ProcessInfo.processInfo.environment
-        guard let directory = environment["RIG_LOCAL_PREVIEW"], !directory.isEmpty else {
-            throw XCTSkip("Set RIG_LOCAL_PREVIEW to a private output directory to run the real Mac Preview check.")
-        }
-        let application = try XCTUnwrap(
-            environment["RIG_SYPHON_APPLICATION"].flatMap { $0 == "ProjectMilkSyphon" ? $0 : nil },
-            "Explicitly set RIG_SYPHON_APPLICATION=ProjectMilkSyphon and start a trusted animated sender first."
-        )
-        _ = NSApplication.shared
-        let source = try trustedSource(application: application)
+        let (source, artifacts) = try AudienceLocalPreview.trustedEnvironment()
         let preview = try AudienceLocalPreview()
-        defer { preview.output.close() }
-        let artifacts = URL(fileURLWithPath: directory, isDirectory: true)
-        try FileManager.default.createDirectory(at: artifacts, withIntermediateDirectories: true)
+        defer { preview.manager.disarm() }
 
         try preview.captureBlack(to: artifacts, named: "preview-open")
         preview.output.visualSource = source
-        preview.output.present(.visual)
+        preview.manager.selectMode(.visual)
         let liveMailbox = try XCTUnwrap(preview.output.visuals?.frames)
         let before = try captureMotion(preview, mailbox: liveMailbox, to: artifacts, stage: "live")
 
-        preview.output.present(.blackout)
+        preview.manager.cutToBlack()
         // Do not pump the run loop or flush transactions before checking the cut.
         try preview.captureBlack(to: artifacts, named: "preview-cut")
         XCTAssertNil(preview.output.visuals)
         XCTAssertNil(liveMailbox.latest(maxAge: AudienceArtModel.frameMaxAge))
 
-        preview.output.present(.visual)
+        preview.manager.resume()
         let resumeMailbox = try XCTUnwrap(preview.output.visuals?.frames)
         XCTAssertFalse(resumeMailbox === liveMailbox, "Resume must use a fresh mailbox.")
         let after = try captureMotion(preview, mailbox: resumeMailbox, to: artifacts, stage: "resume")
         XCTAssertNil(liveMailbox.latest(maxAge: AudienceArtModel.frameMaxAge))
 
-        preview.output.close()
+        preview.manager.disarm()
         XCTAssertFalse(preview.output.active)
         XCTAssertFalse(preview.window.isVisible)
         XCTAssertNil(preview.window.contentView)
@@ -52,18 +41,6 @@ final class AudienceLocalPreviewTests: XCTestCase {
         try metrics.write(
             to: artifacts.appendingPathComponent("preview-metrics.txt"), atomically: true, encoding: .utf8
         )
-    }
-
-    private func trustedSource(application: String) throws -> AudienceVisualSource {
-        let directory = SyphonServerDirectory.shared()
-        let identity = try XCTUnwrap(AudienceLocalPreview.wait(limit: 5) { () throws -> String? in
-            let matches = directory.servers.filter { $0[SyphonServerDescriptionAppNameKey] as? String == application }
-            guard !matches.isEmpty else { return nil }
-            let entry = try XCTUnwrap(matches.count == 1 ? matches.first : nil, "The trusted sender is ambiguous.")
-            let id = entry[SyphonServerDescriptionUUIDKey] as? String
-            return try XCTUnwrap(id.flatMap { $0.isEmpty ? nil : $0 }, "The trusted entry has no identity.")
-        }, "No trusted animated sender was advertised in the Syphon directory.")
-        return .syphon(identity)
     }
 
     private func captureMotion(
@@ -99,21 +76,47 @@ final class AudienceLocalPreviewTests: XCTestCase {
 @MainActor
 final class AudienceLocalPreview {
     let output: AudienceOutput
+    let manager: AudienceManager
     let window: NSWindow
 
-    init() throws {
+    init(playback: AudiencePlayback? = nil) throws {
         var shown: NSWindow?
         let output = AudienceOutput(orderWindow: { window in
             window.orderFrontRegardless()
             shown = window
         })
-        output.open(display: nil)
+        let manager = AudienceManager(output: output, playback: playback)
+        manager.armPreview()
         guard output.active, output.isPreview, let shown, shown.isVisible else {
-            output.close()
+            manager.disarm()
             throw PreviewError.noWindow
         }
         self.output = output
+        self.manager = manager
         window = shown
+    }
+
+    static func trustedEnvironment() throws -> (source: AudienceVisualSource, artifacts: URL) {
+        let environment = ProcessInfo.processInfo.environment
+        guard let directory = environment["RIG_LOCAL_PREVIEW"], !directory.isEmpty else {
+            throw XCTSkip("Set RIG_LOCAL_PREVIEW to a private output directory to run the real Mac Preview check.")
+        }
+        let application = try XCTUnwrap(
+            environment["RIG_SYPHON_APPLICATION"].flatMap { $0 == "ProjectMilkSyphon" ? $0 : nil },
+            "Explicitly set RIG_SYPHON_APPLICATION=ProjectMilkSyphon and start a trusted animated sender first."
+        )
+        _ = NSApplication.shared
+        let syphon = SyphonServerDirectory.shared()
+        let identity = try XCTUnwrap(wait(limit: 5) { () throws -> String? in
+            let matches = syphon.servers.filter { $0[SyphonServerDescriptionAppNameKey] as? String == application }
+            guard !matches.isEmpty else { return nil }
+            let entry = try XCTUnwrap(matches.count == 1 ? matches.first : nil, "The trusted sender is ambiguous.")
+            let id = entry[SyphonServerDescriptionUUIDKey] as? String
+            return try XCTUnwrap(id.flatMap { $0.isEmpty ? nil : $0 }, "The trusted entry has no identity.")
+        }, "No trusted animated sender was advertised in the Syphon directory.")
+        let artifacts = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: artifacts, withIntermediateDirectories: true)
+        return (.syphon(identity), artifacts)
     }
 
     func capture() throws -> NSBitmapImageRep {
@@ -204,7 +207,7 @@ private struct PreviewMotion {
     }
 }
 
-private struct PreviewPixels {
+struct PreviewPixels {
     let rgba: [UInt8]
 
     var isOpaqueBlack: Bool {

@@ -74,7 +74,7 @@ final class AudiencePlayback {
                 guard let artworkOnly = track.artworkOnly else { continue }
                 track = artworkOnly
             }
-            guard !track.title.isEmpty || track.artwork != nil else { continue }
+            guard !track.title.isEmpty || !track.artist.isEmpty || track.artwork != nil else { continue }
             if first == nil {
                 first = track
             } else {

@@ -21,6 +21,7 @@ struct AudienceView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     sceneSetup
+                    AudienceLayoutControls(manager: manager)
                     audioRoutes
                     AudienceRelaySetup(manager: manager, relay: manager.relay)
                     scheduleControls
@@ -55,8 +56,9 @@ struct AudienceView: View {
             )
             .accessibilityIdentifier("audience.output")
             if manager.armed {
-                Text(sceneDescription)
+                Text(AudienceSceneStatus.label(for: manager, includesLayout: true))
                     .font(.headline)
+                    .operatorTarget("audience.sceneStatus")
             }
             Text(manager.status)
                 .font(.callout)
@@ -67,7 +69,7 @@ struct AudienceView: View {
     }
 
     private var safetyActions: some View {
-        HStack(spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 126), spacing: 8, alignment: .leading)], spacing: 8) {
             Button("Blackout", action: manager.cutToBlack)
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
@@ -84,72 +86,21 @@ struct AudienceView: View {
                 .help("Close output and revoke track sharing.")
                 .operatorTarget("audience.stop")
         }
-        .fixedSize()
+        .frame(maxWidth: 540, alignment: .leading)
     }
 }
 
 extension AudienceView {
-    private var sceneDescription: String {
-        if manager.cutActive {
-            return "Blackout active"
-        }
-        return switch manager.scene {
-        case .blackout: "Showing black"
-        case let .nowPlaying(track): nowPlayingDescription(track)
-        case .countdown: "Showing countdown"
-        case .celebration: "Showing celebration"
-        case .visual: "Showing Visual scene"
-        }
-    }
-
-    private func nowPlayingDescription(_ track: PublicTrack?) -> String {
-        let layers = track?.visibleLayers ?? []
-        if layers.count > 1 {
-            let hasText = layers.contains { AudienceArtCopy.fields($0) != nil }
-            let content = hasText ? "artwork and shared text" : "artwork only"
-            return "Now Playing · \(layers.count) decks · \(content)"
-        }
-        let layer = layers.first
-        let artwork = layer?.artwork == nil ? "generated artwork" : "embedded artwork"
-        guard let fields = AudienceArtCopy.fields(layer) else {
-            return "Now Playing · \(artwork) only"
-        }
-        let text = if fields.artist.isEmpty {
-            "title"
-        } else if fields.title.isEmpty {
-            "artist"
-        } else {
-            "title and artist"
-        }
-        return "Now Playing · \(text) with \(artwork)"
-    }
-
     private var sceneSetup: some View {
         RigSection {
             if !manager.armed {
                 AudienceDisplaySetup(blocker: manager.armBlocker, locked: manager.locked)
             }
-            HStack(spacing: 8) {
-                displayPicker
-                armActions
-            }
+            displayPicker
+            armActions
             modePicker
             AudienceVisualPicker(source: $output.visualSource)
                 .disabled(!manager.canArm)
-            Toggle(
-                "Show title and artist to the audience",
-                isOn: Binding(get: { manager.shareTrack }, set: manager.setShareTrack)
-            )
-            .operatorTarget("audience.shareTrack")
-            Text("Embedded artwork may contain lettering even when title and artist sharing is off.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-
-            if manager.armed, manager.locked {
-                Label("Performance Lock is on. Unlock in Devices to edit the schedule.", systemImage: "lock")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
         }
     }
 

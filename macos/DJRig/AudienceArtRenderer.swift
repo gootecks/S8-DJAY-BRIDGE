@@ -5,6 +5,10 @@ import Foundation
 /// failure returns nil (the canvas then stays black).
 enum AudienceArtRenderer {
     static func render(_ request: AudienceArtRequest) -> CGImage? {
+        // AppKit composites the overlay and backdrop; an offline render must not omit either.
+        if case .composition = request.scene {
+            return nil
+        }
         let limit = AudienceFrameMailbox.maxDimension
         guard (AudienceArtRequest.minDimension ... limit).contains(request.width),
               (AudienceArtRequest.minDimension ... limit).contains(request.height),
@@ -23,6 +27,8 @@ enum AudienceArtRenderer {
         ctx.fill(bounds)
         ctx.interpolationQuality = .high
         switch request.scene {
+        case .composition:
+            return nil
         case .blackout:
             break
         case let .nowPlaying(track):

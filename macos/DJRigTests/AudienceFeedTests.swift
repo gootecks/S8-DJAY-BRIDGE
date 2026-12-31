@@ -93,10 +93,11 @@ final class AudienceFeedTests: XCTestCase {
                     2: DeckCoach(lineFader: right, bass: 1, crossfader: position)
                 ])
                 let layers = tracks(rig, routes: [1: .left, 2: .right])
-                let expected = [(1, left * leftGain), (2, right * rightGain)].filter { $0.1 > 0 }
+                let expected = [(1, left, left * leftGain), (2, right, right * rightGain)].filter { $0.2 > 0 }
                 XCTAssertEqual(layers.compactMap(\.deck), expected.map(\.0))
-                for (layer, weight) in zip(layers, expected.map(\.1)) {
-                    XCTAssertEqual(layer.weight, weight, accuracy: 1e-12)
+                for (layer, sample) in zip(layers, expected) {
+                    XCTAssertEqual(layer.lineFader, sample.1)
+                    XCTAssertEqual(layer.weight, sample.2, accuracy: 1e-12)
                 }
             }
         }
@@ -120,7 +121,45 @@ final class AudienceFeedTests: XCTestCase {
             let layers = tracks(rig, routes: [1: .left, 3: .right, 4: .through])
             XCTAssertEqual(layers.compactMap(\.deck), decks)
             XCTAssertEqual(layers.map(\.weight), weights)
+            let positions = [1: 1.0, 3: 0.6, 4: 0.7]
+            XCTAssertEqual(layers.map(\.lineFader), decks.compactMap { positions[$0] })
         }
+    }
+
+    func testAllFourDecksUseDefaultCurveAndThroughRemainsIndependentDuringCuts() {
+        let routes = AudienceRoute.decode([
+            "DJMasterCrossfadeStyle": 1, "DJCrossfadeAssignment1": 1, "DJCrossfadeAssignment2": 2,
+            "DJCrossfadeAssignment3": 0, "DJCrossfadeAssignment4": 0
+        ])
+        let decks = [1: reading(), 2: reading(), 3: reading(), 4: reading()]
+        let titles = [1: "One", 2: "Two", 3: "Three", 4: "Four"]
+        let samples = [
+            (0.75, [1, 2, 3, 4], [0.375, 0.5, 0.5, 0.25]),
+            (1.0, [2, 3, 4], [0.5, 0.5, 0.25]),
+            (0.0, [1, 3, 4], [0.75, 0.5, 0.25]),
+            (0.75, [1, 2, 3, 4], [0.375, 0.5, 0.5, 0.25])
+        ]
+        for (crossfader, expectedDecks, gains) in samples {
+            let rig = readout(decks, titles: titles, mix: [
+                1: DeckCoach(lineFader: 0.75, crossfader: crossfader),
+                2: DeckCoach(lineFader: 0.5, crossfader: crossfader),
+                3: DeckCoach(lineFader: 0.5),
+                4: DeckCoach(lineFader: 0.25, crossfader: crossfader)
+            ])
+            let layers = tracks(rig, routes: routes)
+            XCTAssertEqual(layers.compactMap(\.deck), expectedDecks)
+            XCTAssertEqual(layers.map(\.weight), gains)
+            let positions = [1: 0.75, 2: 0.5, 3: 0.5, 4: 0.25]
+            XCTAssertEqual(layers.map(\.lineFader), expectedDecks.compactMap { positions[$0] })
+        }
+
+        let mixed = readout([1: reading(), 2: reading(), 3: reading(age: 900), 4: reading()], titles: titles, mix: [
+            1: DeckCoach(lineFader: 0.75, crossfader: 0.75),
+            2: DeckCoach(lineFader: 0.5, audible: false, crossfader: 0.75),
+            3: DeckCoach(lineFader: 0.5),
+            4: DeckCoach(lineFader: 0.25)
+        ])
+        XCTAssertEqual(tracks(mixed, now: 10.2, routes: routes).compactMap(\.deck), [1, 4])
     }
 
     func testMissingCrossfaderDoesNotFallBackToLegacyAudible() throws {
@@ -187,9 +226,9 @@ final class AudienceFeedTests: XCTestCase {
         XCTAssertNil(track(readout([2: reading()], titles: [2: "/Users/dj/song"])))
     }
 
-    func testSanitizingCompanionsPromotesTheFirstSafeLayerAndPreservesTheirWeights() throws {
+    func testSanitizingCompanionsPromotesTheFirstSafeLayerAndPreservesTheirMix() throws {
         let unsafe = PublicTrack(title: "cover.wav", artist: "Hidden", weight: 0.2, deck: 1, companions: [
-            PublicTrack(title: "  First  ", artist: "file:///secret", weight: 0.3, deck: 2),
+            PublicTrack(title: "  First  ", artist: "file:///secret", weight: 0.3, deck: 2, lineFader: 0.6),
             PublicTrack(title: "/private/second", artist: "Other", weight: 0.4, deck: 3),
             PublicTrack(title: "Another", artist: "Public", weight: 0.7, deck: 4)
         ])
@@ -198,7 +237,39 @@ final class AudienceFeedTests: XCTestCase {
         XCTAssertEqual(clean.artist, "")
         XCTAssertEqual(clean.deck, 2)
         XCTAssertEqual(clean.weight, 0.3)
+        XCTAssertEqual(clean.lineFader, 0.6)
         XCTAssertEqual(clean.companions, [PublicTrack(title: "Another", artist: "Public", weight: 0.7, deck: 4)])
+    }
+
+    @MainActor
+    func testArtistCanBeSharedIndependentlyForAResolvedLoadWithAnUnsafeTitle() {
+        var identified = reading()
+        identified.trackID = "fixture"
+        let rig = readout([2: identified], titles: [2: "track.wav"], artist: "  Artist  ")
+        let playback = AudiencePlayback { _ in nil }
+        playback.update(AudienceFeed.selection(readout: rig, sampledAt: 10, now: 10, routes: [2: .through]))
+        defer { playback.update(nil) }
+
+        XCTAssertNil(playback.current(sharing: false, at: 10))
+        let publicTrack = AudienceFeed.clean(track: playback.current(sharing: true, at: 10), limit: 80)
+        XCTAssertEqual(publicTrack, PublicTrack(title: "", artist: "Artist", deck: 2))
+        XCTAssertNil(playback.current(sharing: true, at: 11))
+    }
+
+    func testFileSchemeNeedsABoundaryEvenWhenInvisibleScalarsObscureIt() {
+        XCTAssertEqual(AudienceFeed.clean("Profile: Live"), "Profile: Live")
+        XCTAssertEqual(AudienceFeed.clean("vol.alt"), "vol.alt")
+        for value in ["Notes (file:relative)", "source=FiLe:relative", "fi\u{200C}le:relative", "www\u{200D}.example"] {
+            XCTAssertNil(AudienceFeed.clean(value), value)
+        }
+    }
+
+    func testOrthographicJoinersSurviveInOrdinaryDisplayText() {
+        let names = ["می\u{200C}روم", "क्\u{200D}ष", "Artist 👩\u{200D}🎤"]
+        for name in names {
+            XCTAssertEqual(AudienceFeed.clean(name), name)
+        }
+        XCTAssertNil(AudienceFeed.clean("\u{200C}\u{200D}"))
     }
 
     func testControlAndFormatCharactersAreStrippedAndLengthIsBounded() {
