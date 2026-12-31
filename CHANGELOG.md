@@ -68,6 +68,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Fixed
 
+- Now Playing can show embedded covers for local tracks imported after DJ Rig
+  starts. No restart, deck reload or text sharing is required.
+  [#362](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/362). Not yet on the S8.
 - DJ Rig Audience explains why **Arm display** is blocked and refreshes the display
   choices after stop or display loss. Reconnect in macOS, select an eligible extended
   display and arm it explicitly in black. A quiet Visual feed is not a display loss.
