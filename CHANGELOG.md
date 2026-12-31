@@ -37,6 +37,10 @@ their detailed notes stay in `docs/release-*.md`.
 - A ready startup title refresh waits for Controller Editor to close and for djay
   or DJ Rig to come to the front, then checks that playback is still stopped.
   [#344](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/344). Not yet on the S8.
+- Starting the S8 with Default or Evan leaves djay's crossfader assignments,
+  including custom routes, unchanged. After the first buttons report, moving
+  an assign switch updates only its own channel.
+  [#346](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/346). Not yet on the S8.
 
 ## [0.9.2] - 2026-12-30
 
