@@ -26,6 +26,13 @@ max-level: 2
 
 - **[DJ Rig V2](#dj-rig-v2):** 0.9.2 is available as an Apple Silicon preview download.
   Keep V1 for sets and rollback.
+- **Audience from source:** Now Playing shows one confirmed on-air deck at a time.
+  If djay shows a warning on the crossfader after **Start S8**, check it off air.
+  Double-click the warning and choose **Restore** to re-enable the crossfader
+  ([#346](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/346)).
+  Fading both decks over a continuous visualizer is planned, not available yet
+  ([#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347),
+  [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
 - **Kontrol S8 Bridge V1:** build the menu-bar app from source; see the
   [user guide](user-guide.md) and [app guide](app.md).
 - **S8 hardware:** [input](#s8-input), [mapping](#s8-djay-mapping) and
