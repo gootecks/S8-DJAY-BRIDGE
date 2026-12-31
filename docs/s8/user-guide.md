@@ -21,10 +21,12 @@ issues:
     223,
     300,
     340,
+    348,
     352,
     354,
     355,
     356,
+    357,
   ]
 ---
 
@@ -459,8 +461,8 @@ See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lo
 ## Audience output
 
 See [audience setup](audience.md#output) for Mac Preview and extended displays.
-Blank the feed first. The recovery changes and operator page are not in 0.9.2.
-Mac Preview does not verify the S8 or TV.
+Blank the feed first. The recovery changes, operator page and Now Playing layouts
+are not in 0.9.2. Mac Preview does not verify the S8 or TV.
 
 ### If the picture stops
 
@@ -469,5 +471,9 @@ Blank the feed and follow the private status on the Mac or S8. See
 
 ### Scene and audio controls
 
-See [scene and audio controls](audience.md#scene-and-audio-controls).
-[Private TV checks](audience-rehearsal.md) for the recovery changes are pending.
+See [scene and audio controls](audience.md#scene-and-audio-controls). In source
+builds, compare [Now Playing layouts and privacy settings](audience.md#now-playing-layouts)
+in Mac Preview. The layout picker, visual backdrop and field switches are Mac
+controls; the S8 assignments do not change.
+
+[Private TV checks](audience-rehearsal.md) are pending.

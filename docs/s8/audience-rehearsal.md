@@ -1,7 +1,7 @@
 ---
 summary: Rehearse one wireless venue feed and check recovery off air.
 type: procedure
-issues: [178, 181, 187, 337, 340, 354, 355, 356]
+issues: [178, 181, 187, 337, 340, 348, 354, 355, 356, 357]
 ---
 
 # Audience feed rehearsal (#187)
@@ -91,7 +91,8 @@ Run each step in order. Write the result on paper or in the table below as it ha
 1. **Windowed preview first.** With the switcher blank, choose **Preview on Mac**
    (**Preview window** in 0.9.2).
    Confirm the label says it is a Mac preview, not audience output. For source builds,
-   run the [private Now Playing checks](#private-now-playing-checks). If testing a
+   run the [private Now Playing checks](#private-now-playing-checks) and
+   [layout comparison](#private-layout-comparison) in Preview first. If testing a
    Visual source, check it in preview before going public. Choose **Close / Stop**.
 2. **Compatibility.** With the switcher blank, connect the receiver in macOS Displays
    as an extended display. In **Audience**, select it, choose **Safe / Fallback** and
@@ -137,6 +138,7 @@ primary display or a loss of control. Do not retry until the cause is understood
 ## Private Now Playing checks
 
 Use **Preview on Mac** and select **Now Playing**, with the physical feed blanked.
+Start with **Fixed**, **Visual backdrop** off and all three fields enabled.
 Pick two distinct local recordings with test-safe embedded covers and one without.
 
 1. With sharing off, play one covered track with its channel fader up and the
@@ -146,19 +148,60 @@ Pick two distinct local recordings with test-safe embedded covers and one withou
 2. Turn sharing on, then off. The separate title and artist should appear, then
    disappear immediately, with the cover unchanged. Note any lettering on the cover.
 3. Turn sharing on again. Raise the second channel fader until both decks are
-   audible. Expect neutral generated artwork and no text. Lower the first channel
-   fader; when only the second deck is fresh and audible, expect only its cover and text.
+   audible. In **Fixed**, check that verified covers and shared text fade with the
+   mix. Lower the first fader; only the second deck's cover and text should remain.
 4. With only the second track routed to master and the physical feed still blanked,
-   stop djay's OSC sender long enough for the deck data to go stale. Expect neutral
-   generated artwork without the previous cover or text. Restart the OSC sender.
-   Deck motion alone must not restore them. Wait for fresh deck and Coach data.
+   stop djay's OSC sender long enough for the deck data to go stale. Check the
+   previous cover and text disappear. Restart the OSC sender. Deck motion alone must
+   not restore them. Wait for fresh deck and Coach data.
 5. Leave the mixer and stems alone. Load the track without a cover on the same
-   deck and play it. With sharing on, expect generated artwork with its current
-   title and artist. Try two tracks by the same artist, then a different artist.
+   deck and play it. With sharing on, check for the current title and artist
+   without the previous cover. Try two tracks by the same artist, then a different artist.
    If djay skips the repeated name, expect it only with a clear library match.
    Check that no old cover or wrong artist remains.
 6. Choose **Close / Stop**. Reopen the preview and confirm sharing is off. For the
    armed display, also confirm revocation after loss in the disconnect step.
+
+## Private layout comparison
+
+For [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348) and
+[#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357), reuse the private Now Playing
+setup above with test-safe recordings. Compare the same mix in **Preview on Mac** and then
+on a private TV connected as an extended display. Keep the venue feed blanked throughout.
+Use the existing wired audio route and leave the optional master send off. Do not change
+routing to make a check pass. Not yet on the S8.
+
+1. Open an older show with no saved layout. Check **Fixed** matches the original deck
+   positions. With setup unlocked, select each alternative and repeat the same mix.
+   Return to the show and confirm the selected layout is remembered without restoring
+   sharing. Check that Performance Lock blocks setting changes, not revoking sharing.
+2. Compare a single deck, an off-center A/B blend, a tie and a quick cut. **Dominant**
+   centers and enlarges the deck with the higher mix weight. Near a tie, move slowly
+   across the balance point. A challenger less than five percentage points ahead
+   must not take over. Confirm a clearly stronger deck takes over.
+3. **Split** keeps A on the left, B on the right and C and D in their own lower positions.
+   Check with A and B alone, their balance reversed and then all four decks audible.
+   A solo or a change in rank must not swap their positions. In **Follow Faders**,
+   move one channel fader slowly at a time. Size and position should follow that
+   channel continuously within its slot. With channel faders held fixed, confirm
+   the crossfader changes opacity, not size or position. Check djay's Default curve
+   and a Through assignment; the crossfader must not fade a Through deck.
+4. Turn on **Visual backdrop** and compare bright and dark frames. Under **Fields to show**,
+   toggle **Artwork**, **Title** and **Artist** separately while sharing is on. Check that
+   disabling one field leaves other authorized fields visible. Use a long test title and
+   a track with no cover. During fades and cuts, compare stills and transitions for
+   readability, cropped or stretched artwork, jitter and black flashes.
+   Leave Visual running and confirm it does not restart when track content changes.
+5. Check cue-only, muted, stale and replaced decks: no old or unauthorized content
+   may linger. Revoke sharing while the track is visible and check the title and
+   artist disappear at once. With no eligible deck, expect only Visual when the
+   backdrop is enabled and black when it is off. Check **Blackout**, **Close / Stop**
+   and display loss. No overlay may linger or reopen by itself. After reconnect
+   and explicit rearm in black, check that sharing is still off.
+
+Record the build, destination, layout and transition for each result. A Mac preview
+does not score the private TV, physical S8 or venue rows. Keep captures private and
+use only test-safe material.
 
 ## Private recovery checks
 
@@ -214,9 +257,10 @@ approved, attended off-air run for any S8 output. Not yet on the S8.
    [220-N1 check](captures/batch-270/README-220.md#n1-live) by that explicit route.
    The earlier Mac mirror result stands; the physical S8 check is still pending.
 
-## Measurements (untested)
+## Measurements
 
-Replace `untested` only with a dated observation, including the measured values.
+Replace pending or untested results only with a dated observation, including measured values.
+The layout and backdrop comparisons need an attended run.
 
 | Item                                   | Dated observation |
 | -------------------------------------- | ----------------- |
@@ -226,6 +270,9 @@ Replace `untested` only with a dated observation, including the measured values.
 | Windowed preview labelled              | untested          |
 | Scenes readable and public only        | untested          |
 | Now Playing cover, text and revocation | untested          |
+| Layout and backdrop on Mac Preview     | pending           |
+| Layout and backdrop on private TV      | pending           |
+| Layout and backdrop at the venue       | untested          |
 | Visible delay, mean and range (ms)     | untested          |
 | Drift over 30 minutes                  | untested          |
 | Audio route and picture offset         | untested          |
