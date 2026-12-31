@@ -1,11 +1,19 @@
 import Foundation
+import S8Views
 
-/// Chooses the one track the audience scene may show, from private live playback evidence.
-///
-/// The result is only a candidate: the audience manager still requires the operator's explicit opt-in.
-/// Anything stale, inferred, unknown, mixed between decks or carrying machine-specific text yields nil,
-/// so the public surface falls back to its generated artwork instead of a guess.
+/// Private evidence for the one deck the audience scene may show.
 enum AudienceFeed {
+    struct Recording: Equatable {
+        let deck: Int
+        let load: RigReadout.ResolvedLoad
+    }
+
+    struct Selection {
+        let track: PublicTrack?
+        let recording: Recording?
+        let expiresAt: TimeInterval
+    }
+
     static let maxLength = 80
 
     private static let audioExtensions: Set<String> = [
@@ -17,35 +25,50 @@ enum AudienceFeed {
     private static let tokenPunctuation = CharacterSet.punctuationCharacters
         .subtracting(CharacterSet(charactersIn: "/"))
 
-    /// The track of the single deck that is confirmed playing and fresh, or nil.
-    ///
-    /// `sampledAt` and `now` are monotonic uptimes in seconds, as for `PerformanceEvidence`. Every other deck
-    /// must be freshly confirmed not playing or empty. Missing, stale and unknown decks are ambiguous.
-    static func track(readout: RigReadout, sampledAt: TimeInterval?, now: TimeInterval) -> PublicTrack? {
+    /// djay can report transport by motion alone. Require independent mix evidence too:
+    /// a raised channel and a passing crossfader route. Stem levels arrive on change.
+    static func selection(readout: RigReadout, sampledAt: TimeInterval?, now: TimeInterval) -> Selection? {
         guard let sampledAt, now >= sampledAt else { return nil }
-        let sampleAge = (now - sampledAt) * 1000
-        var playing: Int?
+        var expiresAt = sampledAt + RigFeedState.maxObservationAge / 1000
+        var onAir: Int?
         for deck in 1 ... 4 {
-            guard let reading = readout.deckReadings[deck], !reading.loadUnknown else { return nil }
-            if !reading.hasLoadedTrack {
-                guard reading.observedPlaying != true, let age = reading.observationAgeMilliseconds, age >= 0,
-                      age + sampleAge < RigFeedState.maxObservationAge else { return nil }
+            guard let reading = readout.freshReading(deck), !reading.loadUnknown,
+                  let age = reading.observationAgeMilliseconds else { return nil }
+            expiresAt = min(expiresAt, sampledAt + (RigFeedState.maxObservationAge - age) / 1000)
+            guard now < expiresAt else { return nil }
+            let playing = reading.transportPlaying ?? reading.observedPlaying
+            guard reading.hasLoadedTrack else {
+                guard playing != true else { return nil }
                 continue
             }
-            guard let state = PerformanceEvidence.playing(
-                deck: deck, readout: readout, sampledAt: sampledAt, now: now
-            ) else { return nil }
-            guard state else { continue }
-            guard playing == nil else { return nil }
-            playing = deck
+            guard let playing, let snapshot = readout.decks[deck], snapshot.playing == playing else { return nil }
+            guard playing else { continue }
+            // A moving deck explicitly excluded from the mix can be cued in headphones.
+            if snapshot.coach?.audible == false {
+                continue
+            }
+            guard onAir == nil, let coach = snapshot.coach, coach.isRoutedToMain,
+                  coach.hasOpenStem != false else { return nil }
+            onAir = deck
         }
-        guard let playing, let snapshot = readout.decks[playing] else { return nil }
-        return clean(title: snapshot.title, artist: snapshot.artist, limit: maxLength)
+        return onAir.flatMap { selection(for: $0, in: readout, expiresAt: expiresAt) }
+    }
+
+    private static func selection(for deck: Int, in readout: RigReadout, expiresAt: TimeInterval) -> Selection? {
+        guard let snapshot = readout.decks[deck] else { return nil }
+        let track = clean(title: snapshot.title, artist: snapshot.artist, limit: maxLength)
+        let recording = readout.resolvedLoad(for: deck).map { Recording(deck: deck, load: $0) }
+        guard track != nil || recording != nil else { return nil }
+        return Selection(track: track, recording: recording, expiresAt: expiresAt)
     }
 
     static func clean(track: PublicTrack?, limit: Int) -> PublicTrack? {
         guard let track else { return nil }
-        return clean(title: track.title, artist: track.artist, limit: limit)
+        guard var cleaned = clean(title: track.title, artist: track.artist, limit: limit) else {
+            return track.artworkOnly
+        }
+        cleaned.artwork = track.artwork
+        return cleaned
     }
 
     private static func clean(title: String?, artist: String?, limit: Int) -> PublicTrack? {

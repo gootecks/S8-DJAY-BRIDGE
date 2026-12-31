@@ -20,6 +20,18 @@ public struct DeckCoach: Equatable, Codable {
     package let vocals: Double?
     package let audible: Bool?
 
+    package var isRoutedToMain: Bool {
+        audible == true && (lineFader ?? 0) > 0
+    }
+
+    /// nil until Neural Mix reports levels. A malformed report isn't an omission.
+    package private(set) var hasOpenStem: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case schema, bpm, key, bar, beat, section, next, barIn, barsToNext
+        case lineFader, drums, bass, harmonic, vocals, audible
+    }
+
     package init(
         bpm: Double? = nil, key: String? = nil, bar: Int? = nil, beat: Int? = nil,
         section: String? = nil, next: String? = nil, barIn: Int? = nil, barsToNext: Int? = nil,
@@ -41,6 +53,10 @@ public struct DeckCoach: Equatable, Codable {
         self.harmonic = Self.volume(harmonic, through: 2)
         self.vocals = Self.volume(vocals, through: 2)
         self.audible = audible
+        if drums != nil || bass != nil || harmonic != nil || vocals != nil {
+            hasOpenStem = (self.drums ?? 0) > 0 || (self.bass ?? 0) > 0
+                || (self.harmonic ?? 0) > 0 || (self.vocals ?? 0) > 0
+        }
     }
 
     public init(from decoder: Decoder) throws {
@@ -66,6 +82,12 @@ public struct DeckCoach: Equatable, Codable {
             vocals: try? values.decode(Double.self, forKey: .vocals),
             audible: try? values.decode(Bool.self, forKey: .audible)
         )
+        func supplied(_ key: CodingKeys) -> Bool {
+            values.contains(key) && (try? values.decodeNil(forKey: key)) != true
+        }
+        if hasOpenStem == nil, supplied(.drums) || supplied(.bass) || supplied(.harmonic) || supplied(.vocals) {
+            hasOpenStem = false
+        }
     }
 
     private static func camelot(_ key: String) -> String? {

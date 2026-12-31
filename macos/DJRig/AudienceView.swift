@@ -99,19 +99,35 @@ struct AudienceView: View {
         }
         .fixedSize()
     }
+}
 
+extension AudienceView {
     private var sceneDescription: String {
         if manager.cutActive {
             return "Blackout active"
         }
         return switch manager.scene {
         case .blackout: "Showing black"
-        case .nowPlaying(nil): "Now Playing · artwork only"
-        case .nowPlaying(.some): "Now Playing · title and artist"
+        case let .nowPlaying(track): nowPlayingDescription(track)
         case .countdown: "Showing countdown"
         case .celebration: "Showing celebration"
         case .visual: "Showing Visual scene"
         }
+    }
+
+    private func nowPlayingDescription(_ track: PublicTrack?) -> String {
+        let artwork = track?.artwork == nil ? "generated artwork" : "embedded artwork"
+        guard let fields = AudienceArtCopy.fields(track) else {
+            return "Now Playing · \(artwork) only"
+        }
+        let text = if fields.artist.isEmpty {
+            "title"
+        } else if fields.title.isEmpty {
+            "artist"
+        } else {
+            "title and artist"
+        }
+        return "Now Playing · \(text) with \(artwork)"
     }
 
     private var sceneSetup: some View {
@@ -133,6 +149,9 @@ struct AudienceView: View {
                 isOn: Binding(get: { manager.shareTrack }, set: manager.setShareTrack)
             )
             .operatorTarget("audience.shareTrack")
+            Text("Embedded artwork may contain lettering even when title and artist sharing is off.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
 
             if manager.armed, manager.locked {
                 Label("Performance Lock is on. Unlock in Devices to edit the schedule.", systemImage: "lock")

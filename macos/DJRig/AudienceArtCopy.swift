@@ -1,7 +1,6 @@
 import Foundation
 
-/// The only words the audience ever sees. `lines(for:)` is exactly what the renderer draws, so tests can
-/// assert public text without reading pixels.
+/// Text drawn by the scene renderer, excluding any lettering baked into artwork.
 enum AudienceArtCopy {
     static let nowPlayingLabel = "NOW PLAYING"
     static let celebrationYear = "2027"
@@ -34,7 +33,7 @@ enum AudienceArtCopy {
         return String(total)
     }
 
-    /// Text drawn for a scene, in drawing order. Blackout, visual and a track-less now-playing draw none.
+    /// Scene text in drawing order. Blackout, visual and art-only Now Playing draw none.
     static func lines(for scene: PublicScene) -> [String] {
         switch scene {
         case .blackout, .visual:

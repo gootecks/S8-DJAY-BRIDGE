@@ -12,6 +12,15 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig Audience Now Playing shows embedded cover art from the resolved local
+  recording on a single confirmed on-air deck. Changing tracks no longer needs
+  a stem adjustment. Small deviations at the crossfader center are accepted.
+  Shared text can show without a cover. When djay omits a repeated artist,
+  DJ Rig checks the new track against the library. Stale or ambiguous deck data shows neutral
+  artwork without track text. [#340](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/340).
+  Both tracks showed metadata on a private M1 receiver after restoring djay’s
+  crossfader. [#346](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/346).
+  Full startup and mixing checks: not yet on the S8. Venue checks are pending.
 - DJ Rig Audience can send djay’s S8 master pair to an AirPlay display during
   private rehearsals. The send starts off and leaves wired monitoring in place.
   Checked with an S8 and a MacBook receiver, not an Apple TV or venue system.

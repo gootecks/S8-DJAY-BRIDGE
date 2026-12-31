@@ -1,20 +1,18 @@
 import CoreGraphics
 import Foundation
 
-/// Scene drawing. Everything is generated locally: artwork is derived from the public text only.
+/// Scene drawing from public text and artwork, with locally generated visuals as a fallback.
 enum AudienceArtScenes {
     static func nowPlaying(_ ctx: CGContext, _ bounds: CGRect, _ track: PublicTrack?) {
-        let fields = AudienceArtCopy.fields(track)
-        let seed = fields.map { "\($0.title)\u{1f}\($0.artist)" } ?? "idle"
         let margin = bounds.height * 0.08
-        guard let fields else {
+        guard let fields = AudienceArtCopy.fields(track) else {
             let side = min(bounds.width, bounds.height) * 0.45
             let square = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
-            fallbackArtwork(ctx, square, seed)
+            drawArtwork(ctx, square, track?.artwork, fields: nil)
             return
         }
         let landscape = bounds.width >= bounds.height
-        let side = landscape ? bounds.height * 0.5 : bounds.width * 0.6
+        let side = landscape ? bounds.height * 0.5 : min(bounds.width * 0.6, bounds.height * 0.37)
         let art: CGRect
         let textBox: CGRect
         if landscape {
@@ -30,8 +28,27 @@ enum AudienceArtScenes {
                 height: bounds.height * 0.4
             )
         }
-        fallbackArtwork(ctx, art, seed)
+        drawArtwork(ctx, art, track?.artwork, fields: fields)
         drawTrack(ctx, fields, textBox, landscape ? .leading : .center, bounds.height / 1080)
+    }
+
+    private static func drawArtwork(
+        _ ctx: CGContext, _ rect: CGRect, _ artwork: CGImage?, fields: (title: String, artist: String)?
+    ) {
+        guard let artwork else {
+            fallbackArtwork(ctx, rect, fields.map { "\($0.title)\u{1f}\($0.artist)" })
+            return
+        }
+        let width = CGFloat(artwork.width)
+        let height = CGFloat(artwork.height)
+        let scale = min(rect.width / width, rect.height / height)
+        let fitted = CGRect(
+            x: rect.midX - width * scale / 2,
+            y: rect.midY - height * scale / 2,
+            width: width * scale,
+            height: height * scale
+        )
+        ctx.draw(artwork, in: fitted)
     }
 
     private static func drawTrack(
@@ -66,10 +83,10 @@ enum AudienceArtScenes {
         )
     }
 
-    /// Generated square artwork from a stable hash of the public text; never an image from anywhere.
-    static func fallbackArtwork(_ ctx: CGContext, _ rect: CGRect, _ seed: String) {
-        let hash = AudienceArtColor.hash(seed)
-        let hue = Double(hash % 360) / 360
+    /// Vary the generated artwork with shared text; otherwise use a fixed cool palette.
+    private static func fallbackArtwork(_ ctx: CGContext, _ rect: CGRect, _ seed: String?) {
+        let hash = seed.map(AudienceArtColor.hash) ?? 0
+        let hue = seed == nil ? 0.58 : Double(hash % 360) / 360
         let shift = 0.08 + Double((hash >> 12) % 25) / 100
         ctx.saveGState()
         let corner = rect.width * 0.06

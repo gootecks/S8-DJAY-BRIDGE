@@ -36,6 +36,7 @@ struct TrackIdentity: Hashable {
 
 struct TrackIndex {
     private(set) var byAlias: [String: String] = [:]
+    private var ambiguousAliases: Set<String> = []
     private(set) var byISRC: [String: String] = [:]
     private(set) var byIdentity: [TrackIdentity: String] = [:]
 
@@ -44,9 +45,17 @@ struct TrackIndex {
     }
 
     mutating func addAlias(_ alias: String, track: String) {
-        if byAlias[alias] == nil {
+        if let existing = byAlias[alias] {
+            if existing != alias, existing != track {
+                ambiguousAliases.insert(alias)
+            }
+        } else {
             byAlias[alias] = track
         }
+    }
+
+    func trackForLocation(_ id: String) -> String? {
+        ambiguousAliases.contains(id) ? nil : byAlias[id]
     }
 
     mutating func addISRC(_ isrc: String, track: String) {

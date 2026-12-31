@@ -63,7 +63,7 @@ extension DjayLibrarySnapshot {
         )
     }
 
-    private static func unambiguousLocalRecording(_ uris: [String]) -> URL? {
+    static func unambiguousLocalRecording(_ uris: [String]) -> URL? {
         var recording: URL?
         for uri in uris where uri.lowercased().hasPrefix("file:") {
             guard let url = URL(string: uri), url.isFileURL, (url.host ?? "").isEmpty,

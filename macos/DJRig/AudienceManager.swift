@@ -63,7 +63,7 @@ final class AudienceManager: ObservableObject {
     private var clock = AudienceClock()
     private var rehearsalClock = AudienceClock()
     @Published private(set) var rehearsalTarget: Date?
-    private var track: PublicTrack?
+    private let playback: AudiencePlayback
     private var timer: Timer?
     private let now: () -> Date
     private let presenter: AudiencePresenter
@@ -74,8 +74,10 @@ final class AudienceManager: ObservableObject {
         now: @escaping () -> Date = Date.init,
         presenter custom: AudiencePresenter? = nil,
         output audience: AudienceOutput? = nil,
-        relay customRelay: AudienceRelayController? = nil
+        relay customRelay: AudienceRelayController? = nil,
+        playback: AudiencePlayback? = nil
     ) {
+        self.playback = playback ?? AudiencePlayback()
         self.now = now
         relay = customRelay ?? AudienceRelayController()
         let audience = audience ?? AudienceOutput()
@@ -261,11 +263,8 @@ final class AudienceManager: ObservableObject {
         }
     }
 
-    /// Only a fresh, confirmed, operator-authorized track belongs here. It
-    /// reaches the clock only while the private sharing toggle is on.
-    func update(track newTrack: PublicTrack?) {
-        guard newTrack != track else { return }
-        track = newTrack
+    func update(_ selection: AudienceFeed.Selection?) {
+        guard playback.update(selection) else { return }
         publish(force: false)
     }
 
@@ -298,7 +297,9 @@ final class AudienceManager: ObservableObject {
         schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: delay)
         publish(force: false)
     }
+}
 
+extension AudienceManager {
     func toggleRehearsal() {
         if rehearsalTarget != nil {
             safe()
@@ -313,9 +314,7 @@ final class AudienceManager: ObservableObject {
         mode = .countdown
         publish(force: false, at: current)
     }
-}
 
-extension AudienceManager {
     func tick() {
         publish(force: false)
     }
@@ -337,7 +336,7 @@ extension AudienceManager {
         armed = false
         cutActive = false
         shareTrack = false
-        track = nil
+        playback.update(nil)
         scene = .blackout
         status = message
         remainingSeconds = computeRemaining(to: schedule.target, at: now())
@@ -370,7 +369,8 @@ extension AudienceManager {
             rehearsalClock.scene(at: current, target: target, latency: latency, mode: effectiveMode, track: nil)
         } else {
             clock.scene(
-                at: current, target: target, latency: latency, mode: effectiveMode, track: shareTrack ? track : nil
+                at: current, target: target, latency: latency, mode: effectiveMode,
+                track: playback.current(sharing: shareTrack)
             )
         }
         guard force || next != scene else { return }
