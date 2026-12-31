@@ -49,6 +49,10 @@ final class RigControls: ObservableObject {
     private var listEncoder = RigListEncoder()
     private var listPageObservations: [AnyCancellable] = []
     private let uptime: () -> TimeInterval
+    private static let audienceControls: [(String, RigAudienceStatus.Overrides)] = [
+        ("button.2", .arm), ("button.3", .cut),
+        ("encoder.1", .visual), ("encoder.2", .countdown), ("encoder.3", .nowPlaying)
+    ]
 
     init(
         schedule: @escaping RigSchedule = rigSystemSchedule,
@@ -70,7 +74,11 @@ final class RigControls: ObservableObject {
 
     /// Routes to `workspace` only: no show, no external input, output through `output`.
     func attach(workspace: RigWorkspace) {
+        self.workspace?.audienceControlOverrides = nil
         self.workspace = workspace
+        workspace.audienceControlOverrides = { [weak self] side, page in
+            self?.audienceOverrides(on: side, page: page) ?? []
+        }
         listEncoder = RigListEncoder()
         listPageObservations = [workspace.left, workspace.right].map { browser in
             browser.$focusPage.dropFirst().sink { [weak self] _ in self?.listEncoder = RigListEncoder() }
@@ -107,6 +115,7 @@ extension RigControls {
         guard accepting, bypassed.isEmpty, dispatcher.heldControls.isEmpty else { return false }
         accepting = false
         listEncoder = RigListEncoder()
+        workspace?.resetAudienceEncoders()
         return true
     }
 
@@ -155,7 +164,15 @@ extension RigControls {
         bypassed = bypassed.filter { !$0.key.hasPrefix("\(source)|") }
         runner.cancel(source: source)
         releaseDirect(dispatcher.releaseAll(source: source))
-        modifiers = dispatcher.modifiers
+        syncModifiers()
+    }
+
+    private func syncModifiers() {
+        let current = dispatcher.modifiers
+        if current != modifiers {
+            workspace?.resetAudienceEncoders()
+        }
+        modifiers = current
     }
 
     private func route(_ input: RigControlInput) {
@@ -190,15 +207,23 @@ extension RigControls {
             if kind == .momentary {
                 bypassed[RigDispatcher.key(input.control, source: input.owner)] = .unbound
             }
-            routeUnbound(input, rows: rows)
+            routeUnbound(input, rows: rows, context: context)
             return
         }
+        resetBoundAudienceEncoder(input, context: context)
         let actions = dispatcher.handle(control: input.control, value: input.value, context: context,
                                         bindings: config.bindings, source: input.owner)
-        modifiers = dispatcher.modifiers
+        syncModifiers()
         for action in actions {
             perform(action, input: input, origin: origin, macros: config.macros, listRows: rows)
         }
+    }
+
+    private func resetBoundAudienceEncoder(_ input: RigControlInput, context: RigContext) {
+        guard context.page == RigPage.audience.rawValue, let side = input.side,
+              let slot = input.screenEncoder, (1 ... 3).contains(slot)
+        else { return }
+        workspace?.resetAudienceEncoders(on: side, encoder: slot)
     }
 
     /// A release never selects a panel, starts Learn or resolves the current page's assignment.
@@ -211,17 +236,20 @@ extension RigControls {
         }
         guard dispatcher.isHeld(input.control, source: input.owner) else { return }
         let actions = dispatcher.release(key)
-        modifiers = dispatcher.modifiers
+        syncModifiers()
         let origin = RigMacroRunner.Origin(side: input.side ?? lastSide, device: input.device, source: input.owner)
         for action in actions {
             perform(action, input: input, origin: origin, macros: [], listRows: nil)
         }
     }
 
-    private func routeUnbound(_ input: RigControlInput, rows: Int?) {
+    private func routeUnbound(_ input: RigControlInput, rows: Int?, context: RigContext) {
         if let rows, let side = input.side, let workspace {
             workspace.browser(side).move(rows, on: workspace.page(side))
-        } else if !input.control.hasSuffix(".deck"), input.screenEncoder == nil {
+        } else if input.screenEncoder != nil, input.side != nil {
+            guard context.page == RigPage.audience.rawValue, let line = input.line else { return }
+            workspace?.handle(line, at: uptime(), audienceContext: context)
+        } else if !input.control.hasSuffix(".deck") {
             passThrough(input)
         }
     }
@@ -232,11 +260,28 @@ extension RigControls {
         }
     }
 
-    private func context(side: PanelSide, device: String, config: RigControlsConfig) -> RigContext {
+    private func context(
+        side: PanelSide, device: String, config: RigControlsConfig, page: RigPage? = nil
+    ) -> RigContext {
         RigContext(
-            modifiers: dispatcher.modifiers, page: workspace?.page(side).rawValue ?? "",
+            modifiers: dispatcher.modifiers, page: (page ?? workspace?.page(side))?.rawValue ?? "",
             workspace: config.workspace, profile: config.profile, device: device
         )
+    }
+
+    /// Publish applicability only; binding names and actions never enter the panel input.
+    private func audienceOverrides(on side: PanelSide, page: RigPage) -> RigAudienceStatus.Overrides {
+        let config = active()
+        guard !config.bindings.isEmpty else { return [] }
+        let context = context(side: side, device: "s8", config: config, page: page)
+        let prefix = side.workspaceName
+        var overrides: RigAudienceStatus.Overrides = []
+        for (suffix, slot) in Self.audienceControls where RigResolver.resolve(
+            control: "\(prefix).\(suffix)", context: context, bindings: config.bindings
+        ) != nil {
+            overrides.insert(slot)
+        }
+        return overrides
     }
 
     /// Only a screen encoder's list action uses the reduced step rate. Other actions keep the original input.
@@ -262,12 +307,14 @@ extension RigControls {
     func beginLearn(_ onCapture: @escaping (RigControlInput) -> Void) {
         guard accepting, preflight?.locked != true else { return }
         listEncoder = RigListEncoder()
+        workspace?.resetAudienceEncoders()
         self.onCapture = onCapture
         learning = true
     }
 
     func cancelLearn() {
         listEncoder = RigListEncoder()
+        workspace?.resetAudienceEncoders()
         onCapture = nil
         learning = false
     }

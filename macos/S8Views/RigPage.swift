@@ -1,8 +1,11 @@
 import Foundation
 
-/// Pages the rig can show on one S8 display, in page-strip order.
+/// Pages the rig can show on one S8 display, including legacy explicit selections.
 public enum RigPage: String, CaseIterable, Codable {
-    case coach, deck, browser, upNext, requests, parkingLot, nextUp
+    case coach, deck, browser, upNext, requests, parkingLot, nextUp, audience
+
+    /// Normal panel navigation. Next Up remains reachable by its saved page ID or queue binding.
+    package static let cycle: [RigPage] = [.coach, .deck, .browser, .upNext, .requests, .parkingLot, .audience]
 
     public var title: String {
         switch self {
@@ -13,6 +16,7 @@ public enum RigPage: String, CaseIterable, Codable {
         case .requests: "REQUESTS"
         case .parkingLot: "PARKING"
         case .nextUp: "NEXT UP"
+        case .audience: "AUDIENCE"
         }
     }
 }
@@ -65,6 +69,7 @@ public struct RigPageInput: Equatable {
     package var waveform: RigWaveformPresentation?
     package var practice: PracticeCard?
     package var replaySpeed: Int?
+    package var audience: RigAudienceStatus?
 
     public init(
         page: RigPage, deck: DeckSnapshot, partner: DeckSnapshot? = nil, list: RigList? = nil,

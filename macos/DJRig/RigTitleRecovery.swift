@@ -294,7 +294,10 @@ extension RigModel {
             return "Title refresh needs a connection to DJ Rig's djaykit receiver."
         }
         if !panels.readout.needsSenderRefresh {
-            return "The receiver no longer reports missing titles."
+            return "The receiver no longer reports missing deck data or titles."
+        }
+        if !panels.readout.hasManualRefreshTrigger {
+            return "Waiting for deck frames. Check the affected decks in djay without reloading tracks."
         }
         return nil
     }
@@ -355,8 +358,36 @@ extension RigModel {
             default:
                 error.localizedDescription
             }
-            logger.notice("Title refresh: \(message, privacy: .public)")
+            Self.logTitleRefreshRefusal(error)
             return message
+        }
+    }
+
+    private static func logTitleRefreshRefusal(_ error: any Error) {
+        let reason: String = switch error {
+        case is RigTitleRecovery.EditorOpen: "controller-editor"
+        case let failure as DjayOSCSettings.Failure: failure.diagnosticCode
+        case is CancellationError: "cancelled"
+        case is RigHardwareError: "rig-safety"
+        default: "unexpected"
+        }
+        RigTitleRecovery.logger.notice("Title refresh refused: \(reason, privacy: .public)")
+    }
+}
+
+private extension DjayOSCSettings.Failure {
+    var diagnosticCode: String {
+        switch self {
+        case .access: "access"
+        case .application: "application"
+        case .menuBar: "menu-bar"
+        case .settings: "settings"
+        case .advanced: "advanced"
+        case .destination: "destination"
+        case .notFrontmost: "not-frontmost"
+        case .focusChanged: "focus-changed"
+        case .interrupted: "interrupted"
+        case .restore: "restore"
         }
     }
 }

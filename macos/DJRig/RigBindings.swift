@@ -68,7 +68,7 @@ struct RigBinding: Codable, Equatable, Identifiable {
     static let pageParameter = "pageParameter"
     static let nativeActions = [
         "nextPage", "previousPage", "close", "coach", "browser", "deck", "upNext", "requests", "parkingLot",
-        "move", "queue", pageParameter
+        "audience", "move", "queue", pageParameter
     ]
     static let sides: Set<String> = ["left", "right"]
 

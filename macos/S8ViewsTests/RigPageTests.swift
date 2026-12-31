@@ -61,6 +61,51 @@ final class RigPageTests: XCTestCase {
         XCTAssertNotEqual(render(.deck, playing), render(.deck, playing, partner: partner))
     }
 
+    func testLegacyNextUpStillHighlightsItsSlotWithoutJoiningTheCycle() {
+        let coach = render(.coach, playing)
+        let audience = render(.audience, playing)
+        let nextUp = render(.nextUp, playing)
+        let column = Metrics.width - 12
+        XCTAssertEqual(nextUp.pixel(column: column, row: 6), audience.pixel(column: column, row: 6))
+        XCTAssertNotEqual(nextUp.pixel(column: column, row: 6), coach.pixel(column: column, row: 6))
+        XCTAssertTrue(pixelsDiffer(nextUp, audience, in: CGRect(x: column - 50, y: 10, width: 50, height: 14)))
+        XCTAssertEqual(RigPage.cycle, [.coach, .deck, .browser, .upNext, .requests, .parkingLot, .audience])
+    }
+
+    func testAudiencePageIgnoresDeckPartnerAndListData() {
+        let list = RigList(source: "Private library", rows: [], selection: nil, message: "No suggestions")
+        var page = input(.audience, playing, partner: partner, list: list)
+        page.audience = audienceStatus()
+        XCTAssertEqual(RigPageRenderer.render(page), RigPageRenderer.render(audienceInput()))
+        XCTAssertNotEqual(RigPageRenderer.render(page), render(.audience, playing))
+    }
+
+    func testNarrowAudiencePageShowsStateAndSecondLineOfGuidance() {
+        let layout = narrowAudienceLayout
+        let notice = "Reconnect the extended display and open Audience."
+        let status = audienceStatus(guidance: notice + " Choose it.")
+        let initial = RigPageRenderer.render(audienceInput(status, layout: layout))
+        let variants = [
+            audienceStatus(destination: "Mac Preview", guidance: status.guidance),
+            audienceStatus(armed: false, guidance: status.guidance),
+            audienceStatus(cut: false, guidance: status.guidance),
+            audienceStatus(locked: false, guidance: status.guidance),
+            audienceStatus(scene: "Countdown", guidance: status.guidance)
+        ]
+        for variant in variants {
+            XCTAssertNotEqual(initial, RigPageRenderer.render(audienceInput(variant, layout: layout)))
+        }
+        let changedGuidance = audienceStatus(guidance: notice + " Select it.")
+        let updated = RigPageRenderer.render(audienceInput(changedGuidance, layout: layout))
+        XCTAssertTrue(pixelsDiffer(initial, updated, in: CGRect(x: 4, y: 79, width: 200, height: 11)))
+        let background = initial.pixel(column: 204, row: 130)
+        XCTAssertEqual(initial.pixel(column: 202, row: 132), background)
+        let card = initial.pixel(column: 12, row: 121)
+        XCTAssertTrue((123 ..< 131).contains { row in
+            (145 ..< 196).contains { column in initial.pixel(column: column, row: row) != card }
+        }, "The right-hand navigation labels fit at the bottom of the minimum-height card")
+    }
+
     func testListWindowKeepsSelectionVisible() {
         XCTAssertEqual(RigPageContent.firstVisible(count: 10, visible: 4, selected: nil), 0)
         XCTAssertEqual(RigPageContent.firstVisible(count: 10, visible: 4, selected: 2), 0)
@@ -103,7 +148,13 @@ final class RigPageTests: XCTestCase {
             ("deck-partner", input(.deck, playing, partner: partner)),
             ("coach", input(.coach, playing, partner: partner)),
             ("browser", input(.browser, playing, partner: partner, list: list)),
-            ("deck-empty", input(.deck, DeckSnapshot(deck: 3)))
+            ("deck-empty", input(.deck, DeckSnapshot(deck: 3))),
+            ("audience-cut", audienceInput()),
+            ("audience-blocked-narrow", audienceInput(
+                audienceStatus(armed: false, cut: false, scene: "Black", guidance: "Unlock Performance Lock to arm"),
+                layout: narrowAudienceLayout
+            )),
+            ("audience-preview", audienceInput(audienceStatus(destination: "Mac Preview", cut: false, locked: false)))
         ]
         let directory = ProcessInfo.processInfo.environment["RIG_PAGE_PNG_DIR"].map { URL(fileURLWithPath: $0) }
         if let directory {
@@ -120,6 +171,35 @@ final class RigPageTests: XCTestCase {
             XCTAssertLessThanOrEqual(worst, 8, name)
             if let directory {
                 XCTAssertTrue(decoded.writePNG(to: directory.appendingPathComponent("rig-page-\(name).png")), name)
+            }
+        }
+    }
+
+    private var narrowAudienceLayout: RigPageLayout {
+        RigPageLayout.standard.setting(.main, to: CGRect(x: 4, y: 36, width: 200, height: 96))
+    }
+
+    private func audienceStatus(
+        destination: String = "Studio TV", armed: Bool = true, cut: Bool = true,
+        locked: Bool = true, scene: String = "Now Playing", guidance: String = "Blackout active · press 3 to resume"
+    ) -> RigAudienceStatus {
+        RigAudienceStatus(
+            destination: destination, armed: armed, cut: cut, locked: locked, scene: scene, guidance: guidance
+        )
+    }
+
+    private func audienceInput(
+        _ status: RigAudienceStatus? = nil, layout: RigPageLayout = .standard
+    ) -> RigPageInput {
+        var result = RigPageInput(page: .audience, deck: DeckSnapshot(deck: 3), layout: layout)
+        result.audience = status ?? audienceStatus()
+        return result
+    }
+
+    private func pixelsDiffer(_ lhs: Bitmap, _ rhs: Bitmap, in rect: CGRect) -> Bool {
+        (Int(rect.minY) ..< Int(rect.maxY)).contains { row in
+            (Int(rect.minX) ..< Int(rect.maxX)).contains { column in
+                lhs.pixel(column: column, row: row) != rhs.pixel(column: column, row: row)
             }
         }
     }

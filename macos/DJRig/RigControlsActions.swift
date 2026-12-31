@@ -36,7 +36,7 @@ extension RigControls {
     /// Native action names a binding may use, mapped to workspace navigation. Unknown names do nothing.
     static let pageActions: [String: RigPage] = [
         "coach": .coach, "deck": .deck, "browser": .browser, "upNext": .upNext,
-        "requests": .requests, "parkingLot": .parkingLot, "queue": .nextUp
+        "requests": .requests, "parkingLot": .parkingLot, "audience": .audience, "queue": .nextUp
     ]
 
     /// The same fallbacks drive the physical inputs and the assignment editor's default labels.

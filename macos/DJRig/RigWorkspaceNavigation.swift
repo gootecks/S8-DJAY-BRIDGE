@@ -21,7 +21,7 @@ extension RigPage {
     var showsList: Bool {
         switch self {
         case .browser, .upNext, .requests, .parkingLot, .nextUp: true
-        case .coach, .deck: false
+        case .coach, .deck, .audience: false
         }
     }
 }
@@ -85,6 +85,8 @@ extension RigWorkspace {
             input.practice = practice.card
         } else if page == .deck, layout.deckMode == .waveform, number >= 3 {
             input.waveform = waveform(for: current)
+        } else if page == .audience {
+            input.audience = audience?.panelStatus(overrides: audienceControlOverrides?(side, page) ?? [])
         }
         return input
     }
@@ -116,12 +118,13 @@ extension RigWorkspace {
         }
     }
 
-    /// Previous or next page in `RigPage.allCases` order, wrapping at the ends.
+    /// Steps through the panel cycle; legacy Next Up uses Audience's slot.
     func step(_ delta: Int, on side: PanelSide) {
-        let pages = RigPage.allCases
-        guard let index = pages.firstIndex(of: page(side)) else { return }
+        let pages = RigPage.cycle
+        let current = page(side)
+        guard let index = pages.firstIndex(of: current == .nextUp ? .audience : current) else { return }
         let count = pages.count
-        show(pages[((index + delta) % count + count) % count], on: side)
+        show(pages[((index + delta % count) % count + count) % count], on: side)
     }
 
     /// Moves the list by the signed detent count, clamped to `maxDetentsPerEvent`.

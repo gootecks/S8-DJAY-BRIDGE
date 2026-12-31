@@ -29,13 +29,16 @@ final class AudienceOutput: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var sleepObserver: NSObjectProtocol?
     private let displaySnapshot: @MainActor () -> [AudienceDisplay]
+    private let previewScreen: @MainActor () -> NSScreen?
     private let orderWindow: @MainActor (NSWindow) -> Void
 
     init(
         displaySnapshot: @escaping @MainActor () -> [AudienceDisplay] = { AudienceOutput.liveDisplays() },
+        previewScreen: @escaping @MainActor () -> NSScreen? = { NSScreen.screens.first },
         orderWindow: @escaping @MainActor (NSWindow) -> Void = { $0.orderFrontRegardless() }
     ) {
         self.displaySnapshot = displaySnapshot
+        self.previewScreen = previewScreen
         self.orderWindow = orderWindow
         refreshDestinations()
     }
@@ -61,7 +64,10 @@ final class AudienceOutput: ObservableObject {
                 status = "Live on \(destination.name)."
             }
         } else {
-            guard let screen = NSScreen.screens.first else { return }
+            guard let screen = previewScreen() else {
+                status = "No screen is available for Preview on Mac."
+                return
+            }
             let size = NSSize(width: 640, height: 360)
             let origin = NSPoint(x: screen.frame.minX + 40, y: screen.frame.minY + 40)
             show(frame: NSRect(origin: origin, size: size), screen: screen, venue: false)
@@ -105,7 +111,7 @@ final class AudienceOutput: ObservableObject {
         recordScene(logKind(for: next))
     }
 
-    /// Explicit close; does not report a loss.
+    /// Close on the caller's behalf without invoking the output's loss callback.
     func close(reason: RigRunLog.CloseReason = .operatorStop) {
         teardown(reason: reason, notify: false, message: "Audience output is off.")
     }

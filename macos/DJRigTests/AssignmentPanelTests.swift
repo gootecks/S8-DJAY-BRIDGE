@@ -27,6 +27,21 @@ final class AssignmentPanelTests: XCTestCase {
         editor.controls.handle("\(line) up")
     }
 
+    func testDisplayButtonDefaultsFollowThePanelPage() {
+        XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(2, on: .audience), "Arm / Stop")
+        XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(3, on: .audience), "Blackout / Resume")
+        for page in RigPage.allCases where page != .audience {
+            XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(2, on: page), "Coach", page.rawValue)
+            XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(3, on: page), "Deck", page.rawValue)
+        }
+        XCTAssertNil(AssignmentCatalog.displayButtonDefaultLabel(1, on: .audience))
+        XCTAssertNil(AssignmentCatalog.displayButtonDefaultLabel(4, on: .audience))
+        XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(5, on: .audience), "Previous page")
+        XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(6, on: .audience), "Browse")
+        XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(7, on: .audience), "Up Next")
+        XCTAssertEqual(AssignmentCatalog.displayButtonDefaultLabel(8, on: .audience), "Next page")
+    }
+
     func testButtonOverrideUsesActualPageAndRequiresPromotion() throws {
         let editor = try makeEditor()
         editor.workspace.show(.requests, on: .right)
@@ -203,8 +218,9 @@ final class AssignmentPanelTests: XCTestCase {
             ButtonCase(slot: 7, action: "queue", page: .nextUp),
             ButtonCase(slot: 8, action: "browser", page: .browser),
             ButtonCase(slot: 2, action: "upNext", page: .upNext, source: .parkingLot),
-            ButtonCase(slot: 3, action: "previousPage", page: .nextUp, source: .coach),
-            ButtonCase(slot: 6, action: "nextPage", page: .coach, source: .nextUp)
+            ButtonCase(slot: 3, action: "previousPage", page: .audience, source: .coach),
+            ButtonCase(slot: 6, action: "nextPage", page: .coach, source: .nextUp),
+            ButtonCase(slot: 8, action: "audience", page: .audience, source: .requests)
         ]
         for side in [PanelSide.left, .right] {
             for item in cases {

@@ -28,6 +28,16 @@ final class RigWorkspace: ObservableObject {
     let right: RigBrowser
     let waveforms: RigWaveforms
     weak var preflight: RigPreflightMonitor?
+    weak var audience: AudienceManager? {
+        didSet {
+            if oldValue !== audience {
+                resetAudienceEncoders()
+            }
+        }
+    }
+
+    var audienceControlOverrides: ((PanelSide, RigPage) -> RigAudienceStatus.Overrides)?
+    var audienceEncoders: [PanelSide: [Int: RigAudienceEncoder]] = [:]
     @Published var practice: PracticePresentation?
 
     @Published private(set) var surfaces: [PanelSide: Surface] = [
@@ -179,6 +189,7 @@ final class RigWorkspace: ObservableObject {
     func setLinked(_ linked: Bool) {
         guard linked != self.linked else { return }
         clearLoadSubmissions()
+        resetAudienceEncoders()
         self.linked = linked
     }
 
@@ -241,6 +252,7 @@ final class RigWorkspace: ObservableObject {
     /// Forget physical state when the bridge stops; pins and page choices still belong to the workspace.
     func resetBridgeControls() {
         clearLoadSubmissions()
+        resetAudienceEncoders()
         for side in [PanelSide.left, .right] {
             let current = surface(side)
             guard current.reported || current.pressed else { continue }
@@ -319,6 +331,7 @@ extension RigWorkspace {
         guard isActive != active else { return }
         if !isActive {
             clearLoadSubmissions()
+            resetAudienceEncoders()
         }
         active = isActive
         syncBrowsers()
@@ -329,6 +342,9 @@ extension RigWorkspace {
         for side in [PanelSide.left, .right] {
             let browser = browser(side)
             let shown = page(side)
+            if shown != .audience {
+                resetAudienceEncoders(on: side)
+            }
             browser.setPresentation(on: shown, active: active)
             if shown.showsList, shown != .nextUp {
                 browser.open()
@@ -383,6 +399,7 @@ extension RigWorkspace {
         previous.pressed = next.pressed
         if previous != next {
             protectedLoads[side]?.invalidate()
+            resetAudienceEncoders(on: side)
         }
         surfaces[side] = next
     }

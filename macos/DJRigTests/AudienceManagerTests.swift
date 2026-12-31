@@ -24,7 +24,13 @@ final class AudienceManagerTests: XCTestCase {
             close: { recorder.closes += 1 },
             failure: { "refused" }
         )
-        let manager = AudienceManager(now: { [unowned self] in clockTime }, presenter: presenter)
+        let displays = [
+            AudienceDisplay(id: 1, name: "Mac", isMain: true, isMirrored: false, isAsleep: false),
+            AudienceDisplay(id: 3, name: "Extended", isMain: false, isMirrored: false, isAsleep: false),
+            AudienceDisplay(id: 7, name: "TV", isMain: false, isMirrored: false, isAsleep: false)
+        ]
+        let output = AudienceOutput(displaySnapshot: { displays })
+        let manager = AudienceManager(now: { [unowned self] in clockTime }, presenter: presenter, output: output)
         manager.timeZoneText = "UTC"
         manager.applySchedule()
         return manager
@@ -84,18 +90,49 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertTrue(recorder.scenes.isEmpty)
     }
 
-    func testArmIsRefusedWhileLockedAndWhenOutputFails() {
+    func testPreviewIsRefusedWhileLockedAndFailureKeepsSelection() {
         let recorder = Recorder()
         let manager = make(recorder)
+        manager.display = 7
         manager.locked = true
         manager.armPreview()
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty)
+        XCTAssertEqual(manager.display, 7)
         manager.locked = false
         recorder.canOpen = false
         manager.armPreview()
         XCTAssertFalse(manager.armed)
+        XCTAssertEqual(recorder.opens, [nil])
+        XCTAssertEqual(manager.display, 7)
         XCTAssertTrue(manager.status.contains("refused"))
+    }
+
+    func testFailedExternalOpenKeepsAnEligibleSelectionForExplicitRetry() {
+        let recorder = Recorder()
+        let manager = make(recorder)
+        defer { manager.shutdown() }
+        manager.display = 7
+        manager.selectMode(.nowPlaying)
+        manager.setShareTrack(true)
+        recorder.canOpen = false
+
+        manager.armDisplay()
+        XCTAssertFalse(manager.armed)
+        XCTAssertEqual(manager.display, 7)
+        XCTAssertNil(manager.armBlocker, "an eligible display may be retried")
+        XCTAssertTrue(manager.status.contains("refused"))
+        XCTAssertEqual(recorder.opens, [7])
+        XCTAssertTrue(recorder.scenes.isEmpty)
+
+        recorder.canOpen = true
+        manager.refreshDisplays()
+        XCTAssertEqual(recorder.opens, [7], "refresh must not retry opening")
+        manager.armDisplay()
+        XCTAssertTrue(manager.armed)
+        XCTAssertEqual(recorder.opens, [7, 7])
+        XCTAssertEqual(recorder.scenes, [.blackout])
+        XCTAssertFalse(manager.shareTrack)
     }
 
     func testPreviewIsLabelledAndNeverMistakenForOutput() {
@@ -109,17 +146,18 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertTrue(manager.outputLabel.contains("PREVIEW"))
     }
 
-    func testArmDisplayNeedsAChosenDisplayInAnyMode() {
+    func testArmDisplayNeedsAChosenDisplayAndOpensInBlack() {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.armDisplay()
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty)
         manager.display = 7
-        manager.mode = .visual
+        manager.selectMode(.visual)
         manager.armDisplay()
         XCTAssertTrue(manager.armed)
-        XCTAssertEqual(manager.mode, .visual)
+        XCTAssertEqual(manager.mode, .blackout)
+        XCTAssertEqual(recorder.scenes, [.blackout])
         XCTAssertEqual(recorder.opens, [7])
         XCTAssertFalse(manager.isPreview)
     }
@@ -128,8 +166,8 @@ final class AudienceManagerTests: XCTestCase {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.display = 3
-        manager.mode = .countdown
         manager.armDisplay()
+        manager.selectMode(.countdown)
         guard case .countdown = manager.scene else { return XCTFail("expected countdown") }
         manager.locked = true
         manager.cutToBlack()
@@ -160,8 +198,8 @@ final class AudienceManagerTests: XCTestCase {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.display = 3
-        manager.mode = .countdown
         manager.armDisplay()
+        manager.selectMode(.countdown)
         clockTime = Self.midnight.addingTimeInterval(-2.2)
         manager.tick()
         XCTAssertEqual(manager.scene, .countdown(3))
@@ -204,8 +242,8 @@ final class AudienceManagerTests: XCTestCase {
         let manager = make(recorder)
         defer { manager.shutdown() }
         manager.display = 3
-        manager.selectMode(.countdown)
         manager.armDisplay()
+        manager.selectMode(.countdown)
         manager.outputLost()
         clockTime = Self.midnight.addingTimeInterval(5)
 
@@ -213,6 +251,7 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertEqual(recorder.opens, [3], "select the display again after a loss")
         manager.display = 3
         manager.armDisplay()
+        manager.selectMode(.countdown)
         XCTAssertEqual(manager.scene, .blackout)
         XCTAssertFalse(recorder.scenes.contains(.celebration))
     }
@@ -221,8 +260,8 @@ final class AudienceManagerTests: XCTestCase {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.display = 3
-        manager.mode = .countdown
         manager.armDisplay()
+        manager.selectMode(.countdown)
         let presented = recorder.scenes.count
         manager.outputLost()
         XCTAssertFalse(manager.armed)
@@ -310,8 +349,8 @@ extension AudienceManagerTests {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.display = 3
-        manager.mode = .countdown
         manager.armDisplay()
+        manager.selectMode(.countdown)
         clockTime = Self.midnight.addingTimeInterval(1)
         manager.tick()
         manager.outputLost()
@@ -320,11 +359,13 @@ extension AudienceManagerTests {
         manager.display = 3
         manager.armDisplay()
         XCTAssertTrue(manager.armed)
+        manager.selectMode(.countdown)
         XCTAssertEqual(manager.scene, .blackout, "reconnect within the celebration cannot replay it")
         clockTime = Self.midnight.addingTimeInterval(1)
         manager.applySchedule()
         manager.disarm()
         manager.armDisplay()
+        manager.selectMode(.countdown)
         XCTAssertEqual(recorder.opens, [3, 3, 3])
         XCTAssertEqual(manager.scene, .blackout)
         XCTAssertEqual(recorder.scenes.filter { $0 == .celebration }.count, 1)

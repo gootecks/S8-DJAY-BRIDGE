@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// Replaceable surface so tests never open a window. `open` returns success.
@@ -7,6 +8,7 @@ struct AudiencePresenter {
     var close: () -> Void
     var failure: () -> String
     var closeForQuit: (() -> Void)?
+    var closeForLoss: (() -> Void)?
 }
 
 /// Private operator model for the audience surface. Owns the arm state, the
@@ -23,6 +25,7 @@ final class AudienceManager: ObservableObject {
             if locked {
                 relay.stop()
             }
+            recordArmGate()
         }
     }
 
@@ -52,6 +55,7 @@ final class AudienceManager: ObservableObject {
         didSet {
             if oldValue != display {
                 relay.stop()
+                recordArmGate()
             }
         }
     }
@@ -70,13 +74,16 @@ final class AudienceManager: ObservableObject {
     private let presenter: AudiencePresenter
     private let systemAudio = AudienceSystemAudio()
     private var savedAudioRefresh: Task<Void, Never>?
+    private var displayObserver: AnyCancellable?
+    private var lastLoggedArmGate: AudienceArmGate?
 
     init(
         now: @escaping () -> Date = Date.init,
         presenter custom: AudiencePresenter? = nil,
         output audience: AudienceOutput? = nil,
         relay customRelay: AudienceRelayController? = nil,
-        playback: AudiencePlayback? = nil
+        playback: AudiencePlayback? = nil,
+        displayNotifications: NotificationCenter = .default
     ) {
         self.playback = playback ?? AudiencePlayback()
         self.now = now
@@ -91,7 +98,8 @@ final class AudienceManager: ObservableObject {
             present: { scene in audience.present(scene) },
             close: { audience.close() },
             failure: { audience.status },
-            closeForQuit: { audience.close(reason: .quit) }
+            closeForQuit: { audience.close(reason: .quit) },
+            closeForLoss: { audience.close(reason: .topology) }
         )
         let zone = TimeZone.current.identifier
         schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: 0)
@@ -104,6 +112,10 @@ final class AudienceManager: ObservableObject {
             outputLost(message: "\(output.status) \(recovery)")
         }
         remainingSeconds = computeRemaining(to: schedule.target, at: now())
+        displayObserver = AudienceArmGate.observeDisplays(in: displayNotifications) { [weak self] in
+            self?.refreshDisplays()
+        }
+        recordArmGate()
     }
 
     deinit { timer?.invalidate() }
@@ -138,45 +150,6 @@ final class AudienceManager: ObservableObject {
         return target.formatted(style)
     }
 
-    // MARK: Arm and disarm
-
-    /// Explicit arm. Opens the chosen destination; never automatic and never
-    /// reconnects by itself after a loss.
-    func arm() {
-        guard !armed else { return }
-        guard !locked else {
-            status = "Performance Lock is on. Unlock before arming."
-            return
-        }
-        guard presenter.open(display) else {
-            status = "Output did not open: \(presenter.failure())"
-            return
-        }
-        armed = true
-        cutActive = false
-        status = isPreview
-            ? "Use Close / Stop before setting up an audience display."
-            : "Check the picture on the TV before opening the feed."
-        startTimer()
-        publish(force: true)
-    }
-
-    /// Arms the chosen secondary display in the selected mode.
-    func armDisplay() {
-        guard display != nil else {
-            status = "Choose a secondary display first, or use the preview window."
-            return
-        }
-        arm()
-    }
-
-    /// Arms the windowed preview on this Mac. Never the audience output.
-    func armPreview() {
-        guard !armed else { return }
-        display = nil
-        arm()
-    }
-
     func safe() {
         relay.stop()
         rehearsalTarget = nil
@@ -191,9 +164,11 @@ final class AudienceManager: ObservableObject {
     /// Always allowed, including under Performance Lock.
     func disarm() {
         relay.stop()
-        guard armed else { return }
-        presenter.close()
-        reset(message: "Disarmed. Output is closed.")
+        if armed {
+            presenter.close()
+            reset(message: "Disarmed. Output is closed.")
+        }
+        refreshDisplays()
     }
 
     func shutdown() {
@@ -202,6 +177,7 @@ final class AudienceManager: ObservableObject {
         savedAudioRefresh?.cancel()
         (presenter.closeForQuit ?? presenter.close)()
         reset(message: "Audience output is off.")
+        recordArmGate()
     }
 
     // MARK: Manual override
@@ -302,6 +278,120 @@ final class AudienceManager: ObservableObject {
 }
 
 extension AudienceManager {
+    var armBlocker: String? {
+        armDenial?.message
+    }
+
+    private var selectionIsStale: Bool {
+        guard let display else { return false }
+        return !output.destinations.contains { $0.id == display }
+    }
+
+    private var armDenial: AudienceArmGate.Reason? {
+        if armed {
+            return .alreadyArmed
+        }
+        if locked {
+            return .locked
+        }
+        if display != nil, !selectionIsStale {
+            return nil
+        }
+        if !output.destinations.isEmpty {
+            return display == nil ? .chooseDisplay : .staleSelection
+        }
+        return AudienceArmGate.Reason(rejection: output.setupIssue)
+    }
+
+    func refreshDisplays() {
+        output.refreshDestinations()
+        checkRelayDisplay()
+        if selectionIsStale {
+            if armed {
+                (presenter.closeForLoss ?? presenter.close)()
+                clearAfterLoss(message: "Display lost. Output closed. Choose a display and arm again.")
+            } else {
+                recordArmGate(reason: .staleSelection)
+                display = nil
+                status = AudienceArmGate.Reason.staleSelection.message ?? status
+            }
+        }
+        recordArmGate()
+    }
+
+    /// Explicit arm of the chosen destination. Refresh independently of the Mac pane.
+    func arm() {
+        if display == nil {
+            armPreview()
+        } else {
+            armDisplay()
+        }
+    }
+
+    /// Always opens an external feed in black, never in the last selected scene.
+    func armDisplay() {
+        guard permitsArmRequest() else { return }
+        let selection = display
+        refreshDisplays()
+        guard selection == display else { return } // Refresh discarded the stale selection.
+        if let armBlocker {
+            status = armBlocker
+            return
+        }
+        if let display {
+            openDestination(display)
+        }
+    }
+
+    /// Opens a local preview without touching the selection unless opening succeeds.
+    func armPreview() {
+        guard permitsArmRequest() else { return }
+        openDestination(nil)
+    }
+
+    private func permitsArmRequest() -> Bool {
+        guard !armed else { return false }
+        guard !locked else {
+            status = armBlocker ?? status
+            return false
+        }
+        return true
+    }
+
+    private func openDestination(_ destination: UInt32?) {
+        guard presenter.open(destination) else {
+            let failure = presenter.failure()
+            refreshDisplays()
+            status = "Output did not open: \(failure)"
+            recordArmGate(reason: .openFailed)
+            return
+        }
+        if destination == nil {
+            display = nil
+        } else {
+            mode = .blackout
+            shareTrack = false
+        }
+        armed = true
+        cutActive = false
+        status = isPreview
+            ? "Use Close / Stop before setting up an audience display."
+            : "Verify black on the display, then select a scene."
+        recordArmGate()
+        startTimer()
+        publish(force: true)
+    }
+
+    private func recordArmGate(reason: AudienceArmGate.Reason? = nil) {
+        let gate = AudienceArmGate(
+            locked: locked, armed: armed, selected: display, eligible: output.destinations.map(\.id),
+            reason: reason ?? armDenial ?? .ready
+        )
+        guard gate != lastLoggedArmGate else { return }
+        lastLoggedArmGate = gate
+        RigRunLog.shared.record(gate.event)
+    }
+
     func toggleRehearsal() {
         if rehearsalTarget != nil {
             safe()
@@ -323,8 +413,15 @@ extension AudienceManager {
 
     /// Display lost: already blanked by the output. No automatic reconnect.
     func outputLost(message: String = "Display lost. Output closed. Choose a display and arm again.") {
+        output.refreshDestinations()
+        clearAfterLoss(message: message)
+    }
+
+    private func clearAfterLoss(message: String) {
         reset(message: message)
+        recordArmGate(reason: .displayLost)
         display = nil
+        recordArmGate()
     }
 
     private func reset(message: String) {

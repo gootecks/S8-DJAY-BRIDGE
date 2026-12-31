@@ -86,7 +86,7 @@ extension RigFeedTests {
         XCTAssertTrue(advice.contains("Deck D"))
         XCTAssertEqual(readout.recoveryStatus(for: 3), "Fine — Artist")
         XCTAssertEqual(readout.recoveryStatus(for: 4), "Waiting for title")
-        XCTAssertEqual(readout.recoveryStatus(for: 1), "Waiting for deck data")
+        XCTAssertEqual(readout.recoveryStatus(for: 1), "No deck frame received")
         XCTAssertTrue(readout.needsTitleRecovery)
         XCTAssertNil(readout.metadataGuidance(for: 1), "A deck without a reading has no advice")
     }
@@ -121,16 +121,16 @@ extension RigFeedTests {
         XCTAssertTrue(state.snapshot(at: 5060).recoveryInstructions.contains("Playback detected"))
 
         try deliver(rigSource(8, at: 5070, state: "stale"), to: &state)
-        XCTAssertEqual(state.snapshot(at: 5070).recoveryStatus(for: 3), "Waiting for deck data")
+        XCTAssertEqual(state.snapshot(at: 5070).recoveryStatus(for: 3), "Deck telemetry stale")
         try deliver(rigSource(9, at: 6100), to: &state)
         let refresh = track.merging(["load_generation": 5]) { $1 }
         try deliver(rigDeck(10, at: 6110, deck: 1, with: refresh), to: &state)
         let recovered = state.snapshot(at: 6110)
         XCTAssertEqual(recovered.recoveryStatus(for: 1), "La Noche 2 — Skrillex")
         XCTAssertFalse(recovered.needsTitleRecovery)
-        XCTAssertFalse(recovered.recoveryInstructions.contains("Enable OSC"))
-        XCTAssertEqual(recovered.recoveryStatus(for: 3), "Waiting for deck data")
-        XCTAssertEqual(state.snapshot(at: 7110).recoveryStatus(for: 1), "Waiting for deck data")
+        XCTAssertTrue(recovered.recoveryInstructions.contains("Unverified: Deck B, Deck C, Deck D."))
+        XCTAssertEqual(recovered.recoveryStatus(for: 3), "No live deck observation")
+        XCTAssertEqual(state.snapshot(at: 7110).recoveryStatus(for: 1), "Deck telemetry stale")
     }
 
     func testPartialAndBlankMetadataAreReportedPrecisely() throws {
@@ -173,7 +173,7 @@ extension RigFeedTests {
         XCTAssertNotNil(initial.stoppedStartupEvidence)
         XCTAssertTrue(initial.needsSenderRefresh)
         XCTAssertFalse(initial.hasLiveDeckData)
-        XCTAssertEqual(initial.recoveryStatus(for: 4), "Waiting for deck data")
+        XCTAssertEqual(initial.recoveryStatus(for: 4), "Deck state unknown")
         XCTAssertNil(initial.deckReadings[4]?.observedPlaying)
 
         var recovery = RigTitleRecovery()

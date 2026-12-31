@@ -30,6 +30,17 @@ enum AssignmentCatalog {
         return ButtonSlots.reserved[button.slot] != nil
     }
 
+    /// A display label for the unassigned button, not a native binding action.
+    @MainActor
+    static func displayButtonDefaultLabel(_ slot: Int, on page: RigPage) -> String? {
+        guard let action = RigControls.displayButtonActions[slot] else { return nil }
+        return switch (page, slot) {
+        case (.audience, 2): "Arm / Stop"
+        case (.audience, 3): "Blackout / Resume"
+        default: actionLabel(action)
+        }
+    }
+
     @MainActor
     static func actionLabel(_ action: String) -> String {
         switch action {
