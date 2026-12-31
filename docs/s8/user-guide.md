@@ -208,19 +208,15 @@ Discarding does not undo saved, staged or applied changes.
   or pause was inferred. Missing telemetry does not stop MIDI or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`.
-- In **Track Titles**, **Automatically refresh missing titles at startup** is a
-  saved preference, off by default. Turn it on only for stopped setup. On launch, DJ
-  Rig can restart the enabled local OSC sender once, within the first 30 seconds.
-  It needs fresh, stable evidence that A–D are stopped, its own bundled receiver,
-  live mode, an unlocked rig and the S8 stopped. The restart briefly interrupts all
-  decks' data; it never restarts another receiver. See the [separate automatic checks
-  after receiver loss or an untitled load](app.md#connect-live-deck-data).
-- If titles stay missing, follow **Recover track titles**. Outside a set, check all
-  four decks in djay, including hidden ones. With the decks and S8 stopped, unlock,
-  choose **Refresh titles…** and confirm **All stopped — refresh** if offered.
-  If the feed is silent or DJ Rig can't reach djay's settings, use the
-  [manual OSC steps](app.md#connect-live-deck-data). Check each deck for a fresh
-  displayed title; a restart alone doesn't prove recovery. Never reload a playing deck.
+- **Track Titles → Automatically refresh missing titles at startup** stays off by default.
+  Use it off-air with DJ Rig unlocked, live, using its own receiver and the S8 off.
+  On launch it checks A–D for 30 seconds. If all are stopped or empty, it can wait longer
+  for Controller Editor to quit and djay or DJ Rig to come forward. Playback cancels the wait.
+  DJ Rig rechecks all decks before restarting OSC once. This briefly interrupts deck data.
+- Still missing titles? Off-air, stop A–D (including hidden decks) and the S8. Unlock and
+  choose **Refresh titles… → All stopped — refresh** if offered. For a silent feed or
+  blocked settings, follow [Recover track titles](app.md#connect-live-deck-data).
+  Verify each fresh title. Never reload a playing deck.
 - Open **Session Details** in the sidebar for all four decks or use the bottom
   button for a quick check. A gap measures sampling, not display latency.
 - **Kontrol S8 off** means Mac only. For an approved run, open djay, quit V1 and other

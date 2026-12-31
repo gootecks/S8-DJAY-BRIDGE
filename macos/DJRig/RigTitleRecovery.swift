@@ -16,7 +16,17 @@ struct RigTitleRecovery {
         let decks: [Deck]
     }
 
-    static let waitingMessage = "Waiting for djay or DJ Rig to be frontmost to refresh titles."
+    enum Blocker: String {
+        case focus = "Waiting for djay or DJ Rig to be frontmost to refresh titles."
+        case editor = "Waiting for Controller Editor. Save your changes and quit it to refresh titles automatically."
+    }
+
+    struct EditorOpen: LocalizedError {
+        var errorDescription: String? {
+            "Controller Editor is open. Save your changes and quit it to refresh titles."
+        }
+    }
+
     static let logger = Logger(subsystem: "com.gootecks.dj-rig", category: "TitleRefresh")
     private static let startupWindow: TimeInterval = 30
     private static let stableInterval: TimeInterval = 1
@@ -26,6 +36,7 @@ struct RigTitleRecovery {
     private(set) var receiverLoss: UInt64 = 0
     private var consumed = false
     private var deferred: Evidence?
+    private(set) var blocker: Blocker?
     var startupAttempt: Evidence?
 
     private var evidence: Evidence?
@@ -33,7 +44,11 @@ struct RigTitleRecovery {
     private var lastSample: TimeInterval = 0
 
     var waitingForFocus: Bool {
-        deferred != nil && started == nil
+        blocker == .focus
+    }
+
+    var waitingForEditor: Bool {
+        blocker == .editor
     }
 
     @MainActor
@@ -42,7 +57,7 @@ struct RigTitleRecovery {
             throw RigHardwareError("Title refresh stopped because another controller bridge is running.")
         }
         if probe.isControllerEditorRunning() {
-            throw RigHardwareError("Controller Editor is open. Save your changes and quit it to refresh titles.")
+            throw EditorOpen()
         }
         let blockers = probe.blockingApplications()
         if !blockers.isEmpty {
@@ -85,24 +100,28 @@ struct RigTitleRecovery {
         consumed = true
         evidence = nil
         deferred = nil
+        blocker = nil
+        startupAttempt = nil
     }
 
-    mutating func deferStartupReceiver() -> Bool {
-        guard receiverLoss > 0, let startupAttempt else { return false }
-        waitForFocus(after: startupAttempt)
+    mutating func deferStartupReceiver(for reason: Blocker = .focus) -> Bool {
+        guard let startupAttempt, reason == .focus || receiverLoss == 0 else { return false }
+        wait(after: startupAttempt, for: reason)
         self.startupAttempt = nil
         return true
     }
 
-    /// Only the pre-AX focus refusal can return a reserved receiver attempt to the queue.
-    mutating func waitForFocus(after attempt: Evidence) {
+    /// Only a refusal before interacting with djay can return a reserved attempt to the queue.
+    mutating func wait(after attempt: Evidence, for reason: Blocker) {
         deferred = attempt
+        blocker = reason
         started = nil
         consumed = false
     }
 
     mutating func updateReceiver(
-        _ readout: RigReadout, eligible: Bool, playing: Bool, focused: () -> Bool, at now: TimeInterval
+        _ readout: RigReadout, eligible: Bool, playing: Bool, focused: () -> Bool,
+        editorRunning: () -> Bool = { false }, at now: TimeInterval
     ) {
         guard let deferred else {
             if !consumed, playing {
@@ -120,20 +139,28 @@ struct RigTitleRecovery {
             consume()
             return
         }
+        if waitingForEditor, editorRunning() {
+            return
+        }
         if focused() {
+            blocker = nil
             begin(at: now)
         } else {
+            blocker = .focus
             started = nil
             evidence = nil
         }
     }
 
     mutating func observeStartup(
-        _ readout: RigReadout, eligible: Bool, focused: () -> Bool, at now: TimeInterval
+        _ readout: RigReadout, eligible: Bool, focused: () -> Bool,
+        editorRunning: () -> Bool = { false }, at now: TimeInterval
     ) -> Bool {
         guard !consumed || startupAttempt != nil else { return false }
         let playing = readout.playbackDetected
-        updateReceiver(readout, eligible: eligible, playing: playing, focused: focused, at: now)
+        updateReceiver(
+            readout, eligible: eligible, playing: playing, focused: focused, editorRunning: editorRunning, at: now
+        )
         guard startupAttempt != nil || isWatching(at: now) else { return false }
         let allowed = eligible && readout.needsSenderRefresh && !playing
         let candidate = allowed ? readout.stoppedStartupEvidence : nil
@@ -184,7 +211,7 @@ struct RigForwardingRecovery {
 
     mutating func waitForFocus() -> Bool {
         guard replacement, let attempt else { return false }
-        window.waitForFocus(after: attempt)
+        window.wait(after: attempt, for: .focus)
         self.attempt = nil
         return true
     }
@@ -252,6 +279,10 @@ extension RigModel {
         canChangeLayout && !hardware.needsRecovery && !retryingService && !showingExample
     }
 
+    var canRefreshTitles: Bool {
+        titleRefresh == nil && manualTitleRefreshRefusal == nil
+    }
+
     var manualTitleRefreshRefusal: String? {
         if !idleForRefresh {
             return "Title refresh needs DJ Rig unlocked, the S8 stopped and live mode active."
@@ -290,6 +321,7 @@ extension RigModel {
 
     func refreshSender(forwarding: Bool, checkState: () throws -> Void) async -> String? {
         let logger = RigTitleRecovery.logger
+        var firstSafetyCheck = true
         do {
             logger.notice("Title refresh: verifying receiver owns both local ports")
             guard let receiver = await service.verifiedReceiver() else {
@@ -302,6 +334,7 @@ extension RigModel {
                 try Task.checkCancellation()
                 guard phase == .ready else { throw RigHardwareError("DJ Rig is no longer ready to refresh titles.") }
                 try RigTitleRecovery.requireSafeApplications(RigLiveProbe(), forwarding: forwarding)
+                firstSafetyCheck = false
                 poll()
                 guard service.stillUsesReceiver(receiver) else {
                     throw RigHardwareError("Title refresh stopped because DJ Rig's receiver changed or disconnected.")
@@ -311,8 +344,10 @@ extension RigModel {
             return nil
         } catch {
             let message: String = switch error {
-            case DjayOSCSettings.Failure.notFrontmost where deferReceiverRefresh(forwarding: forwarding):
-                RigTitleRecovery.waitingMessage
+            case is RigTitleRecovery.EditorOpen where firstSafetyCheck && deferRefresh(.editor, forwarding: forwarding):
+                RigTitleRecovery.Blocker.editor.rawValue
+            case DjayOSCSettings.Failure.notFrontmost where deferRefresh(.focus, forwarding: forwarding):
+                RigTitleRecovery.Blocker.focus.rawValue
             case let failure as DjayOSCSettings.Failure:
                 failure.rawValue
             case is CancellationError:

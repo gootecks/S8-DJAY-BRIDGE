@@ -97,14 +97,14 @@ extension RigFeedTests {
 
 extension RigFeedTests {
     private func parked(
-        session: String = rigSession, missing: Bool = true, fourth: [String: Any] = [:]
+        session: String = rigSession, missing: Bool = true, pairedLoad: Bool = false, fourth: [String: Any] = [:]
     ) throws -> RigReadout {
         var state = RigFeedState(phase: .open)
         try deliver(rigSource(1, at: 5000, session: session), to: &state)
         for deck in 1 ... 4 {
             var fields: [String: Any] = [
                 "session_id": session, "state": "paused", "playing": false, "title": "Tranki",
-                "load_generation": missing && deck <= 2 ? 2 : 1
+                "load_generation": (missing || pairedLoad) && deck <= 2 ? 2 : 1
             ]
             if missing, deck == 1 {
                 fields["title"] = NSNull()
@@ -184,6 +184,101 @@ extension RigFeedTests {
                 XCTAssertFalse(recovery.observe(replacement, bundled: true, at: now) { true })
             }
         }
+    }
+
+    func testColdLaunchDefersForFocusUntilStableAgain() throws {
+        let readout = try parked()
+        var recovery = RigTitleRecovery()
+        recovery.begin(at: 0)
+        for now in [0.0, 0.5] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { false }, at: now))
+        }
+        XCTAssertTrue(recovery.observeStartup(readout, eligible: true, focused: { false }, at: 1))
+        guard recovery.deferStartupReceiver() else {
+            return XCTFail("A qualified cold launch should wait for focus")
+        }
+        for now in [2.0, 45, 45.5, 46] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { false }, at: now))
+        }
+        XCTAssertTrue(recovery.waitingForFocus)
+        for now in [46.5, 47.0] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { true }, at: now))
+        }
+        XCTAssertTrue(recovery.observeStartup(readout, eligible: true, focused: { true }, at: 47.5))
+        for now in [48.5, 49, 49.5, 50] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { true }, at: now))
+        }
+    }
+
+    private func coldLaunchWaitingForEditor(_ readout: RigReadout) -> RigTitleRecovery {
+        var recovery = RigTitleRecovery()
+        recovery.begin(at: 0)
+        for now in [0.0, 0.5, 1] {
+            XCTAssertEqual(
+                recovery.observeStartup(readout, eligible: true, focused: { true }, editorRunning: { true }, at: now),
+                now == 1
+            )
+        }
+        XCTAssertTrue(recovery.deferStartupReceiver(for: .editor))
+        return recovery
+    }
+
+    func testColdLaunchWaitsForEditorThenFocusAndResumesOnce() throws {
+        let readout = try parked()
+        var recovery = coldLaunchWaitingForEditor(readout)
+        for now in [2.0, 45, 45.5, 46] {
+            XCTAssertFalse(
+                recovery.observeStartup(readout, eligible: true, focused: { true }, editorRunning: { true }, at: now)
+            )
+        }
+        XCTAssertTrue(recovery.waitingForEditor)
+        for now in [47.0, 80, 80.5, 81] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { false }, at: now))
+        }
+        XCTAssertFalse(recovery.waitingForEditor)
+        XCTAssertTrue(recovery.waitingForFocus)
+        for now in [81.5, 82] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { true }, at: now))
+        }
+        XCTAssertTrue(recovery.observeStartup(readout, eligible: true, focused: { true }, at: 82.5))
+        for now in [83.5, 84, 84.5, 85] {
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { true }, at: now))
+        }
+    }
+
+    func testColdLaunchEditorDeferralCancelsWhenSafetyOrIdentityChanges() throws {
+        let readout = try parked()
+        let interruptions = try [
+            (readout, false),
+            (parked(fourth: ["playing": true, "state": "playing"]), true),
+            (parked(session: otherRigSession), true),
+            (parked(fourth: ["load_generation": 3]), true),
+            (parked(missing: false, pairedLoad: true), true)
+        ]
+        for (interrupted, eligible) in interruptions {
+            var recovery = coldLaunchWaitingForEditor(readout)
+            XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { true }, at: 45))
+            XCTAssertFalse(recovery.observeStartup(interrupted, eligible: eligible, focused: { true }, at: 45.5))
+            XCTAssertFalse(recovery.waitingForEditor)
+            XCTAssertFalse(recovery.waitingForFocus)
+            for now in [46.0, 46.5, 47] {
+                XCTAssertFalse(recovery.observeStartup(readout, eligible: true, focused: { true }, at: now))
+            }
+        }
+    }
+
+    func testEditorDeferralRequiresAReservedColdLaunchAttempt() throws {
+        let readout = try parked()
+        var recovery = RigTitleRecovery()
+        recovery.begin(at: 0)
+        XCTAssertFalse(recovery.deferStartupReceiver())
+        XCTAssertFalse(recovery.deferStartupReceiver(for: .editor))
+        XCTAssertTrue(recovery.receiverExited(1, at: 0, inhibit: false))
+        for now in [0.0, 0.5, 1] {
+            XCTAssertEqual(recovery.observeStartup(readout, eligible: true, focused: { true }, at: now), now == 1)
+        }
+        XCTAssertFalse(recovery.deferStartupReceiver(for: .editor))
+        XCTAssertFalse(recovery.waitingForEditor)
     }
 
     private func deferredIdleReceiver(_ replacement: RigReadout) -> RigTitleRecovery {
