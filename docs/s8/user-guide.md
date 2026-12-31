@@ -1,7 +1,8 @@
 ---
 summary: "Operating the Kontrol S8 with djay Pro: V1 setup and controls, plus DJ Rig setup, protected Browse, recovery and limits."
 type: procedure
-issues: [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300, 340]
+issues:
+  [19, 16, 101, 141, 146, 147, 149, 160, 162, 168, 176, 177, 178, 179, 186, 223, 300, 340, 352]
 ---
 
 # Kontrol S8 user guide
@@ -196,41 +197,34 @@ is signed for Apple Silicon with Apple Development, not notarized. Follow
 This is not clearance for a set. Use **S8 Panels** for controller pages.
 
 **Setup**, **Assignments**, **Shows**, **djay Mapping**, **Layout Studio** and
-**Audience** replace the monitor in the right pane. Use the sidebar or **More** in
-the full window. Compact mode has its own Audience button. Resizing never unlocks the rig.
+**Audience** replace the right-pane monitor. Use the sidebar or **More** in the full
+window. Compact mode has its own Audience button. Resizing never unlocks the rig.
+Switching views asks before discarding drafts. Saved, staged or applied work stays.
 
-DJ Rig asks before discarding a draft when you switch views. Cancel to keep editing.
-Discarding does not undo saved, staged or applied changes.
-
-- With the S8 stopped, **Show example** is offline and Mac-only. **Back to live**
-  returns to real data; it does not refresh OSC. For recorded practice snapshots,
-  use [Replay on Mac](rig-replay.md#private-practice) with forwarding stopped.
+- **Show example** is Mac-only with the S8 off. **Back to live** does not refresh OSC.
+  Use [Replay on Mac](rig-replay.md#private-practice) with forwarding stopped.
 - **Live:** stale data clears the affected panel. An **unknown** load stays unknown
   even with fresh motion after a restart. Neither means empty. **(EST.)** means play
   or pause was inferred. Missing telemetry does not stop MIDI or LED feedback.
 - DJ Rig starts djaykit or uses a compatible service. In djay Pro, enable OSC under
   **Settings → Advanced** and send to `127.0.0.1:10000`.
-- **Track Titles → Automatically refresh missing titles at startup** stays off by default.
-  Use it off-air with DJ Rig unlocked, live, using its own receiver and the S8 off.
-  On launch it checks A–D for 30 seconds. If all are stopped or empty, it can wait longer
-  for Controller Editor to quit and djay or DJ Rig to come forward. Playback cancels the wait.
-  DJ Rig rechecks all decks before restarting OSC once. This briefly interrupts deck data.
-- Still missing titles? Off-air, stop A–D (including hidden decks) and the S8. Unlock and
-  choose **Refresh titles… → All stopped — refresh** if offered. For a silent feed or
-  blocked settings, follow [Recover track titles](app.md#connect-live-deck-data).
-  Verify each fresh title. Never reload a playing deck.
+- **Track Titles → Automatically refresh missing titles at startup** is off by default.
+  Use it off-air and unlocked, with Live, DJ Rig’s receiver and the S8 off. It checks A–D
+  for 30 seconds. If all are stopped or empty, it can wait for Controller Editor to quit
+  and djay or DJ Rig to front. Playback cancels. It rechecks decks before restarting OSC.
+- Still missing titles? Off-air, stop A–D and the S8. Unlock, then select **Refresh
+  titles… → All stopped — refresh** if offered. Verify fresh titles; never reload a
+  playing deck. See [Recover track titles](app.md#connect-live-deck-data) for other errors.
 - Open **Session Details** in the sidebar for all four decks or use the bottom
   button for a quick check. A gap measures sampling, not display latency.
-- **Kontrol S8 off** means Mac only. For an approved run, open djay, quit V1 and other
-  S8 owners, then follow the [safe handoff](#safe-s8-handoff). **Start S8** checks
-  setup before confirmation. Confirming stops NI and starts MIDI, LEDs and both panels.
-  DJ Rig installs only missing mappings. In **Configuration**, **Bridge preset** chooses what
-  the bridge sends. It does not change what djay has selected. In djay, choose
-  `Kontrol S8 MIDI Full` and the matching mapping: Default r9 or Evan r5.
+- **Kontrol S8 off** means Mac only. For an approved run, open djay, quit other S8
+  owners and follow the [safe handoff](#safe-s8-handoff). **Start S8** checks setup.
+  Confirm to stop NI and start MIDI, LEDs and both panels. DJ Rig installs only missing
+  mappings. **Configuration → Bridge preset** sets what the bridge sends, not what djay
+  selects. In djay, choose `Kontrol S8 MIDI Full` and matching Default r9 or Evan r5.
   See [crossfader setup](#controls-default-layout) before changing assignments.
-- Unlock if needed, then choose **Stop**. After an interruption, reopen DJ Rig and
-  [recover](app.md#start-stop-and-recover-dj-rig) first. Follow the
-  [safe handoff](#safe-s8-handoff) before switching to V1 or NI.
+- Unlock if needed, then **Stop**. After an interruption, reopen and
+  [recover](app.md#start-stop-and-recover-dj-rig) before handing off to V1 or NI.
 
 ### Attended DJ Rig check
 
@@ -238,10 +232,9 @@ Discarding does not undo saved, staged or applied changes.
 The [physical refusal and recovery recheck on 0.9.2][#328], [clean-Mac check][#219]
 and [whole-set rehearsal][#221] are separate and pending.
 
-Check off-air with approval. Record build, signature, mapping and original setup. In **Live**,
-compare deck response, PLAY LEDs, titles and progress against djay on both sides.
-Stop for wrong output or lost control; verify NI recovery and leave firmware, USB
-mode and templates unchanged. Only mark what you observed.
+Check off-air with approval. Record the build, signature, mapping and setup. In **Live**,
+compare both sides with djay: decks, PLAY LEDs, titles and progress. Stop for wrong output
+or lost control. Verify NI recovery without changing firmware, USB mode or templates.
 
 [#323]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/323
 [#328]: https://github.com/gootecks/S8-DJAY-BRIDGE/issues/328
@@ -465,37 +458,42 @@ Use **Preview → Restore…** to restore a revision, or stage it again before p
 Once the rig works, choose **Lock performance**. Controls keep working, while Stop,
 setup changes and recovery retries are paused. To make changes or stop, choose
 **Unlock…**, then **Unlock…** in **Setup**, and confirm. Check the lock again
-after reopening DJ Rig; it starts unlocked. Press **MIC 2** to [tag the current mix](mapping.md#mixer-notes)
-for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
+after reopening; DJ Rig starts unlocked. Press **MIC 2** to [tag a mix](mapping.md#mixer-notes).
+See the [controls, shows and lock reference](app.md#dj-rig-controls-shows-and-lock-176).
 
 ## Audience output
 
-[TV checks](audience-rehearsal.md) are pending. Switching views keeps video running.
+[TV checks](audience-rehearsal.md) are pending. For shows use Finder, not automation.
 
 1. Blank the feed. Note DJ audio routing. Click **Audience · AirPlay** (TV in 0.9.2).
 2. Click **Open Displays** (source builds) or open **System Settings → Displays**.
-3. Extend, never mirror. Keep the Mac primary and check DJ audio. Preview is Mac-only.
+3. Extend, never mirror. Keep the Mac primary and check DJ audio. Preview stays on the Mac.
+   Switching views keeps video running.
 4. Pick the TV, then **Safe / Fallback** → **Arm display**. Verify black privately.
 
-- **Audio (source builds).** A Mac output warning does not mean djay moved.
-  Refresh saved routes and listen to both outputs. The optional
-  [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off.
-  Test privately and monitor on the wired S8.
+- **Audio (source builds).** A Mac output warning does not mean djay moved. Refresh
+  saved routes and listen to both outputs. Test privately and monitor on the wired S8.
+  The [AirPlay master send](audience-rehearsal.md#private-master-audio) starts off.
 - **Blackout** cuts to black while the clock runs. **Resume scene** restores the scene.
   Both and **Close / Stop** work under Performance Lock. Unlock to arm or edit the schedule.
-- **Visual.** Before arming, choose **Built-in**, **Metal · Aurora** or **Find Syphon**.
-  Preview only trusted feeds. Anything in the feed can go public. Rename duplicate
-  sources. Stalls and Metal failures fall back to built-in graphics. Choose the feed
-  again after **Close / Stop** or display loss.
+- **Visual.** Pick **Built-in**, **Metal · Aurora** or **Find Syphon** before arming.
+  Preview only trusted feeds. Anything in the feed can go public. Rename duplicate sources.
+  Stalls or Metal failures show built-in art. Reselect after **Close / Stop** or display loss.
 - **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
   At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
-  **Rehearse 35 min** runs from armed, unlocked and not manually cut, without changing the Mac clock.
-- **Now Playing (source builds).** Use djay’s **Default** crossfade curve.
-  Each playing track fades with its channel fader and its assigned side of the
-  crossfader. **Through** follows the channel fader alone. You can blend tracks
-  without centering the crossfader. Cue alone does not count. DJ Rig hides tracks
-  when it cannot verify the mix or the track data is stale.
+  **Rehearse 35 min** needs an armed, unlocked display without blackout. The clock stays put.
+- **Now Playing (source builds).** Use djay’s **Default** crossfade curve. Tracks fade
+  with the channel fader and assigned crossfader side. **Through** follows the channel
+  alone. You can blend off-center. Cue alone does not count. DJ Rig hides tracks when it
+  cannot verify the mix or the track data is stale.
 - **Show title and artist to the audience** adds text even without a cover.
   If djay omits a repeated artist, the library must confirm it. Sharing starts off.
   Turning it off hides text at once but not lettering in art. Preview privately.
 - Blank before **Close / Stop**. Stop, sleep or loss disarms and revokes sharing. Repeat 1–4.
+
+**Unexpected exit:** Match the [run log](app.md#audience-output-178) time to launchd in UTC:
+
+```sh
+/usr/bin/log show --last 1h --info --timezone UTC --predicate 'process == "launchd" AND
+  subsystem CONTAINS "com.gootecks.dj-rig" AND eventMessage CONTAINS "exited due"'
+```

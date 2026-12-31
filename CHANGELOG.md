@@ -36,6 +36,13 @@ their detailed notes stay in `docs/release-*.md`.
   [#333](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/333).
   Not yet on the S8; venue receiver checks are pending.
 
+### Changed
+
+- DJ Rig Audience targets up to 60 Syphon samples per second without the generated-art
+  clock. Bounded local run logs track samples, image updates and normal shutdowns.
+  [#352](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/352).
+  Apple TV checks are pending. Not yet on the S8.
+
 ### Fixed
 
 - A ready startup title refresh waits for Controller Editor to close and for djay

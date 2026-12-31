@@ -8,6 +8,8 @@ enum AudienceVisualSource: Hashable {
 
 enum AudienceVisualSample {
     case frame(CGImage), waiting, lost
+    case rejected(width: Int, height: Int)
+    case readbackFailed(width: Int, height: Int)
 }
 
 /// Created, sampled and released on the visual queue, never the clock or canvas queue.
@@ -20,10 +22,14 @@ protocol AudienceVisualProducer: AnyObject {
 final class AudienceVisuals {
     private static let queue = DispatchQueue(label: "djrig.audience.visual", qos: .utility)
     private let timer = DispatchSource.makeTimerSource(queue: queue)
-    let frames = AudienceFrameMailbox()
+    let frames = AudienceFrameMailbox(metrics: AudienceVisualMetrics())
 
     convenience init(source: AudienceVisualSource) {
-        self.init {
+        let syphon = switch source {
+        case .syphon: true
+        case .local, .metal: false
+        }
+        self.init(syphon: syphon) {
             guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { return nil }
             switch source {
             case .local: return nil
@@ -33,17 +39,26 @@ final class AudienceVisuals {
         }
     }
 
-    init(make: @escaping () -> AudienceVisualProducer?) {
+    convenience init(make: @escaping () -> AudienceVisualProducer?) {
+        self.init(syphon: false, make: make)
+    }
+
+    private init(syphon: Bool, make: @escaping () -> AudienceVisualProducer?) {
         let sampler = AudienceVisualSampler(frames: frames, make: make)
         timer.setEventHandler { autoreleasepool { sampler.tick() } }
         timer.setCancelHandler { sampler.stop() }
-        timer.schedule(deadline: .now(), repeating: .milliseconds(84), leeway: .milliseconds(5))
+        timer.schedule(
+            deadline: .now(),
+            repeating: syphon ? .nanoseconds(16_666_667) : .milliseconds(84),
+            leeway: .milliseconds(syphon ? 1 : 5)
+        )
         timer.resume()
     }
 
     func stop() {
         timer.cancel()
-        frames.clear()
+        frames.retire()
+        frames.metrics?.finish()
     }
 
     deinit { stop() }
@@ -73,21 +88,42 @@ final class AudienceVisualSampler {
     }
 
     func tick() {
+        let metrics = frames.metrics
         if !started {
             started = true
+            let start = now()
             producer = make()
+            if producer == nil {
+                metrics?.sampled(.unavailable, elapsed: now() - start)
+            }
         }
         guard let producer else { return }
         let start = now()
-        switch producer.sample(at: start) {
+        let sample = producer.sample(at: start)
+        let elapsed = now() - start
+        switch sample {
         case .waiting:
-            break // Let the canvas expire the last fresh frame.
+            // Let the canvas expire the last fresh frame.
+            metrics?.sampled(.waiting, elapsed: elapsed)
         case .lost:
             stop()
+            metrics?.sampled(.lost, elapsed: elapsed)
+        case let .readbackFailed(width, height):
+            stop()
+            metrics?.sampled(.lost, elapsed: elapsed, width: width, height: height)
+        case let .rejected(width, height):
+            stop()
+            metrics?.sampled(.rejected, elapsed: elapsed, width: width, height: height)
         case let .frame(image):
-            if now() - start > 0.25 || !frames.offer(image) {
+            let outcome: AudienceVisualMetrics.Outcome = if elapsed > 0.25 {
+                .slow
+            } else {
+                frames.offer(image) ? .accepted : .rejected
+            }
+            if outcome != .accepted {
                 frames.clear()
             }
+            metrics?.sampled(outcome, elapsed: elapsed, width: image.width, height: image.height)
         }
     }
 }
@@ -95,33 +131,53 @@ final class AudienceVisualSampler {
 /// Take an immutable snapshot. The live Syphon texture may be reused by its
 /// owner immediately; no reference to it may escape to the public renderer.
 enum AudienceMetalSnapshot {
+    private static let space = CGColorSpace(name: CGColorSpace.sRGB)
+    private static let bitmapInfo = CGBitmapInfo.byteOrder32Little
+        .union(CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue))
+
     static func copy(_ texture: MTLTexture, command: MTLCommandBuffer) -> AudienceVisualSample {
+        let width = texture.width
+        let height = texture.height
         let valid = AudienceArtRequest.minDimension ... AudienceFrameMailbox.maxDimension
-        guard valid.contains(texture.width), valid.contains(texture.height), texture.pixelFormat == .bgra8Unorm,
-              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return .lost }
-        let stride = (texture.width * 4 + 255) & ~255
-        let count = stride * texture.height
-        guard let buffer = texture.device.makeBuffer(length: count, options: .storageModeShared),
-              let blit = command.makeBlitCommandEncoder() else { return .lost }
+        guard valid.contains(width), valid.contains(height), texture.pixelFormat == .bgra8Unorm
+        else { return .rejected(width: width, height: height) }
+        let stride = (width * 4 + 255) & ~255
+        let count = stride * height
+        let failure = AudienceVisualSample.readbackFailed(width: width, height: height)
+        guard let space, let buffer = texture.device.makeBuffer(length: count, options: .storageModeShared),
+              let blit = command.makeBlitCommandEncoder() else { return failure }
         blit.copy(
             from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(),
-            sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1),
+            sourceSize: MTLSize(width: width, height: height, depth: 1),
             to: buffer, destinationOffset: 0, destinationBytesPerRow: stride, destinationBytesPerImage: count
         )
         blit.endEncoding()
         command.commit()
+        // The serial sampler can't queue another readback until this one completes.
         command.waitUntilCompleted()
-        guard command.status == .completed else { return .lost }
-        let data = Data(bytesNoCopy: buffer.contents(), count: count, deallocator: .custom { _, _ in
-            withExtendedLifetime(buffer) {}
-        })
-        let info = CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue))
-        guard let provider = CGDataProvider(data: data as CFData), let image = CGImage(
-            width: texture.width, height: texture.height, bitsPerComponent: 8, bitsPerPixel: 32,
-            bytesPerRow: stride, space: space, bitmapInfo: info, provider: provider,
+        guard command.status == .completed, let provider = provider(for: buffer, size: count), let image = CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: stride, space: space, bitmapInfo: bitmapInfo, provider: provider,
             decode: nil, shouldInterpolate: true, intent: .defaultIntent
-        ) else { return .lost }
+        ) else { return failure }
         return .frame(image)
+    }
+
+    private static func provider(for buffer: MTLBuffer, size: Int) -> CGDataProvider? {
+        // Pass the shared Metal bytes directly; the image keeps the backing alive through its provider.
+        let owner = Unmanaged<AnyObject>.passRetained(buffer)
+        guard let provider = CGDataProvider(
+            dataInfo: owner.toOpaque(), data: buffer.contents(), size: size,
+            releaseData: { info, _, _ in
+                if let info {
+                    Unmanaged<AnyObject>.fromOpaque(info).release()
+                }
+            }
+        ) else {
+            owner.release()
+            return nil
+        }
+        return provider
     }
 }
 
@@ -149,7 +205,7 @@ final class AudienceAurora: AudienceVisualProducer {
 
     func sample(at time: TimeInterval) -> AudienceVisualSample {
         guard let command = queue.makeCommandBuffer(), let encoder = command.makeComputeCommandEncoder()
-        else { return .lost }
+        else { return .readbackFailed(width: texture.width, height: texture.height) }
         var phase = Float(time.truncatingRemainder(dividingBy: 20 * .pi))
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(texture, index: 0)

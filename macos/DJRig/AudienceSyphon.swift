@@ -87,7 +87,10 @@ final class AudienceSyphon: AudienceVisualProducer {
     func sample(at _: TimeInterval) -> AudienceVisualSample {
         guard client.isValid else { return .lost }
         guard client.hasNewFrame else { return .waiting }
-        guard let texture = client.newFrameImage(), let command = queue.makeCommandBuffer() else { return .lost }
-        return AudienceMetalSnapshot.copy(texture, command: command)
+        guard let texture = client.newFrameImage() else { return .lost }
+        let failure = AudienceVisualSample.readbackFailed(width: texture.width, height: texture.height)
+        guard let command = queue.makeCommandBuffer() else { return failure }
+        let sample = AudienceMetalSnapshot.copy(texture, command: command)
+        return client.isValid ? sample : failure
     }
 }

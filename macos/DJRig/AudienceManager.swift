@@ -6,6 +6,7 @@ struct AudiencePresenter {
     var present: (PublicScene) -> Void
     var close: () -> Void
     var failure: () -> String
+    var closeForQuit: (() -> Void)?
 }
 
 /// Private operator model for the audience surface. Owns the arm state, the
@@ -89,7 +90,8 @@ final class AudienceManager: ObservableObject {
             },
             present: { scene in audience.present(scene) },
             close: { audience.close() },
-            failure: { audience.status }
+            failure: { audience.status },
+            closeForQuit: { audience.close(reason: .quit) }
         )
         let zone = TimeZone.current.identifier
         schedule = AudienceSchedule(timeZoneID: zone, latencyMilliseconds: 0)
@@ -198,7 +200,7 @@ final class AudienceManager: ObservableObject {
         relay.stop()
         systemAudio.stop()
         savedAudioRefresh?.cancel()
-        presenter.close()
+        (presenter.closeForQuit ?? presenter.close)()
         reset(message: "Audience output is off.")
     }
 

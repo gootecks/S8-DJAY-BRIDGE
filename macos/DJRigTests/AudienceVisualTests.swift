@@ -55,11 +55,34 @@ final class AudienceVisualTests: XCTestCase {
         var time = 0.0
         let input = try render(.celebration)
         let frames = AudienceFrameMailbox()
-        let sampler = AudienceVisualSampler(frames: frames, make: {
-            TestVisual { time += 0.4; return .frame(input) }
-        }, now: { time })
+        let producer = TestVisual {
+            time += 0.25
+            return .frame(input)
+        }
+        let sampler = AudienceVisualSampler(frames: frames, make: { producer }, now: { time })
         sampler.tick()
-        XCTAssertNil(frames.latest(maxAge: 1))
+        XCTAssertNotNil(frames.latest(maxAge: 1), "a sample at the cutoff is still accepted")
+
+        producer.read = {
+            time += 0.5
+            return .frame(input)
+        }
+        sampler.tick()
+        XCTAssertNil(frames.latest(maxAge: 1), "a slow sample clears the previous frame too")
+    }
+
+    func testReadbackImageKeepsItsBackingAcrossAnotherSample() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let aurora = try XCTUnwrap(AudienceAurora(queue: queue))
+        let firstSample = autoreleasepool { aurora.sample(at: 2) }
+        guard case let .frame(first) = firstSample else { return XCTFail("First Metal readback failed") }
+        let firstPixels = try png(first)
+
+        let secondSample = autoreleasepool { aurora.sample(at: 5) }
+        guard case let .frame(second) = secondSample else { return XCTFail("Second Metal readback failed") }
+        XCTAssertNotEqual(try png(second), firstPixels)
+        XCTAssertEqual(try png(first), firstPixels, "the next sample must not overwrite the displayed image")
     }
 
     func testHungWorkerCannotHoldCountdownOrNowPlaying() {

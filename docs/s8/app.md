@@ -1,7 +1,7 @@
 ---
 summary: Build, install, and verify DJ Rig and the separate Kontrol S8 Bridge rollback app.
 type: procedure
-issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 222, 223, 340]
+issues: [16, 17, 18, 19, 101, 162, 176, 177, 179, 180, 182, 184, 185, 186, 222, 223, 340, 352]
 ---
 
 # S8 apps: DJ Rig and Kontrol S8 Bridge
@@ -456,19 +456,21 @@ Published packages do not qualify every input, assignment or show on hardware.
 [Audience setup](user-guide.md#audience-output) is for DJ Rig, not V1. A preview
 does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
 
-- **AirPlay (#333, source builds).** Both toolbars lead to **Open Displays**.
-  This opens macOS settings without connecting or arming a display.
-  The operator can compare the Mac’s current default output with djay’s saved
-  master and cue settings. A change warning does not mean djay moved. Check
-  both outputs in djay. DJ Rig does not change either route.
+- **AirPlay (#333, source builds).** **Open Displays** in either toolbar opens macOS
+  settings without connecting or arming. Compare the Mac’s default audio output
+  with djay’s saved master and cue settings. A warning does not mean djay moved.
+  Check both outputs in djay. DJ Rig leaves both routes alone.
   The [private master send](audience-rehearsal.md#private-master-audio) starts off.
-- **Surfaces.** Switching views keeps output running without controls or diagnostics.
-  Only Visual accepts an optional source (#223).
-- **Visual.** Metal draws a 1280 × 720 sky. Syphon reads one trusted local feed.
-  A separate worker samples up to 12 times per second, one image at a time, 16 to
-  4096 pixels per side. Reads over 250 ms, frames older than a second and renderer
-  loss give the built-in graphics. Resume after a cut starts a fresh feed. Closing
-  or losing output restores Built-in.
+- **Surfaces.** Switching views keeps output live. Controls and diagnostics stay private.
+- **Visual (#352, source builds).** Metal · Aurora draws a 1280 × 720 sky at about 12 Hz.
+  Only Visual accepts a trusted local feed (#223). DJ Rig samples Syphon up to 60 times
+  a second, outside the built-in animation clock. Frames must be 16 to 4096 pixels per
+  side. Reads over 250 ms, frames older than a second and renderer loss fall back to
+  Built-in. Resume starts a fresh feed. Closing or losing output restores Built-in.
+- **Run logs (#352, source builds).** `~/Library/Logs/DJ Rig/` holds up to five 1 MiB
+  `rig-*.log` files with UTC times, source type and loss, not names, images or tracks.
+  Five-second counts separate accepted samples from images published, not TV frames.
+  A missing `normal-termination` does not prove a crash. DJ Rig cannot log a SIGKILL.
 - **Credits.** DJ Rig includes the [Syphon client](../../macos/Vendor/Syphon/LICENSE)
   and directory, not the server. See `Contents/Resources/Syphon-LICENSE.txt` in the app.
 - **Clock.** `AudienceClock` uses system time, not beats, OSC or the network.
@@ -476,11 +478,10 @@ does not qualify a receiver or [venue run](audience-rehearsal.md) (#187).
   display delay (0–10000 ms). Each target celebrates once for 30 seconds, even
   across rearming, schedule edits and clock rollback. Invalid zones, targets over
   seven days away and first entry more than two seconds late give black.
-- **Display.** `AudienceOutput.open(display:)` takes a safe secondary display ID
-  or `nil` for a labelled private Mac preview (**Preview on Mac**, called
-  **Preview window** in 0.9.2). It rejects mirrored, primary and unclear
-  targets. On loss it blanks and closes the window before it can move to the
-  primary display. It calls `onLoss` and never reconnects on its own.
+- **Display.** `AudienceOutput.open(display:)` takes a safe secondary display ID or
+  `nil` for a private **Preview on Mac** (**Preview window** in 0.9.2). It rejects
+  mirrored, primary and unclear targets. On loss it blanks and closes the window
+  before it can move to the primary display, calls `onLoss` and never reconnects.
 - **Arming.** Nothing opens at launch. Performance Lock blocks arming and schedule
   changes but not Blackout, Resume or Stop. `shutdown()` closes the window.
 - **Rehearse 35 min.** Arm Countdown and unlock. Rehearsal shifts only the cue.

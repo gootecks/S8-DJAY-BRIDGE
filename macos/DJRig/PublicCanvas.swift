@@ -17,24 +17,29 @@ struct PublicCanvas: View {
 
     var body: some View {
         GeometryReader { proxy in
+            let input = Input(scene: scene, size: proxy.size, scale: scale, frames: frames)
             ZStack {
                 Color.black
-                if let picture = model.picture(for: scene) {
-                    Image(decorative: picture.image, scale: 1)
+                if let picture = model.picture(for: scene), picture.externalFrames == nil
+                    || picture.externalFrames === frames
+                {
+                    let image = Image(decorative: picture.image, scale: 1)
                         .resizable()
                         .interpolation(.high)
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    if picture.externalFrames != nil {
+                        image.scaledToFit()
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                    } else {
+                        image.frame(width: proxy.size.width, height: proxy.size.height)
+                    }
                     ForEach(picture.withheldDecks.sorted(), id: \.self) { deck in
                         cover(deck: deck, size: proxy.size, image: picture.image)
                     }
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
-            .onAppear { refresh(scene, proxy.size, scale) }
-            // The one-argument onChange closure captures the previous view's values.
-            .onChange(of: scene) { next in refresh(next, proxy.size, scale) }
-            .onChange(of: proxy.size) { size in refresh(scene, size, scale) }
-            .onChange(of: scale) { next in refresh(scene, proxy.size, next) }
+            .onAppear { refresh(input) }
+            .onChange(of: input) { refresh($0) }
             .onDisappear { model.stop() }
         }
         .background(Color.black)
@@ -52,7 +57,18 @@ struct PublicCanvas: View {
             .accessibilityHidden(true)
     }
 
-    private func refresh(_ scene: PublicScene, _ size: CGSize, _ scale: CGFloat) {
-        model.update(scene: scene, points: size, scale: scale, frames: frames)
+    private struct Input: Equatable {
+        let scene: PublicScene
+        let size: CGSize
+        let scale: CGFloat
+        let frames: AudienceFrameMailbox?
+
+        static func == (lhs: Input, rhs: Input) -> Bool {
+            lhs.scene == rhs.scene && lhs.size == rhs.size && lhs.scale == rhs.scale && lhs.frames === rhs.frames
+        }
+    }
+
+    private func refresh(_ input: Input) {
+        model.update(scene: input.scene, points: input.size, scale: input.scale, frames: input.frames)
     }
 }
