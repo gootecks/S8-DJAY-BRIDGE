@@ -485,4 +485,5 @@ Layout and fields are Mac setup controls. Performance Lock allows layer changes,
 Blackout, Resume output, Close / Stop and revoking sharing, but not arming, granting
 sharing, changing setup or starting a rehearsal. Switching on Now Playing never grants sharing.
 
-[Private TV and attended S8 checks](audience-rehearsal.md) are pending.
+See the [private S8 and Apple TV results](audience-207-validation.md) for the
+checks made on build 207. The [venue rehearsal](audience-rehearsal.md) is still pending.

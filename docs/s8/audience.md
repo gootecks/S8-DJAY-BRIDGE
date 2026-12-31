@@ -31,7 +31,9 @@ issues:
 These instructions are for DJ Rig, not Kontrol S8 Bridge V1. The **AUDIENCE** page,
 independent layers, recovery changes and Now Playing layouts are in source builds,
 not the 0.9.2 download. Start in Mac Preview; it does not verify a TV or physical S8.
-The [off-air rehearsal](audience-rehearsal.md) is pending. Get approval before any S8 output.
+See the [private build 207 checks](audience-207-validation.md) for what ran on the S8
+and Apple TV. The [venue rehearsal](audience-rehearsal.md) is still pending.
+Get approval before any S8 output.
 
 <?toc
 max-level: 2
@@ -153,10 +155,21 @@ Unlock to start sharing or change the layout or fields. You can turn sharing off
 even under Performance Lock.
 
 DJ Rig uses embedded covers from confirmed local recordings, with no network lookup.
-Covers can contain lettering even with sharing off. Turn **Artwork** off to hide
-them. Shared text can appear without a cover. If djay omits a repeated artist, the
-library must confirm it. Deck letters, musical keys, file details and private
-status stay off the public picture.
+A file can have an embedded cover without DJ Rig having a confirmed match for the
+live deck. Covers can contain lettering even with sharing off. Turn **Artwork** off
+to hide them. If djay omits a repeated artist, the library must confirm it. Deck
+letters, musical keys, file details and private status stay off the public picture.
+
+**ON · HIDDEN** on the S8 (or **On · Not visible** on the Mac) means Now Playing
+is enabled but no track card is visible. Check whether **Blackout** is active or
+the celebration has taken over. Off-air, check that the deck is audible on Main,
+has fresh live data, and has at least one eligible field enabled. Cue alone is not
+enough.
+
+If text sharing is off and there is no verified cover, there may be no card.
+Opting in can show eligible title and artist text, not restore missing covers.
+See [the open artwork issue](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/362)
+for the private build 207 observation; its cause is not confirmed.
 
 Enable **Visual** to keep it running behind Now Playing. If **Now Playing** and **Artwork**
 are on but there's no eligible track content, neutral artwork appears only when neither
