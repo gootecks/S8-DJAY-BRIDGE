@@ -44,6 +44,42 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         XCTAssertEqual(Set([normal, locked, loss]).count, 3, "The physical panel frames must distinguish these states")
     }
 
+    func testDisarmedPanelIgnoresCutAndMacRearmClearsPartialTurns() {
+        let fixture = Fixture(test: self)
+        let audience = fixture.model.audience
+        defer { audience.shutdown() }
+        audience.display = Fixture.target.id
+
+        let status = audience.status
+        for side in [PanelSide.left, .right] {
+            fixture.press(3, on: side)
+            XCTAssertFalse(audience.cutActive)
+            XCTAssertEqual(audience.status, status)
+            XCTAssertEqual(fixture.model.workspace.page(side), .audience)
+            fixture.turn(1, on: side, delta: 50)
+            XCTAssertEqual(audience.mode, .blackout)
+            fixture.turn(1, on: side, delta: 49)
+        }
+
+        audience.armDisplay()
+        fixture.turn(1, on: .left, delta: 1)
+        fixture.turn(1, on: .right, delta: 1)
+        XCTAssertEqual(fixture.recorder.scenes, [.blackout])
+        XCTAssertEqual(audience.mode, .blackout)
+
+        fixture.turn(2, on: .left, delta: 49)
+        fixture.turn(3, on: .right, delta: 49)
+        audience.disarm()
+        audience.armDisplay()
+        fixture.turn(2, on: .left, delta: 1)
+        fixture.turn(3, on: .right, delta: 1)
+        XCTAssertEqual(fixture.recorder.scenes, [.blackout, .blackout])
+        XCTAssertEqual(audience.mode, .blackout)
+
+        fixture.turn(3, on: .right, delta: 49)
+        XCTAssertEqual(fixture.recorder.scenes.last, .nowPlaying(nil))
+    }
+
     func testMacPreviewGetsItsOwnFrameAndCanStopFromEitherPanel() throws {
         let fixture = Fixture(test: self)
         let audience = fixture.model.audience
@@ -59,39 +95,6 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         XCTAssertFalse(audience.armed)
         XCTAssertEqual(fixture.recorder.closes, 1)
         XCTAssertEqual(fixture.recorder.opens, [nil], "Stopping Preview must not open the venue display")
-    }
-
-    func testDisarmedPanelIgnoresCutAndMacRearmClearsPartialTurns() {
-        let fixture = Fixture(test: self)
-        let model = fixture.model
-        let audience = model.audience
-        defer { audience.shutdown() }
-        audience.display = Fixture.target.id
-
-        let status = audience.status
-        for side in [PanelSide.left, .right] {
-            fixture.press(3, on: side)
-            XCTAssertEqual(model.workspace.page(side), .audience, "Disarmed button 3 must not fall through to Deck")
-        }
-        XCTAssertFalse(audience.cutActive)
-        XCTAssertEqual(audience.status, status)
-
-        model.controls.handle("S8_CONTROL screen_encoder left 1 50")
-        XCTAssertEqual(audience.mode, .blackout)
-        XCTAssertTrue(fixture.recorder.scenes.isEmpty)
-        model.controls.handle("S8_CONTROL screen_encoder right 1 49")
-        audience.arm()
-        model.controls.handle("S8_CONTROL screen_encoder right 1 1")
-        XCTAssertEqual(fixture.recorder.scenes, [.blackout])
-
-        model.controls.handle("S8_CONTROL screen_encoder left 1 49")
-        audience.disarm()
-        audience.arm()
-        model.controls.handle("S8_CONTROL screen_encoder left 1 1")
-        XCTAssertEqual(fixture.recorder.scenes, [.blackout, .blackout])
-
-        model.controls.handle("S8_CONTROL screen_encoder left 1 49")
-        XCTAssertEqual(fixture.recorder.scenes, [.blackout, .blackout, .visual])
     }
 
     func testPromotedBindingsReplaceAudienceLegendsOnlyOnTheirPanel() throws {
@@ -181,6 +184,10 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
             let line = "S8_CONTROL display_button \(side.workspaceName) \(slot)"
             model.controls.handle("\(line) down")
             model.controls.handle("\(line) up")
+        }
+
+        func turn(_ slot: Int, on side: PanelSide, delta: Int) {
+            model.controls.handle("S8_CONTROL screen_encoder \(side.workspaceName) \(slot) \(delta)")
         }
 
         func loseDisplay() {

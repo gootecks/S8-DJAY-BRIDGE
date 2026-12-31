@@ -89,9 +89,7 @@ final class RigModel: ObservableObject {
         self.hardware.onControl = { [weak controls] line in controls?.handle(line) }
         self.hardware.onControlEnd = { [weak controls] in controls?.bridgeDidStop() }
         observePresentationChanges()
-        // Only a promoted or restored show changes live state; staging and previews never do.
-        shows.onPromote = { [weak self] document in self?.apply(layout: document.layout) }
-        apply(layout: shows.resolved.layout)
+        configureShowPresentation()
     }
 
     func launch() {
@@ -350,6 +348,24 @@ extension RigModel {
         if selection != panels.selection {
             panels.selection = selection
         }
+    }
+
+    private func configureShowPresentation() {
+        // Only a promoted or restored show changes live state; staging and previews never do.
+        shows.onSaveRevision = { [weak self] snapshot, restored in
+            guard let self else { return }
+            AudienceManager.carryLayoutPreference(
+                defaults: defaults, previousLive: shows.liveRevision, snapshot: snapshot, restoring: restored
+            )
+        }
+        shows.onPromote = { [weak self] document in
+            guard let self else { return }
+            apply(layout: document.layout)
+            audience.configureLayout(defaults: defaults, revision: shows.liveRevision)
+            AudienceManager.pruneArchivedLayoutPreferences(defaults: defaults, retaining: shows.revisions)
+        }
+        apply(layout: shows.resolved.layout)
+        audience.configureLayout(defaults: defaults, revision: shows.liveRevision)
     }
 
     private func observePresentationChanges() {

@@ -226,7 +226,7 @@ extension AudienceCaptureTests {
         manager.tick()
         let cover = try XCTUnwrap(playback.current(sharing: true)?.artwork)
         XCTAssertEqual(manager.scene, .nowPlaying(PublicTrack(
-            title: "Solstice", artist: "Arc", artwork: cover, weight: 0.8, deck: 2
+            title: "Solstice", artist: "Arc", artwork: cover, weight: 0.8, deck: 2, lineFader: 0.8
         )))
 
         var night = rigDeck(6, at: 5100, deck: 2, with: [
@@ -235,7 +235,9 @@ extension AudienceCaptureTests {
         night["artist"] = nil
         try receive(night, in: &feed, at: 5100)
         try manager.update(selection(in: feed, at: 5100))
-        XCTAssertEqual(manager.scene, .nowPlaying(PublicTrack(title: "Night", artist: "", weight: 0.8, deck: 2)))
+        XCTAssertEqual(manager.scene, .nowPlaying(
+            PublicTrack(title: "Night", artist: "", weight: 0.8, deck: 2, lineFader: 0.8)
+        ))
         XCTAssertNil(playback.current(sharing: false), "Solstice artwork must not survive the load even with text off")
 
         night["sequence"] = 7
@@ -243,7 +245,9 @@ extension AudienceCaptureTests {
         night["artist"] = "Vale"
         try receive(night, in: &feed, at: 5200)
         try manager.update(selection(in: feed, at: 5200))
-        XCTAssertEqual(manager.scene, .nowPlaying(PublicTrack(title: "Night", artist: "Vale", weight: 0.8, deck: 2)))
+        XCTAssertEqual(manager.scene, .nowPlaying(
+            PublicTrack(title: "Night", artist: "Vale", weight: 0.8, deck: 2, lineFader: 0.8)
+        ))
         let fallback = try await nextFrame(in: window, after: nil)
         try assertFallbackArtwork(in: fallback)
         manager.setShareTrack(false)
@@ -299,8 +303,8 @@ extension AudienceCaptureTests {
 
         let privateBlend = try XCTUnwrap(playback.current(sharing: false, at: 10.5))
         XCTAssertEqual(privateBlend, PublicTrack(
-            title: "", artist: "", artwork: leftCover, weight: 0.6, deck: 1,
-            companions: [PublicTrack(title: "", artist: "", artwork: rightCover, weight: 0.8, deck: 2)]
+            title: "", artist: "", artwork: leftCover, weight: 0.6, deck: 1, lineFader: 0.6,
+            companions: [PublicTrack(title: "", artist: "", artwork: rightCover, weight: 0.8, deck: 2, lineFader: 0.8)]
         ))
         XCTAssertEqual(AudienceFeed.clean(track: privateBlend, limit: 80), privateBlend)
 
@@ -370,5 +374,38 @@ extension AudienceCaptureTests {
         gate.resume()
         await stopped.value
         XCTAssertNil(playback.current(sharing: true))
+    }
+
+    func testRapidSwitchBackCannotRestoreAnEarlierCoverForTheSameRecording() async throws {
+        let image = await AudienceCaptureTests.fixtureCover("Lagoon")
+        let cover = try XCTUnwrap(image)
+        let gate = AudienceCoverGate()
+        let (starts, signal) = AsyncStream<Void>.makeStream()
+        var start = starts.makeAsyncIterator()
+        let playback = AudiencePlayback { id in
+            guard id == "Lagoon" else { return nil }
+            await gate.suspend(signal: signal)
+            return cover
+        }
+        let first = try selection(onAir: 1)
+        let second = try selection(onAir: 2, second: "Night")
+        playback.update(first)
+        let earlier = try XCTUnwrap(playback.pending(for: 1))
+        _ = await start.next()
+        playback.update(second)
+        XCTAssertEqual(playback.current(sharing: true, at: second.checkedAt)?.title, "Night")
+
+        // A returning before the earlier lookup completes must start a fresh request, even for the same identity.
+        let returning = AudienceFeed.Selection(layers: first.layers, checkedAt: second.checkedAt)
+        gate.resume()
+        playback.update(returning)
+        let latest = try XCTUnwrap(playback.pending(for: 1))
+        await earlier.value
+        XCTAssertEqual(playback.current(sharing: true, at: returning.checkedAt)?.title, "Lagoon")
+        XCTAssertNil(playback.current(sharing: true, at: returning.checkedAt)?.artwork)
+        _ = await start.next()
+        gate.resume()
+        await latest.value
+        XCTAssertTrue(playback.current(sharing: false, at: returning.checkedAt)?.artwork === cover)
     }
 }

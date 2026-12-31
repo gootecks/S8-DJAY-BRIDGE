@@ -16,11 +16,14 @@ struct PublicTrack: Equatable, Sendable {
     var artwork: CGImage?
     var weight: Double = 1
     var deck: Int?
+    /// Verified channel position, before the crossfader changes the effective weight.
+    var lineFader: Double = 1
     /// Additional layers in deck order. Companions never have companions of their own.
     var companions: [PublicTrack] = []
 
     var artworkOnly: PublicTrack? {
-        artwork.map { PublicTrack(title: "", artist: "", artwork: $0, weight: weight, deck: deck) }
+        artwork
+            .map { PublicTrack(title: "", artist: "", artwork: $0, weight: weight, deck: deck, lineFader: lineFader) }
     }
 
     var opacity: Double {
@@ -36,12 +39,40 @@ struct PublicTrack: Equatable, Sendable {
         return visible
     }
 
+    /// Apply display choices only after text has been sanitized and sharing has been checked.
+    func filtered(artwork: Bool, title: Bool, artist: Bool) -> PublicTrack? {
+        mapLayers { layer in
+            let image = artwork ? layer.artwork : nil
+            let shownTitle = title ? layer.title : ""
+            let shownArtist = artist ? layer.artist : ""
+            guard image != nil || !shownTitle.isEmpty || !shownArtist.isEmpty else { return nil }
+            return PublicTrack(
+                title: shownTitle, artist: shownArtist, artwork: image, weight: layer.weight,
+                deck: layer.deck, lineFader: layer.lineFader
+            )
+        }
+    }
+
+    func mapLayers(_ transform: (Self) -> Self?) -> Self? {
+        var first = transform(self)
+        for companion in companions {
+            guard let mapped = transform(companion) else { continue }
+            if first == nil {
+                first = mapped
+            } else {
+                first?.companions.append(mapped)
+            }
+        }
+        return first
+    }
+
     func matchesContent(of other: Self) -> Bool {
         artwork === other.artwork && title == other.title && artist == other.artist && deck == other.deck
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.matchesContent(of: rhs) && lhs.weight == rhs.weight && lhs.companions == rhs.companions
+        lhs.matchesContent(of: rhs) && lhs.weight == rhs.weight && lhs.lineFader == rhs.lineFader
+            && lhs.companions == rhs.companions
     }
 }
 
@@ -52,4 +83,21 @@ enum PublicScene: Equatable, Sendable {
     case countdown(Int)
     case celebration
     case visual
+    case composition(AudienceComposition)
+
+    var hasVisual: Bool {
+        switch self {
+        case .visual: true
+        case let .composition(composition): composition.visual
+        default: false
+        }
+    }
+
+    var publicTrack: PublicTrack? {
+        switch self {
+        case let .nowPlaying(track): track
+        case let .composition(composition): composition.track
+        default: nil
+        }
+    }
 }

@@ -33,10 +33,10 @@ enum AudienceArtCopy {
         return String(total)
     }
 
-    /// Scene text in drawing order. Blackout, visual and art-only Now Playing draw none.
+    /// Standalone renderer text in drawing order. Compositions have a separate overlay.
     static func lines(for scene: PublicScene) -> [String] {
         switch scene {
-        case .blackout, .visual:
+        case .blackout, .visual, .composition:
             []
         case let .nowPlaying(track):
             (track?.visibleLayers ?? []).flatMap { layer -> [String] in

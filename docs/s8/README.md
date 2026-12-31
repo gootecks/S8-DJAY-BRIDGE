@@ -26,12 +26,15 @@ max-level: 2
 
 - **[DJ Rig V2](#dj-rig-v2):** 0.9.2 is available as an Apple Silicon preview download.
   Keep V1 for sets and rollback.
-- **Audience from source:** Now Playing fades each track with its channel fader
-  and djay’s Default crossfade curve. A continuous visualizer is still planned
-  ([#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347),
-  [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
-  The private Audience panel page and recovery diagnostics are not in the
-  0.9.2 download. See the [operator guide](user-guide.md#audience-output).
+- **Audience from source:** Now Playing has Fixed, Dominant, Split and Follow Faders
+  layouts, with Fixed retained for older shows
+  ([#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357)).
+  An optional visual backdrop continues behind Now Playing while artwork, title and
+  artist can be configured separately
+  ([#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
+  These settings, the private Audience panel page and recovery diagnostics are not
+  in the 0.9.2 download. See the [operator guide](user-guide.md#audience-output)
+  and the pending [attended comparison](audience-rehearsal.md#private-layout-comparison).
 - **S8 crossfader assignments from source:** Start leaves djay's assignments
   unchanged with either preset. This fix is not in the 0.9.2 download. See
   [crossfader setup](user-guide.md#controls-default-layout)

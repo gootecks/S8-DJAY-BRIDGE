@@ -8,11 +8,13 @@ struct ArmedAudienceBar: View {
     var body: some View {
         if manager.armed {
             HStack {
-                RigStatus(manager.isPreview ? "Mac preview only" : manager.outputLabel, color: .orange)
-                    .lineLimit(1)
-                    .help(manager.outputLabel)
-                if manager.cutActive {
-                    Text("Blackout active").font(.callout.bold())
+                VStack(alignment: .leading, spacing: 2) {
+                    RigStatus(manager.isPreview ? "Mac preview only" : manager.outputLabel, color: .orange)
+                        .lineLimit(1)
+                        .help(manager.outputLabel)
+                    Text(AudienceSceneStatus.label(for: manager))
+                        .font(manager.cutActive ? .callout.bold() : .callout)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
                 Button("Audience", action: open)

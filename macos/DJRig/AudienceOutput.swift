@@ -2,8 +2,7 @@ import AppKit
 import CoreGraphics
 import SwiftUI
 
-/// Owns the borderless public window. It shows only black or `PublicCanvas`; on any loss it blanks
-/// and closes rather than letting the surface migrate to the primary display.
+/// Owns the borderless public window and its independent public backdrop and overlay.
 @MainActor
 final class AudienceOutput: ObservableObject {
     @Published private(set) var active = false
@@ -24,6 +23,9 @@ final class AudienceOutput: ObservableObject {
 
     private var window: NSWindow?
     private var host: NSHostingView<PublicCanvas>?
+    private var backdrop = PublicScene.blackout
+    private var overlay: NSHostingView<AudienceOverlay>?
+    private var composition: AudienceComposition?
     private var target: UInt32?
     private var loggedScene: RigRunLog.Scene?
     private var observers: [NSObjectProtocol] = []
@@ -77,38 +79,23 @@ final class AudienceOutput: ObservableObject {
     }
 
     func present(_ next: PublicScene) {
-        guard let window else { return }
-        // A new host owns a new mailbox. Never let an old SwiftUI refresh
-        // closure carry a producer across a cut, scene change or re-arm.
-        if next == .blackout || (next != .visual && visuals != nil) {
-            visuals?.stop()
-            visuals = nil
-            guard host != nil else { return }
-            // Remove the renderer from the window. A cut cannot wait for SwiftUI to
-            // observe a scene change or for an in-flight frame to be discarded.
-            window.contentView = AudienceBlackView()
-            window.displayIfNeeded()
-            host = nil
-        }
-        guard next != .blackout else {
-            recordScene(.blackout)
-            return
-        }
-        if next == .visual, visualSource != .local {
-            guard visuals == nil else { return }
-            let feed = AudienceVisuals(source: visualSource)
-            visuals = feed
-            let view = NSHostingView(rootView: PublicCanvas(scene: next, frames: feed.frames))
-            host = view
-            window.contentView = view
-        } else if let host {
-            host.rootView = PublicCanvas(scene: next)
+        guard let window, let surface = window.contentView as? AudienceBlackView else { return }
+        let composed: AudienceComposition?
+        let backing: PublicScene
+        if case let .composition(value) = next {
+            composed = value
+            backing = value.visual ? .visual : .blackout
         } else {
-            let view = NSHostingView(rootView: PublicCanvas(scene: next))
-            host = view
-            window.contentView = view
+            composed = nil
+            backing = next
         }
-        recordScene(logKind(for: next))
+        let withdrew = withdrawOverlay(for: composed)
+        presentBackdrop(backing, in: surface)
+        presentOverlay(composed, in: surface, replacing: withdrew)
+        if withdrew || next == .blackout {
+            window.displayIfNeeded()
+        }
+        recordScene(backing == .blackout && overlay != nil ? .nowPlaying : logKind(for: backing))
     }
 
     /// Close on the caller's behalf without invoking the output's loss callback.
@@ -175,6 +162,7 @@ final class AudienceOutput: ObservableObject {
         case .nowPlaying: .nowPlaying
         case .countdown: .countdown
         case .celebration: .celebration
+        case .composition: .blackout
         case .visual:
             switch visualSource {
             case .local: .visual
@@ -193,13 +181,7 @@ final class AudienceOutput: ObservableObject {
         ]
         observers = specs.map { spec in
             center.addObserver(forName: spec.name, object: spec.object, queue: .main) { [weak self, weak shown] _ in
-                switch spec.reason {
-                case .closed:
-                    // Let the originating close finish before teardown tries to close the window.
-                    Task { @MainActor in self?.handle(spec.reason, for: shown) }
-                default:
-                    MainActor.assumeIsolated { self?.handle(spec.reason, for: shown) }
-                }
+                MainActor.assumeIsolated { self?.handle(spec.reason, for: shown) }
             }
         }
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -227,7 +209,6 @@ final class AudienceOutput: ObservableObject {
     }
 
     private func handle(_ reason: Reason, for shown: NSWindow?) {
-        // A queued close for a retired window must not disarm its replacement.
         guard active, let shown, window === shown else { return }
         switch reason {
         case .topology:
@@ -255,10 +236,14 @@ final class AudienceOutput: ObservableObject {
         }
         present(.blackout)
         visualSource = .local
-        window?.orderOut(nil)
-        window?.contentView = nil
-        window?.close()
+        let closing = window
         window = nil
+        closing?.contentView = nil
+        // A will-close notification already owns the AppKit close operation.
+        if reason != .closed {
+            closing?.orderOut(nil)
+            closing?.close()
+        }
         target = nil
         let wasActive = active
         active = false
@@ -292,6 +277,74 @@ final class AudienceOutput: ObservableObject {
                 isAsleep: CGDisplayIsAsleep(display) != 0
             )
         }
+    }
+}
+
+private extension AudienceOutput {
+    func presentBackdrop(_ next: PublicScene, in surface: NSView) {
+        guard next != backdrop else { return }
+        let changesVisual = (backdrop == .visual) != (next == .visual)
+        if changesVisual || next == .blackout || AudienceArtModel.needsBlackout(from: backdrop, to: next) {
+            host?.removeFromSuperview()
+            host = nil
+            visuals?.stop()
+            visuals = nil
+        }
+        backdrop = next
+        guard next != .blackout else { return }
+        if next == .visual, visualSource != .local {
+            visuals = AudienceVisuals(source: visualSource)
+        }
+        let canvas = PublicCanvas(scene: next, frames: visuals?.frames)
+        if let host {
+            host.rootView = canvas
+        } else {
+            let view = NSHostingView(rootView: canvas)
+            fit(view, in: surface)
+            surface.addSubview(view, positioned: .below, relativeTo: overlay)
+            host = view
+        }
+    }
+
+    /// Detach public pixels synchronously when permission, content or slot assignment changes.
+    /// Keep authorized gain changes in the same host so the overlay's layout state can settle.
+    func withdrawOverlay(for next: AudienceComposition?) -> Bool {
+        guard let overlay, let composition, composition != next else { return false }
+        let before = composition.track?.visibleLayers ?? []
+        let after = next?.track?.visibleLayers ?? []
+        guard composition.layout != next?.layout || before.contains(where: { layer in
+            !after.contains { layer.matchesContent(of: $0) }
+        }) else { return false }
+        overlay.removeFromSuperview()
+        self.overlay = nil
+        self.composition = nil
+        return true
+    }
+
+    func presentOverlay(_ next: AudienceComposition?, in surface: NSView, replacing: Bool) {
+        guard let next, next != composition, next.track?.visibleLayers.isEmpty == false else { return }
+        let content = AudienceOverlay(composition: next)
+        if let overlay {
+            overlay.rootView = content
+        } else {
+            let view = NSHostingView(rootView: content)
+            fit(view, in: surface)
+            surface.addSubview(view)
+            if replacing {
+                // Resolve the replacement in the same display pass as the removal.
+                // In particular, a muted deck must not blank a companion for a frame.
+                view.layoutSubtreeIfNeeded()
+                view.needsDisplay = true
+                view.displayIfNeeded()
+            }
+            overlay = view
+        }
+        composition = next
+    }
+
+    func fit(_ view: NSView, in surface: NSView) {
+        view.frame = surface.bounds
+        view.autoresizingMask = [.width, .height]
     }
 }
 

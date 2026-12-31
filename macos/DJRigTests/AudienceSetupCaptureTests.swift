@@ -153,9 +153,54 @@ final class AudienceSetupCaptureTests: XCTestCase {
         try captures.finish()
     }
 
+    func testCompactLayoutControlsCanFilterAndRevokeTrackTextOverVisual() throws {
+        let recorder = AudienceRecorder()
+        let output = AudienceOutput(displaySnapshot: { [Self.primary()] })
+        let (manager, host) = workspace(recorder, output: output, size: RigWindowSizing.compactSize)
+        defer { host.close(); manager.shutdown() }
+        let track = PublicTrack(title: "Fixture title", artist: "Fixture artist", deck: 1)
+
+        manager.armPreview()
+        manager.selectMode(.nowPlaying)
+        manager.selectLayout(.split)
+        manager.update(.text(track))
+
+        try host.revealAudience("layout")
+        try host.revealAudience("backdrop")
+        try host.clickAudience("backdrop")
+        XCTAssertEqual(recorder.scenes.last, .visual, "enabling the backdrop must not grant text sharing")
+
+        try host.revealAudience("title")
+        try host.clickAudience("title")
+        try host.revealAudience("shareTrack")
+        try host.clickAudience("shareTrack")
+        let artistOnly = PublicTrack(title: "", artist: track.artist, deck: 1)
+        let composed = PublicScene.composition(AudienceComposition(visual: true, track: artistOnly, layout: .split))
+        XCTAssertEqual(recorder.scenes.last, composed, "the Title switch must not hide independently enabled Artist")
+
+        try host.revealAudience("layout")
+        let captures = OperatorOutput()
+        try captures.save(host.render(), named: "audience-setup-compact-composition")
+
+        manager.locked = true
+        try host.revealAudience("backdrop")
+        try host.clickAudience("backdrop")
+        XCTAssertEqual(recorder.scenes.last, composed)
+        try host.revealAudience("shareTrack")
+        try host.clickAudience("shareTrack")
+        XCTAssertEqual(recorder.scenes.last, .visual, "an enabled grant must remain revocable while locked")
+        try host.revealAudience("shareTrack")
+        try host.clickAudience("shareTrack")
+        XCTAssertEqual(recorder.scenes.last, .visual, "new consent must not be granted while locked")
+        try host.clickAudience("blackout")
+        XCTAssertEqual(recorder.scenes.last, .blackout)
+        try captures.finish()
+    }
+
     private func workspace(
         _ recorder: AudienceRecorder,
         output: AudienceOutput,
+        size: CGSize = CGSize(width: 730, height: 400),
         openURL: OpenURLAction = OpenURLAction { _ in .discarded }
     ) -> (AudienceManager, OperatorHost) {
         output.refreshDestinations()
@@ -164,7 +209,7 @@ final class AudienceSetupCaptureTests: XCTestCase {
         let content = AudienceView(manager: manager)
             .environment(\.operatorTargetMarkers, true)
             .environment(\.openURL, openURL)
-        return (manager, OperatorHost(content, size: CGSize(width: 730, height: 400)))
+        return (manager, OperatorHost(content, size: size))
     }
 
     private func assertSetupVisible(in host: OperatorHost) throws {

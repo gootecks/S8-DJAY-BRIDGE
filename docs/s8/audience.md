@@ -1,16 +1,27 @@
 ---
 summary: "Set up DJ Rig audience output, use the S8 controls and recover safely."
 type: reference
-issues: [177, 178, 179, 187, 223, 249, 271, 288, 298, 333, 334, 335, 340, 352, 354, 355, 356]
+issues:
+  [177, 178, 179, 187, 223, 249, 271, 288, 298, 333, 334, 335, 340, 348, 352, 354, 355, 356, 357]
 ---
 
 # DJ Rig audience output
 
-These instructions are for DJ Rig, not Kontrol S8 Bridge V1. The **AUDIENCE**
-operator page and the recovery changes are in source builds, not the 0.9.2 download.
-Mac Preview and earlier release checks do not verify this build on the MacBook,
-Apple TV or physical S8. The [private TV rehearsal](audience-rehearsal.md) is pending
-for these changes; get approval before sending output to the S8.
+These instructions are for DJ Rig, not Kontrol S8 Bridge V1. The **AUDIENCE** operator
+page, recovery changes and Now Playing layouts are in source builds, not the 0.9.2
+download. Check the new layouts in Mac Preview only. The
+[private TV rehearsal](audience-rehearsal.md) is pending for these changes.
+Mac Preview does not verify a TV or physical S8. Get approval before sending output to the S8.
+
+<?toc
+max-level: 2
+?>
+
+- [Output](#output)
+- [Panel controls](#panel-controls)
+- [Recovery](#recovery)
+
+<?/toc?>
 
 ## Output
 
@@ -33,9 +44,10 @@ independent of the panels, control assignments and show files. You can play with
 
 ### Scene and audio controls
 
-- **Blackout** cuts to black while the clock runs. **Resume scene** restores the scene.
-  Both and **Close / Stop** work under Performance Lock. Unlock to arm or edit the
-  schedule. Blank at the switcher before closing because the desktop can be exposed.
+- **Blackout** overrides every scene while the clock runs. **Resume scene** returns to
+  the selected scene using current permissions and deck data. **Safe / Fallback** selects
+  **Black** instead. These controls and **Close / Stop** work under Performance Lock.
+  Unlock to arm or edit the schedule. Blank at the switcher before closing.
 - **Visual.** Pick **Built-in**, **Metal · Aurora** or **Find Syphon** before arming.
   Preview only trusted feeds privately; anything in the feed can go public. Rename
   duplicate sources. Stalls or Metal failures fall back to built-in art.
@@ -44,20 +56,75 @@ independent of the panels, control assignments and show files. You can play with
   time zone gives black. Select Countdown for **Rehearse 35 min** on an armed, unlocked
   display without blackout. The Mac clock is unchanged. The rehearsal ends black
   after one celebration, display loss or cancellation. Start a new rehearsal after delay edits.
-- **Now Playing (source builds).** Use djay’s **Default** crossfade curve. Track
-  visibility follows the channel fader and the assigned crossfader side; **Through**
-  follows the channel alone. Off-center blends are possible. Cue alone and motion alone
-  do not count. Stale or unverified mix data hides the tracks.
-- **Show title and artist to the audience** starts off and adds text even without a
-  cover. If djay omits a repeated artist, the library must confirm it. DJ Rig uses
-  embedded covers from resolved local recordings, with no network lookup. Turning
-  sharing off hides text immediately, not lettering on the art. Preview privately.
-  Close / Stop, sleep or display loss revokes sharing; re-arming does not restore it.
+- **Now Playing (source builds).** See [layouts and privacy](#now-playing-layouts).
+  These settings do not change djay’s mix or audio routing.
 - **Audio (source builds).** A Mac output warning does not mean djay's routing moved.
   Refresh the saved routing and listen to both master and cue. DJ Rig does not
   change either route when arming or switching scenes. Keep monitoring on the wired S8.
   The optional [AirPlay master send](audience-rehearsal.md#private-master-audio) is off
   by default and needs a separate private check.
+
+### Now Playing layouts
+
+On the Mac, unlock and open **Audience → Now Playing layout**. Choose a **Layout**:
+
+- **Fixed** keeps four slots: A and B above C and D, with empty slots left alone.
+- **Dominant** centers one large card for the strongest eligible deck.
+- **Split** keeps left and right columns: A and B near center, C and D below.
+- **Follow Faders** grows and moves each card inward in its own slot as its channel opens.
+
+Split and Follow Faders keep their slots through solos and changes in rank.
+With no current card, Dominant breaks ties in deck order, A through D. It keeps
+the current card until a challenger leads by more than five percentage points
+of mix weight or the current deck is no longer eligible.
+
+Use djay’s **Default** crossfade curve. Track opacity follows the channel fader
+and the assigned crossfader side. **Through** follows the channel alone. The
+crossfader can change opacity, eligibility and the dominant deck, but it does not
+move or resize a Follow Faders card. Headphone cue or deck motion alone does not count.
+
+DJ Rig remembers the layout on this Mac for the live show revision. Promoting or
+restoring a revision loads its own choice. A show without a saved choice opens in
+**Fixed**. The backdrop and field switches last only until you quit DJ Rig.
+They are not saved in show files, and neither is permission to share text.
+
+#### Track privacy and backdrop
+
+Under **Fields to show**, switch **Artwork**, **Title** and **Artist** independently.
+All three start on, but do not grant permission. **Show title and artist to the
+audience** is separate and starts off. Unlock to start sharing or change the
+layout, backdrop or fields. You can turn sharing off even under Performance Lock.
+
+DJ Rig uses embedded covers from confirmed local recordings, with no network lookup.
+Covers can contain lettering even with sharing off. Turn **Artwork** off to hide
+them. Shared text can appear without a cover. If djay omits a repeated artist, the
+library must confirm it. Deck letters, musical keys, file details and private
+status stay off the public picture.
+
+**Visual backdrop** starts off. Turn it on to keep the chosen visual running behind
+Now Playing even when no track can be shown. With the backdrop off and no eligible
+track, DJ Rig shows neutral artwork if **Artwork** is on, or black if it is off.
+If the field switches hide everything on an eligible track, the picture is also black
+without a backdrop. **Visual** shows the visual alone. **Countdown** and its
+celebration are separate from both scenes.
+
+Revoked text, stale or unverified deck data, muted tracks and replaced recordings
+do not linger or fade out. **Close / Stop**, sleep or display loss revokes sharing.
+Reopening or arming does not restore permission. Recheck the field switches and
+backdrop before selecting Now Playing again.
+
+#### Compare layouts off-air
+
+1. Keep the venue feed blanked. With output closed, unlock and pick a trusted
+   visual source. Open **Preview on Mac**, then select **Now Playing**.
+2. Use test-safe covers and text. Compare layouts with the same mix. Sweep each
+   channel and the crossfader separately. Try one deck, off-center blends, ties,
+   all four decks and quick cuts. Check card legibility and cover proportions.
+3. In Preview, opt in to sharing and try a track without a cover. Switch each field
+   and sharing off in turn. Try both backdrop settings, then mute or stop a deck.
+   Check its card disappears without taking the backdrop with it.
+4. Check **Blackout**, then **Resume scene**. End with **Close / Stop**. Reopen
+   Preview privately to check that text sharing is off. Close Preview when finished.
 
 ## Panel controls
 

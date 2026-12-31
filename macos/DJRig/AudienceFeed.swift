@@ -21,11 +21,14 @@ enum AudienceFeed {
 
     static let maxLength = 80
 
-    private static let audioExtensions: Set<String> = [
-        "mp3", "wav", "aif", "aiff", "flac", "m4a", "aac", "ogg", "alac", "mp4", "m4v", "mov", "wma", "opus"
+    private static let mediaExtensions: Set<String> = [
+        "3gp", "aac", "ac3", "aif", "aifc", "aiff", "alac", "ape", "asf", "au", "avi", "caf", "dff", "dsf",
+        "eac3", "flac", "flv", "m2ts", "m4a", "m4b", "m4p", "m4v", "mid", "midi", "mkv", "mov", "mp2",
+        "mp3", "mp4", "mpa", "mpeg", "mpg", "mts", "mxf", "oga", "ogg", "ogv", "opus", "qt", "ra", "ram", "rf64", "rm",
+        "rmvb", "snd", "tak", "ts", "vob", "wav", "wave", "weba", "webm", "wma", "wmv", "wv"
     ]
     private static let machineFragments = [
-        "://", "file:", "/users/", "/volumes/", "/library/", "/private/", "/system/", "~/", "$home/"
+        "://", "/users/", "/volumes/", "/library/", "/private/", "/system/", "~/", "$home/"
     ]
     private static let tokenPunctuation = CharacterSet.punctuationCharacters
         .subtracting(CharacterSet(charactersIn: "/"))
@@ -49,71 +52,93 @@ enum AudienceFeed {
               (reading.transportPlaying ?? reading.observedPlaying) == true,
               let age = reading.observationAgeMilliseconds,
               let snapshot = readout.decks[deck], snapshot.playing, let coach = snapshot.coach,
-              let weight = weight(coach, route: route) else { return nil }
+              let mix = mix(coach, route: route) else { return nil }
         let expiresAt = sampledAt + (RigFeedState.maxObservationAge - age) / 1000
         guard now < expiresAt else { return nil }
         let title = clean(snapshot.title)
         let recording = readout.resolvedLoad(for: deck).map { Recording(deck: deck, load: $0) }
         guard title != nil || recording != nil else { return nil }
         let track = PublicTrack(
-            title: title ?? "", artist: title == nil ? "" : clean(snapshot.artist) ?? "", weight: weight, deck: deck
+            title: title ?? "", artist: clean(snapshot.artist) ?? "", weight: mix.weight,
+            deck: deck, lineFader: mix.lineFader
         )
         return Layer(track: track, recording: recording, expiresAt: expiresAt)
     }
 
-    private static func weight(_ coach: DeckCoach, route: AudienceRoute) -> Double? {
+    private static func mix(_ coach: DeckCoach, route: AudienceRoute) -> (weight: Double, lineFader: Double)? {
         // Explicit silence still vetoes closed-fader jitter. Legacy unknown is not a route measurement.
         guard let line = coach.lineFader, line > 0, coach.audible != false,
               coach.hasOpenStem != false, coach.stemRoutingBlocked != true else { return nil }
         if route == .through {
-            return line
+            return (line, line)
         }
         guard let position = coach.crossfader else { return nil }
         let weight = line * min(1, 2 * (route == .left ? 1 - position : position))
-        return weight > 0 ? weight : nil
+        return weight > 0 ? (weight, line) : nil
     }
 
     static func clean(track: PublicTrack?, limit: Int) -> PublicTrack? {
-        guard let track else { return nil }
-        var first = cleanLayer(track, limit: limit)
-        for companion in track.companions {
-            guard let cleaned = cleanLayer(companion, limit: limit) else { continue }
-            if first == nil {
-                first = cleaned
-            } else {
-                first?.companions.append(cleaned)
-            }
+        track?.mapLayers { layer in
+            let title = clean(layer.title, limit: limit)
+            // A rejected supplied title is not approved artist-only data. The feed uses an empty
+            // title only after the deck independently proves its load and route.
+            let artist = title != nil || layer.title.isEmpty ? clean(layer.artist, limit: limit) : nil
+            guard title != nil || artist != nil || layer.artwork != nil else { return nil }
+            return PublicTrack(
+                title: title ?? "", artist: artist ?? "", artwork: layer.artwork, weight: layer.weight,
+                deck: layer.deck, lineFader: layer.lineFader
+            )
         }
-        return first
-    }
-
-    private static func cleanLayer(_ track: PublicTrack, limit: Int) -> PublicTrack? {
-        let title = clean(track.title, limit: limit)
-        guard title != nil || track.artwork != nil else { return nil }
-        return PublicTrack(
-            title: title ?? "", artist: title == nil ? "" : clean(track.artist, limit: limit) ?? "",
-            artwork: track.artwork, weight: track.weight, deck: track.deck
-        )
     }
 
     /// Plain display text, or nil when the value is empty or looks like a path, URL or file name.
     static func clean(_ raw: String?, limit: Int = maxLength) -> String? {
         guard let raw else { return nil }
         var scalars = String.UnicodeScalarView()
+        var hasObscuringScalars = false
         for scalar in raw.unicodeScalars {
+            if !hasObscuringScalars {
+                hasObscuringScalars = canObscureMachineText(scalar)
+            }
+            if scalar.value == 0x200C || scalar.value == 0x200D {
+                scalars.append(scalar) // Orthographic joiners (and emoji ZWJ sequences) are display text.
+                continue
+            }
             switch scalar.properties.generalCategory {
-            case .control, .format, .surrogate, .privateUse, .unassigned, .lineSeparator, .paragraphSeparator:
-                scalars.append(" ")
-            case .spaceSeparator:
+            case .control, .format, .surrogate, .privateUse, .unassigned, .lineSeparator, .paragraphSeparator,
+                 .spaceSeparator:
                 scalars.append(" ")
             default:
                 scalars.append(scalar)
             }
         }
         let text = String(scalars).split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
-        guard !text.isEmpty, !looksMachineSpecific(text) else { return nil }
+        guard !text.isEmpty, !looksMachineSpecific(text),
+              !hasObscuringScalars || hasSafeUnobscuredText(raw) else { return nil }
         guard text.count > limit else { return text }
         return String(text.prefix(limit - 1)) + "…"
+    }
+
+    /// Check a second spelling with invisible noise removed, without changing legitimate display text.
+    private static func hasSafeUnobscuredText(_ raw: String) -> Bool {
+        var scalars = String.UnicodeScalarView()
+        for scalar in raw.unicodeScalars where !canObscureMachineText(scalar) {
+            scalars.append(scalar)
+        }
+        let unobscured = String(scalars)
+        return unobscured.contains(where: { !$0.isWhitespace }) && !looksMachineSpecific(unobscured)
+    }
+
+    private static func canObscureMachineText(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.properties.isDefaultIgnorableCodePoint {
+            return true
+        }
+        switch scalar.properties.generalCategory {
+        case .control, .format, .surrogate, .privateUse, .unassigned:
+            return !scalar.properties.isWhitespace
+        default:
+            return false
+        }
     }
 
     private static func looksMachineSpecific(_ text: String) -> Bool {
@@ -121,7 +146,11 @@ enum AudienceFeed {
         if lower.hasPrefix("/") || lower.contains("\\") || machineFragments.contains(where: { lower.contains($0) }) {
             return true
         }
-        return lower.split(separator: " ").contains { word in
+        // A scheme can follow punctuation, but the suffix of a word like “Profile:” is not a scheme.
+        if lower.contains("file:"), lower.range(of: #"(?<![a-z0-9+.-])file:"#, options: .regularExpression) != nil {
+            return true
+        }
+        return lower.split(whereSeparator: \.isWhitespace).contains { word in
             let token = word.trimmingCharacters(in: tokenPunctuation)
             if token.hasPrefix("www.") || (token.hasPrefix("/") && token.count > 1) || token.contains(":/") {
                 return true
@@ -131,7 +160,7 @@ enum AudienceFeed {
                 return true
             }
             guard let dot = token.lastIndex(of: ".") else { return false }
-            return audioExtensions.contains(String(token[token.index(after: dot)...]))
+            return mediaExtensions.contains(String(token[token.index(after: dot)...]))
         }
     }
 }

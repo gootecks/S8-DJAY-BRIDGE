@@ -12,6 +12,15 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Added
 
+- DJ Rig Audience offers Fixed, Dominant, Split and Follow Faders layouts for
+  Now Playing. Older shows keep Fixed. Follow Faders changes placement and size as the
+  channel fader moves. The crossfader still affects mix weight, not placement in that layout.
+  [#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357).
+- Now Playing can keep Visual running behind it. Artwork, title and artist have
+  separate settings; the title and artist still require sharing to be enabled.
+  [#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348).
+  Attended Mac Preview and private TV comparisons are pending for both changes.
+  Not yet on the S8 or the venue feed.
 - Either S8 panel can open a private **Audience** page with output status, arming,
   Blackout and scene controls. It replaces **NEXT UP** in the default page cycle.
   An explicit queue assignment still opens **NEXT UP**; local **UP NEXT** is unchanged.
@@ -24,8 +33,9 @@ their detailed notes stay in `docs/release-*.md`.
   [#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347).
   Changing tracks no longer needs a stem adjustment.
   Shared text can show without a cover. When djay omits a repeated artist,
-  DJ Rig checks the new track against the library. Stale or ambiguous deck data shows neutral
-  artwork without track text. [#340](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/340).
+  DJ Rig checks the new track against the library. Stale or ambiguous deck data
+  cannot keep a track's cover or text on screen.
+  [#340](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/340).
   Both tracks showed metadata on a private M1 receiver after restoring djay’s
   crossfader. [#346](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/346).
   Venue checks are pending.
