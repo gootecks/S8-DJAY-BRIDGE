@@ -257,7 +257,7 @@ final class PerformanceFaultTests: XCTestCase {
 
     func ready(_ rig: FaultRig, after action: () -> Void) async {
         let ready = expectation(description: "rig returns to ready")
-        let observation = rig.model.$phase.dropFirst().filter { $0 == .ready }.first().sink { _ in ready.fulfill() }
+        let observation = rig.model.$phase.dropFirst().first(where: { $0 == .ready }).sink { _ in ready.fulfill() }
         action()
         await fulfillment(of: [ready], timeout: 1)
         observation.cancel()

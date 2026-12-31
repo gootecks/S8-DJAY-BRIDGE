@@ -9,6 +9,8 @@ op = "2.32.1"
 pkl = "0.32.1"
 rust = { version = "1.99.1", profile = "default", components = ["rust-src"] }
 shellcheck = "0.11.0"
+actionlint = "1.7.12"
+zizmor = "1.30.1"
 shfmt = "3.14.1"
 swiftformat = { version = "0.64.4", no_app = "true", rename_exe = "swiftformat" }
 swiftlint = "0.65.1"
@@ -30,13 +32,13 @@ run = "cargo clippy --locked --all-targets --all-features -- -D warnings"
 
 [tasks."lint:swift"]
 description = "Run SwiftLint; violations not in the baseline fail"
-run = "swiftlint lint --strict --quiet --no-cache --baseline .swiftlint-baseline.json"
+run = "docs/s8/swiftlint.sh lint --strict --quiet --no-cache --baseline .swiftlint-baseline.json"
 
 [tasks."lint:swift:baseline"]
 description = "Rewrite the SwiftLint baseline after deliberately accepting violations"
 run = [
-  "swiftlint lint --quiet --no-cache --write-baseline .swiftlint-baseline.json > /dev/null || test -s .swiftlint-baseline.json",
-  "swiftlint lint --strict --quiet --no-cache --baseline .swiftlint-baseline.json",
+  "docs/s8/swiftlint.sh lint --quiet --no-cache --write-baseline .swiftlint-baseline.json > /dev/null || test -s .swiftlint-baseline.json",
+  "docs/s8/swiftlint.sh lint --strict --quiet --no-cache --baseline .swiftlint-baseline.json",
 ]
 
 [tasks.build]

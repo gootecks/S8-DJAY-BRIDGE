@@ -2,3 +2,5 @@
 --swiftversion 5.9
 --exclude macos/.build,target,dist
 --disable trailingCommas
+# Wrap long lines before SwiftLint's 120-character line_length rejects them.
+--maxwidth 120

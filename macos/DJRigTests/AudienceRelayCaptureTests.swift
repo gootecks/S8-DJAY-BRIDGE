@@ -45,7 +45,7 @@ final class AudienceRelayCaptureTests: XCTestCase {
         try captures.save(host.render(), named: "audience-relay-live-dropouts")
 
         let off = expectation(description: "operator stopped master only")
-        let stopObserver = relay.$state.filter { $0 == .off }.first().sink { _ in off.fulfill() }
+        let stopObserver = relay.$state.first(where: { $0 == .off }).sink { _ in off.fulfill() }
         try host.clickAudience("relayStop")
         await fulfillment(of: [off], timeout: 1)
         stopObserver.cancel()

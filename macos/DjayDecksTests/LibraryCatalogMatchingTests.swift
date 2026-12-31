@@ -9,10 +9,9 @@ private struct Item {
 }
 
 final class LibraryCatalogMatchingTests: XCTestCase {
-    private var directory: URL!
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("matching-\(UUID())")
 
     override func setUpWithError() throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("matching-\(UUID().uuidString)")
         try FileManager.default.createDirectory(
             at: directory.appendingPathComponent("a"), withIntermediateDirectories: true
         )

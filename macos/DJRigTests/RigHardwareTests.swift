@@ -134,7 +134,7 @@ final class RigHardwareTests: XCTestCase {
         let starting = Task { await hardware.start(layout: "default") }
         await fulfillment(of: [agentStopping], timeout: 1)
         let stopping = expectation(description: "hardware accepted stop during start")
-        let observation = hardware.$status.filter { $0 == "Stopping hardware…" }.first().sink { _ in
+        let observation = hardware.$status.first(where: { $0 == "Stopping hardware…" }).sink { _ in
             stopping.fulfill()
         }
         let stopped = Task { await hardware.stop() }

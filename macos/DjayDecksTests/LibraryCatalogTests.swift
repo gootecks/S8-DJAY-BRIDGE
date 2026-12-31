@@ -64,35 +64,30 @@ private final class Library {
 }
 
 final class LibraryCatalogTests: XCTestCase {
-    private var directory: URL!
-    private var database: URL!
-    private var legacyFile: URL!
-    private var currentFile: URL!
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID())")
+    private lazy var database = directory.appendingPathComponent("MediaLibrary.db")
+    private lazy var legacyRoot = directory.appendingPathComponent("legacy")
+    private lazy var currentRoot = directory.appendingPathComponent("current")
+    private lazy var shard = legacyRoot.appendingPathComponent("a")
+    private lazy var legacyFile = shard.appendingPathComponent(DeckFixtures.trackID + ".djayMetadata")
+    private lazy var currentFile = currentRoot.appendingPathComponent(DeckFixtures.trackID + ".djayMetadata")
     private let clock = Clock()
     private let library = Library()
     private var reloaded: XCTestExpectation?
-    private var catalog: LibraryCatalog!
+    private lazy var catalog = LibraryCatalog(
+        databaseURL: database, store: AnalysisStore(legacyRoot: legacyRoot, currentRoot: currentRoot),
+        checkInterval: 5,
+        now: { [clock] in clock.value }, loader: library.load, didReload: { [weak self] _ in
+            self?.reloaded?.fulfill()
+        }
+    )
 
     override func setUpWithError() throws {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent("catalog-\(UUID().uuidString)")
-        let legacyRoot = directory.appendingPathComponent("legacy")
-        let currentRoot = directory.appendingPathComponent("current")
-        let shard = legacyRoot.appendingPathComponent("a")
-        let fileName = DeckFixtures.trackID + ".djayMetadata"
-        legacyFile = shard.appendingPathComponent(fileName)
-        currentFile = currentRoot.appendingPathComponent(fileName)
         for root in [shard, currentRoot] {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         }
-        database = directory.appendingPathComponent("MediaLibrary.db")
         try Data("one".utf8).write(to: database)
-        catalog = LibraryCatalog(
-            databaseURL: database, store: AnalysisStore(legacyRoot: legacyRoot, currentRoot: currentRoot),
-            checkInterval: 5,
-            now: { [clock] in clock.value }, loader: library.load, didReload: { [weak self] _ in
-                self?.reloaded?.fulfill()
-            }
-        )
+        _ = catalog
     }
 
     override func tearDown() {
@@ -108,9 +103,10 @@ final class LibraryCatalogTests: XCTestCase {
     }
 
     private func awaitReload(_ trigger: () -> Void) {
-        reloaded = expectation(description: "reload")
+        let reload = expectation(description: "reload")
+        reloaded = reload
         trigger()
-        wait(for: [reloaded!], timeout: 5)
+        wait(for: [reload], timeout: 5)
     }
 
     private func assertNoReload(_ trigger: () -> Void) {

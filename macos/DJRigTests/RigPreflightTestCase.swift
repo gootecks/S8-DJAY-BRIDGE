@@ -68,11 +68,7 @@ class RigPreflightTestCase: XCTestCase {
 
     let pad = RigMIDISource(id: 10, name: "Launchpad X MIDI Out", isOnline: true)
     let daw = RigMIDISource(id: 20, name: "IAC Bus 1", isOnline: true)
-    private(set) var directory: URL!
-
-    override func setUp() {
-        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: directory)

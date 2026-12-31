@@ -1,5 +1,6 @@
-# Keep SwiftLint's default rules; only the macOS app package is in scope.
+# SwiftLint's default rules with explicit size limits; only the macOS app package is in scope.
 # Upstream violations are grandfathered in .swiftlint-baseline.json; new ones fail.
+# The hook runs --strict, so every warning threshold below is a hard limit.
 included:
   - macos
 
@@ -9,3 +10,33 @@ excluded:
   - dist
   - .omp
   - .agents
+
+opt_in_rules:
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - empty_count
+  - first_where
+  - contains_over_first_not_nil
+  - redundant_nil_coalescing
+
+file_length:
+  warning: 500
+  error: 800
+
+type_body_length:
+  warning: 300
+  error: 400
+
+function_body_length:
+  warning: 50
+  error: 100
+
+# SwiftFormat's wrapMultilineStatementBraces puts the brace of a wrapped condition on its
+# own line; accept that instead of fighting the formatter.
+opening_brace:
+  ignore_multiline_statement_conditions: true
+
+line_length:
+  warning: 120
+  error: 200
+  ignores_urls: true

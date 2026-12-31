@@ -37,8 +37,8 @@ private struct Expected: Decodable {
 }
 
 final class RealLibraryTests: XCTestCase {
-    private var expected: Expected!
-    private var library: [String: [FixtureRow]]!
+    private var expected: Expected?
+    private var library: [String: [FixtureRow]]?
 
     override func setUpWithError() throws {
         let decoder = JSONDecoder()
@@ -47,7 +47,7 @@ final class RealLibraryTests: XCTestCase {
         library = try Fixtures.realLibrary()
     }
 
-    private func assertTracks(_ snapshot: DjayLibrarySnapshot) {
+    private func assertTracks(_ snapshot: DjayLibrarySnapshot, expected: Expected) {
         XCTAssertEqual(snapshot.tracks.count, expected.tracks.count)
         for want in expected.tracks {
             guard let got = snapshot.track(id: want.id) else { return XCTFail("missing track \(want.id)") }
@@ -63,7 +63,7 @@ final class RealLibraryTests: XCTestCase {
         }
     }
 
-    private func assertHistory(_ snapshot: DjayLibrarySnapshot) {
+    private func assertHistory(_ snapshot: DjayLibrarySnapshot, expected: Expected) {
         XCTAssertEqual(snapshot.historySessions.count, expected.sessions.count)
         for want in expected.sessions {
             guard let got = snapshot.historySessions.first(where: { $0.id == want.id }) else {
@@ -88,9 +88,10 @@ final class RealLibraryTests: XCTestCase {
     }
 
     func testDecodedFixturesMatchDjaykit() throws {
-        let snapshot = try DjayLibrarySnapshot(collections: Fixtures.collections(library))
-        assertTracks(snapshot)
-        assertHistory(snapshot)
+        let snapshot = try DjayLibrarySnapshot(collections: Fixtures.collections(XCTUnwrap(library)))
+        let expected = try XCTUnwrap(expected)
+        assertTracks(snapshot, expected: expected)
+        assertHistory(snapshot, expected: expected)
         XCTAssertEqual(snapshot.playlists.map(\.id), [DjayLibrarySnapshot.rootPlaylistID])
         XCTAssertTrue(snapshot.queue.isEmpty)
     }
@@ -100,11 +101,12 @@ final class RealLibraryTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = directory.appendingPathComponent("MediaLibrary.db")
-        try Fixtures.writeDatabase(library, to: database)
+        try Fixtures.writeDatabase(XCTUnwrap(library), to: database)
         let before = try Data(contentsOf: database)
         let snapshot = try DjayLibrarySnapshot.load(databaseURL: database)
-        assertTracks(snapshot)
-        assertHistory(snapshot)
+        let expected = try XCTUnwrap(expected)
+        assertTracks(snapshot, expected: expected)
+        assertHistory(snapshot, expected: expected)
         let localTracks = snapshot.tracks.lazy.filter { $0.unambiguousLocalRecording != nil }.prefix(3)
         XCTAssertEqual(localTracks.count, 3)
         for track in localTracks {
@@ -120,7 +122,7 @@ final class RealLibraryTests: XCTestCase {
     }
 
     func testRealCoPlayNeighbours() throws {
-        let snapshot = try DjayLibrarySnapshot(collections: Fixtures.collections(library))
+        let snapshot = try DjayLibrarySnapshot(collections: Fixtures.collections(XCTUnwrap(library)))
         let anybody = "0e496f3a2a54d2edf10048bb80467009"
         let neighbours = snapshot.coPlayNeighbours(of: anybody)
         XCTAssertFalse(neighbours.before.isEmpty && neighbours.after.isEmpty)

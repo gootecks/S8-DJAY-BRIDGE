@@ -1,6 +1,7 @@
 @testable import DjayLibrary
 import Foundation
 import SQLite3
+import XCTest
 
 struct FixtureRow: Decodable {
     let rowid: Int64
@@ -46,7 +47,7 @@ enum Fixtures {
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         for (collection, rows) in library {
             for row in rows {
-                let blob = Data(base64Encoded: row.data)!
+                let blob = try XCTUnwrap(Data(base64Encoded: row.data))
                 sqlite3_reset(statement)
                 sqlite3_bind_int64(statement, 1, row.rowid)
                 sqlite3_bind_text(statement, 2, collection, -1, transient)

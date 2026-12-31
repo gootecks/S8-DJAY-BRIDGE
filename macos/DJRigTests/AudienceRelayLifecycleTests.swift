@@ -24,7 +24,7 @@ final class AudienceRelayLifecycleTests: XCTestCase {
             await manager.relay.sample { manager.relayRequest }
             XCTAssertEqual(manager.relay.state, .running(relayTestHealth), name)
             let off = expectation(description: "\(name) native teardown")
-            let observer = manager.relay.$state.filter { $0 == .off }.first().sink { _ in off.fulfill() }
+            let observer = manager.relay.$state.first(where: { $0 == .off }).sink { _ in off.fulfill() }
             action(manager)
             XCTAssertNil(manager.relay.request, name)
             await fulfillment(of: [off], timeout: 1)
@@ -68,7 +68,7 @@ final class AudienceRelayLifecycleTests: XCTestCase {
         try manager.startRelay(confirmed: XCTUnwrap(manager.relayRequest))
         await fulfillment(of: [entered], timeout: 1)
         let off = expectation(description: "native stop after delayed start")
-        let observer = manager.relay.$state.filter { $0 == .off }.first().sink { _ in off.fulfill() }
+        let observer = manager.relay.$state.first(where: { $0 == .off }).sink { _ in off.fulfill() }
         manager.cutToBlack()
         XCTAssertEqual(manager.relay.state, .stopping)
         unblock.signal()

@@ -2,6 +2,13 @@ import CoreGraphics
 import CoreText
 import Foundation
 
+let sRGBColorSpace: CGColorSpace = {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+        preconditionFailure("Unable to create the sRGB color space")
+    }
+    return space
+}()
+
 struct RGB {
     let red: UInt8
     let green: UInt8
@@ -14,10 +21,13 @@ struct RGB {
     }
 
     var cgColor: CGColor {
-        CGColor(
-            colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+        guard let color = CGColor(
+            colorSpace: sRGBColorSpace,
             components: [CGFloat(red) / 255, CGFloat(green) / 255, CGFloat(blue) / 255, 1]
-        )!
+        ) else {
+            preconditionFailure("Unable to create the sRGB color")
+        }
+        return color
     }
 }
 
@@ -37,11 +47,14 @@ final class Canvas {
     let context: CGContext
 
     init() {
-        context = CGContext(
+        guard let context = CGContext(
             data: nil, width: Metrics.width, height: Metrics.height, bitsPerComponent: 8,
-            bytesPerRow: Metrics.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bytesPerRow: Metrics.width * 4, space: sRGBColorSpace,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )!
+        ) else {
+            preconditionFailure("Unable to create the canvas bitmap context")
+        }
+        self.context = context
         context.translateBy(x: 0, y: CGFloat(Metrics.height))
         context.scaleBy(x: 1, y: -1)
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
@@ -66,7 +79,9 @@ final class Canvas {
     }
 
     private func line(_ string: String, _ style: TextStyle) -> CTLine {
-        let font = CTFontCreateUIFontForLanguage(style.bold ? .emphasizedSystem : .system, style.size, nil)!
+        guard let font = CTFontCreateUIFontForLanguage(style.bold ? .emphasizedSystem : .system, style.size, nil) else {
+            preconditionFailure("Unable to create the canvas system font")
+        }
         var attributes: [NSAttributedString.Key: Any] = [:]
         attributes[NSAttributedString.Key(kCTFontAttributeName as String)] = font
         attributes[NSAttributedString.Key(kCTForegroundColorAttributeName as String)] = style.color.cgColor
@@ -121,7 +136,10 @@ final class Canvas {
 
     var bitmap: Bitmap {
         let count = Metrics.width * Metrics.height * 4
-        let buffer = UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self), count: count)
+        guard let data = context.data else {
+            preconditionFailure("The canvas bitmap context has no backing buffer")
+        }
+        let buffer = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: count)
         return Bitmap(width: Metrics.width, height: Metrics.height, rgba: Array(buffer))
     }
 }
