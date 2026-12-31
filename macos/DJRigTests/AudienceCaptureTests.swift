@@ -25,8 +25,11 @@ final class AudienceCaptureTests: XCTestCase {
 
     func testEveryPublicSceneIsCapturedAndOnlyBlackoutIsBlack() throws {
         let output = OperatorOutput()
+        var mix = PublicTrack(title: "On Air", artist: "First Artist", weight: 0.85, deck: 1)
+        mix.companions = [PublicTrack(title: "Incoming", artist: "Second Artist", weight: 0.55, deck: 2)]
         let scenes: [(String, PublicScene)] = [
             ("audience-safe", .nowPlaying(nil)), ("audience-now-playing", .nowPlaying(Self.track)),
+            ("audience-mix", .nowPlaying(mix)),
             ("audience-ten", .countdown(10)), ("audience-celebration", .celebration),
             ("audience-blackout", .blackout), ("audience-visual", .visual)
         ]
@@ -342,7 +345,7 @@ extension OperatorHost {
 
 extension AudienceFeed.Selection {
     static func text(_ track: PublicTrack) -> Self {
-        Self(track: track, recording: nil, expiresAt: .infinity)
+        Self(layers: [AudienceFeed.Layer(track: track, recording: nil, expiresAt: .infinity)], checkedAt: 0)
     }
 }
 

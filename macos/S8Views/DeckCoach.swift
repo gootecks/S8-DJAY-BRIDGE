@@ -14,6 +14,8 @@ public struct DeckCoach: Equatable, Codable {
     package let barIn: Int?
     package let barsToNext: Int?
     package let lineFader: Double?
+    package let crossfader: Double?
+    package let stemRoutingBlocked: Bool?
     package let drums: Double?
     package let bass: Double?
     package let harmonic: Double?
@@ -29,14 +31,15 @@ public struct DeckCoach: Equatable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case schema, bpm, key, bar, beat, section, next, barIn, barsToNext
-        case lineFader, drums, bass, harmonic, vocals, audible
+        case lineFader, crossfader, stemRoutingBlocked, drums, bass, harmonic, vocals, audible
     }
 
     package init(
         bpm: Double? = nil, key: String? = nil, bar: Int? = nil, beat: Int? = nil,
         section: String? = nil, next: String? = nil, barIn: Int? = nil, barsToNext: Int? = nil,
         lineFader: Double? = nil, drums: Double? = nil, bass: Double? = nil,
-        harmonic: Double? = nil, vocals: Double? = nil, audible: Bool? = nil
+        harmonic: Double? = nil, vocals: Double? = nil, audible: Bool? = nil,
+        crossfader: Double? = nil, stemRoutingBlocked: Bool? = nil
     ) {
         schema = Self.supportedSchema
         self.bpm = bpm.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
@@ -48,6 +51,8 @@ public struct DeckCoach: Equatable, Codable {
         self.barIn = barIn.flatMap { $0 >= 0 ? $0 : nil }
         self.barsToNext = barsToNext.flatMap { $0 >= 0 ? $0 : nil }
         self.lineFader = Self.volume(lineFader, through: 1)
+        self.crossfader = Self.volume(crossfader, through: 1)
+        self.stemRoutingBlocked = stemRoutingBlocked
         self.drums = Self.volume(drums, through: 2)
         self.bass = Self.volume(bass, through: 2)
         self.harmonic = Self.volume(harmonic, through: 2)
@@ -80,7 +85,9 @@ public struct DeckCoach: Equatable, Codable {
             bass: try? values.decode(Double.self, forKey: .bass),
             harmonic: try? values.decode(Double.self, forKey: .harmonic),
             vocals: try? values.decode(Double.self, forKey: .vocals),
-            audible: try? values.decode(Bool.self, forKey: .audible)
+            audible: try? values.decode(Bool.self, forKey: .audible),
+            crossfader: try? values.decode(Double.self, forKey: .crossfader),
+            stemRoutingBlocked: try? values.decode(Bool.self, forKey: .stemRoutingBlocked)
         )
         func supplied(_ key: CodingKeys) -> Bool {
             values.contains(key) && (try? values.decodeNil(forKey: key)) != true

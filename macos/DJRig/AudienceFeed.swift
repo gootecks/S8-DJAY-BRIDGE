@@ -1,17 +1,22 @@
 import Foundation
 import S8Views
 
-/// Private evidence for the one deck the audience scene may show.
+/// Private evidence for each deck the audience scene may show.
 enum AudienceFeed {
     struct Recording: Equatable {
         let deck: Int
         let load: RigReadout.ResolvedLoad
     }
 
-    struct Selection {
-        let track: PublicTrack?
+    struct Layer {
+        let track: PublicTrack
         let recording: Recording?
         let expiresAt: TimeInterval
+    }
+
+    struct Selection {
+        let layers: [Layer]
+        let checkedAt: TimeInterval
     }
 
     static let maxLength = 80
@@ -25,55 +30,70 @@ enum AudienceFeed {
     private static let tokenPunctuation = CharacterSet.punctuationCharacters
         .subtracting(CharacterSet(charactersIn: "/"))
 
-    /// djay can report transport by motion alone. Require independent mix evidence too:
-    /// a raised channel and a passing crossfader route. Stem levels arrive on change.
-    static func selection(readout: RigReadout, sampledAt: TimeInterval?, now: TimeInterval) -> Selection? {
+    /// A deck must independently prove transport, a raised channel and a passing route.
+    /// Missing stem levels are normal until Neural Mix reports a change.
+    static func selection(
+        readout: RigReadout, sampledAt: TimeInterval?, now: TimeInterval, routes: [Int: AudienceRoute]
+    ) -> Selection? {
         guard let sampledAt, now >= sampledAt else { return nil }
-        var expiresAt = sampledAt + RigFeedState.maxObservationAge / 1000
-        var onAir: Int?
-        for deck in 1 ... 4 {
-            guard let reading = readout.freshReading(deck), !reading.loadUnknown,
-                  let age = reading.observationAgeMilliseconds else { return nil }
-            expiresAt = min(expiresAt, sampledAt + (RigFeedState.maxObservationAge - age) / 1000)
-            guard now < expiresAt else { return nil }
-            let playing = reading.transportPlaying ?? reading.observedPlaying
-            guard reading.hasLoadedTrack else {
-                guard playing != true else { return nil }
-                continue
-            }
-            guard let playing, let snapshot = readout.decks[deck], snapshot.playing == playing else { return nil }
-            guard playing else { continue }
-            // A moving deck explicitly excluded from the mix can be cued in headphones.
-            if snapshot.coach?.audible == false {
-                continue
-            }
-            guard onAir == nil, let coach = snapshot.coach, coach.isRoutedToMain,
-                  coach.hasOpenStem != false else { return nil }
-            onAir = deck
+        let layers = (1 ... 4).compactMap { deck in
+            routes[deck].flatMap { layer(for: deck, in: readout, sampledAt: sampledAt, now: now, route: $0) }
         }
-        return onAir.flatMap { selection(for: $0, in: readout, expiresAt: expiresAt) }
+        return layers.isEmpty ? nil : Selection(layers: layers, checkedAt: now)
     }
 
-    private static func selection(for deck: Int, in readout: RigReadout, expiresAt: TimeInterval) -> Selection? {
-        guard let snapshot = readout.decks[deck] else { return nil }
-        let track = clean(title: snapshot.title, artist: snapshot.artist, limit: maxLength)
+    private static func layer(
+        for deck: Int, in readout: RigReadout, sampledAt: TimeInterval, now: TimeInterval, route: AudienceRoute
+    ) -> Layer? {
+        guard let reading = readout.freshReading(deck), !reading.loadUnknown, reading.hasLoadedTrack,
+              (reading.transportPlaying ?? reading.observedPlaying) == true,
+              let age = reading.observationAgeMilliseconds,
+              let snapshot = readout.decks[deck], snapshot.playing, let coach = snapshot.coach,
+              let weight = weight(coach, route: route) else { return nil }
+        let expiresAt = sampledAt + (RigFeedState.maxObservationAge - age) / 1000
+        guard now < expiresAt else { return nil }
+        let title = clean(snapshot.title)
         let recording = readout.resolvedLoad(for: deck).map { Recording(deck: deck, load: $0) }
-        guard track != nil || recording != nil else { return nil }
-        return Selection(track: track, recording: recording, expiresAt: expiresAt)
+        guard title != nil || recording != nil else { return nil }
+        let track = PublicTrack(
+            title: title ?? "", artist: title == nil ? "" : clean(snapshot.artist) ?? "", weight: weight, deck: deck
+        )
+        return Layer(track: track, recording: recording, expiresAt: expiresAt)
+    }
+
+    private static func weight(_ coach: DeckCoach, route: AudienceRoute) -> Double? {
+        // Explicit silence still vetoes closed-fader jitter. Legacy unknown is not a route measurement.
+        guard let line = coach.lineFader, line > 0, coach.audible != false,
+              coach.hasOpenStem != false, coach.stemRoutingBlocked != true else { return nil }
+        if route == .through {
+            return line
+        }
+        guard let position = coach.crossfader else { return nil }
+        let weight = line * min(1, 2 * (route == .left ? 1 - position : position))
+        return weight > 0 ? weight : nil
     }
 
     static func clean(track: PublicTrack?, limit: Int) -> PublicTrack? {
         guard let track else { return nil }
-        guard var cleaned = clean(title: track.title, artist: track.artist, limit: limit) else {
-            return track.artworkOnly
+        var first = cleanLayer(track, limit: limit)
+        for companion in track.companions {
+            guard let cleaned = cleanLayer(companion, limit: limit) else { continue }
+            if first == nil {
+                first = cleaned
+            } else {
+                first?.companions.append(cleaned)
+            }
         }
-        cleaned.artwork = track.artwork
-        return cleaned
+        return first
     }
 
-    private static func clean(title: String?, artist: String?, limit: Int) -> PublicTrack? {
-        guard let title = clean(title, limit: limit) else { return nil }
-        return PublicTrack(title: title, artist: clean(artist, limit: limit) ?? "")
+    private static func cleanLayer(_ track: PublicTrack, limit: Int) -> PublicTrack? {
+        let title = clean(track.title, limit: limit)
+        guard title != nil || track.artwork != nil else { return nil }
+        return PublicTrack(
+            title: title ?? "", artist: title == nil ? "" : clean(track.artist, limit: limit) ?? "",
+            artwork: track.artwork, weight: track.weight, deck: track.deck
+        )
     }
 
     /// Plain display text, or nil when the value is empty or looks like a path, URL or file name.

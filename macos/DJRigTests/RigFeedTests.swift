@@ -3,6 +3,34 @@ import Foundation
 import XCTest
 
 final class RigFeedTests: XCTestCase {
+    func testDeckSnapshotsProjectCrossfaderAndRevokeItOnSourceLoss() throws {
+        var state = RigFeedState(phase: .open)
+        try deliver(rigSource(1, at: 1000), to: &state)
+        let coach: [String: Any] = [
+            "schema": "coach/1", "line_fader": 0.8, "crossfader": 0.25, "stem_routing_blocked": true
+        ]
+        for deck in 1 ... 4 {
+            try deliver(rigDeck(UInt64(deck + 1), at: 1010, deck: deck, with: ["coach": coach]), to: &state)
+            let snapshot = state.snapshot(at: 1010).decks[deck]?.coach
+            XCTAssertEqual(snapshot?.crossfader, 0.25)
+            XCTAssertEqual(snapshot?.stemRoutingBlocked, true)
+            XCTAssertNil(snapshot?.audible)
+        }
+        var malformed = coach
+        malformed["crossfader"] = 1.1
+        try deliver(rigDeck(6, at: 1020, with: ["coach": malformed]), to: &state)
+        XCTAssertNil(state.snapshot(at: 1020).decks[3]?.coach?.crossfader)
+        XCTAssertEqual(state.snapshot(at: 1020).decks[3]?.coach?.lineFader, 0.8)
+
+        try deliver(rigSource(7, at: 1030, state: "stale"), to: &state)
+        for deck in 1 ... 4 {
+            XCTAssertNil(state.snapshot(at: 1030).decks[deck]?.coach?.crossfader)
+        }
+        try deliver(rigSource(8, at: 1040), to: &state)
+        try deliver(rigDeck(9, at: 1050, with: ["coach": ["schema": "coach/1"]]), to: &state)
+        XCTAssertNil(state.snapshot(at: 1050).decks[3]?.coach?.crossfader)
+    }
+
     func testProducerFixturesPreservePlaybackProvenance() throws {
         let url = try XCTUnwrap(Bundle.module.url(
             forResource: "deck-state-v2.fixtures", withExtension: "json", subdirectory: "Fixtures"

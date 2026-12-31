@@ -93,7 +93,9 @@ final class RigModel: ObservableObject {
         service.start()
         monitor = Task { [weak self] in
             while !Task.isCancelled {
-                self?.poll()
+                let routes = self?.needsAudienceMix == true ? await AudienceRoute.read() : [:]
+                guard !Task.isCancelled else { return }
+                self?.poll(routes: routes)
                 try? await Task.sleep(nanoseconds: self?.monitorDelayNanoseconds ?? 250_000_000)
             }
         }
@@ -326,7 +328,11 @@ extension RigModel {
         }
     }
 
-    func poll() {
+    var needsAudienceMix: Bool {
+        phase == .ready && !showingExample && replay == nil && audience.armed && audience.mode == .nowPlaying
+    }
+
+    func poll(routes: [Int: AudienceRoute] = [:]) {
         mirrorSelection()
         let now = ProcessInfo.processInfo.systemUptime
         let running = phase == .ready && hardware.isRunning
@@ -365,7 +371,9 @@ extension RigModel {
         if previousWait != refreshWait, refreshFailure == previousWait?.rawValue {
             refreshFailure = refreshWait?.rawValue
         }
-        publishAudience(now: now)
+        audience.update(needsAudienceMix ? AudienceFeed.selection(
+            readout: readout, sampledAt: now, now: now, routes: routes
+        ) : nil)
         render()
     }
 
@@ -387,13 +395,5 @@ extension RigModel {
             return
         }
         output.render(workspace, decks: panels.readout.decks, present: hardware.present)
-    }
-
-    private func publishAudience(now: TimeInterval) {
-        guard phase == .ready, !showingExample, replay == nil, audience.armed, audience.mode == .nowPlaying else {
-            audience.update(nil)
-            return
-        }
-        audience.update(AudienceFeed.selection(readout: panels.readout, sampledAt: readoutUptime, now: now))
     }
 }

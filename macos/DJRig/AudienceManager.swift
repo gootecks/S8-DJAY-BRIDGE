@@ -374,9 +374,7 @@ extension AudienceManager {
             )
         }
         guard force || next != scene else { return }
-        // Remove the old canvas immediately; otherwise it can keep drawing the
-        // previous title until SwiftUI has processed the scene change.
-        if case .nowPlaying(.some) = scene, next != scene, next != .blackout {
+        if AudienceArtModel.needsBlackout(from: scene, to: next) {
             presenter.present(.blackout)
         }
         scene = next
