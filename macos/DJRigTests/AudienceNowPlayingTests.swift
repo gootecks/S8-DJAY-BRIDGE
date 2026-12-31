@@ -20,25 +20,27 @@ private final class AudienceCoverGate {
 }
 
 extension AudienceCaptureTests {
-    /// Short silent M4As with original geometric covers. Only the file lookup is substituted;
+    /// Short silent M4As, with and without original geometric covers. Only the file lookup is substituted;
     /// the deck-state decoder, mix gate, embedded reader and preview window are the app's.
-    private func fixturePlayback() -> AudiencePlayback {
+    func fixturePlayback() -> AudiencePlayback {
         AudiencePlayback { await AudienceCaptureTests.fixtureCover($0) }
     }
 
+    nonisolated static func fixtureURL(_ id: String) -> URL? {
+        Bundle.module.url(forResource: id, withExtension: "m4a", subdirectory: "Fixtures/Audience")
+    }
+
     private nonisolated static func fixtureCover(_ id: String) async -> CGImage? {
-        guard let url = Bundle.module.url(
-            forResource: id, withExtension: "m4a", subdirectory: "Fixtures/Audience"
-        ) else { return nil }
+        guard let url = fixtureURL(id) else { return nil }
         return await AudienceCover.embedded(in: url)
     }
 
-    private func receive(_ record: [String: Any], in feed: inout RigFeedState, at time: Double) throws {
+    func receive(_ record: [String: Any], in feed: inout RigFeedState, at time: Double) throws {
         let data = try JSONSerialization.data(withJSONObject: record)
         try feed.receive(HubFrame.makeDecoder().decode(HubFrame.self, from: data), at: time)
     }
 
-    private func selection(
+    func selection(
         in feed: RigFeedState, at time: Double, sampledAt: TimeInterval = ProcessInfo.processInfo.systemUptime
     ) throws -> AudienceFeed.Selection {
         try XCTUnwrap(AudienceFeed.selection(
@@ -189,18 +191,6 @@ extension AudienceCaptureTests {
         XCTAssertFalse(manager.shareTrack)
         XCTAssertNil(playback.current(sharing: true))
         try captures.finish()
-    }
-
-    private func feedForDeckB() throws -> RigFeedState {
-        var feed = RigFeedState(phase: .open)
-        try receive(rigSource(1, at: 5000), in: &feed, at: 5000)
-        for (offset, deck) in [1, 3, 4].enumerated() {
-            let empty = rigDeck(UInt64(offset + 2), at: 5000, deck: deck, with: [
-                "state": "unloaded", "loaded": false, "playing": false
-            ])
-            try receive(empty, in: &feed, at: 5000)
-        }
-        return feed
     }
 
     func testFreshDeckBLoadImmediatelyReplacesArtWithCurrentMetadata() async throws {
