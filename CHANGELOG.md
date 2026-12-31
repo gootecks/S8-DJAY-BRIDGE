@@ -15,7 +15,8 @@ their detailed notes stay in `docs/release-*.md`.
 - DJ Rig Audience Now Playing shows embedded cover art from the resolved local
   recording on each confirmed on-air deck. With djay’s Default curve, covers
   and shared text fade with the channel faders and crossfader assignments.
-  [#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347). Not yet on the S8.
+  Moving a fader no longer blanks the whole preview between frames.
+  [#347](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/347). Flicker fix: not yet on the S8.
   Changing tracks no longer needs a stem adjustment.
   Shared text can show without a cover. When djay omits a repeated artist,
   DJ Rig checks the new track against the library. Stale or ambiguous deck data shows neutral
