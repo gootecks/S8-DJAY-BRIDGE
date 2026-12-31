@@ -22,14 +22,18 @@ their detailed notes stay in `docs/release-*.md`.
 - Either S8 panel can open a private **Audience** page with output status, arming,
   Blackout and layer controls. It replaces **NEXT UP** in the default page cycle.
   An explicit queue assignment still opens **NEXT UP**; local **UP NEXT** is unchanged.
-  [#356](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/356). Not yet on the S8.
+  [#356](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/356).
+  Both Audience pages were checked on the S8 in
+  [local build 207](docs/s8/audience-207-validation.md).
 - DJ Rig Audience can combine Visual, Countdown and Now Playing. The Mac and both
   S8 panels share independent switches and show which layers are actually visible.
   Countdown has its own space; the celebration takes priority over deck cards
   without stopping Visual. All off stays armed in black. Blackout cuts all layers,
   and enabling a layer never grants text sharing or changes audio routing.
   [#358](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/358).
-  Private TV and venue checks are pending. Not yet on the S8.
+  [Local build 207](docs/s8/audience-207-validation.md) covered S8 layer changes,
+  Blackout and Resume, plus a private Apple TV rehearsal with Built-in Visual.
+  MacBook and venue checks are still pending.
 - DJ Rig Audience Now Playing shows embedded cover art from the resolved local
   recording on each confirmed on-air deck. With djay’s Default curve, covers
   and shared text fade with the channel faders and crossfader assignments.

@@ -36,7 +36,7 @@ max-level: 2
   ([#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
   These features and recovery diagnostics are not in the 0.9.2 download. See the
   [operator guide](user-guide.md#audience-output) and
-  [pending off-air checks](audience-rehearsal.md#private-layout-comparison).
+  [private validation record](audience-207-validation.md).
 - **S8 crossfader assignments from source:** Start leaves djay's assignments
   unchanged with either preset. This fix is not in the 0.9.2 download. See
   [crossfader setup](user-guide.md#controls-default-layout)
@@ -176,10 +176,10 @@ explain when external arming is blocked
 deck evidence after reconnect
 ([#355](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/355)).
 [Display recovery](app.md#audience-output-178) and
-[deck recovery](app.md#connect-live-deck-data) are separate checks. Local Preview
-does not verify MacBook relaunch recovery, Apple TV over AirPlay or the physical S8.
-Those checks remain outstanding, including continuous Visual and layer legibility on TV
-and all eight combinations from both physical panels.
+[deck recovery](app.md#connect-live-deck-data) are separate checks. Private validation
+covered both S8 Audience pages and a Built-in Visual rehearsal on Apple TV; it did
+not qualify the MacBook or venue setup. MacBook relaunch recovery, Syphon on Apple TV
+and all eight combinations from each physical panel still need their own checks.
 
 Verified C/D waveforms can scroll across adjacent sections of analysis. The
 [prior attended batch (#317)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/317)

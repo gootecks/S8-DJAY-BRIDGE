@@ -8,9 +8,13 @@ issues: [178, 181, 187, 298, 337, 340, 348, 354, 355, 356, 357, 358]
 
 This plan checks one wireless feed from the Mac to the venue splitter before a show.
 It covers [DJ Rig's audience output](app.md#audience-output-178), independent of the
-S8. The 0.9.2 release does not qualify the venue feed. Every measurement below is
-untested; record only what you observe on the venue setup. Do not depend on video to perform.
-The independent layer and S8 controls below require a source build.
+S8. The 0.9.2 release does not qualify the venue feed. Record only what you observe
+on the venue setup. Do not depend on video to perform. The independent layer and
+S8 controls below require a source build.
+
+The [private build 207 checks](audience-207-validation.md) cover a Mac mini, both
+physical panels and a private Apple TV. They do not fill the venue measurements
+below or qualify the MacBook setup.
 
 <?toc
 max-level: 2
@@ -237,7 +241,8 @@ use only test-safe material.
 
 Use a source build on the MacBook with a private Apple TV set to extend the display.
 Keep the venue feed blanked and the wired master and cue routes unchanged. Use an
-approved, attended off-air run for any S8 output. Not yet on the S8.
+approved, attended off-air run for any S8 output. The Mac mini checks are documented
+[separately](audience-207-validation.md); repeat the applicable checks on the show Mac.
 
 ### Audience output recovery
 
@@ -294,8 +299,9 @@ approval for physical checks. Keep the venue feed blanked; panel previews are no
 
 ## Measurements
 
-Replace pending or untested results only with a dated observation from the listed setup.
-Do not carry over prior builds' results. The layer and layout comparisons need an attended run.
+Replace pending or untested results only with a dated observation from the setup
+being qualified. Do not carry over results from a private Mac mini run or a
+different build. The layer and layout comparisons need an attended run.
 
 | Item                                   | Dated observation |
 | -------------------------------------- | ----------------- |
