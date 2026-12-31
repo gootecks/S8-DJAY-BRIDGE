@@ -116,8 +116,15 @@ extension AudienceView {
     }
 
     private func nowPlayingDescription(_ track: PublicTrack?) -> String {
-        let artwork = track?.artwork == nil ? "generated artwork" : "embedded artwork"
-        guard let fields = AudienceArtCopy.fields(track) else {
+        let layers = track?.visibleLayers ?? []
+        if layers.count > 1 {
+            let hasText = layers.contains { AudienceArtCopy.fields($0) != nil }
+            let content = hasText ? "artwork and shared text" : "artwork only"
+            return "Now Playing · \(layers.count) decks · \(content)"
+        }
+        let layer = layers.first
+        let artwork = layer?.artwork == nil ? "generated artwork" : "embedded artwork"
+        guard let fields = AudienceArtCopy.fields(layer) else {
             return "Now Playing · \(artwork) only"
         }
         let text = if fields.artist.isEmpty {

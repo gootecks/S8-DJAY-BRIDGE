@@ -4,11 +4,59 @@ import Foundation
 /// Scene drawing from public text and artwork, with locally generated visuals as a fallback.
 enum AudienceArtScenes {
     static func nowPlaying(_ ctx: CGContext, _ bounds: CGRect, _ track: PublicTrack?) {
+        let layers = track?.visibleLayers ?? []
+        guard let first = layers.first else {
+            drawNowPlayingLayer(ctx, bounds, artwork: nil, fields: nil)
+            return
+        }
+        if first.deck == nil, layers.count == 1 {
+            drawWeightedLayer(ctx, bounds, first)
+            return
+        }
+
+        // Keep A/B above C/D even when only one deck remains audible.
+        let width = bounds.width / 2
+        let height = bounds.height / 2
+        for (index, layer) in layers.enumerated() {
+            let deck = layer.deck ?? index + 1
+            let tile = CGRect(
+                x: bounds.minX + (deck.isMultiple(of: 2) ? width : 0),
+                y: bounds.minY + (deck <= 2 ? height : 0),
+                width: width,
+                height: height
+            )
+            drawWeightedLayer(ctx, tile, layer)
+        }
+    }
+
+    private static func drawWeightedLayer(_ ctx: CGContext, _ tile: CGRect, _ track: PublicTrack) {
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.translateBy(x: tile.minX, y: tile.minY)
+        let bounds = CGRect(origin: .zero, size: tile.size)
+        ctx.clip(to: bounds)
+        let opacity = track.opacity
+        let fields = AudienceArtCopy.fields(track)
+        ctx.setAlpha(opacity)
+        // Only multiple draws need a group so gain applies to the composed element.
+        let grouped = opacity < 1 && (fields != nil || track.artwork == nil)
+        if grouped {
+            ctx.beginTransparencyLayer(in: bounds, auxiliaryInfo: nil)
+        }
+        drawNowPlayingLayer(ctx, bounds, artwork: track.artwork, fields: fields)
+        if grouped {
+            ctx.endTransparencyLayer()
+        }
+    }
+
+    private static func drawNowPlayingLayer(
+        _ ctx: CGContext, _ bounds: CGRect, artwork: CGImage?, fields: (title: String, artist: String)?
+    ) {
         let margin = bounds.height * 0.08
-        guard let fields = AudienceArtCopy.fields(track) else {
+        guard let fields else {
             let side = min(bounds.width, bounds.height) * 0.45
             let square = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
-            drawArtwork(ctx, square, track?.artwork, fields: nil)
+            drawArtwork(ctx, square, artwork, fields: nil)
             return
         }
         let landscape = bounds.width >= bounds.height
@@ -28,7 +76,7 @@ enum AudienceArtScenes {
                 height: bounds.height * 0.4
             )
         }
-        drawArtwork(ctx, art, track?.artwork, fields: fields)
+        drawArtwork(ctx, art, artwork, fields: fields)
         drawTrack(ctx, fields, textBox, landscape ? .leading : .center, bounds.height / 1080)
     }
 

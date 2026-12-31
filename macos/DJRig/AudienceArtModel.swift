@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Drives the off-main engine for one canvas. Only countdown ticks keep the last
-/// picture while rendering. Scene changes, resizing and render failures go black.
+/// Drives the off-main engine for one canvas. Keep the last picture during countdown
+/// ticks and safe gain changes, but never hold revoked or replaced content.
 @MainActor
 final class AudienceArtModel: ObservableObject {
     static let frameMaxAge: TimeInterval = 1
@@ -10,6 +10,14 @@ final class AudienceArtModel: ObservableObject {
 
     @Published private(set) var image: CGImage?
 
+    private enum Transition {
+        case clear
+        case countdown
+        case gain
+        case withdraw(Set<Int>)
+    }
+
+    private var withheldDecks: Set<Int> = []
     private var engine: AudienceArtEngine?
     private var barrier: UInt64 = 0
     private var scene = PublicScene.blackout
@@ -28,10 +36,7 @@ final class AudienceArtModel: ObservableObject {
         let size = AudienceArtRequest.pixelSize(points: points, scale: scale)
         let resized = size?.width != pixels?.width || size?.height != pixels?.height
         let changed = scene != self.scene || resized
-        let keepPicture = switch (self.scene, scene) {
-        case (.countdown, .countdown): !resized
-        default: false
-        }
+        let transition = changed && !resized ? Self.transition(from: self.scene, to: scene) : .clear
         self.scene = scene
         pixels = size
         self.frames = frames
@@ -39,15 +44,63 @@ final class AudienceArtModel: ObservableObject {
             if timer == nil {
                 started = Date()
             }
-            // Even when holding a displayed countdown, reject any older tick still rendering.
-            barrier = (engine?.latestSequence ?? 0) + 1
-            if !keepPicture {
-                image = nil
-            }
+            apply(transition)
         }
         schedule()
         guard changed else { return }
         render()
+    }
+
+    private func apply(_ transition: Transition) {
+        // In-flight gain-only frames remain eligible, even during a fast fader sweep.
+        if case .gain = transition {
+            return
+        }
+        barrier = (engine?.latestSequence ?? 0) + 1
+        switch transition {
+        case .clear:
+            withheldDecks.removeAll()
+            image = nil
+        case let .withdraw(decks):
+            objectWillChange.send()
+            withheldDecks.formUnion(decks)
+        case .countdown, .gain:
+            break
+        }
+    }
+
+    private static func transition(from previous: PublicScene, to next: PublicScene) -> Transition {
+        switch (previous, next) {
+        case (.countdown, .countdown):
+            return .countdown
+        case let (.nowPlaying(old?), .nowPlaying(new?)):
+            let before = old.visibleLayers
+            let after = new.visibleLayers
+            let withdrawn = before.filter { layer in
+                !after.contains { layer.matchesContent(of: $0) }
+            }
+            if withdrawn.isEmpty {
+                return .gain
+            }
+            let decks = Set(withdrawn.compactMap(\.deck))
+            // Only retain a composite when every withdrawn layer occupied its own deck slot.
+            return decks.count == withdrawn.count && withdrawn.count < before.count ? .withdraw(decks) : .clear
+        default:
+            return .clear
+        }
+    }
+
+    /// Select a safe picture even before SwiftUI's scene-change callback reaches the model.
+    func picture(for next: PublicScene) -> (image: CGImage, withheldDecks: Set<Int>)? {
+        guard let image else { return nil }
+        if scene == next {
+            return (image, withheldDecks)
+        }
+        switch Self.transition(from: scene, to: next) {
+        case .clear: return nil
+        case let .withdraw(decks): return (image, withheldDecks.union(decks))
+        case .countdown, .gain: return (image, withheldDecks)
+        }
     }
 
     func stop() {
@@ -55,6 +108,7 @@ final class AudienceArtModel: ObservableObject {
         timer = nil
         barrier = (engine?.latestSequence ?? 0) + 1
         image = nil
+        withheldDecks.removeAll()
         scene = .blackout
         pixels = nil
     }
@@ -105,6 +159,8 @@ final class AudienceArtModel: ObservableObject {
 
     func accept(_ sequence: UInt64, _ picture: CGImage?) {
         guard sequence >= barrier, scene != .blackout else { return }
+        barrier = sequence + 1
         image = picture
+        withheldDecks.removeAll()
     }
 }

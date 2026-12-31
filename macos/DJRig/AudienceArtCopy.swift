@@ -37,14 +37,16 @@ enum AudienceArtCopy {
     static func lines(for scene: PublicScene) -> [String] {
         switch scene {
         case .blackout, .visual:
-            return []
+            []
         case let .nowPlaying(track):
-            guard let fields = fields(track) else { return [] }
-            return [nowPlayingLabel, fields.title, fields.artist].filter { !$0.isEmpty }
+            (track?.visibleLayers ?? []).flatMap { layer -> [String] in
+                guard let fields = fields(layer) else { return [] }
+                return [nowPlayingLabel, fields.title, fields.artist].filter { !$0.isEmpty }
+            }
         case let .countdown(seconds):
-            return [countdownText(seconds)]
+            [countdownText(seconds)]
         case .celebration:
-            return [celebrationYear, celebrationGreeting]
+            [celebrationYear, celebrationGreeting]
         }
     }
 }

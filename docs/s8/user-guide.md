@@ -490,9 +490,11 @@ for review. See the [controls, shows and lock reference](app.md#dj-rig-controls-
 - **Countdown.** Use **Schedule settings** for the venue time zone and display delay.
   At local midnight on 1 January 2027 it celebrates once, then goes black. A bad zone is black.
   **Rehearse 35 min** runs from armed, unlocked and not manually cut, without changing the Mac clock.
-- **Now Playing (source builds).** Keep the crossfader centered and one playing
-  channel up. DJ Rig can show its local cover without you touching the stems.
-  Cue alone does not count. Stale or uncertain data gives generated art without text.
+- **Now Playing (source builds).** Use djay’s **Default** crossfade curve.
+  Each playing track fades with its channel fader and its assigned side of the
+  crossfader. **Through** follows the channel fader alone. You can blend tracks
+  without centering the crossfader. Cue alone does not count. DJ Rig hides tracks
+  when it cannot verify the mix or the track data is stale.
 - **Show title and artist to the audience** adds text even without a cover.
   If djay omits a repeated artist, the library must confirm it. Sharing starts off.
   Turning it off hides text at once but not lettering in art. Preview privately.
