@@ -28,6 +28,7 @@ issues:
     356,
     357,
     358,
+    362,
   ]
 ---
 
@@ -484,6 +485,10 @@ Use Mac Preview to compare [Now Playing layouts and privacy](audience.md#now-pla
 Layout and fields are Mac setup controls. Performance Lock allows layer changes,
 Blackout, Resume output, Close / Stop and revoking sharing, but not arming, granting
 sharing, changing setup or starting a rehearsal. Switching on Now Playing never grants sharing.
+
+In source builds, a local track imported after DJ Rig starts can show its embedded
+cover once DJ Rig confirms the recording. Leave it playing. You do not need to
+reload the deck, restart DJ Rig or enable text sharing.
 
 See the [private S8 and Apple TV results](audience-207-validation.md) for the
 checks made on build 207. The [venue rehearsal](audience-rehearsal.md) is still pending.
