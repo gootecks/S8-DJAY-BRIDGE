@@ -16,7 +16,7 @@ final class RigAudienceControlsTests: XCTestCase {
             rig.button(2, on: side, down: false)
             rig.turn(1, on: other, delta: 50)
             XCTAssertTrue(rig.recorder.opens.isEmpty)
-            XCTAssertEqual(rig.manager.mode, .blackout)
+            XCTAssertTrue(rig.manager.layers.isEmpty)
             XCTAssertEqual(rig.workspace.page(other), .deck)
 
             rig.button(2, on: side, down: true)
@@ -32,13 +32,14 @@ final class RigAudienceControlsTests: XCTestCase {
             rig.turn(1, on: side, delta: 50)
             rig.turn(2, on: side, delta: 75)
             rig.turn(1, on: side, delta: -50)
-            XCTAssertEqual(rig.status(on: side)?.scene, "Countdown")
+            XCTAssertEqual(rig.status(on: side)?.countdown, .hidden)
+            XCTAssertEqual(rig.status(on: side)?.visual, .off)
             rig.turn(2, on: side, delta: -50)
-            XCTAssertEqual(rig.status(on: side)?.scene, "Black")
+            XCTAssertEqual(rig.status(on: side)?.countdown, .off)
             rig.turn(3, on: side, delta: 50)
             rig.turn(4, on: side, delta: 80)
-            XCTAssertEqual(rig.status(on: side)?.scene, "Now Playing")
-            XCTAssertEqual(rig.recorder.scenes.last, .nowPlaying(nil))
+            XCTAssertEqual(rig.status(on: side)?.nowPlaying, .hidden)
+            XCTAssertNil(rig.manager.scene.publicTrack)
             XCTAssertFalse(rig.manager.shareTrack)
             XCTAssertTrue(rig.midi.isEmpty)
         }
@@ -71,17 +72,59 @@ final class RigAudienceControlsTests: XCTestCase {
         XCTAssertEqual(rig.recorder.scenes, [.blackout, .visual])
 
         rig.turn(2, on: .left, delta: 25)
-        XCTAssertEqual(rig.manager.mode, .countdown)
-        rig.turn(1, on: .right, delta: 25)
-        XCTAssertEqual(rig.manager.mode, .visual)
+        XCTAssertEqual(rig.manager.layers, [.visual, .countdown])
         let scenes = rig.recorder.scenes
+        rig.turn(1, on: .right, delta: 25)
+        XCTAssertEqual(rig.manager.layers, [.visual, .countdown])
+        XCTAssertEqual(rig.recorder.scenes, scenes)
 
         rig.turn(1, on: .right, delta: -49)
         rig.turn(1, on: .right, delta: 1)
         rig.turn(1, on: .right, delta: -1)
         XCTAssertEqual(rig.recorder.scenes, scenes)
         rig.turn(1, on: .right, delta: -49)
+        XCTAssertEqual(rig.manager.layers, [.countdown])
         XCTAssertEqual(rig.recorder.scenes.last, .blackout)
+    }
+
+    func testAllEightCombinationsFromEitherPanelMacAndMixedCommands() {
+        let paths: [[PanelSide?]] = [[.left], [.right], [nil], [.left, .right, nil]]
+        let steps: [(LayerEncoder, AudienceLayers)] = [
+            (.visual, [.visual]),
+            (.countdown, [.visual, .countdown]),
+            (.visual, [.countdown]),
+            (.nowPlaying, [.countdown, .nowPlaying]),
+            (.visual, [.visual, .countdown, .nowPlaying]),
+            (.countdown, [.visual, .nowPlaying]),
+            (.visual, [.nowPlaying]),
+            (.nowPlaying, [])
+        ]
+        for path in paths {
+            let rig = makeRig()
+            defer { rig.manager.shutdown() }
+            rig.workspace.show(.audience, on: .left)
+            rig.workspace.show(.audience, on: .right)
+            rig.manager.armPreview()
+            for (index, (encoder, expected)) in steps.enumerated() {
+                let side = path[index % path.count]
+                rig.set(encoder, expected: expected, on: side)
+                let presented = rig.recorder.scenes
+                rig.set(encoder, expected: expected, on: side)
+                XCTAssertEqual(rig.recorder.scenes, presented, "Repeated turns must not republish")
+                XCTAssertEqual(rig.manager.layers, expected, "Wrong enabled layers at step \(index)")
+                XCTAssertEqual(rig.status(on: .left), rig.status(on: .right))
+                XCTAssertEqual(rig.status(on: .left)?.visual, expected.contains(.visual) ? .visible : .off)
+                XCTAssertEqual(rig.status(on: .left)?.countdown, expected.contains(.countdown) ? .hidden : .off)
+                XCTAssertEqual(rig.status(on: .left)?.nowPlaying, expected.contains(.nowPlaying) ? .hidden : .off)
+                XCTAssertFalse(rig.manager.shareTrack)
+                XCTAssertFalse(rig.manager.cutActive)
+            }
+            XCTAssertTrue(rig.manager.armed)
+            XCTAssertEqual(rig.manager.scene, .blackout)
+            XCTAssertEqual(rig.workspace.page(.left), .audience)
+            XCTAssertEqual(rig.workspace.page(.right), .audience)
+            XCTAssertTrue(rig.midi.isEmpty)
+        }
     }
 
     func testPartialTurnsExpireAcrossGapRouteChangesAndPageExit() {
@@ -131,12 +174,15 @@ final class RigAudienceControlsTests: XCTestCase {
         rig.button(3, on: .right, down: false)
         XCTAssertEqual(rig.status(on: .left), rig.status(on: .right))
         XCTAssertEqual(rig.status(on: .left)?.cut, true)
-        XCTAssertEqual(rig.status(on: .left)?.scene, "Visual")
+        XCTAssertEqual(rig.status(on: .left)?.visual, .hidden)
         rig.turn(3, on: .left, delta: 50)
-        XCTAssertEqual(rig.status(on: .right)?.scene, "Now Playing")
+        XCTAssertEqual(rig.status(on: .right)?.nowPlaying, .hidden)
+        XCTAssertEqual(rig.manager.layers, [.visual, .nowPlaying])
         XCTAssertEqual(rig.recorder.scenes.last, .blackout)
         rig.tap(3, on: .left)
-        XCTAssertEqual(rig.recorder.scenes.last, .nowPlaying(nil))
+        XCTAssertEqual(rig.status(on: .right)?.visual, .visible)
+        XCTAssertEqual(rig.status(on: .right)?.nowPlaying, .hidden)
+        XCTAssertNil(rig.manager.scene.publicTrack)
 
         let scenes = rig.recorder.scenes
         rig.tap(8, on: .right)
@@ -170,7 +216,7 @@ final class RigAudienceControlsTests: XCTestCase {
         XCTAssertTrue(rig.recorder.scenes.isEmpty)
     }
 
-    func testLockBlocksArmButPermitsSceneChangesBlackoutAndStop() {
+    func testLockBlocksArmButPermitsLayerChangesBlackoutAndStop() {
         let rig = makeRig()
         defer { rig.manager.shutdown() }
         rig.workspace.show(.audience, on: .right)
@@ -186,9 +232,14 @@ final class RigAudienceControlsTests: XCTestCase {
         rig.manager.setShareTrack(true) // Only the Mac grants this consent.
         rig.manager.locked = true
         rig.turn(1, on: .right, delta: 50)
+        rig.turn(2, on: .right, delta: 50)
+        XCTAssertEqual(rig.manager.layers, [.visual, .countdown])
         XCTAssertEqual(rig.recorder.scenes.last, .visual)
         rig.tap(3, on: .right)
+        rig.turn(3, on: .right, delta: 50)
+        rig.turn(2, on: .right, delta: -50)
         XCTAssertEqual(rig.recorder.scenes.last, .blackout)
+        XCTAssertEqual(rig.manager.layers, [.visual, .nowPlaying])
         rig.tap(2, on: .right)
         XCTAssertEqual(rig.recorder.closes, 1)
         XCTAssertEqual(rig.status(on: .right)?.armed, false)
@@ -214,6 +265,7 @@ final class RigAudienceControlsTests: XCTestCase {
         rig.manager.setShareTrack(true)
         rig.setDisplay(nil)
         rig.output.onLoss?()
+        XCTAssertTrue(rig.manager.layers.isEmpty)
         XCTAssertEqual(rig.status(on: .left)?.armed, false)
         XCTAssertTrue(rig.status(on: .left)?.guidance.hasPrefix("On Mac: ") == true)
         XCTAssertFalse(rig.manager.shareTrack)
@@ -226,7 +278,8 @@ final class RigAudienceControlsTests: XCTestCase {
         rig.tap(2, on: .left)
         XCTAssertEqual(rig.recorder.opens, [nil, Fixture.displayID, 99])
         XCTAssertEqual(rig.recorder.scenes.last, .blackout)
-        XCTAssertEqual(rig.status(on: .left)?.scene, "Black")
+        XCTAssertEqual(rig.status(on: .left)?.nowPlaying, .off)
+        XCTAssertTrue(rig.manager.layers.isEmpty)
         XCTAssertFalse(rig.manager.shareTrack)
     }
 }
@@ -258,7 +311,7 @@ extension RigAudienceControlsTests {
         rig.tap(2, on: .left)
         XCTAssertEqual(captured, "left.button.2")
         XCTAssertTrue(rig.recorder.opens.isEmpty)
-        XCTAssertEqual(rig.manager.mode, .blackout)
+        XCTAssertTrue(rig.manager.layers.isEmpty)
         XCTAssertEqual(rig.workspace.page(.left), .audience)
     }
 
@@ -294,6 +347,20 @@ extension RigAudienceControlsTests {
 }
 
 private extension RigAudienceControlsTests {
+    enum LayerEncoder: Int {
+        case visual = 1
+        case countdown
+        case nowPlaying
+
+        var layer: AudienceLayers {
+            switch self {
+            case .visual: .visual
+            case .countdown: .countdown
+            case .nowPlaying: .nowPlaying
+            }
+        }
+    }
+
     func makeRig(uptime: @escaping () -> TimeInterval = { 1 }) -> Fixture {
         let name = "RigAudienceControlsTests.\(UUID().uuidString)"
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
@@ -343,6 +410,15 @@ private extension RigAudienceControlsTests {
         func tap(_ slot: Int, on side: PanelSide) {
             button(slot, on: side, down: true)
             button(slot, on: side, down: false)
+        }
+
+        func set(_ encoder: LayerEncoder, expected: AudienceLayers, on side: PanelSide?) {
+            let enabled = expected.contains(encoder.layer)
+            if let side {
+                turn(encoder.rawValue, on: side, delta: enabled ? 50 : -50)
+            } else {
+                manager.setLayer(encoder.layer, enabled: enabled)
+            }
         }
 
         func turn(_ slot: Int, on side: PanelSide, delta: Int) {

@@ -52,7 +52,7 @@ final class AudienceManagerTests: XCTestCase {
         manager.tick()
         XCTAssertNil(manager.rehearsalTarget)
         XCTAssertEqual(manager.scene, .blackout)
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         XCTAssertEqual(manager.scene, .countdown(5070))
         clockTime = Self.midnight.addingTimeInterval(-1.5)
         manager.tick()
@@ -82,7 +82,7 @@ final class AudienceManagerTests: XCTestCase {
         let recorder = Recorder()
         let manager = make(recorder)
         XCTAssertFalse(manager.armed)
-        XCTAssertEqual(manager.mode, .blackout)
+        XCTAssertTrue(manager.layers.isEmpty)
         XCTAssertTrue(recorder.opens.isEmpty)
         XCTAssertTrue(recorder.scenes.isEmpty)
         manager.tick()
@@ -113,7 +113,7 @@ final class AudienceManagerTests: XCTestCase {
         let manager = make(recorder)
         defer { manager.shutdown() }
         manager.display = 7
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         recorder.canOpen = false
 
@@ -153,10 +153,11 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertFalse(manager.armed)
         XCTAssertTrue(recorder.opens.isEmpty)
         manager.display = 7
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
+        XCTAssertTrue(manager.layers.isEmpty, "An unarmed layer change must be ignored")
         manager.armDisplay()
         XCTAssertTrue(manager.armed)
-        XCTAssertEqual(manager.mode, .blackout)
+        XCTAssertTrue(manager.layers.isEmpty)
         XCTAssertEqual(recorder.scenes, [.blackout])
         XCTAssertEqual(recorder.opens, [7])
         XCTAssertFalse(manager.isPreview)
@@ -167,7 +168,7 @@ final class AudienceManagerTests: XCTestCase {
         let manager = make(recorder)
         manager.display = 3
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         guard case .countdown = manager.scene else { return XCTFail("expected countdown") }
         manager.locked = true
         manager.cutToBlack()
@@ -183,8 +184,8 @@ final class AudienceManagerTests: XCTestCase {
     func testBlackoutDoesNotPauseTheCountdownDeadline() {
         let manager = make(Recorder())
         defer { manager.shutdown() }
-        manager.selectMode(.countdown)
         manager.armPreview()
+        manager.setLayer(.countdown, enabled: true)
         manager.cutToBlack()
 
         clockTime = Self.midnight.addingTimeInterval(30)
@@ -199,7 +200,7 @@ final class AudienceManagerTests: XCTestCase {
         let manager = make(recorder)
         manager.display = 3
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         clockTime = Self.midnight.addingTimeInterval(-2.2)
         manager.tick()
         XCTAssertEqual(manager.scene, .countdown(3))
@@ -243,7 +244,7 @@ final class AudienceManagerTests: XCTestCase {
         defer { manager.shutdown() }
         manager.display = 3
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         manager.outputLost()
         clockTime = Self.midnight.addingTimeInterval(5)
 
@@ -251,7 +252,7 @@ final class AudienceManagerTests: XCTestCase {
         XCTAssertEqual(recorder.opens, [3], "select the display again after a loss")
         manager.display = 3
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         XCTAssertEqual(manager.scene, .blackout)
         XCTAssertFalse(recorder.scenes.contains(.celebration))
     }
@@ -261,7 +262,7 @@ final class AudienceManagerTests: XCTestCase {
         let manager = make(recorder)
         manager.display = 3
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         let presented = recorder.scenes.count
         manager.outputLost()
         XCTAssertFalse(manager.armed)
@@ -294,7 +295,7 @@ extension AudienceManagerTests {
         let recorder = Recorder()
         let manager = make(recorder)
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
         let track = PublicTrack(title: "Song", artist: "Artist")
         manager.update(.text(track))
@@ -314,7 +315,7 @@ extension AudienceManagerTests {
         let manager = make(Recorder())
         defer { manager.shutdown() }
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         manager.update(.text(PublicTrack(title: "Loading (/tmp/private-mix)", artist: "Artist")))
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
@@ -330,13 +331,14 @@ extension AudienceManagerTests {
         manager.disarm()
         XCTAssertFalse(manager.shareTrack)
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.update(.text(track))
         XCTAssertEqual(manager.scene, .nowPlaying(nil))
         manager.setShareTrack(true)
         manager.outputLost()
         XCTAssertFalse(manager.shareTrack)
         manager.armPreview()
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.setShareTrack(true)
         XCTAssertEqual(manager.scene, .nowPlaying(nil), "rearming must not reveal the cached title")
         manager.update(.text(track))
@@ -350,7 +352,7 @@ extension AudienceManagerTests {
         let manager = make(recorder)
         manager.display = 3
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         clockTime = Self.midnight.addingTimeInterval(1)
         manager.tick()
         manager.outputLost()
@@ -359,13 +361,13 @@ extension AudienceManagerTests {
         manager.display = 3
         manager.armDisplay()
         XCTAssertTrue(manager.armed)
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         XCTAssertEqual(manager.scene, .blackout, "reconnect within the celebration cannot replay it")
         clockTime = Self.midnight.addingTimeInterval(1)
         manager.applySchedule()
         manager.disarm()
         manager.armDisplay()
-        manager.selectMode(.countdown)
+        manager.setLayer(.countdown, enabled: true)
         XCTAssertEqual(recorder.opens, [3, 3, 3])
         XCTAssertEqual(manager.scene, .blackout)
         XCTAssertEqual(recorder.scenes.filter { $0 == .celebration }.count, 1)

@@ -97,7 +97,7 @@ final class AudienceSetupCaptureTests: XCTestCase {
         XCTAssertNil(host.targetView("audience.setup"))
         try captures.save(host.render(), named: "audience-setup-live")
 
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
         XCTAssertEqual(recorder.scenes.last, .visual)
         displays = [Self.primary()]
         output.refreshDestinations()
@@ -161,14 +161,16 @@ final class AudienceSetupCaptureTests: XCTestCase {
         let track = PublicTrack(title: "Fixture title", artist: "Fixture artist", deck: 1)
 
         manager.armPreview()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.selectLayout(.split)
         manager.update(.text(track))
 
-        try host.revealAudience("layout")
-        try host.revealAudience("backdrop")
-        try host.clickAudience("backdrop")
-        XCTAssertEqual(recorder.scenes.last, .visual, "enabling the backdrop must not grant text sharing")
+        try host.clickAudienceLayer("visual")
+        XCTAssertEqual(recorder.scenes.last, .visual, "enabling Visual must not grant text sharing")
+        XCTAssertNotNil(host.targetPoint("audience.layer.countdown"))
+        XCTAssertNotNil(host.targetPoint("audience.layer.nowPlaying"))
+        let captures = OperatorOutput()
+        try captures.save(host.render(), named: "audience-setup-compact-layers")
 
         try host.revealAudience("title")
         try host.clickAudience("title")
@@ -179,13 +181,12 @@ final class AudienceSetupCaptureTests: XCTestCase {
         XCTAssertEqual(recorder.scenes.last, composed, "the Title switch must not hide independently enabled Artist")
 
         try host.revealAudience("layout")
-        let captures = OperatorOutput()
         try captures.save(host.render(), named: "audience-setup-compact-composition")
 
         manager.locked = true
-        try host.revealAudience("backdrop")
-        try host.clickAudience("backdrop")
-        XCTAssertEqual(recorder.scenes.last, composed)
+        try host.revealAudience("title")
+        try host.clickAudience("title")
+        XCTAssertEqual(recorder.scenes.last, composed, "Performance Lock must prevent layout field edits")
         try host.revealAudience("shareTrack")
         try host.clickAudience("shareTrack")
         XCTAssertEqual(recorder.scenes.last, .visual, "an enabled grant must remain revocable while locked")
@@ -201,14 +202,14 @@ final class AudienceSetupCaptureTests: XCTestCase {
         _ recorder: AudienceRecorder,
         output: AudienceOutput,
         size: CGSize = CGSize(width: 730, height: 400),
-        openURL: OpenURLAction = OpenURLAction { _ in .discarded }
+        openURL: OpenURLAction? = nil
     ) -> (AudienceManager, OperatorHost) {
         output.refreshDestinations()
         let manager = AudienceManager(now: { Date(timeIntervalSince1970: 1_700_000_000) },
                                       presenter: recorder.presenter, output: output)
         let content = AudienceView(manager: manager)
             .environment(\.operatorTargetMarkers, true)
-            .environment(\.openURL, openURL)
+            .environment(\.openURL, openURL ?? OpenURLAction { _ in .discarded })
         return (manager, OperatorHost(content, size: size))
     }
 

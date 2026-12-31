@@ -11,9 +11,12 @@ final class CompositionPreviewProbe {
     private let preview: AudienceLocalPreview
     private let mailbox: AudienceFrameMailbox
     private let artifacts: URL
+    private let artifactPrefix: String
     private var sources: [(time: TimeInterval, pixels: PreviewPixels)] = []
     private var lastImage: CGImage?
     private var movingBaseline: CompositionPreviewFrame?
+    private var baselineRegion: CompositionPreviewMatchRegion?
+    private var observedMatch = false
     private var observations: [String] = []
     private var polls = CompositionPreviewIntervals()
     private var offers = CompositionPreviewIntervals()
@@ -22,10 +25,14 @@ final class CompositionPreviewProbe {
     private var stageMotion = CompositionPreviewIntervals()
     private var blackWithLiveSource = 0
 
-    init(_ preview: AudienceLocalPreview, mailbox: AudienceFrameMailbox, artifacts: URL) {
+    init(
+        _ preview: AudienceLocalPreview, mailbox: AudienceFrameMailbox, artifacts: URL,
+        artifactPrefix: String = "composition"
+    ) {
         self.preview = preview
         self.mailbox = mailbox
         self.artifacts = artifacts
+        self.artifactPrefix = artifactPrefix
     }
 
     var report: String {
@@ -40,9 +47,11 @@ final class CompositionPreviewProbe {
     @discardableResult
     func capture(
         _ stage: String, covers expected: [CompositionPreviewCover] = [],
-        sourceOnly: Bool = false, requiresText: Bool = false
+        sourceOnly: Bool = false, requiresText: Bool = false,
+        region: CompositionPreviewMatchRegion = .backing
     ) throws -> CompositionPreviewPair {
         var first: CompositionPreviewFrame?
+        let pixels = region.pixels
         let start = ProcessInfo.processInfo.systemUptime
         let blackAtStart = blackWithLiveSource
         stageOffers = CompositionPreviewIntervals()
@@ -57,12 +66,14 @@ final class CompositionPreviewProbe {
             )
         }
         let pair = try XCTUnwrap(AudienceLocalPreview.wait(limit: 8) { () throws -> CompositionPreviewPair? in
-            guard let next = try sample(), !sourceOnly || next.sourceOnly else { return nil }
+            guard let next = try sample(region: region, pixels: pixels), !sourceOnly || next.sourceOnly else {
+                return nil
+            }
             guard let baseline = first else {
                 first = next
                 return nil
             }
-            guard next.showsMotion(from: baseline) else { return nil }
+            guard next.showsMotion(from: baseline, over: pixels, in: region) else { return nil }
             if let pair = Self.pair(baseline, next, expected: expected, requiresText: requiresText) {
                 return pair
             }
@@ -72,12 +83,17 @@ final class CompositionPreviewProbe {
         let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
         observations.append(
             "stage=\(stage) pair_wait_ms=\(elapsed) mailbox_continuous=true"
+                + " match_region=\(region) sampled_pixels=\(pixels.count)"
                 + " matched_pixels=\(pair.first.matchedPixels),\(pair.second.matchedPixels)"
                 + " backing_px=\(pair.first.bitmap.pixelsWide)x\(pair.first.bitmap.pixelsHigh)"
         )
-        try preview.save(pair.first.bitmap, to: artifacts, named: "composition-\(stage)-1")
-        try preview.save(pair.second.bitmap, to: artifacts, named: "composition-\(stage)-2")
+        try preview.save(pair.first.bitmap, to: artifacts, named: "\(artifactPrefix)-\(stage)-1")
+        try preview.save(pair.second.bitmap, to: artifacts, named: "\(artifactPrefix)-\(stage)-2")
         return pair
+    }
+
+    func assertNoObservedBlackFrames() {
+        XCTAssertEqual(blackWithLiveSource, 0, "A black backing was sampled while nonblack source frames were fresh.")
     }
 
     func assertImmediatelyWithdrawn(
@@ -95,7 +111,7 @@ final class CompositionPreviewProbe {
             }
         }
         XCTAssertLessThan(remaining * 5, previousCover.count, "\(stage) retained the old fixture cover.")
-        try preview.save(bitmap, to: artifacts, named: "composition-\(stage)-immediate")
+        try preview.save(bitmap, to: artifacts, named: "\(artifactPrefix)-\(stage)-immediate")
     }
 
     func assertImmediatelyWithdrewText(from pair: CompositionPreviewPair) throws {
@@ -109,7 +125,7 @@ final class CompositionPreviewProbe {
             }
         }
         XCTAssertLessThan(remaining * 2, text.count, "Revoking text sharing left the fixture lettering visible.")
-        try preview.save(bitmap, to: artifacts, named: "composition-text-withdrawn-immediate")
+        try preview.save(bitmap, to: artifacts, named: "\(artifactPrefix)-text-withdrawn-immediate")
     }
 
     private static func pair(
@@ -133,7 +149,7 @@ final class CompositionPreviewProbe {
                           "Changing the overlay must not replace the live mailbox.")
     }
 
-    private func sample() throws -> CompositionPreviewFrame? {
+    private func sample(region: CompositionPreviewMatchRegion, pixels: [Int]) throws -> CompositionPreviewFrame? {
         try requireSameMailbox()
         let now = ProcessInfo.processInfo.systemUptime
         guard polls.last.map({ now - $0 >= Self.sampleInterval }) ?? true else { return nil }
@@ -148,18 +164,21 @@ final class CompositionPreviewProbe {
         let size = CGSize(width: image.width, height: image.height)
         try observeMailbox(at: sampledAt, fittingIn: size)
         if backing.isOpaqueBlack {
-            if movingBaseline != nil, !sources.isEmpty, sources.allSatisfy({ !$0.pixels.isOpaqueBlack }) {
+            if observedMatch, !sources.isEmpty, sources.allSatisfy({ !$0.pixels.isOpaqueBlack }) {
                 blackWithLiveSource += 1
             }
             return nil
         }
-        guard let match = bestSource(for: backing) else { return nil }
+        let minimumMatches = region.minimumMatches(in: pixels.count)
+        guard let match = bestSource(for: backing, over: pixels, minimumMatches: minimumMatches) else { return nil }
         let frame = CompositionPreviewFrame(bitmap: bitmap, backing: backing, source: match.0, matchedPixels: match.1)
-        if movingBaseline.map({ frame.showsMotion(from: $0) }) ?? true {
-            if movingBaseline != nil {
-                motion.record(sampledAt)
-                stageMotion.record(sampledAt)
-            }
+        observedMatch = true
+        if baselineRegion != region {
+            baselineRegion = region
+            movingBaseline = frame
+        } else if let baseline = movingBaseline, frame.showsMotion(from: baseline, over: pixels, in: region) {
+            motion.record(sampledAt)
+            stageMotion.record(sampledAt)
             movingBaseline = frame
         }
         return frame
@@ -174,19 +193,28 @@ final class CompositionPreviewProbe {
         try sources.append((now, Self.pixels(image, fittingIn: size)))
     }
 
-    private func bestSource(for backing: PreviewPixels) -> (PreviewPixels, Int)? {
-        var best: (PreviewPixels, Int)?
+    private func bestSource(
+        for backing: PreviewPixels, over pixels: [Int], minimumMatches: Int
+    ) -> (PreviewPixels, Int)? {
+        var best: CompositionPreviewSourceMatch?
         for candidate in sources.reversed() {
-            let count = (0 ..< backing.pixelCount).reduce(into: 0) { matches, pixel in
-                if backing.agrees(with: candidate.pixels, at: pixel) {
+            var matches = 0
+            var error = 0
+            for pixel in pixels {
+                let delta = backing.delta(to: candidate.pixels, at: pixel)
+                if delta <= 36 {
                     matches += 1
                 }
+                // Prefer the closest image on near-static content; cap error under opaque overlays.
+                error += min(delta, 36)
             }
-            if count >= backing.pixelCount / 3, count > (best?.1 ?? 0) {
-                best = (candidate.pixels, count)
+            guard matches >= minimumMatches else { continue }
+            if let best, best.matches > matches || (best.matches == matches && best.error <= error) {
+                continue
             }
+            best = CompositionPreviewSourceMatch(pixels: candidate.pixels, matches: matches, error: error)
         }
-        return best
+        return best.map { ($0.pixels, $0.matches) }
     }
 
     private static func pixels(_ image: CGImage, fittingIn size: CGSize? = nil) throws -> PreviewPixels {
@@ -195,6 +223,12 @@ final class CompositionPreviewProbe {
             height: CompositionPreviewFrame.sampleHeight, fittingIn: size
         )
     }
+}
+
+private struct CompositionPreviewSourceMatch {
+    let pixels: PreviewPixels
+    let matches: Int
+    let error: Int
 }
 
 private struct CompositionPreviewIntervals {

@@ -99,29 +99,74 @@ extension AudienceManager {
         }
     }
 
-    func audiencePresentation(_ base: PublicScene, dominantDeck: inout Int?) -> PublicScene {
-        guard case let .nowPlaying(track) = base else {
-            dominantDeck = nil
-            return base
+    var visibleLayers: AudienceLayers {
+        guard armed, !cutActive else { return [] }
+        return Self.visibility(of: scene)
+    }
+
+    static func visibility(of scene: PublicScene) -> AudienceLayers {
+        switch scene {
+        case .blackout: []
+        case let .nowPlaying(track): hasVisibleTrack(track) ? .nowPlaying : []
+        case .countdown, .celebration: .countdown
+        case .visual: .visual
+        case let .composition(value):
+            (value.visual ? AudienceLayers.visual : [])
+                .union(hasVisibleTrack(value.track) ? .nowPlaying : [])
+                .union(value.countdown != nil || value.celebrating ? .countdown : [])
         }
-        guard let track else {
+    }
+
+    func audiencePresentation(
+        clockScene: PublicScene, track: PublicTrack?, dominantDeck: inout Int?
+    ) -> PublicScene {
+        guard !cutActive else {
             dominantDeck = nil
-            if visualBackdrop {
+            return .blackout
+        }
+        let visual = layers.contains(.visual)
+        let celebrating = clockScene == .celebration
+        let countdown: Int? = if case let .countdown(seconds) = clockScene {
+            seconds
+        } else {
+            nil
+        }
+        let allFields = showsArtwork && showsTitle && showsArtist
+        let cleaned = AudienceFeed.clean(track: track, limit: AudienceClock.maximumTextLength)
+        var selected = allFields
+            ? cleaned
+            : cleaned?.filtered(artwork: showsArtwork, title: showsTitle, artist: showsArtist)
+        if layout == .dominant {
+            selected = Self.dominantLayer(in: selected, previous: dominantDeck)
+        }
+        if !Self.hasVisibleTrack(selected) {
+            selected = nil
+        }
+        dominantDeck = layout == .dominant ? selected?.deck : nil
+        if !visual, clockScene == .blackout {
+            if let selected, layout == .fixed, allFields {
+                return .nowPlaying(selected)
+            }
+            if selected == nil, layers.contains(.nowPlaying), showsArtwork {
+                return .nowPlaying(nil)
+            }
+        }
+        if selected == nil {
+            if !visual {
+                return clockScene
+            }
+            if clockScene == .blackout {
                 return .visual
             }
-            return showsArtwork ? .nowPlaying(nil) : .blackout
         }
-        if layout == .fixed, showsArtwork, showsTitle, showsArtist, !visualBackdrop {
-            dominantDeck = nil
-            return base
-        }
-        var filtered = track.filtered(artwork: showsArtwork, title: showsTitle, artist: showsArtist)
-        if layout == .dominant {
-            filtered = Self.dominantLayer(in: filtered, previous: dominantDeck)
-        }
-        dominantDeck = layout == .dominant ? filtered?.deck : nil
-        guard let filtered else { return visualBackdrop ? .visual : .blackout }
-        return .composition(AudienceComposition(visual: visualBackdrop, track: filtered, layout: layout))
+        return .composition(AudienceComposition(
+            visual: visual, track: selected, layout: layout, countdown: countdown, celebrating: celebrating
+        ))
+    }
+
+    private static func hasVisibleTrack(_ track: PublicTrack?) -> Bool {
+        guard let track else { return false }
+        return track.opacity > 0 || track.companions.contains { $0.opacity > 0 }
     }
 
     static func needsLegacyBlackout(from previous: PublicScene, to next: PublicScene) -> Bool {

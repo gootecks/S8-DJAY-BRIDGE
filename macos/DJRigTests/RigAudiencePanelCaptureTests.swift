@@ -21,11 +21,11 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         fixture.press(2)
         XCTAssertEqual(fixture.recorder.opens, [Fixture.target.id])
         XCTAssertEqual(fixture.recorder.scenes.last, .blackout, "The external display must first open black")
-        fixture.model.controls.handle("S8_CONTROL screen_encoder right 1 50")
+        fixture.turn(1, on: .right)
         XCTAssertEqual(fixture.recorder.scenes.last, .visual)
         XCTAssertEqual(fixture.status?.destination, Fixture.target.name)
-        XCTAssertEqual(fixture.status?.scene, "Visual")
-        let normal = try fixture.frame(named: "normal")
+        XCTAssertEqual(fixture.status?.visual, .visible)
+        let normal = try fixture.frame()
 
         fixture.model.preflight.lock()
         fixture.press(3)
@@ -38,46 +38,129 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         XCTAssertNil(audience.display)
         XCTAssertEqual(audience.scene, .blackout)
         XCTAssertFalse(fixture.status?.destination.contains(Fixture.target.name) ?? true)
-        let loss = try fixture.frame(named: "loss")
+        let loss = try fixture.frame()
         fixture.press(2)
         XCTAssertEqual(fixture.recorder.opens, [Fixture.target.id], "Loss must not cause a fallback to Preview")
         XCTAssertEqual(Set([normal, locked, loss]).count, 3, "The physical panel frames must distinguish these states")
+    }
+
+    func testAllEnabledPartialVisibilityAndCutProduceDistinctPrivateBytes() throws {
+        let target = try XCTUnwrap(AudienceSchedule(timeZoneID: "UTC", latencyMilliseconds: 0).target)
+        var uptime: TimeInterval = 10
+        let fixture = Fixture(test: self, now: { target.addingTimeInterval(-60) }, uptime: { uptime })
+        let audience = fixture.model.audience
+        defer { audience.shutdown() }
+        audience.timeZoneText = "UTC"
+        audience.latencyText = "0"
+        audience.applySchedule()
+        audience.armPreview()
+        audience.setShareTrack(true)
+        let track = PublicTrack(title: "Sample track", artist: "Sample artist", deck: 1)
+        audience.update(AudienceFeed.Selection(
+            layers: [AudienceFeed.Layer(track: track, recording: nil, expiresAt: 12)], checkedAt: uptime
+        ))
+
+        fixture.turn(1, on: .left)
+        fixture.turn(2, on: .right)
+        audience.setLayer(.nowPlaying, enabled: true)
+        XCTAssertEqual(fixture.status?.visual, .visible)
+        XCTAssertEqual(fixture.status?.countdown, .visible)
+        XCTAssertEqual(fixture.status?.nowPlaying, .visible)
+        let normal = try fixture.frame(named: "normal")
+
+        uptime = 12
+        audience.tick()
+        XCTAssertEqual(fixture.status?.visual, .visible)
+        XCTAssertEqual(fixture.status?.countdown, .visible)
+        XCTAssertEqual(fixture.status?.nowPlaying, .hidden)
+        XCTAssertEqual(fixture.status?.guidance, "No eligible deck data")
+        let partial = try fixture.frame(named: "partial")
+        let narrow = RigPageLayout.standard.setting(.main, to: CGRect(x: 4, y: 36, width: 200, height: 96))
+        XCTAssertNotEqual(try fixture.frame(named: "narrow", layout: narrow), partial)
+
+        fixture.press(3, on: .right)
+        XCTAssertEqual(audience.scene, .blackout)
+        XCTAssertEqual(fixture.status?.visual, .hidden)
+        XCTAssertEqual(fixture.status?.countdown, .hidden)
+        XCTAssertEqual(fixture.status?.nowPlaying, .hidden)
+        let cut = try fixture.frame(named: "cut")
+        XCTAssertEqual(Set([normal, partial, cut]).count, 3)
+        fixture.press(3)
+        XCTAssertEqual(try fixture.frame(), partial, "Resume must not bring the expired deck back")
     }
 
     func testDisarmedPanelIgnoresCutAndMacRearmClearsPartialTurns() {
         let fixture = Fixture(test: self)
         let audience = fixture.model.audience
         defer { audience.shutdown() }
-        audience.display = Fixture.target.id
 
-        let status = audience.status
+        let status = fixture.status
+        let message = audience.status
         for side in [PanelSide.left, .right] {
             fixture.press(3, on: side)
             XCTAssertFalse(audience.cutActive)
-            XCTAssertEqual(audience.status, status)
+            XCTAssertEqual(audience.status, message)
+            XCTAssertEqual(fixture.status, status)
             XCTAssertEqual(fixture.model.workspace.page(side), .audience)
-            fixture.turn(1, on: side, delta: 50)
-            XCTAssertEqual(audience.mode, .blackout)
-            fixture.turn(1, on: side, delta: 49)
         }
 
-        audience.armDisplay()
+        fixture.turn(1, on: .left)
+        fixture.turn(3, on: .right)
+        XCTAssertEqual(fixture.status?.visual, .off)
+        XCTAssertEqual(fixture.status?.nowPlaying, .off)
+        fixture.turn(1, on: .left, delta: 49)
+        fixture.turn(3, on: .right, delta: 49)
+        audience.armPreview()
         fixture.turn(1, on: .left, delta: 1)
-        fixture.turn(1, on: .right, delta: 1)
-        XCTAssertEqual(fixture.recorder.scenes, [.blackout])
-        XCTAssertEqual(audience.mode, .blackout)
+        fixture.turn(3, on: .right, delta: 1)
+        XCTAssertEqual(audience.scene, .blackout)
+        XCTAssertTrue(audience.layers.isEmpty)
 
         fixture.turn(2, on: .left, delta: 49)
-        fixture.turn(3, on: .right, delta: 49)
+        fixture.turn(3, on: .right, delta: 48)
         audience.disarm()
-        audience.armDisplay()
+        audience.armPreview()
         fixture.turn(2, on: .left, delta: 1)
         fixture.turn(3, on: .right, delta: 1)
-        XCTAssertEqual(fixture.recorder.scenes, [.blackout, .blackout])
-        XCTAssertEqual(audience.mode, .blackout)
-
+        XCTAssertTrue(audience.layers.isEmpty)
+        fixture.turn(2, on: .left, delta: 49)
         fixture.turn(3, on: .right, delta: 49)
-        XCTAssertEqual(fixture.recorder.scenes.last, .nowPlaying(nil))
+        XCTAssertEqual(audience.layers, [.countdown, .nowPlaying])
+    }
+
+    func testPanelExplainsCountdownAndKnownDeckDisclosureWithoutGuessingFeedState() throws {
+        let target = try XCTUnwrap(AudienceSchedule(timeZoneID: "UTC", latencyMilliseconds: 0).target)
+        var now = target.addingTimeInterval(-AudienceClock.maximumCountdownSeconds - 1)
+        let fixture = Fixture(test: self, now: { now })
+        let audience = fixture.model.audience
+        defer { audience.shutdown() }
+        audience.timeZoneText = "UTC"
+        audience.latencyText = "0"
+        audience.applySchedule()
+        audience.armPreview()
+        fixture.turn(2, on: .right)
+        XCTAssertEqual(fixture.status?.countdown, .hidden)
+        XCTAssertEqual(fixture.status?.guidance, "Countdown not due")
+
+        now = target.addingTimeInterval(-1)
+        audience.tick()
+        XCTAssertEqual(fixture.status?.countdown, .visible)
+        now = target.addingTimeInterval(AudienceClock.celebrationSeconds)
+        audience.tick()
+        XCTAssertEqual(fixture.status?.countdown, .hidden)
+        XCTAssertEqual(fixture.status?.guidance, "Countdown ended")
+
+        fixture.turn(2, on: .left, delta: -50)
+        fixture.turn(3, on: .right)
+        XCTAssertEqual(fixture.status?.nowPlaying, .hidden)
+        XCTAssertEqual(fixture.status?.guidance, "Generated artwork · Text sharing off")
+        audience.setArtwork(false)
+        XCTAssertEqual(fixture.status?.guidance, "Artwork off · Text sharing off")
+        audience.setShareTrack(true)
+        XCTAssertEqual(fixture.status?.guidance, "No eligible deck data")
+        audience.setTitle(false)
+        audience.setArtist(false)
+        XCTAssertEqual(fixture.status?.guidance, "Deck fields disabled")
     }
 
     func testMacPreviewGetsItsOwnFrameAndCanStopFromEitherPanel() throws {
@@ -89,7 +172,7 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         XCTAssertTrue(audience.isPreview)
         XCTAssertEqual(fixture.recorder.opens, [nil])
         XCTAssertEqual(fixture.status?.destination, "Mac Preview")
-        let preview = try fixture.frame(named: "preview")
+        let preview = try fixture.frame()
         XCTAssertNotEqual(idle, preview, "The physical panel must say Preview is open")
         fixture.press(2, on: .right)
         XCTAssertFalse(audience.armed)
@@ -121,7 +204,7 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
         try model.shows.promote()
         XCTAssertEqual(fixture.status?.overrides, [.arm, .cut, .visual, .countdown, .nowPlaying])
         XCTAssertEqual(model.workspace.input(.right, decks: [:]).audience?.overrides, [])
-        XCTAssertNotEqual(try fixture.frame(named: "custom"), beforeLeft)
+        XCTAssertNotEqual(try fixture.frame(), beforeLeft)
         XCTAssertEqual(try fixture.frame(on: .right), beforeRight, "Other pages' bindings must not alter this legend")
         XCTAssertEqual(fixture.status?.guidance.contains("Mac"), true)
         XCTAssertFalse(fixture.status?.guidance.localizedCaseInsensitiveContains("press 2") ?? true)
@@ -157,16 +240,17 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
             model.workspace.input(.left, decks: [:]).audience
         }
 
-        init(test: XCTestCase) {
+        init(
+            test: XCTestCase, now: @escaping () -> Date = { Date(timeIntervalSince1970: 1_700_000_000) },
+            uptime: @escaping () -> TimeInterval = { 1 }
+        ) {
             let primary = AudienceDisplay(
                 id: 1, name: "Main display", isMain: true, isMirrored: false, isAsleep: false
             )
             var displays = [primary, Self.target]
             output = AudienceOutput(displaySnapshot: { displays })
             removeDisplay = { displays = [primary] }
-            let manager = AudienceManager(
-                now: { Date(timeIntervalSince1970: 1_700_000_000) }, presenter: recorder.presenter, output: output
-            )
+            let manager = AudienceManager(now: now, presenter: recorder.presenter, output: output, uptime: uptime)
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             test.addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
             model = RigModel(
@@ -186,8 +270,8 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
             model.controls.handle("\(line) up")
         }
 
-        func turn(_ slot: Int, on side: PanelSide, delta: Int) {
-            model.controls.handle("S8_CONTROL screen_encoder \(side.workspaceName) \(slot) \(delta)")
+        func turn(_ encoder: Int, on side: PanelSide, delta: Int = 50) {
+            model.controls.handle("S8_CONTROL screen_encoder \(side.workspaceName) \(encoder) \(delta)")
         }
 
         func loseDisplay() {
@@ -197,8 +281,14 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
             output.onLoss?()
         }
 
-        func frame(on side: PanelSide = .left, named name: String? = nil) throws -> String {
-            let records = try captureWorkspace(model.workspace, decks: [:])
+        func frame(
+            on side: PanelSide = .left, named name: String? = nil, layout: RigPageLayout? = nil
+        ) throws -> String {
+            let workspace = model.workspace
+            let records = try capture((
+                left: workspace.input(.left, decks: [:], layout: layout),
+                right: workspace.input(.right, decks: [:], layout: layout)
+            ))
             let record = try XCTUnwrap(records[side])
             XCTAssertEqual(record.bitmap.width, 480)
             XCTAssertEqual(record.bitmap.height, 272)
@@ -206,6 +296,7 @@ final class RigAudiencePanelCaptureTests: XCTestCase {
                 let folder = URL(fileURLWithPath: path, isDirectory: true)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 XCTAssertTrue(record.bitmap.writePNG(to: folder.appendingPathComponent("audience-\(name).png")))
+                try record.bytes.write(to: folder.appendingPathComponent("audience-\(name).s8record"))
             }
             return record.digest
         }

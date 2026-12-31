@@ -14,7 +14,7 @@ final class AudienceLocalPreviewTests: XCTestCase {
 
         try preview.captureBlack(to: artifacts, named: "preview-open")
         preview.output.visualSource = source
-        preview.manager.selectMode(.visual)
+        preview.manager.setLayer(.visual, enabled: true)
         let liveMailbox = try XCTUnwrap(preview.output.visuals?.frames)
         let before = try captureMotion(preview, mailbox: liveMailbox, to: artifacts, stage: "live")
 
@@ -77,23 +77,30 @@ final class AudienceLocalPreviewTests: XCTestCase {
 final class AudienceLocalPreview {
     let output: AudienceOutput
     let manager: AudienceManager
-    let window: NSWindow
+    private let currentWindow: () -> NSWindow
 
-    init(playback: AudiencePlayback? = nil) throws {
+    var window: NSWindow {
+        currentWindow()
+    }
+
+    init(
+        playback: AudiencePlayback? = nil, now: @escaping () -> Date = Date.init,
+        uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) throws {
         var shown: NSWindow?
         let output = AudienceOutput(orderWindow: { window in
             window.orderFrontRegardless()
             shown = window
         })
-        let manager = AudienceManager(output: output, playback: playback)
+        let manager = AudienceManager(now: now, output: output, playback: playback, uptime: uptime)
         manager.armPreview()
-        guard output.active, output.isPreview, let shown, shown.isVisible else {
+        guard output.active, output.isPreview, let first = shown, first.isVisible else {
             manager.disarm()
             throw PreviewError.noWindow
         }
         self.output = output
         self.manager = manager
-        window = shown
+        currentWindow = { shown ?? first }
     }
 
     static func trustedEnvironment() throws -> (source: AudienceVisualSource, artifacts: URL) {

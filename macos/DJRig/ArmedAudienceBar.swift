@@ -16,14 +16,24 @@ struct ArmedAudienceBar: View {
                         .font(manager.cutActive ? .callout.bold() : .callout)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
                 Spacer(minLength: 4)
                 Button("Audience", action: open)
+                    .help("Open the audience layer and output controls.")
                     .fixedSize()
+                if manager.cutActive {
+                    Button("Resume output", action: manager.resume)
+                        .help("Show enabled layers that are ready, without restoring sharing or restarting audio.")
+                        .fixedSize()
+                        .operatorTarget("audience.bar.resume")
+                }
                 Button("Blackout", action: manager.cutToBlack)
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
+                    .help("Hide every layer and stop AirPlay master audio.")
                     .disabled(manager.cutActive)
                     .fixedSize()
+                    .operatorTarget("audience.bar.blackout")
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)

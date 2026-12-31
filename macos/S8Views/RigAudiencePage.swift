@@ -6,30 +6,41 @@ enum RigAudiencePage {
         let grid = Grid(in: rect)
         canvas.fill(rect, Palette.surface, radius: 6)
         drawStatus(canvas, status, grid)
-        drawControls(canvas, status, grid)
+        if let status {
+            drawLayers(canvas, status, grid)
+            drawButtons(canvas, status, grid)
+        }
+        grid.text(
+            canvas, "5 Prev · 6 Browse · 7 Up Next · 8 Next", row: 9, color: Palette.dim,
+            align: grid.isCompact ? .center : .left
+        )
+        grid.text(
+            canvas, "1/4 NI", row: grid.isCompact ? 8 : 9, color: Palette.dim,
+            align: grid.isCompact ? .center : .right
+        )
     }
 
     private static func drawStatus(_ canvas: Canvas, _ status: RigAudienceStatus?, _ grid: Grid) {
         let locked = status.map { $0.locked ? "ON" : "OFF" } ?? "?"
-        let lock = grid.rect.width < 300 ? "LOCK" : "PERFORMANCE LOCK"
+        let lock = grid.isCompact ? "LOCK" : "PERFORMANCE LOCK"
         grid.text(canvas, "PRIVATE OUTPUT", row: 0, color: Palette.dim)
         grid.text(
             canvas, "\(lock) \(locked)", row: 0, color: status?.locked == true ? Palette.amber : Palette.text,
             align: .right
         )
-
         let destination = status?.destination ?? "Unknown"
-        let output = grid.rect.width < 300 ? "OUT" : "DESTINATION"
-        grid.text(canvas, "\(output) · \(destination)", row: 1, size: grid.size + 1)
+        let output = grid.isCompact ? "OUT" : "DESTINATION"
+        grid.text(canvas, "\(output) · \(destination)", row: 1)
         let armed = status.map { $0.armed ? "ARMED" : "DISARMED" } ?? "ARM ?"
         let cut = status.map { $0.cut ? "CUT ON" : "CUT OFF" } ?? "CUT ?"
-        let scene = status?.scene ?? "Unknown"
-        grid.text(
-            canvas, "\(armed) · \(cut) · Scene: \(scene)", row: 2,
-            color: status?.cut == true ? Palette.amber : Palette.text
-        )
+        grid.text(canvas, "\(armed) · \(cut)", row: 2, color: status?.cut == true ? Palette.amber : Palette.text)
+        if let status, !status.overrides.isSuperset(of: .encoders) {
+            grid.text(canvas, "CW ON · CCW OFF", row: 2, color: Palette.dim, align: .right)
+        }
+        drawNotice(canvas, status?.guidance ?? "Audience status unavailable", grid)
+    }
 
-        let notice = status?.guidance ?? "Audience status unavailable"
+    private static func drawNotice(_ canvas: Canvas, _ notice: String, _ grid: Grid) {
         let style = TextStyle(size: grid.size, bold: true, color: Palette.amber)
         canvas.fill(grid.band(from: 3, rows: 2), Palette.background, radius: 4)
         if canvas.measure(notice, style) <= grid.textWidth {
@@ -41,34 +52,33 @@ enum RigAudiencePage {
         }
     }
 
-    private static func drawControls(_ canvas: Canvas, _ status: RigAudienceStatus?, _ grid: Grid) {
-        if let status {
-            drawAudienceControls(canvas, status, grid)
+    private static func drawLayers(_ canvas: Canvas, _ status: RigAudienceStatus, _ grid: Grid) {
+        func drawLayer(
+            _ name: String,
+            row: CGFloat,
+            state: RigAudienceStatus.LayerState,
+            control: RigAudienceStatus.Overrides
+        ) {
+            let label = status.overrides.contains(control) ? "\(name) · Custom" : name
+            let color: RGB = switch state {
+            case .off: Palette.dim
+            case .hidden: Palette.amber
+            case .visible: Palette.text
+            }
+            grid.text(canvas, label, row: row)
+            grid.text(canvas, state.rawValue, row: row, color: color, align: .right)
         }
-        grid.text(canvas, "1/4 NI", row: 7, color: Palette.dim, align: .right)
-        grid.text(canvas, "5 Prev  ·  6 Browse  ·  7 Up Next  ·  8 Next", row: 8, color: Palette.dim)
+        drawLayer("E1 Visual", row: 5, state: status.visual, control: .visual)
+        drawLayer("E2 Countdown", row: 6, state: status.countdown, control: .countdown)
+        drawLayer("E3 Now Playing", row: 7, state: status.nowPlaying, control: .nowPlaying)
     }
 
-    private static func drawAudienceControls(_ canvas: Canvas, _ status: RigAudienceStatus, _ grid: Grid) {
-        let overrides = status.overrides
-        let arm = overrides.contains(.arm) ? "Custom" : (status.armed ? "Close / Stop" : "Arm in black")
-        let customCut = overrides.contains(.cut)
+    private static func drawButtons(_ canvas: Canvas, _ status: RigAudienceStatus, _ grid: Grid) {
+        let arm = status.overrides.contains(.arm) ? "Custom" : (status.armed ? "Close / Stop" : "Arm in black")
+        let customCut = status.overrides.contains(.cut)
         let cut = customCut ? "Custom" : (status.cut ? "Resume" : "Blackout")
-        let halfWidth = grid.textWidth / 2
-        grid.text(canvas, "2  \(arm)", row: 5, width: halfWidth)
-        grid.text(
-            canvas, "3  \(cut)", row: 5, color: customCut ? Palette.text : Palette.amber,
-            align: .right, width: halfWidth
-        )
-        let visual = overrides.contains(.visual) ? "Custom" : "Visual"
-        let countdown = overrides.contains(.countdown) ? "Custom" : "Countdown"
-        let nowPlaying = overrides.contains(.nowPlaying) ? "Custom" : "Now Playing"
-        grid.text(canvas, "E1 \(visual)  ·  E2 \(countdown)  ·  E3 \(nowPlaying)", row: 6)
-        if !overrides.isSuperset(of: .scenes) {
-            let customScenes = !overrides.isDisjoint(with: .scenes)
-            let turns = customScenes ? "Default: CW select · CCW off" : "CW select · CCW off"
-            grid.text(canvas, turns, row: 7, color: Palette.dim)
-        }
+        grid.text(canvas, "2 \(arm)", row: 8)
+        grid.text(canvas, "3 \(cut)", row: 8, color: customCut ? Palette.text : Palette.amber, align: .right)
     }
 
     private struct Grid {
@@ -78,8 +88,12 @@ enum RigAudiencePage {
 
         init(in rect: CGRect) {
             self.rect = rect
-            step = rect.height / 9
-            size = min(15, step * 0.84, (rect.width - 16) / 20)
+            step = rect.height / 10
+            size = min(16, step * 0.88, (rect.width - 16) / 21)
+        }
+
+        var isCompact: Bool {
+            rect.width < 300
         }
 
         var textWidth: CGFloat {
@@ -91,14 +105,19 @@ enum RigAudiencePage {
         }
 
         func text(
-            _ canvas: Canvas, _ label: String, row: CGFloat, size: CGFloat? = nil, color: RGB = Palette.text,
-            align: TextAlign = .left, width: CGFloat? = nil
+            _ canvas: Canvas,
+            _ label: String,
+            row: CGFloat,
+            color: RGB = Palette.text,
+            align: TextAlign = .left
         ) {
-            let textX = align == .right ? rect.maxX - 8 : rect.minX + 8
+            let textX = switch align {
+            case .left: rect.minX + 8
+            case .center: rect.midX
+            case .right: rect.maxX - 8
+            }
             let textY = rect.minY + (row + 0.79) * step
-            let style = TextStyle(
-                size: size ?? self.size, bold: true, color: color, align: align, maxWidth: width ?? textWidth
-            )
+            let style = TextStyle(size: size, bold: true, color: color, align: align, maxWidth: textWidth)
             canvas.text(label, at: CGPoint(x: textX, y: textY), style)
         }
     }

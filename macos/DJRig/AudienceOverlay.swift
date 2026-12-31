@@ -1,13 +1,23 @@
 import SwiftUI
 
-/// Public track layers only, over a separately hosted visual or black backing.
+/// Public clock and track layers, over a separately hosted visual or black backing.
 struct AudienceOverlay: View {
-    let composition: AudienceComposition
+    @MainActor
+    final class Model: ObservableObject {
+        @Published var composition: AudienceComposition
+
+        init(_ composition: AudienceComposition) {
+            self.composition = composition
+        }
+    }
+
+    @ObservedObject var model: Model
 
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { proxy in
+            let composition = model.composition
             let geometry = AudienceGeometry(size: proxy.size)
             let placements = geometry.placements(for: composition)
             ZStack {
@@ -18,6 +28,17 @@ struct AudienceOverlay: View {
                         Card(track: placement.track, size: frame.size)
                             .position(x: frame.midX, y: frame.midY)
                             .transition(.identity)
+                    }
+                }
+                if let frame = geometry.clockFrame(for: composition, alongsideDecks: !placements.isEmpty) {
+                    if composition.celebrating {
+                        AudienceCelebrationOverlay()
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
+                    } else if let seconds = composition.countdown {
+                        AudienceCountdownOverlay(seconds: seconds)
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
                     }
                 }
             }

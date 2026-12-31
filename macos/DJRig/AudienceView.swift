@@ -20,7 +20,8 @@ struct AudienceView: View {
                 .padding(.vertical, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    sceneSetup
+                    outputSetup
+                    AudienceLayerControls(manager: manager)
                     AudienceLayoutControls(manager: manager)
                     audioRoutes
                     AudienceRelaySetup(manager: manager, relay: manager.relay)
@@ -73,13 +74,14 @@ struct AudienceView: View {
             Button("Blackout", action: manager.cutToBlack)
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
-                .help("Cut to black and stop AirPlay master audio. Resume scene restores only the picture.")
+                .help("Hide every layer and stop AirPlay master audio. Layer switches stay as set.")
                 .operatorTarget("audience.blackout")
             Button("Safe / Fallback", action: manager.safe)
-                .help("End any rehearsal, stop AirPlay master audio and select Black.")
+                .help("Turn all layers off, end any rehearsal and stop AirPlay master audio.")
                 .operatorTarget("audience.safe")
-            Button("Resume scene", action: manager.resume)
+            Button("Resume output", action: manager.resume)
                 .disabled(!manager.cutActive)
+                .help("Show enabled layers that are ready. Does not restore sharing or restart audio.")
                 .operatorTarget("audience.resume")
             Button("Close / Stop", action: manager.disarm)
                 .disabled(!manager.armed)
@@ -91,14 +93,13 @@ struct AudienceView: View {
 }
 
 extension AudienceView {
-    private var sceneSetup: some View {
+    private var outputSetup: some View {
         RigSection {
             if !manager.armed {
                 AudienceDisplaySetup(blocker: manager.armBlocker, locked: manager.locked)
             }
             displayPicker
             armActions
-            modePicker
             AudienceVisualPicker(source: $output.visualSource)
                 .disabled(!manager.canArm)
         }
@@ -128,16 +129,6 @@ extension AudienceView {
         .disabled(!manager.canArm || output.destinations.isEmpty)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("audience.display")
-    }
-
-    private var modePicker: some View {
-        Picker("Scene", selection: Binding(get: { manager.mode }, set: manager.selectMode)) {
-            ForEach(AudienceMode.allCases, id: \.self) { mode in
-                Text(Self.title(mode)).tag(mode)
-            }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("audience.mode")
     }
 
     private var schedulePending: Bool {
@@ -170,6 +161,10 @@ extension AudienceView {
                     .fixedSize()
                     .operatorTarget("audience.rehearsal")
             }
+            Text("When rehearsal ends or is stopped, all layers turn off and the output goes black.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button {
                 showsSchedule.toggle()
             } label: {
@@ -219,15 +214,6 @@ extension AudienceView {
                 .disabled(!manager.scheduleEditable)
                 .accessibilityLabel(label)
                 .operatorTarget("audience.\(identifier)")
-        }
-    }
-
-    private static func title(_ mode: AudienceMode) -> String {
-        switch mode {
-        case .blackout: "Black"
-        case .nowPlaying: "Now Playing"
-        case .countdown: "Countdown"
-        case .visual: "Visual"
         }
     }
 }

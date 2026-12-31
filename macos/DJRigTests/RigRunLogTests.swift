@@ -7,9 +7,28 @@ final class RigRunLogTests: XCTestCase {
     func testRecordsWithoutStartDoNotCreateDirectory() throws {
         let directory = try logDirectory()
         let log = RigRunLog(directory: directory)
-        log.record(.scene(.syphon))
+        log.record(.scene(.init(visual: .syphon)))
         log.finish()
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    func testComposedScenesLogAllPresentLayersWithoutPublicCopyOrProducerIdentifiers() throws {
+        let directory = try logDirectory()
+        let log = RigRunLog(directory: directory, build: build)
+        log.start()
+        log.record(.scene(.init(visual: .syphon, clock: .countdown, nowPlaying: true)))
+        log.record(.scene(.init(visual: .syphon, clock: .celebration)))
+        log.record(.scene(.init(visual: .syphon, nowPlaying: true)))
+        log.finish()
+
+        let scenes = try readLatest(in: directory).split(separator: "\n").compactMap { line in
+            line.range(of: "audience-scene ").map { String(line[$0.upperBound...]) }
+        }
+        XCTAssertEqual(scenes, [
+            "scene=composition visual=syphon clock=countdown now_playing=true",
+            "scene=composition visual=syphon clock=celebration now_playing=false",
+            "scene=composition visual=syphon clock=off now_playing=true"
+        ])
     }
 
     func testRotationKeepsFiveBoundedPrivateSegmentsAndLeavesOtherFiles() throws {
@@ -54,7 +73,7 @@ final class RigRunLogTests: XCTestCase {
         try sentinel.write(to: directory)
         let log = RigRunLog(directory: directory, build: build)
         log.start()
-        log.record(.scene(.syphon))
+        log.record(.scene(.init(visual: .syphon)))
         log.finish()
         XCTAssertEqual(try Data(contentsOf: directory), sentinel)
     }
@@ -64,7 +83,7 @@ final class RigRunLogTests: XCTestCase {
         let queue = DispatchQueue(label: "run-log.test.incomplete")
         var prior: RigRunLog? = RigRunLog(directory: directory, build: build, queue: queue)
         prior?.start()
-        prior?.record(.scene(.syphon))
+        prior?.record(.scene(.init(visual: .syphon)))
         queue.sync {}
         XCTAssertTrue(try readLatest(in: directory).hasSuffix(" audience-scene scene=syphon\n"))
         // Drop the writer without finishing: the persisted file remains without its exit marker.
@@ -111,7 +130,7 @@ final class RigRunLogTests: XCTestCase {
         )
         log.start()
         log.record(.opened(preview: true, width: 1920, height: 1080, hertz: 60))
-        log.record(.scene(.syphon))
+        log.record(.scene(.init(visual: .syphon)))
         log.record(.visual(summary))
         log.record(.closed(.quit))
         log.finish()

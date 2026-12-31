@@ -154,6 +154,57 @@ final class AudienceGeometryTests: XCTestCase {
         }
     }
 
+    func testCountdownReservesItsOwnBandWithOrWithoutVisualForEveryDeckLayout() throws {
+        let mix = try XCTUnwrap(mixedTrack(allDecks(levels: [1: 1, 2: 1, 3: 1, 4: 1])))
+        let displays = [
+            preview,
+            AudienceGeometry(size: CGSize(width: 640, height: 1000)),
+            AudienceGeometry(size: CGSize(width: 2560, height: 1080))
+        ]
+        for geometry in displays {
+            for layout in AudienceLayout.allCases {
+                let overBlack = AudienceComposition(visual: false, track: mix, layout: layout, countdown: 60)
+                let overVisual = AudienceComposition(visual: true, track: mix, layout: layout, countdown: 59)
+                let cards = geometry.placements(for: overBlack)
+                let clock = try XCTUnwrap(geometry.clockFrame(for: overBlack, alongsideDecks: !cards.isEmpty))
+                XCTAssertEqual(cards.count, layout == .dominant ? 1 : 4)
+                XCTAssertEqual(geometry.placements(for: overVisual).map(\.frame), cards.map(\.frame))
+                XCTAssertEqual(geometry.clockFrame(for: overVisual, alongsideDecks: true), clock)
+                XCTAssertTrue(geometry.titleSafeFrame.contains(clock))
+                for (index, card) in cards.enumerated() {
+                    XCTAssertGreaterThan(card.frame.minY, clock.maxY)
+                    XCTAssertTrue(geometry.titleSafeFrame.contains(card.frame))
+                    XCTAssertFalse(cards.dropFirst(index + 1).contains { $0.frame.intersects(card.frame) })
+                }
+            }
+        }
+    }
+
+    func testClockExpandsToCenterWhenTheOnlyDeckIsWithdrawn() throws {
+        let track = PublicTrack(title: "Public track", artist: "", deck: 1)
+        let blend = AudienceComposition(visual: true, track: track, layout: .fixed, countdown: 7)
+        let band = try XCTUnwrap(preview.clockFrame(for: blend, alongsideDecks: true))
+        let withdrawn = AudienceComposition(visual: true, track: nil, layout: .fixed, countdown: 6)
+        let cards = preview.placements(for: withdrawn)
+        let centered = try XCTUnwrap(preview.clockFrame(for: withdrawn, alongsideDecks: !cards.isEmpty))
+        XCTAssertTrue(cards.isEmpty)
+        XCTAssertGreaterThan(centered.height, band.height)
+        XCTAssertEqual(centered.midX, preview.titleSafeFrame.midX, accuracy: 0.001)
+        XCTAssertEqual(centered.midY, preview.titleSafeFrame.midY, accuracy: 0.001)
+    }
+
+    func testCelebrationOwnsTheClockAreaAndDecksReturnToNormalAfterward() throws {
+        let mix = try XCTUnwrap(mixedTrack(allDecks()))
+        for layout in AudienceLayout.allCases {
+            let celebration = AudienceComposition(visual: true, track: mix, layout: layout, celebrating: true)
+            XCTAssertTrue(preview.placements(for: celebration).isEmpty)
+            XCTAssertEqual(preview.clockFrame(for: celebration, alongsideDecks: false), preview.titleSafeFrame)
+            let finished = AudienceComposition(visual: true, track: mix, layout: layout)
+            XCTAssertNil(preview.clockFrame(for: finished, alongsideDecks: true))
+            XCTAssertEqual(preview.placements(for: finished).count, layout == .dominant ? 1 : 4)
+        }
+    }
+
     private func allDecks(levels: [Int: Double] = [:], weights: [Int: Double] = [:]) -> [PublicTrack] {
         (1 ... 4).map { deck in
             PublicTrack(
@@ -166,8 +217,13 @@ final class AudienceGeometryTests: XCTestCase {
     private func placements(
         _ layout: AudienceLayout, _ layers: [PublicTrack], geometry: AudienceGeometry? = nil
     ) -> [AudienceGeometry.Placement] {
+        let composition = AudienceComposition(visual: true, track: mixedTrack(layers), layout: layout)
+        return (geometry ?? preview).placements(for: composition)
+    }
+
+    private func mixedTrack(_ layers: [PublicTrack]) -> PublicTrack? {
         var first = layers.first
         first?.companions = Array(layers.dropFirst())
-        return (geometry ?? preview).placements(for: AudienceComposition(visual: true, track: first, layout: layout))
+        return first
     }
 }

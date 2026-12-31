@@ -5,7 +5,6 @@ final class AudienceClockTests: XCTestCase {
     private let utcMidnight = Date(timeIntervalSince1970: 1_798_761_600)
     private let newYorkMidnight = Date(timeIntervalSince1970: 1_798_779_600)
     private let tokyoMidnight = Date(timeIntervalSince1970: 1_798_729_200)
-    private let track = PublicTrack(title: "Song", artist: "Artist")
 
     private func schedule(_ zone: String = "America/New_York", latency: Int = 0) -> AudienceSchedule {
         AudienceSchedule(timeZoneID: zone, latencyMilliseconds: latency)
@@ -16,14 +15,11 @@ final class AudienceClockTests: XCTestCase {
         _ offset: TimeInterval,
         from base: Date? = nil,
         _ plan: AudienceSchedule? = nil,
-        mode: AudienceMode = .countdown
+        visible: Bool = true
     ) -> PublicScene {
         let when = (base ?? newYorkMidnight).addingTimeInterval(offset)
-        return clock.scene(at: when, schedule: plan ?? schedule(), mode: mode, track: track)
-    }
-
-    private func playing(_ clock: inout AudienceClock, _ shown: PublicTrack?) -> PublicScene {
-        clock.scene(at: newYorkMidnight, schedule: schedule(), mode: .nowPlaying, track: shown)
+        let plan = plan ?? schedule()
+        return clock.countdownScene(at: when, target: plan.target, latency: plan.latency, visible: visible)
     }
 
     func testTargetIsLocalMidnightInVenueZone() {
@@ -125,30 +121,28 @@ final class AudienceClockTests: XCTestCase {
         XCTAssertEqual(scene(&clock, 32), .blackout)
     }
 
-    func testManualModesNeverFightTheClock() {
+    func testClockContributesNothingWhileHiddenEvenAcrossTheCue() {
         var clock = AudienceClock()
         for offset in [-30.0, -1, 0, 10, 31] {
-            XCTAssertEqual(scene(&clock, offset, mode: .blackout), .blackout)
-            XCTAssertEqual(scene(&clock, offset, mode: .visual), .visual)
-            XCTAssertEqual(scene(&clock, offset, mode: .nowPlaying), .nowPlaying(track))
+            XCTAssertEqual(scene(&clock, offset, visible: false), .blackout)
         }
     }
 
-    func testManualOverrideDuringCelebrationThenRearmDoesNotRepeat() {
+    func testHidingCelebrationThenShowingCountdownDoesNotRepeat() {
         var clock = AudienceClock()
         XCTAssertEqual(scene(&clock, -1), .countdown(1))
         XCTAssertEqual(scene(&clock, 1), .celebration)
-        XCTAssertEqual(scene(&clock, 2, mode: .blackout), .blackout)
-        XCTAssertEqual(scene(&clock, 40, mode: .visual), .visual)
+        XCTAssertEqual(scene(&clock, 2, visible: false), .blackout)
+        XCTAssertEqual(scene(&clock, 5), .blackout)
+        XCTAssertEqual(scene(&clock, 40, visible: false), .blackout)
         XCTAssertEqual(scene(&clock, 41), .blackout)
         XCTAssertEqual(scene(&clock, -100), .blackout)
-        XCTAssertEqual(scene(&clock, 5), .blackout)
     }
 
-    func testManualModeAcrossCueBeforeRearmDoesNotMissOrDoubleFire() {
+    func testHidingAcrossTheCueBeforeShowingCountdownDoesNotMissOrDoubleFire() {
         var clock = AudienceClock()
-        XCTAssertEqual(scene(&clock, -5, mode: .blackout), .blackout)
-        XCTAssertEqual(scene(&clock, 10, mode: .blackout), .blackout)
+        XCTAssertEqual(scene(&clock, -5, visible: false), .blackout)
+        XCTAssertEqual(scene(&clock, 10, visible: false), .blackout)
         XCTAssertEqual(scene(&clock, 11), .celebration)
         XCTAssertEqual(scene(&clock, 31), .blackout)
         XCTAssertEqual(scene(&clock, 12), .blackout)
@@ -201,26 +195,24 @@ final class AudienceClockTests: XCTestCase {
         XCTAssertEqual(scene(&clock, -100, from: utcMidnight, schedule("UTC")), .countdown(100))
     }
 
-    func testNowPlayingSanitizesTrackAndHandlesMissing() {
-        var clock = AudienceClock()
-        XCTAssertEqual(playing(&clock, nil), .nowPlaying(nil))
-        let blank = PublicTrack(title: "  \n", artist: "Someone")
-        XCTAssertEqual(playing(&clock, blank), .nowPlaying(nil))
-        let padded = PublicTrack(title: "  Title ", artist: " Band\n")
-        XCTAssertEqual(playing(&clock, padded), .nowPlaying(PublicTrack(title: "Title", artist: "Band")))
-        let huge = String(repeating: "a", count: 5000)
-        let long = PublicTrack(title: huge, artist: huge)
-        guard case let .nowPlaying(clipped?) = playing(&clock, long) else {
-            return XCTFail("expected clipped track")
+    func testPublicTrackSanitizationHandlesMissingAndBoundsText() throws {
+        func clean(_ track: PublicTrack?) -> PublicTrack? {
+            AudienceFeed.clean(track: track, limit: AudienceClock.maximumTextLength)
         }
+        XCTAssertNil(clean(nil))
+        let blank = PublicTrack(title: "  \n", artist: "Someone")
+        XCTAssertNil(clean(blank))
+        let padded = PublicTrack(title: "  Title ", artist: " Band\n")
+        XCTAssertEqual(clean(padded), PublicTrack(title: "Title", artist: "Band"))
+        let huge = String(repeating: "a", count: 5000)
+        let clipped = try XCTUnwrap(clean(PublicTrack(title: huge, artist: huge)))
         XCTAssertEqual(clipped.title.count, AudienceClock.maximumTextLength)
         XCTAssertEqual(clipped.artist.count, AudienceClock.maximumTextLength)
     }
 
-    func testScheduleRoundTripsThroughCodableAndModesAreStable() throws {
+    func testScheduleRoundTripsThroughCodable() throws {
         let plan = schedule("Europe/London", latency: 250)
         let data = try JSONEncoder().encode(plan)
         XCTAssertEqual(try JSONDecoder().decode(AudienceSchedule.self, from: data), plan)
-        XCTAssertEqual(AudienceMode.allCases.map(\.rawValue), ["blackout", "nowPlaying", "countdown", "visual"])
     }
 }

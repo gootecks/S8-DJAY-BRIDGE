@@ -3,11 +3,7 @@ import AppKit
 import SwiftUI
 import XCTest
 
-/// Captures the public canvas for every scene and the embedded operator workspace after each real click.
-/// Output is opt-in via `RIG_OPERATOR_CAPTURE_OUTPUT`. Clocks, schedules and manager rules are covered by
-/// AudienceClockTests and AudienceManagerTests. The presenter here is inert: no window or display opens, and
-/// every click stays inside the test panel. One test covers the actual preview in an invisible window.
-/// These are test-host renders, never live or rehearsal proof.
+/// Test-host renders only: an inert presenter or invisible Preview, never a public display.
 @MainActor
 final class AudienceCaptureTests: XCTestCase {
     private static let tvSize = CGSize(width: 1280, height: 720)
@@ -20,8 +16,6 @@ final class AudienceCaptureTests: XCTestCase {
         let content = AudienceView(manager: manager).environment(\.operatorTargetMarkers, true)
         return (manager, OperatorHost(content, size: CGSize(width: 730, height: 400)))
     }
-
-    // MARK: Public canvas
 
     func testEveryPublicSceneIsCapturedAndOnlyBlackoutIsBlack() throws {
         let output = OperatorOutput()
@@ -50,7 +44,6 @@ final class AudienceCaptureTests: XCTestCase {
     func testPublicVisualFitsLatestExternalFrameAndRevokesStalePixels() throws {
         let clock = VisualCaptureClock()
         let mailbox = AudienceFrameMailbox(now: { clock.now })
-        // A four-point stripe would be lost if the frame went through the 64 × 36 art raster.
         let size = CGSize(width: 320, height: 180)
         let canvas = PublicCanvas(scene: .visual, frames: mailbox).environment(\.displayScale, 0.2)
         let host = OperatorHost(canvas, size: size)
@@ -86,13 +79,13 @@ final class AudienceCaptureTests: XCTestCase {
     func testRehearsalPreviewFrameBlacksOutAndResumes() throws {
         _ = NSApplication.shared
         var preview: NSWindow?
-        let audience = AudienceOutput { window in
+        let audience = AudienceOutput(orderWindow: { window in
             window.alphaValue = 0
             window.ignoresMouseEvents = true
             window.sharingType = .none
             window.orderBack(nil)
             preview = window
-        }
+        })
         var now = Date(timeIntervalSince1970: 1_700_000_000)
         let manager = AudienceManager(now: { now }, output: audience)
         defer { manager.shutdown() }
@@ -130,8 +123,6 @@ final class AudienceCaptureTests: XCTestCase {
         XCTAssertEqual(AudienceArtCopy.lines(for: .celebration), ["2027", "HAPPY NEW YEAR"])
     }
 
-    // MARK: Operator workspace, captured after each click
-
     func testOperatorWorkspaceIsCapturedAfterPreviewBlackoutResumeAndStop() throws {
         let recorder = AudienceRecorder()
         let (manager, host) = workspace(recorder)
@@ -154,7 +145,8 @@ final class AudienceCaptureTests: XCTestCase {
         let preview = try host.render()
         try output.save(preview, named: "audience-operator-preview")
 
-        manager.selectMode(.visual)
+        try host.clickAudienceLayer("visual")
+        XCTAssertEqual(manager.visibleLayers, .visual)
         try host.clickAudience("blackout")
         XCTAssertTrue(manager.cutActive)
         XCTAssertEqual(recorder.scenes.last, .blackout)
@@ -218,7 +210,7 @@ final class AudienceCaptureTests: XCTestCase {
         XCTAssertFalse(manager.shareTrack, "sharing must default to off")
         try host.revealAudience("preview")
         try host.clickAudience("preview")
-        manager.selectMode(.nowPlaying)
+        try host.clickAudienceLayer("nowPlaying")
         manager.update(.text(Self.track))
         XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "an unshared track must not reach the audience")
         try host.revealAudience("shareTrack")
@@ -237,7 +229,9 @@ final class AudienceCaptureTests: XCTestCase {
         XCTAssertFalse(manager.shareTrack, "stopping revokes sharing")
         try host.revealAudience("preview")
         try host.clickAudience("preview")
-        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "a new session starts unshared")
+        XCTAssertEqual(recorder.scenes.last, .blackout, "a new session starts black")
+        try host.clickAudienceLayer("nowPlaying")
+        XCTAssertEqual(recorder.scenes.last, .nowPlaying(nil), "reenabling the layer does not grant sharing")
         try output.finish()
     }
 
@@ -247,9 +241,9 @@ final class AudienceCaptureTests: XCTestCase {
         defer { host.close(); manager.shutdown() }
         try host.revealAudience("preview")
         try host.clickAudience("preview")
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
         try host.clickAudience("safe")
-        XCTAssertEqual(manager.mode, .blackout)
+        XCTAssertTrue(manager.layers.isEmpty)
         XCTAssertEqual(recorder.scenes.last, .blackout)
         try host.clickAudience("stop")
         try host.clickAudience("stop")

@@ -33,6 +33,23 @@ final class AudienceHostTests: XCTestCase {
         XCTAssertTrue(try sampledPixels(preview.capture()).isOpaqueBlack, "Cut must be black before a render.")
     }
 
+    func testTurningOffVisualFlushesThePublicSurfaceAndKeepsTheTrack() throws {
+        let preview = try AudienceLocalPreview()
+        defer { preview.manager.disarm() }
+        let artwork = try CompositionPreviewCover.magenta.image()
+        let track = PublicTrack(title: "Test", artist: "", artwork: artwork, deck: 1)
+        preview.output.present(composition(track: track))
+        _ = try overlayFrame(in: preview)
+
+        let surface = try XCTUnwrap(preview.window.contentView)
+        surface.needsDisplay = true
+        preview.output.present(composition(track: track, visual: false))
+        XCTAssertFalse(surface.needsDisplay, "The surface display pass cannot wait for the run loop.")
+        let remaining = try sampledPixels(preview.capture())
+        XCTAssertFalse(hasBackdrop(in: remaining))
+        XCTAssertGreaterThanOrEqual(leftCoverPixels(in: remaining), 12, "The authorized card must stay visible.")
+    }
+
     func testMutingOneDeckImmediatelyRemovesItWithoutBlankingItsCompanion() throws {
         let preview = try AudienceLocalPreview()
         defer { preview.manager.disarm() }

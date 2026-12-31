@@ -1,14 +1,5 @@
 import CoreGraphics
 
-/// Operator-chosen audience output. Only `.countdown` is driven by the clock;
-/// every other mode is an explicit manual choice the clock never overrides.
-enum AudienceMode: String, CaseIterable, Sendable {
-    case blackout
-    case nowPlaying
-    case countdown
-    case visual
-}
-
 /// Only decoded pixels, permitted display text and presentation data. No recording ID or path.
 struct PublicTrack: Equatable, Sendable {
     let title: String

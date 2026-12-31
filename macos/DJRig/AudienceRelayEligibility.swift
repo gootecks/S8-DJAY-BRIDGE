@@ -17,7 +17,7 @@ extension AudienceManager {
             return "Unlock Performance Lock in Devices before starting audio."
         }
         guard armed, relayReceiver != nil else { return "Arm a unique extended AirPlay display first." }
-        guard !cutActive, mode != .blackout else { return "Select and show a scene other than Black first." }
+        guard !visibleLayers.isEmpty else { return "Show an audience layer before starting audio." }
         guard savedDjayAudio?.relaySourceUID != nil else {
             return "Refresh after saving wired S8 Main 1–2 and Cue 3–4 in djay."
         }

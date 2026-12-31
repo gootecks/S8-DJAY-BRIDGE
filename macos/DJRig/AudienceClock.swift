@@ -61,36 +61,7 @@ struct AudienceClock {
         phase = nil
     }
 
-    mutating func scene(
-        at now: Date,
-        schedule: AudienceSchedule,
-        mode: AudienceMode,
-        track: PublicTrack?
-    ) -> PublicScene {
-        scene(at: now, target: schedule.target, latency: schedule.latency, mode: mode, track: track)
-    }
-
-    mutating func scene(
-        at now: Date,
-        target: Date?,
-        latency: TimeInterval,
-        mode: AudienceMode,
-        track: PublicTrack?
-    ) -> PublicScene {
-        let countdown = countdown(at: now, target: target, latency: latency, visible: mode == .countdown)
-        switch mode {
-        case .blackout:
-            return .blackout
-        case .nowPlaying:
-            return .nowPlaying(AudienceFeed.clean(track: track, limit: Self.maximumTextLength))
-        case .visual:
-            return .visual
-        case .countdown:
-            return countdown
-        }
-    }
-
-    private mutating func countdown(
+    mutating func countdownScene(
         at now: Date, target nextTarget: Date?, latency: TimeInterval, visible: Bool
     ) -> PublicScene {
         if target != nextTarget {

@@ -11,7 +11,7 @@ final class AudienceRearmTests: XCTestCase {
         defer { manager.shutdown() }
         manager.display = Fixture.originalID
         manager.armDisplay()
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
         XCTAssertEqual(fixture.recorder.scenes.last, .visual)
         manager.setShareTrack(true)
         manager.locked = true
@@ -29,10 +29,10 @@ final class AudienceRearmTests: XCTestCase {
         manager.locked = false
         XCTAssertTrue(manager.canArm)
         manager.display = Fixture.replacementID
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         XCTAssertEqual(fixture.recorder.opens, [Fixture.originalID], "Selection and scene edits must not arm")
         assertBlackRearm(fixture)
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         XCTAssertEqual(fixture.recorder.scenes.last, .nowPlaying(nil))
     }
 
@@ -42,7 +42,7 @@ final class AudienceRearmTests: XCTestCase {
         defer { manager.shutdown() }
         manager.display = Fixture.originalID
         manager.armDisplay()
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         let track = PublicTrack(title: "Private title", artist: "Private artist")
         manager.update(.text(track))
         manager.setShareTrack(true)
@@ -65,14 +65,15 @@ final class AudienceRearmTests: XCTestCase {
         XCTAssertEqual(fixture.recorder.opens, [Fixture.originalID], "A replacement must not be chosen implicitly")
 
         manager.display = Fixture.replacementID
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
         XCTAssertEqual(fixture.recorder.opens, [Fixture.originalID])
         assertBlackRearm(fixture)
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
         XCTAssertEqual(fixture.recorder.scenes.last, .visual)
-        manager.selectMode(.nowPlaying)
+        manager.setLayer(.nowPlaying, enabled: true)
         manager.update(.text(track))
-        XCTAssertEqual(fixture.recorder.scenes.last, .nowPlaying(nil), "Rearm must not restore revoked sharing")
+        XCTAssertEqual(fixture.recorder.scenes.last, .visual, "Rearm must not restore revoked sharing")
+        XCTAssertEqual(manager.visibleLayers, .visual)
     }
 
     func testLockedArmRequestsNeitherOpenNorDiscardReplacement() {
@@ -137,7 +138,7 @@ final class AudienceRearmTests: XCTestCase {
         defer { manager.shutdown() }
         manager.display = Fixture.originalID
         manager.armDisplay()
-        manager.selectMode(.visual)
+        manager.setLayer(.visual, enabled: true)
         manager.setShareTrack(true)
 
         let lost = expectation(description: "Topology loss cleared the live target")
@@ -207,6 +208,7 @@ final class AudienceRearmTests: XCTestCase {
         XCTAssertTrue(fixture.manager.armed, file: file, line: line)
         XCTAssertFalse(fixture.manager.isPreview, file: file, line: line)
         XCTAssertFalse(fixture.manager.shareTrack, file: file, line: line)
+        XCTAssertTrue(fixture.manager.layers.isEmpty, file: file, line: line)
         fixture.manager.tick()
         let newScenes = fixture.recorder.scenes.dropFirst(presented)
         XCTAssertEqual(newScenes.first, .blackout, file: file, line: line)

@@ -9,7 +9,7 @@ final class AudienceRelayLifecycleTests: XCTestCase {
             ("Lock", { $0.locked = true }),
             ("Blackout", { $0.cutToBlack() }),
             ("Safe", { $0.safe() }),
-            ("Black scene", { $0.selectMode(.blackout) }),
+            ("All layers off", { $0.setLayer(.visual, enabled: false) }),
             ("Stop", { $0.disarm() }),
             ("Output loss or sleep", { $0.outputLost(message: "Mac sleeping; audience output closed.") }),
             ("Shutdown", { $0.shutdown() })
@@ -31,10 +31,45 @@ final class AudienceRelayLifecycleTests: XCTestCase {
             observer.cancel()
             manager.locked = false
             manager.resume()
-            manager.selectMode(.visual)
+            manager.setLayer(.visual, enabled: true)
             await manager.relay.sample { manager.relayRequest }
             XCTAssertEqual(manager.relay.state, .off, name)
         }
+    }
+
+    func testRelaySurvivesAVisibleLayerSwapButStopsWhenOnlyMissingTrackRemains() async throws {
+        let started = expectation(description: "native start")
+        let manager = makeRelayManager(backend: relayTestBackend(started: started))
+        defer { manager.shutdown() }
+        let request = try XCTUnwrap(manager.relayRequest)
+        manager.startRelay(confirmed: request)
+        await fulfillment(of: [started], timeout: 1)
+        await manager.relay.sample { manager.relayRequest }
+        XCTAssertEqual(manager.relay.state, .running(relayTestHealth))
+
+        manager.setShareTrack(true)
+        manager.update(.text(PublicTrack(title: "Approved title", artist: "Approved artist")))
+        manager.setLayer(.nowPlaying, enabled: true)
+        manager.setLayer(.visual, enabled: false)
+        XCTAssertEqual(manager.visibleLayers, .nowPlaying)
+        XCTAssertEqual(manager.relay.request, request, "Removing Visual must not restart an eligible relay")
+        manager.setLayer(.visual, enabled: true)
+        XCTAssertEqual(manager.relay.state, .running(relayTestHealth), "Adding Visual must not restart an active relay")
+        manager.setLayer(.visual, enabled: false)
+        await manager.relay.sample { manager.relayRequest }
+        XCTAssertEqual(manager.relay.state, .running(relayTestHealth))
+
+        let off = expectation(description: "teardown after last visible layer disappears")
+        let observer = manager.relay.$state.first(where: { $0 == .off }).sink { _ in off.fulfill() }
+        defer { observer.cancel() }
+        manager.update(nil)
+        XCTAssertEqual(manager.layers, .nowPlaying)
+        XCTAssertTrue(manager.visibleLayers.isEmpty)
+        XCTAssertNil(manager.relay.request)
+        await fulfillment(of: [off], timeout: 1)
+        manager.setLayer(.visual, enabled: true)
+        XCTAssertEqual(manager.relayRequest, request, "Visual makes the route eligible for explicit confirmation")
+        XCTAssertEqual(manager.relay.state, .off, "Adding Visual must not restart the stopped relay")
     }
 
     func testPerformanceLockFromPreflightStopsRunningRelay() async throws {
@@ -192,6 +227,6 @@ func makeRelayManager(backend: AudienceRelayBackend, interval: UInt64? = nil) ->
     manager.recordSavedAudio(relayTestRoutes)
     manager.display = 77
     manager.armDisplay()
-    manager.selectMode(.visual)
+    manager.setLayer(.visual, enabled: true)
     return manager
 }
