@@ -369,7 +369,8 @@ footer: "\n"
 ?>
 
 - [`docs/s8/app.md`](docs/s8/app.md): Build, install, and verify DJ Rig and the separate Kontrol S8 Bridge rollback app.
-- [`docs/s8/audience-rehearsal.md`](docs/s8/audience-rehearsal.md): Rehearsal and safety plan for one wireless feed from a Mac to a venue TV splitter, with an untested measurements table.
+- [`docs/s8/audience-rehearsal.md`](docs/s8/audience-rehearsal.md): Rehearse one wireless venue feed and check recovery off air.
+- [`docs/s8/audience.md`](docs/s8/audience.md): Set up DJ Rig audience output, use the S8 controls and recover safely.
 - [`docs/s8/capture-checklist.md`](docs/s8/capture-checklist.md): Recorder usage and the ordered control-by-control checklist for the agent-stopped input capture.
 - [`docs/s8/capture-recorder.md`](docs/s8/capture-recorder.md): Usage and verification status of the read-only S8 input recorder used for the agent-stopped capture.
 - [`docs/s8/cue-led-check.md`](docs/s8/cue-led-check.md): Attended probe of the S8 mixer CUE LEDs through feature report 0xF4 0x26: plan C0-C5, recovery and the 2026-11-20 run.
