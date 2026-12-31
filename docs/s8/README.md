@@ -26,15 +26,17 @@ max-level: 2
 
 - **[DJ Rig V2](#dj-rig-v2):** 0.9.2 is available as an Apple Silicon preview download.
   Keep V1 for sets and rollback.
-- **Audience from source:** Now Playing has Fixed, Dominant, Split and Follow Faders
-  layouts, with Fixed retained for older shows
+- **Audience from source:** Visual, Countdown and Now Playing are independent
+  switches shared by the Mac and both private S8 panels. All off stays armed in black;
+  the private controls distinguish enabled from visible
+  ([#358](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/358)).
+  Now Playing has Fixed, Dominant, Split and Follow Faders layouts; older shows keep Fixed
   ([#357](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/357)).
-  An optional visual backdrop continues behind Now Playing while artwork, title and
-  artist can be configured separately
+  Artwork, title and artist are separate from the permission to share text
   ([#348](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/348)).
-  These settings, the private Audience panel page and recovery diagnostics are not
-  in the 0.9.2 download. See the [operator guide](user-guide.md#audience-output)
-  and the pending [attended comparison](audience-rehearsal.md#private-layout-comparison).
+  These features and recovery diagnostics are not in the 0.9.2 download. See the
+  [operator guide](user-guide.md#audience-output) and
+  [pending off-air checks](audience-rehearsal.md#private-layout-comparison).
 - **S8 crossfader assignments from source:** Start leaves djay's assignments
   unchanged with either preset. This fix is not in the 0.9.2 download. See
   [crossfader setup](user-guide.md#controls-default-layout)
@@ -176,7 +178,8 @@ deck evidence after reconnect
 [Display recovery](app.md#audience-output-178) and
 [deck recovery](app.md#connect-live-deck-data) are separate checks. Local Preview
 does not verify MacBook relaunch recovery, Apple TV over AirPlay or the physical S8.
-Those checks are still outstanding for these changes.
+Those checks remain outstanding, including continuous Visual and layer legibility on TV
+and all eight combinations from both physical panels.
 
 Verified C/D waveforms can scroll across adjacent sections of analysis. The
 [prior attended batch (#317)](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/317)

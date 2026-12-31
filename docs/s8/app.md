@@ -24,6 +24,7 @@ issues:
     354,
     355,
     356,
+    358,
   ]
 ---
 
@@ -354,9 +355,9 @@ readability and stale recovery remain in [#328](https://github.com/gootecks/S8-D
   the selected pair (A/B by default) and explains missing phrase predictions. Deck
   shows time or progress instead of guessing at a missing waveform.
 - **Audience page ([#356](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/356)).**
-  See [Panel controls](audience.md#panel-controls) for the cycle and
-  [legacy Next Up](audience.md#legacy-next-up) for saved bindings. The cycle change
-  is source-only; 0.9.2 still cycles through Next Up. No show or mapping edits are needed.
+  The [panel map](audience.md#panel-controls) covers arm/stop, cut/resume and E1–E3
+  layer switches shared with the Mac. 0.9.2 still cycles through Next Up. In source builds
+  use an explicit `queue` binding to open [legacy Next Up](audience.md#legacy-next-up) for #298.
 - **Saved cues.** The feed carries a library ID, not cue colours. DJ Rig resolves the ID
   in a read-only library copy and checks saved changes every two seconds. Missing or
   conflicting IDs hide flags; with a match, durations must differ by at most 100 ms or 1%
@@ -465,23 +466,22 @@ V1 lacks these controls. Published builds do not qualify all inputs, assignments
 
 ### Audience output (#178)
 
-DJ Rig only, not V1. See [Output](audience.md#output), [Recovery](audience.md#recovery)
-and [Audience setup](user-guide.md#audience-output). A preview does not qualify a receiver
-or [venue run](audience-rehearsal.md) (#187); the
-[private master send](audience-rehearsal.md#private-master-audio) is off by default.
+DJ Rig only, not V1. See [setup and recovery](audience.md). The optional
+[private master send](audience-rehearsal.md#private-master-audio) starts off.
 
+- **Layers (#358, source builds).** Visual, Countdown and Now Playing are independent.
+  Output arms in black, and all off stays armed in black. See
+  [layer controls and lock rules](audience.md#layer-and-audio-controls).
 - **Visual (#352, source builds).** Metal · Aurora draws at 1280 × 720, about 12 Hz.
-  Only Visual accepts a trusted local feed (#223); Syphon sampling runs up to 60 Hz,
+  Visual can use a trusted local feed (#223); Syphon sampling runs up to 60 Hz,
   outside the built-in clock. Frames need 16–4096 pixels per side. Reads over 250 ms,
-  frames older than a second and renderer loss fall back to Built-in. Resume starts a
-  fresh feed; close or loss restores Built-in.
+  frames older than a second and renderer loss fall back to Built-in without disarming.
+  Overlays don't restart Visual. Resume starts a fresh feed; close or loss restores Built-in.
 - **Credits.** DJ Rig includes the [Syphon client](../../macos/Vendor/Syphon/LICENSE)
   and directory, not the server. The bundle carries `Contents/Resources/Syphon-LICENSE.txt`.
-- **Countdown.** `AudienceClock` uses system time, not beats, OSC or the network.
-  `AudienceSchedule` cues midnight on 1 January 2027 in the venue zone minus 0–10000 ms
-  of display delay. Each target celebrates once for 30 seconds even after rearming,
-  schedule edits or clock rollback. Invalid zones, targets over seven days away or
-  first entry over two seconds late give black.
+- **Countdown.** It uses system time, not beats, OSC or the network. The regular countdown
+  takes its own area; celebration hides cards, not Visual. See the
+  [timing and safe end states](audience.md#layer-and-audio-controls).
 - **Artwork (#340, source builds).** Only cover pixels, not paths, reach the renderer.
 - **Run logs (#352, source builds).** `~/Library/Logs/DJ Rig/` holds up to five 1 MiB
   `rig-*.log` files with UTC times, source type and loss, not names, images or tracks.
@@ -493,6 +493,6 @@ or [venue run](audience-rehearsal.md) (#187); the
   reason code, not display names or IDs. Compare the Mac pane at Close / Stop, loss,
   reconnect and re-arm. The reported track end and Visual stall do not establish a cause.
 
-The recovery and Audience page changes are not in 0.9.2. Local preview only checks the
-Mac window, not MacBook relaunch recovery, Apple TV reconnect over AirPlay or the physical
-S8 controls. Those need separate off-air checks, with approval before any S8 output.
+These source changes aren't in 0.9.2. Preview does not verify MacBook relaunch recovery,
+Apple TV continuity or reconnect, or physical S8 controls. See the
+[pending rehearsal](audience-rehearsal.md); get approval before any S8 output.
