@@ -40,8 +40,7 @@ See [LED feedback](#led-feedback) and [attended checks](translator-validation.md
 
 ## Channels and message types
 
-Channels below are one-based, as Djay shows them. The plist stores them
-zero-based.
+Djay and the tables count channels from 1. The plist counts from 0.
 
 | Scope                 | Channel |
 | --------------------- | ------- |
@@ -58,14 +57,12 @@ deck-select note. A control that has a Shift row uses it while Shift is held;
 a control without one keeps its base row. Shift rows share the number of their
 base row and sit on channel + 8.
 
-A control can run several Djay actions. The bridge still sends one message;
-the mapping binds that address to each action, and Djay's MIDI configuration
-lists it once per action.
+One MIDI message can trigger several Djay actions. Djay's MIDI configuration lists
+the mapped address once per action.
 
 ## Deck controls
 
-Channel is the deck's channel (1-4), or 9-12 for Shift. Both sides send the
-same numbers.
+Both sides use the deck's channel (1-4, or 9-12 for Shift) and the same numbers.
 
 ### Notes
 
@@ -188,7 +185,8 @@ dials use pickup.
 | BOOTH             | 28    | `mixer.boothLevel`                   |
 | MAIN              | 29    | `mixer.masterLevel`                  |
 
-Mixer CCs do not use pickup.
+Absolute mixer faders and knobs still send their positions in the first
+report that carries them. Mixer CCs do not use pickup.
 
 ### Mixer notes
 
@@ -208,7 +206,9 @@ did not light it in M15b. SNAP has no default djay action in either app.
 
 ## Crossfader assign (channel 5, notes)
 
-One note per channel and switch position, sent when the switch moves.
+In unreleased builds, Default and Evan learn switch positions from the first button
+report without changing djay's assignments. Later reports send one note pulse per
+switch that changed position.
 
 | Channel | Left | Middle | Right |
 | ------- | ---- | ------ | ----- |
@@ -218,15 +218,10 @@ One note per channel and switch position, sent when the switch moves.
 | D       | 89   | 90     | 91    |
 
 Actions are `mixer.crossfadeAssignment{1-4}Left`, `...Through` and `...Right`.
+Middle is **Through**: that channel bypasses the crossfader.
 
-Observed in the third attended check: with any assign switch away from the
-middle, moving the crossfader made Djay show a warning icon in its mixer. It
-also showed the dialog "Crossfader assignment changed", which offers to keep
-the assignment or restore the default for all decks. With all four switches in
-the middle neither appears. In the fourth check the same dialog appeared on
-the first button press after the bridge started. That is the report in which
-the bridge sends the four switch positions (all middle at the time). The cause
-is not established.
+In [earlier checks](translator-validation.md#results), djay showed this warning.
+The old bridge sent Through for all four channels if all switches started in the middle.
 
 ![Warning icon in Djay's mixer](images/crossfader-assign-warning.png)
 

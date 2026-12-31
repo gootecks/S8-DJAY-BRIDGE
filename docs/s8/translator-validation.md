@@ -1,12 +1,12 @@
 ---
 summary: "What the input-to-MIDI translator tests cover, their limits, and the attended checks of 2026-11-10."
 type: validation
-issues: [15]
+issues: [15, 346]
 ---
 
 # S8 input-to-MIDI translator validation
 
-Validation record for #15. `--device s8 --midi full` reads S8 HID input on
+Validation record for #15 and #346. `--device s8 --midi full` reads S8 HID input on
 interface 5 and publishes the catalog's MIDI ([mapping.md](mapping.md)) on the
 virtual source `Kontrol S8 MIDI Full`. The bridge sends nothing to the S8: no
 LED report, feature request, control transfer or screen traffic.
@@ -16,6 +16,7 @@ LED report, feature request, control transfer or screen traffic.
 - [Status](#status)
 - [What the unit tests cover](#what-the-unit-tests-cover)
 - [Known limits](#known-limits)
+- [Crossfader warning without hardware, 2026-12-30](#crossfader-warning-without-hardware-2026-12-30)
 - [Attended check](#attended-check)
   - [Setup](#setup)
   - [Steps](#steps)
@@ -55,7 +56,9 @@ LED report, feature request, control transfer or screen traffic.
 
 Each attended check ran against the layout of its time, and the layout
 changed after each in response. The rows changed after a check were reported
-working in a later one, except CAPTURE.
+working in a later one, except CAPTURE. These checks predate the crossfader
+assignment startup fix ([#346](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/346)),
+which is not yet checked on the S8.
 
 ## What the unit tests cover
 
@@ -72,8 +75,8 @@ working in a later one, except CAPTURE.
   target deck's channel.
 - FILTER ON is a bridge toggle. Off sends the centre value; on sends the knob
   position again.
-- Crossfader assign sends one note pulse per channel whose switch position
-  changed in a report.
+- With either preset, the first buttons report records the crossfader assign
+  positions silently. Later reports send one note pulse for each switch that moves.
 - Step encoders send relative values around 64. Faders and knobs send 7-bit
   values, once per change.
 - The touchstrip sends the touch note and the position while touched, on the
@@ -84,19 +87,11 @@ working in a later one, except CAPTURE.
 ## Known limits
 
 - The S8 reports only when a control moves, and the bridge does not request
-  the current state. The first report of each report ID after start therefore
-  synchronises positions: mixer faders, knobs and crossfader assign are sent,
-  stem faders and FX dials are remembered, and a button or encoder change in
-  that report is not sent. Move any control once after starting the bridge.
-- Crossfader assign is sent once a switch reports left or middle. With all
-  four switches right, nothing is sent until one moves.
+  the current state. Mixer fader and knob positions are sent in the first
+  report that carries them, without pickup. Stem faders and FX dials are
+  remembered, and the first report of each ID does not send button or encoder changes.
 - Encoder steps larger than 63 in one report are clamped.
 - SNAP and MIC 2 send notes that the generated mapping leaves unbound.
-- With a crossfader assign switch away from the middle, moving the crossfader
-  made Djay show its "Crossfader assignment changed" dialog in the third
-  check. In the fourth it appeared on the first button press after start,
-  when the bridge sends the switch positions. The cause is not established;
-  see [mapping.md](mapping.md).
 - The Looper's pad triggers are not mapped; LOOP only shows or hides it.
 - There is no LED or screen feedback; the mapping has no outputs.
 - `--midi` without `full`, `--led-config`, `--tension-config`, `--jog-config`,
@@ -104,6 +99,30 @@ working in a later one, except CAPTURE.
 - Started once with Controller Editor closed, the S8 was dark and the bridge
   was of no use until Controller Editor was opened again; see
   [S8 dark at start](#s8-dark-at-start).
+
+## Crossfader warning without hardware, 2026-12-30
+
+On `22706e8`, replaying the captured `L-loop` input sent channel 5 notes 81, 84, 87
+and 90 before the LOOP presses. These select Through for A through D. The first
+button report described parked switches, not four moves.
+
+With no S8 connected and all four deck positions still, djay Pro 6.0.2 used Default
+r9 on a temporary `Kontrol S8 MIDI Full` source. Both mixer curves were Default.
+The saved audio configuration had mixer mode 0. No crossfader CC or audio was sent.
+
+| Input                | Saved assignments A–D | Mixer                                           |
+| -------------------- | --------------------- | ----------------------------------------------- |
+| Connect only         | 1, 2, 1, 2            | [Normal](captures/346-offline/connected.png)    |
+| Note 81 alone        | 0, 2, 1, 2            | Warning                                         |
+| Note 80              | 1, 2, 1, 2            | Normal                                          |
+| Notes 81, 84, 87, 90 | 0, 0, 0, 0            | [Warning](captures/346-offline/through-all.png) |
+| Notes 80, 85, 86, 91 | 1, 2, 1, 2            | Normal                                          |
+
+The mixer crops after returning to the original assignments matched the first crop
+byte for byte. No one clicked Restore. The only mixer OSC messages observed were
+meters. This isolates the warning, not the cause of the M1 metadata change during
+playback. The fixed translator emits no assignment notes for the same parked switches
+in either layout. The attended start, stop and restart remain open in #349.
 
 ## Attended check
 
