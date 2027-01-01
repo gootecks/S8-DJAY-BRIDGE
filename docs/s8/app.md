@@ -25,6 +25,7 @@ issues:
     355,
     356,
     358,
+    362,
   ]
 ---
 
@@ -217,7 +218,8 @@ DJ Rig uses one subscription to one local djaykit producer: `deck-state/2` at
 If a compatible service already runs, DJ Rig uses it and leaves it running on quit.
 A different app using the ports can block startup. Quit that app only if you own it.
 
-The bundled service matches tracks against a read-only copy of djay's library at startup.
+In source builds, the bundled service checks a read-only copy of djay's library
+in the background when a track loads. It can pick up imports made after startup.
 If you run your own service, point its `--db` option at the same `MediaLibrary.db`.
 Without a match, timing still works but saved cues and waveform detail stay hidden.
 

@@ -23,6 +23,7 @@ issues:
     356,
     357,
     358,
+    362,
   ]
 ---
 
@@ -168,8 +169,9 @@ enough.
 
 If text sharing is off and there is no verified cover, there may be no card.
 Opting in can show eligible title and artist text, not restore missing covers.
-See [the open artwork issue](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/362)
-for the private build 207 observation; its cause is not confirmed.
+Source builds check [new imports](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/362)
+in the background. A cover can appear during playback without a restart or reload.
+If two recordings are too similar to tell apart, neither cover appears.
 
 Enable **Visual** to keep it running behind Now Playing. If **Now Playing** and **Artwork**
 are on but there's no eligible track content, neutral artwork appears only when neither
