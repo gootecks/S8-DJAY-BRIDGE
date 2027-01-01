@@ -61,6 +61,9 @@ their detailed notes stay in `docs/release-*.md`.
 
 ### Changed
 
+- DJ Rig Audience keeps Now Playing cards in the lower third, with the same room
+  whether the smaller countdown box is visible or not. Both use matching translucent
+  backings. [#366](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/366). Not yet on the S8.
 - DJ Rig Audience targets up to 60 Syphon samples per second without the generated-art
   clock. Bounded local run logs track samples, image updates and normal shutdowns.
   [#352](https://github.com/gootecks/S8-DJAY-BRIDGE/issues/352).
