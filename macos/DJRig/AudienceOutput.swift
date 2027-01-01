@@ -89,6 +89,9 @@ final class AudienceOutput: ObservableObject {
         case let .countdown(seconds):
             composed = AudienceComposition(visual: false, track: nil, layout: .fixed, countdown: seconds)
             backing = .blackout
+        case let .nowPlaying(track?):
+            composed = AudienceComposition(visual: false, track: track, layout: .fixed)
+            backing = .blackout
         case .celebration:
             composed = AudienceComposition(visual: false, track: nil, layout: .fixed, celebrating: true)
             backing = .blackout

@@ -5,36 +5,50 @@ import XCTest
 final class AudienceGeometryTests: XCTestCase {
     private let preview = AudienceGeometry(size: CGSize(width: 640, height: 360))
 
-    func testFixedPreservesLegacyQuadrantsForASoloOrFourDeckMix() throws {
+    func testFixedKeepsCenteredABBelowCDWithStableSoloSlots() throws {
         let layers = allDecks()
         let frames = placements(.fixed, layers)
         XCTAssertEqual(frames.count, 4)
-        for frame in frames {
-            let deck = frame.id
-            let solo = try XCTUnwrap(placements(.fixed, layers.filter { $0.deck == deck }).first)
-            XCTAssertEqual(solo.frame, frame.frame)
-            XCTAssertEqual(frame.frame.maxX < 320, !deck.isMultiple(of: 2))
-            XCTAssertEqual(frame.frame.maxY < 180, deck <= 2)
+        let deckA = try XCTUnwrap(frames.first { $0.id == 1 }?.frame)
+        let deckB = try XCTUnwrap(frames.first { $0.id == 2 }?.frame)
+        let deckC = try XCTUnwrap(frames.first { $0.id == 3 }?.frame)
+        let deckD = try XCTUnwrap(frames.first { $0.id == 4 }?.frame)
+        let safe = preview.titleSafeFrame
+        XCTAssertLessThan(deckA.maxX, deckB.minX)
+        XCTAssertLessThan(deckC.maxX, deckD.minX)
+        XCTAssertEqual(deckA.union(deckB).midX, safe.midX, accuracy: 0.001)
+        XCTAssertEqual(deckA.midY, deckB.midY, accuracy: 0.001)
+        XCTAssertEqual(deckA.size, deckB.size)
+        XCTAssertEqual(deckA.width / safe.width, 0.37, accuracy: 0.01)
+        XCTAssertEqual(deckA.height / safe.height, 0.17, accuracy: 0.01)
+        XCTAssertEqual(deckA.maxY / safe.height, safe.maxY / safe.height, accuracy: 0.01)
+        XCTAssertLessThan(max(deckC.maxY, deckD.maxY), deckA.minY)
+        for placement in frames {
+            let solo = try XCTUnwrap(placements(.fixed, layers.filter { $0.deck == placement.id }).first)
+            XCTAssertEqual(solo.frame, placement.frame)
         }
     }
 
-    func testSplitCreatesEqualStableColumnsWithALowerBandForCD() throws {
+    func testSplitCreatesWiderStableColumnsWithCDAboveAB() throws {
         let layers = allDecks()
         let split = placements(.split, layers)
         XCTAssertEqual(split.count, 4)
-        let left = try XCTUnwrap(split.first { $0.id == 1 })
-        let right = try XCTUnwrap(split.first { $0.id == 2 })
-        let lowerLeft = try XCTUnwrap(split.first { $0.id == 3 })
-        let lowerRight = try XCTUnwrap(split.first { $0.id == 4 })
-        XCTAssertEqual(left.frame.width, right.frame.width)
-        XCTAssertEqual(left.frame.midY, right.frame.midY)
-        XCTAssertEqual(left.frame.midX, lowerLeft.frame.midX, accuracy: 0.001)
-        XCTAssertEqual(right.frame.midX, lowerRight.frame.midX, accuracy: 0.001)
-        XCTAssertLessThan(left.frame.maxY, lowerLeft.frame.minY)
-        XCTAssertLessThan(right.frame.maxY, lowerRight.frame.minY)
+        let deckA = try XCTUnwrap(split.first { $0.id == 1 }?.frame)
+        let deckB = try XCTUnwrap(split.first { $0.id == 2 }?.frame)
+        let deckC = try XCTUnwrap(split.first { $0.id == 3 }?.frame)
+        let deckD = try XCTUnwrap(split.first { $0.id == 4 }?.frame)
+        XCTAssertEqual(deckA.width, deckB.width)
+        XCTAssertEqual(deckA.midY, deckB.midY)
+        XCTAssertEqual(deckC.midY, deckD.midY)
+        XCTAssertEqual(deckA.midX, deckC.midX, accuracy: 0.001)
+        XCTAssertEqual(deckB.midX, deckD.midX, accuracy: 0.001)
+        XCTAssertEqual(deckA.union(deckB).midX, preview.titleSafeFrame.midX, accuracy: 0.001)
+        XCTAssertLessThan(deckA.maxX, deckB.minX)
+        XCTAssertLessThan(max(deckC.maxY, deckD.maxY), deckA.minY)
 
-        let fixedLeft = try XCTUnwrap(placements(.fixed, layers).first)
-        XCTAssertGreaterThan(left.frame.midY, fixedLeft.frame.midY + 25)
+        let fixedLeft = try XCTUnwrap(placements(.fixed, layers).first { $0.id == 1 }?.frame)
+        XCTAssertLessThan(deckA.midX, fixedLeft.midX)
+        XCTAssertGreaterThan(deckA.width, fixedLeft.width)
         let reversed = Array(allDecks(weights: [1: 0.1, 2: 0.9, 3: 0.7, 4: 0.4]).reversed())
         let reordered = placements(.split, reversed)
         for solo in reversed {
@@ -51,16 +65,16 @@ final class AudienceGeometryTests: XCTestCase {
         let smallStep = placements(.follow, allDecks(levels: [4: 0.21]))
         let open = placements(.follow, allDecks(levels: [4: 0.8]))
         XCTAssertEqual(initial.count, 4)
-        let lowerRight = try XCTUnwrap(initial.first { $0.id == 4 })
+        let upperRight = try XCTUnwrap(initial.first { $0.id == 4 })
         let stepped = try XCTUnwrap(smallStep.first { $0.id == 4 })
         let opened = try XCTUnwrap(open.first { $0.id == 4 })
-        XCTAssertGreaterThan(stepped.frame.width, lowerRight.frame.width)
+        XCTAssertGreaterThan(stepped.frame.width, upperRight.frame.width)
         XCTAssertGreaterThan(opened.frame.width, stepped.frame.width)
         XCTAssertGreaterThan(opened.frame.height, stepped.frame.height)
-        XCTAssertLessThan(stepped.frame.midY, lowerRight.frame.midY)
+        XCTAssertGreaterThan(stepped.frame.midY, upperRight.frame.midY)
         XCTAssertLessThan(opened.frame.midX, stepped.frame.midX)
-        let step = stepped.frame.width - lowerRight.frame.width
-        XCTAssertEqual((opened.frame.width - lowerRight.frame.width) / 60, step, accuracy: 0.001)
+        let step = stepped.frame.width - upperRight.frame.width
+        XCTAssertEqual((opened.frame.width - upperRight.frame.width) / 60, step, accuracy: 0.001)
         XCTAssertEqual(initial.dropLast().map(\.frame), open.dropLast().map(\.frame))
 
         let mixed = placements(.follow, allDecks(levels: [4: 0.8], weights: [4: 0.05]))
@@ -78,30 +92,12 @@ final class AudienceGeometryTests: XCTestCase {
         let winner = try XCTUnwrap(dominant.first)
         XCTAssertEqual(winner.track.artist, selected.artist)
         XCTAssertEqual(winner.track.opacity, selected.opacity)
-        XCTAssertEqual(winner.frame.midX, 320, accuracy: 0.001)
-        XCTAssertEqual(winner.frame.midY, 180, accuracy: 0.001)
-        let fixed = try XCTUnwrap(placements(.fixed, [selected]).first)
-        XCTAssertGreaterThan(winner.frame.width, fixed.frame.width)
+        let safe = preview.titleSafeFrame
+        XCTAssertEqual(winner.frame.midX, safe.midX, accuracy: 0.001)
+        XCTAssertGreaterThan(winner.frame.midY, safe.midY)
+        XCTAssertEqual(winner.frame.width / safe.width, 0.52, accuracy: 0.02)
         let withdrawn = PublicTrack(title: selected.title, artist: selected.artist, weight: 0, deck: selected.deck)
         XCTAssertTrue(placements(.dominant, [withdrawn, stronger]).isEmpty)
-    }
-
-    func testLetterboxedModesStayWithinVideoSafeAreaWithoutOverlaps() {
-        let displays: [(CGSize, CGRect)] = [
-            (CGSize(width: 640, height: 1000), CGRect(x: 0, y: 320, width: 640, height: 360)),
-            (CGSize(width: 2560, height: 1080), CGRect(x: 320, y: 0, width: 1920, height: 1080))
-        ]
-        for (size, video) in displays {
-            let geometry = AudienceGeometry(size: size)
-            for layout in AudienceLayout.allCases {
-                let frames = placements(layout, allDecks(levels: [1: 1, 2: 1, 3: 1, 4: 1]), geometry: geometry)
-                XCTAssertEqual(frames.count, layout == .dominant ? 1 : 4)
-                for (index, placement) in frames.enumerated() {
-                    XCTAssertTrue(video.insetBy(dx: 1, dy: 1).contains(placement.frame))
-                    XCTAssertFalse(frames.dropFirst(index + 1).contains { $0.frame.intersects(placement.frame) })
-                }
-            }
-        }
     }
 
     func test4KPreservesTheSameRelativeFramesAsThePreview() {
@@ -133,46 +129,48 @@ final class AudienceGeometryTests: XCTestCase {
         XCTAssertEqual(placements(.split, [empty, muted, artistOnly]).map(\.id), [4])
     }
 
-    func testFollowKeepsCardsInTheirOwnSlotsAtBothFaderExtremes() {
+    func testFollowKeepsCardsInTheirOwnSlotsAtBothFaderExtremes() throws {
         for level in [0.0, 1.0] {
             let levels = [1: level, 2: level, 3: level, 4: level]
             let frames = placements(.follow, allDecks(levels: levels))
             XCTAssertEqual(frames.count, 4)
             for placement in frames {
-                let frame = placement.frame
                 if placement.id.isMultiple(of: 2) {
-                    XCTAssertGreaterThan(frame.minX, 320)
+                    XCTAssertGreaterThan(placement.frame.minX, preview.titleSafeFrame.midX)
                 } else {
-                    XCTAssertLessThan(frame.maxX, 320)
-                }
-                if placement.id <= 2 {
-                    XCTAssertLessThan(frame.maxY, 180)
-                } else {
-                    XCTAssertGreaterThan(frame.minY, 180)
+                    XCTAssertLessThan(placement.frame.maxX, preview.titleSafeFrame.midX)
                 }
             }
+            let bottomOfCD = try XCTUnwrap(frames.filter { $0.id > 2 }.map(\.frame.maxY).max())
+            let topOfAB = try XCTUnwrap(frames.filter { $0.id <= 2 }.map(\.frame.minY).min())
+            XCTAssertLessThan(bottomOfCD, topOfAB)
         }
     }
 
-    func testCountdownReservesItsOwnBandWithOrWithoutVisualForEveryDeckLayout() throws {
+    func testAllLayoutsStayInTheVideoLowerThirdWithoutOverlapsOrCountdownDisplacement() throws {
         let mix = try XCTUnwrap(mixedTrack(allDecks(levels: [1: 1, 2: 1, 3: 1, 4: 1])))
-        let displays = [
-            preview,
-            AudienceGeometry(size: CGSize(width: 640, height: 1000)),
-            AudienceGeometry(size: CGSize(width: 2560, height: 1080))
+        let displays: [(CGSize, CGRect)] = [
+            (CGSize(width: 640, height: 360), CGRect(x: 0, y: 0, width: 640, height: 360)),
+            (CGSize(width: 640, height: 1000), CGRect(x: 0, y: 320, width: 640, height: 360)),
+            (CGSize(width: 2560, height: 1080), CGRect(x: 320, y: 0, width: 1920, height: 1080))
         ]
-        for geometry in displays {
+        for (size, video) in displays {
+            let geometry = AudienceGeometry(size: size)
+            let lowerThirdTop = video.minY + video.height * 2 / 3
             for layout in AudienceLayout.allCases {
+                let withoutClock = AudienceComposition(visual: true, track: mix, layout: layout)
                 let overBlack = AudienceComposition(visual: false, track: mix, layout: layout, countdown: 60)
                 let overVisual = AudienceComposition(visual: true, track: mix, layout: layout, countdown: 59)
-                let cards = geometry.placements(for: overBlack)
+                let cards = geometry.placements(for: withoutClock)
                 let clock = try XCTUnwrap(geometry.clockFrame(for: overBlack, alongsideDecks: !cards.isEmpty))
                 XCTAssertEqual(cards.count, layout == .dominant ? 1 : 4)
+                XCTAssertEqual(geometry.placements(for: overBlack).map(\.frame), cards.map(\.frame))
                 XCTAssertEqual(geometry.placements(for: overVisual).map(\.frame), cards.map(\.frame))
                 XCTAssertEqual(geometry.clockFrame(for: overVisual, alongsideDecks: true), clock)
                 XCTAssertTrue(geometry.titleSafeFrame.contains(clock))
                 for (index, card) in cards.enumerated() {
                     XCTAssertGreaterThan(card.frame.minY, clock.maxY)
+                    XCTAssertGreaterThanOrEqual(card.frame.minY, lowerThirdTop - 0.001)
                     XCTAssertTrue(geometry.titleSafeFrame.contains(card.frame))
                     XCTAssertFalse(cards.dropFirst(index + 1).contains { $0.frame.intersects(card.frame) })
                 }

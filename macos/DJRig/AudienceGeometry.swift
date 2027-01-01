@@ -41,10 +41,9 @@ struct AudienceGeometry {
 
     func placements(for composition: AudienceComposition) -> [Placement] {
         guard !titleSafeFrame.isEmpty, !composition.celebrating, let track = composition.track else { return [] }
-        // The clock occupies the first 29%; leave a gap before laying out the deck stage.
-        let stage = composition.countdown == nil ? titleSafeFrame : titleSafeFrame.divided(
-            atDistance: titleSafeFrame.height * 0.34, from: .minYEdge
-        ).remainder
+        let stage = titleSafeFrame.divided(
+            atDistance: titleSafeFrame.height * 0.31, from: .maxYEdge
+        ).slice
         if composition.layout == .dominant {
             // The manager has already resolved ties and retained the winner across small mix changes.
             guard track.opacity > 0, hasContent(track) else { return [] }
@@ -68,44 +67,36 @@ struct AudienceGeometry {
     }
 
     private func centered(_ track: PublicTrack, in stage: CGRect) -> Placement {
-        Placement(
-            id: track.deck ?? 0, frame: stage.insetBy(dx: stage.width * 0.09, dy: stage.height * 0.18), track: track
-        )
+        let width = stage.width * 0.52
+        let height = stage.height * 0.66
+        let frame = CGRect(x: stage.midX - width / 2, y: stage.maxY - height, width: width, height: height)
+        return Placement(id: track.deck ?? 0, frame: frame, track: track)
     }
 
     private func frame(for deck: Int, layout: AudienceLayout, track: PublicTrack, in stage: CGRect) -> CGRect {
-        let width = stage.width / 2
-        let height = stage.height / 2
+        // Scale the 1280×720 card dimensions with the 90% title-safe width.
+        let scale = stage.width / 1152
+        let columnGap = 16 * scale
+        let rowGap = 8 * scale
+        let mainHeight = 112 * scale
         let leading = !deck.isMultiple(of: 2)
-        let upper = deck <= 2
-        let slot = CGRect(
-            x: stage.minX + (leading ? 0 : width), y: stage.minY + (upper ? 0 : height), width: width, height: height
-        )
-        switch layout {
-        case .fixed:
-            return slot.insetBy(dx: width * 0.07, dy: height * 0.21)
-        case .split:
-            // A/B share the main band; C/D get dedicated space below, even when A/B are absent.
-            let centreY = stage.minY + stage.height * (upper ? 0.36 : 0.76)
-            let cardHeight = stage.height * (upper ? 0.33 : 0.27)
-            return CGRect(
-                x: slot.midX - width * 0.46, y: centreY - cardHeight / 2,
-                width: width * 0.92, height: cardHeight
-            )
-        case .follow:
-            return following(slot, leading: leading, upper: upper, level: track.lineFader)
-        case .dominant:
-            return centered(track, in: stage).frame
-        }
+        let upper = deck > 2
+        let width = layout == .fixed ? 430 * scale : (stage.width - columnGap) / 2
+        let height = upper ? 80 * scale : mainHeight
+        let bottom = stage.maxY - (upper ? mainHeight + rowGap : 0)
+        let originX = leading ? stage.midX - columnGap / 2 - width : stage.midX + columnGap / 2
+        let slot = CGRect(x: originX, y: bottom - height, width: width, height: height)
+        return layout == .follow ? following(slot, leading: leading, upper: upper, level: track.lineFader) : slot
     }
 
     private func following(_ slot: CGRect, leading: Bool, upper: Bool, level: Double) -> CGRect {
         let fraction = level.isFinite ? CGFloat(min(1, max(0, level))) : 0
-        let width = slot.width * (0.68 + 0.24 * fraction)
-        let height = slot.height * (0.48 + 0.29 * fraction)
+        let scale = 0.68 + 0.24 * fraction
+        let width = slot.width * scale
+        let height = slot.height * scale
         let travel = fraction - 0.5
         let centerX = slot.midX + (leading ? 1 : -1) * slot.width * 0.07 * travel
-        let centerY = slot.midY + (upper ? 1 : -1) * slot.height * 0.18 * travel
+        let centerY = slot.midY + (upper ? 1 : -1) * slot.height * 0.07 * travel
         return CGRect(x: centerX - width / 2, y: centerY - height / 2, width: width, height: height)
     }
 }

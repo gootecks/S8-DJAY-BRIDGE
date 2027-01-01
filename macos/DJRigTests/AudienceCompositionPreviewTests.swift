@@ -92,7 +92,7 @@ final class AudienceCompositionPreviewTests: XCTestCase {
         mix.update(manager, covers: four)
         manager.selectLayout(.split)
         let split = try probe.capture("split", covers: four)
-        XCTAssertGreaterThan(try abs(split.center(of: .coral).y - fixed.center(of: .coral).y), 0.06)
+        XCTAssertGreaterThan(try fixed.center(of: .coral).x - split.center(of: .coral).x, 0.06)
         mix.update(manager, covers: four, rank: .reversed)
         let reversed = try probe.capture("split-reversed", covers: four)
         for cover in four {
@@ -105,7 +105,7 @@ final class AudienceCompositionPreviewTests: XCTestCase {
         mix.update(manager, covers: four)
         manager.selectLayout(.follow)
         let follow = try probe.capture("follow", covers: four)
-        // Cross several 96×54 sampling cells so antialiasing at an edge cannot dominate the size change.
+        // Cross several sampling cells so antialiasing at an edge cannot dominate the size change.
         mix.update(manager, covers: four, firstFader: 0.12)
         let low = try probe.capture("follow-low", covers: four)
         let larger = try XCTUnwrap(follow.covers[.coral]?.count)
