@@ -10,6 +10,8 @@ their detailed notes stay in `docs/release-*.md`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
 ### Added
 
 - DJ Rig Audience offers Fixed, Dominant, Split and Follow Faders layouts for
@@ -810,7 +812,8 @@ See [docs/release-0.1.1-beta.2.md](docs/release-0.1.1-beta.2.md).
 
 First published beta of the S4 MK3 Bridge app.
 
-[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.9.2...main
+[Unreleased]: https://github.com/gootecks/S8-DJAY-BRIDGE/compare/dj-rig-v0.10.0...main
+[0.10.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.10.0
 [0.9.2]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.2
 [0.9.1]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.1
 [0.9.0]: https://github.com/gootecks/S8-DJAY-BRIDGE/releases/tag/dj-rig-v0.9.0
