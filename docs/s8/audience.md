@@ -24,6 +24,7 @@ issues:
     357,
     358,
     362,
+    366,
   ]
 ---
 
@@ -87,9 +88,10 @@ The S8 shows **OFF**, **ON · VISIBLE** or **ON · HIDDEN**.
 | Countdown + Now Playing | Countdown and deck cards in separate areas                  |
 | All three               | Countdown and deck cards in separate areas over Visual      |
 
-This table shows the regular countdown, not the celebration. The countdown gets
-its own legible area, leaving less room for cards. During the 30-second celebration
-the cards are hidden, not switched off. Visual continues underneath if enabled.
+This table shows the regular countdown, not the celebration. The smaller countdown
+box and deck cards use matching translucent black backings. The clock does not
+reduce the space for deck cards. During the 30-second celebration the cards are
+hidden, not switched off. Visual continues underneath if enabled.
 When the real countdown or celebration is over, the other layers follow their usual
 visibility rules, including the [Now Playing fallback](#track-privacy).
 
@@ -125,11 +127,15 @@ schedule, layout or other setup. Blank the physical switcher before closing outp
 
 ### Now Playing layouts
 
-On the Mac, unlock and open **Audience → Now Playing layout**. Choose a **Layout**:
+On the Mac, unlock and open **Audience → Now Playing layout**. Cards stay within
+the bottom third of the 16:9 picture, inside the title-safe margins, whether or
+not the countdown is visible. Choose a **Layout**:
 
-- **Fixed** keeps four slots: A and B above C and D, with empty slots left alone.
-- **Dominant** centers one large card for the strongest eligible deck.
-- **Split** keeps left and right columns: A and B near center, C and D below.
+- **Fixed** keeps A and B as a centered bottom pair, with C and D in the row above.
+  Empty slots stay empty.
+- **Dominant** centers one large card horizontally in the lower third for the
+  strongest eligible deck.
+- **Split** sets the left and right columns farther apart, with A and B below C and D.
 - **Follow Faders** grows and moves each card inward in its own slot as its channel opens.
 
 Split and Follow Faders keep their slots through solos and changes in rank.

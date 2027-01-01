@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Public clock and track layers, over a separately hosted visual or black backing.
 struct AudienceOverlay: View {
+    static let backingOpacity = 0.68
+
     @MainActor
     final class Model: ObservableObject {
         @Published var composition: AudienceComposition
@@ -72,7 +74,7 @@ struct AudienceOverlay: View {
             let artSize = min(size.height - padding * 2, size.width * (track.hasOverlayText ? 0.36 : 0.84))
             let weight = track.opacity
             // Dim bright video sooner than the content fades in, without leaving an opaque plate at silence.
-            let plateOpacity = 0.95 * (1 - pow(1 - weight, 8))
+            let plateOpacity = AudienceOverlay.backingOpacity * (1 - pow(1 - weight, 8))
             let shape = RoundedRectangle(cornerRadius: size.height * 0.09)
             HStack(spacing: padding) {
                 if let artwork = track.artwork {

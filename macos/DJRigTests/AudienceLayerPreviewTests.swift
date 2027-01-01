@@ -188,21 +188,29 @@ final class AudienceLayerPreviewTests: XCTestCase {
         _ preview: AudienceLocalPreview, to artifacts: URL, stage: String,
         covers: [CompositionPreviewCover] = [], countdown: String? = nil
     ) throws {
+        let width = CompositionPreviewFrame.sampleWidth
+        let height = CompositionPreviewFrame.sampleHeight
+        // Fixture patch indices run top to bottom, with the next row one width below.
+        let lowerThirdStart = width * (height * 2 / 3)
         let bitmap = try XCTUnwrap(AudienceLocalPreview.wait(limit: 5) { () throws -> NSBitmapImageRep? in
             CATransaction.flush()
             let bitmap = try preview.capture()
-            let pixels = try PreviewPixels.read(
-                XCTUnwrap(bitmap.cgImage), width: CompositionPreviewFrame.sampleWidth,
-                height: CompositionPreviewFrame.sampleHeight, fittingIn: nil
-            )
-            let visible = CompositionPreviewCover.allCases.filter { pixels.containsCover($0) }
-            guard !pixels.isOpaqueBlack, Set(visible) == Set(covers) else { return nil }
+            let pixels = try PreviewPixels.read(XCTUnwrap(bitmap.cgImage), width: width, height: height, fittingIn: nil)
+            guard !pixels.isOpaqueBlack else { return nil }
+            for cover in CompositionPreviewCover.allCases {
+                let patches = pixels.coverPatches(cover)
+                let isVisible = patches.count >= CompositionPreviewFrame.minimumCoverPixels
+                guard isVisible == covers.contains(cover) else { return nil }
+                if isVisible, patches.contains(where: { $0 < lowerThirdStart }) {
+                    return nil
+                }
+            }
             if let countdown {
                 let lines = try recognizedLines(in: bitmap, region: covers.isEmpty ? nil : countdownBand)
                 guard lines.contains(countdown) else { return nil }
             }
             return bitmap
-        }, "\(stage): the static backing must show the expected cover and clock layers.")
+        }, "\(stage): the static backing must show expected covers in the lower third and the expected clock.")
         try preview.save(bitmap, to: artifacts, named: "layers-\(stage)")
     }
 
@@ -219,14 +227,24 @@ final class AudienceLayerPreviewTests: XCTestCase {
     }
 
     private func recognizedLines(in bitmap: NSBitmapImageRep, region: CGRect? = nil) throws -> [String] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
+        let image = try XCTUnwrap(bitmap.cgImage)
+        let input: CGImage
         if let region {
-            // Vision uses normalized coordinates with the origin at the lower left.
-            request.regionOfInterest = region
+            // Convert Vision's lower-left coordinates to top-down image pixels before cropping.
+            let width = CGFloat(image.width)
+            let height = CGFloat(image.height)
+            let pixels = CGRect(
+                x: region.minX * width, y: (1 - region.maxY) * height,
+                width: region.width * width, height: region.height * height
+            ).integral
+            input = try XCTUnwrap(image.cropping(to: pixels), "Cannot crop the AppKit backing for OCR.")
+        } else {
+            input = image
         }
-        try VNImageRequestHandler(cgImage: XCTUnwrap(bitmap.cgImage), options: [:]).perform([request])
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: input, options: [:]).perform([request])
         return (request.results ?? []).compactMap { observation in
             observation.topCandidates(1).first?.string.uppercased().filter { !$0.isWhitespace }
         }

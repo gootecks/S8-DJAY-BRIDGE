@@ -12,10 +12,13 @@ enum CompositionPreviewMatchRegion: Equatable {
         case .backing:
             return Array(all)
         case .celebrationMargins:
-            // Two sample rows and four columns lie safely outside the celebration's 5% inset.
+            // Keep the original 2/54 and 4/96 margins, safely outside the celebration's 5% inset.
+            let marginRows = height / 27
+            let marginColumns = width / 24
             return all.filter { pixel in
                 let (row, column) = pixel.quotientAndRemainder(dividingBy: width)
-                return row < 2 || row >= height - 2 || column < 4 || column >= width - 4
+                return row < marginRows || row >= height - marginRows
+                    || column < marginColumns || column >= width - marginColumns
             }
         }
     }
@@ -36,8 +39,8 @@ enum CompositionPreviewMatchRegion: Equatable {
 }
 
 struct CompositionPreviewFrame {
-    static let sampleWidth = 96
-    static let sampleHeight = 54
+    static let sampleWidth = 288
+    static let sampleHeight = 162
     static let minimumCoverPixels = 12
 
     let bitmap: NSBitmapImageRep
